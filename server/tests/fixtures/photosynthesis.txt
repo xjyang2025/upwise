@@ -1,0 +1,29 @@
+Topic 4: Photosynthesis
+
+Photosynthesis is the process by which green plants use light energy to make glucose from carbon dioxide and water. It takes place in the chloroplasts of leaf cells. Oxygen is released as a by-product.
+
+Key words
+Chlorophyll: the green pigment in chloroplasts that absorbs light energy.
+Chloroplast: an organelle in plant cells where photosynthesis takes place.
+Stomata: tiny pores on the underside of a leaf that let gases in and out.
+Glucose: a simple sugar made during photosynthesis and used for respiration.
+Xylem: tissue that carries water and minerals from the roots to the leaves.
+Phloem: tissue that transports dissolved sugars around the plant.
+Limiting factor: a condition that restricts the rate of photosynthesis when it is in short supply.
+
+The word equation for photosynthesis is carbon dioxide + water → glucose + oxygen. Light intensity, carbon dioxide concentration and temperature are the three main limiting factors. Plants store glucose as starch, which is insoluble. Respiration releases energy from glucose in every living cell.
+
+How a leaf makes glucose
+1. Water is absorbed by the roots and travels up the xylem.
+2. Carbon dioxide diffuses into the leaf through the stomata.
+3. Chlorophyll absorbs light energy in the chloroplasts.
+4. Light energy is used to convert carbon dioxide and water into glucose.
+5. Oxygen diffuses out of the leaf through the stomata.
+
+Inputs
+- Carbon dioxide
+- Water
+- Light energy
+Outputs
+- Glucose
+- Oxygen

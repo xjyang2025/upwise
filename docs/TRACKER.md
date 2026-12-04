@@ -1,0 +1,105 @@
+# Upwise: delivery tracker
+
+Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Verified" means the item is covered by an automated test or by the route crawl.
+
+## Preserved from the prototype
+
+| Item | Where |
+|---|---|
+| Visual identity: periwinkle, lilac and butter palette as CSS tokens; Nunito with Silkscreen; chunky 3 px "px-card" frames; night mode | `client/src/index.css`, `tailwind.config` |
+| **Sage the owl**: covers its eyes on the password field, peeks when it is shown, looks sad on errors | `pages/common/Auth.tsx` |
+| Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
+| Forgiving pet needs: needs never drop below a floor, and the pet never gets ill or leaves | `server/src/services/pets.ts` |
+| Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |
+| Class join codes and the teacher centre code | `routes/auth.ts`, `routes/academics.ts` |
+| Catch-up detection after a missed lesson, now the "Catch-up radar" | `services/progress.ts` |
+| Attendance (present, absent, late, excused), fees, lesson cancellation | `routes/academics.ts`, `routes/admin.ts` |
+| Live centre numbers on the sign-in page (counts only, no personal data) | `GET /auth/public` |
+
+## Improved
+
+| Prototype | Now |
+|---|---|
+| Keyword "AI suggestion" while marking | A **hybrid marking engine**: multiple choice, numbers with tolerance and units, algebraic equivalence, fuzzy text. Every mark shows its confidence and reason. Uncertain answers go to review and are never auto-marked wrong (verified). Teachers release results. |
+| Homework as a simple list | Answer keys, attempts, late rules and penalties, available-from dates, per-student recipients, offline scores, bulk actions, analytics, CSV export |
+| One hard-coded quiz | **11 activity types** generated from the teacher's materials, with source tracking (verified), always drafts, teacher edit and publish (verified), analytics |
+| Month calendar | Day, week and month views; events; lesson moves with clash detection; an admin timetable with teacher and room clashes |
+| A course also served as the class | Separate **Course** (syllabus and topics) and **Class** (teacher, schedule, roster, fees) |
+| 5 animals plus novelty skins | **Exactly cat, dog and rabbit**, with breeds, colours, outfits, hats, accessories and personalities. **17 animation states.** Species is locked; breed can be switched if the admin allows it. |
+| Dashboards with static KPIs | A **teacher work queue** sorted by urgency; student "due soon", missions and radar |
+| In-memory state that reset on reload | SQLite with migrations and a DB-backed job queue. Survives restarts. |
+
+## New
+
+- **Security:** real authentication with bcrypt and server-side sessions. Role and resource access checks on every route (verified). CSRF header, rate-limited sign-in, audit log.
+- **Answer keys:**
+  - Upload PNG, JPG, PDF, DOC, DOCX or TXT, or paste or type the key.
+  - Text extraction plus offline OCR (verified for PNG, PDF and DOCX).
+  - Teacher review with the original file side by side, then confirm. A key is never used before it is confirmed (verified).
+- **Student uploads:** handwritten or photographed work is read with OCR, matched to questions and marked. Unclear readings are flagged as "Couldn't read" rather than marked.
+- **Timed essays:**
+  - The server keeps the time; pause and resume, grace period, auto-submit by a background sweeper.
+  - Rich editor (TipTap) with autosave, version conflicts and an offline backup on the device. A newer draft is never overwritten (verified).
+  - Students can upload Word or PDF instead. Only staff can extend time, with a reason.
+- **Essay marking:** quote-anchored comments, rubric scoring, and an AI suggestion clearly labelled as a suggestion.
+- **Change history:** released marks can only be changed with a reason, which is kept in the history.
+- **Gradebook:** weighted by category, released marks only, CSV export.
+- **Communication:** messaging, announcements (class or centre, pinned, optional guardian email), notifications.
+- **Student tools:**
+  - A planner with suggested revision blocks.
+  - A **mistake notebook** with spaced repetition, filled automatically from released work and activities.
+  - A **learning journey** map.
+- **Pet and shop:** room and wardrobe. The shop uses idempotent purchases: no duplicates and no negative coins (verified).
+- **Rewards tied to effort:** given once per piece of work, capped per day, and nothing for rushing an activity (verified).
+- **Admin:**
+  - People, with CSV import checked before anything is created (verified).
+  - Forced password change for temporary passwords (verified).
+  - Courses and topics, classes and enrolment, timetable, fees, reports.
+  - Settings for rewards, missions, shop, pets and marking safety, with validation (verified).
+  - Audit log and system status.
+- **AI assistant** for teachers. It uses only that teacher's own class data, and its output is drafts.
+- **Responsive design:** works at phone width (verified on 15 pages), keyboard-operable controls, skip link, reduced-motion support.
+- **First-admin CLI** for real installs (`npm run create-admin`).
+
+## Completed deliverables
+
+| Deliverable | Location |
+|---|---|
+| Application: server and client | `server/`, `client/` |
+| Database schema and migrations | `server/src/db/migrations/` |
+| Authentication and access control | `server/src/lib/auth.ts`, `server/src/lib/access.ts` |
+| Pixel sprites (original, written in code) | `client/src/pixel/` |
+| `.env.example` | `server/.env.example` |
+| Setup instructions and README | `README.md` |
+| Demo accounts and seed data | `npm run seed` (accounts are listed in the README) |
+| Testing report | `docs/TESTING.md` |
+| Unit tests (17) and per-role E2E tests (16) | `server/tests/`, `e2e/tests/` |
+| Deployment instructions | `docs/DEPLOYMENT.md` |
+| Product plan | `docs/PRODUCT_PLAN.md` |
+| This tracker | `docs/TRACKER.md` |
+
+## Configuration required
+
+| Feature | Needs | Without it |
+|---|---|---|
+| AI reading of answer keys (handwriting, tables) | `AI_PROVIDER` plus `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | Built-in parser and OCR; the teacher reviews everything either way |
+| AI suggestions for open-ended answers and essays | Same as above | The teacher marks; key-idea coverage hints are still shown |
+| AI-assisted activity generation | Same as above | Built-in generator working from the material's text |
+| Teaching assistant | Same as above | The page says it is off and explains why |
+| Guardian and announcement emails | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Emails are logged in Admin › Audit & system but not sent |
+| OCR in languages other than English | Tesseract traineddata for `OCR_LANG` | English only |
+| Secure cookies | HTTPS plus `COOKIE_SECURE=true` | Fine for localhost only |
+
+## Outstanding
+
+These are known gaps. None of them is presented as working in the app.
+
+- **Live AI and SMTP calls are untested.** No keys were available in the build environment. See TESTING.md › "Not covered".
+- **Guardian accounts.** Guardians are contacts that receive email; there is no guardian login portal.
+- **Interface translations.** The prototype hinted at zh and fr; the interface is English only.
+- **Payments.** Fees are recorded manually; there is no card or PayNow processing.
+- **Live updates.** The app polls (messages every 30 s, processing jobs every 2–4 s) rather than using websockets.
+- **Scale.** SQLite with a single process is right for one centre. A multi-centre SaaS would need Postgres. Data access is in SQL modules, so the port is mechanical but not done.
+- **Real handwriting.** Built-in OCR reads clean writing; messy handwriting depends on teacher review. AI vision is used for answer keys but not yet for student uploads.
+- **Not automated in E2E:** an accessibility audit (axe or a screen reader), playing every activity type in the browser, essay expiry, and offline essay mode. These are implemented but only partly tested.
+- **Licensed sprite packs.** ToffeeCraft-style art was used as inspiration only; no third-party assets are bundled. A centre that licenses a pack can add it with its licence.

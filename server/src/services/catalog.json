@@ -1,0 +1,1090 @@
+[
+{
+"code": "outfit_bowtie",
+"category": "outfit",
+"price": 50,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Bow tie"
+},
+{
+"code": "outfit_scarf",
+"category": "outfit",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Cosy scarf"
+},
+{
+"code": "outfit_hoodie",
+"category": "outfit",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Hoodie"
+},
+{
+"code": "outfit_sweater",
+"category": "outfit",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Striped jumper"
+},
+{
+"code": "outfit_raincoat",
+"category": "outfit",
+"price": 150,
+"rarity": "rare",
+"level": 2,
+"effect": {},
+"season": null,
+"name": "Raincoat"
+},
+{
+"code": "outfit_overalls",
+"category": "outfit",
+"price": 150,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Dungarees"
+},
+{
+"code": "outfit_kimono",
+"category": "outfit",
+"price": 250,
+"rarity": "rare",
+"level": 5,
+"effect": {},
+"season": null,
+"name": "Robe"
+},
+{
+"code": "outfit_cape",
+"category": "outfit",
+"price": 300,
+"rarity": "epic",
+"level": 6,
+"effect": {},
+"season": null,
+"name": "Hero cape"
+},
+{
+"code": "outfit_astronaut",
+"category": "outfit",
+"price": 500,
+"rarity": "epic",
+"level": 10,
+"effect": {},
+"season": null,
+"name": "Space suit"
+},
+{
+"code": "hat_cap",
+"category": "hat",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Cap"
+},
+{
+"code": "hat_beanie",
+"category": "hat",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Beanie"
+},
+{
+"code": "hat_flowers",
+"category": "hat",
+"price": 90,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Flower crown"
+},
+{
+"code": "hat_beret",
+"category": "hat",
+"price": 90,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Beret"
+},
+{
+"code": "hat_party",
+"category": "hat",
+"price": 100,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Party hat"
+},
+{
+"code": "hat_straw",
+"category": "hat",
+"price": 120,
+"rarity": "rare",
+"level": 2,
+"effect": {},
+"season": null,
+"name": "Straw hat"
+},
+{
+"code": "hat_grad",
+"category": "hat",
+"price": 200,
+"rarity": "rare",
+"level": 4,
+"effect": {},
+"season": null,
+"name": "Graduation cap"
+},
+{
+"code": "hat_wizard",
+"category": "hat",
+"price": 300,
+"rarity": "epic",
+"level": 6,
+"effect": {},
+"season": null,
+"name": "Wizard hat"
+},
+{
+"code": "hat_crown",
+"category": "hat",
+"price": 600,
+"rarity": "legendary",
+"level": 12,
+"effect": {},
+"season": null,
+"name": "Crown"
+},
+{
+"code": "acc_bell",
+"category": "accessory",
+"price": 40,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Bell collar"
+},
+{
+"code": "acc_glasses",
+"category": "accessory",
+"price": 50,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Round glasses"
+},
+{
+"code": "acc_flower",
+"category": "accessory",
+"price": 50,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Flower clip"
+},
+{
+"code": "acc_star",
+"category": "accessory",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Star badge"
+},
+{
+"code": "acc_sunglasses",
+"category": "accessory",
+"price": 120,
+"rarity": "rare",
+"level": 2,
+"effect": {},
+"season": null,
+"name": "Sunglasses"
+},
+{
+"code": "acc_headphones",
+"category": "accessory",
+"price": 150,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Headphones"
+},
+{
+"code": "acc_backpack",
+"category": "accessory",
+"price": 150,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Backpack"
+},
+{
+"code": "acc_wings",
+"category": "accessory",
+"price": 500,
+"rarity": "epic",
+"level": 10,
+"effect": {},
+"season": null,
+"name": "Cloud wings"
+},
+{
+"code": "food_carrot",
+"category": "food",
+"price": 8,
+"rarity": "common",
+"level": 1,
+"effect": {
+"hunger": 25,
+"happiness": 3,
+"energy": 5
+},
+"season": null,
+"name": "Crunchy carrot"
+},
+{
+"code": "food_fish",
+"category": "food",
+"price": 10,
+"rarity": "common",
+"level": 1,
+"effect": {
+"hunger": 30,
+"happiness": 5,
+"energy": 0
+},
+"season": null,
+"name": "Fish snack"
+},
+{
+"code": "food_cookie",
+"category": "food",
+"price": 12,
+"rarity": "common",
+"level": 1,
+"effect": {
+"hunger": 15,
+"happiness": 12,
+"energy": 0
+},
+"season": null,
+"name": "Cookie"
+},
+{
+"code": "food_onigiri",
+"category": "food",
+"price": 15,
+"rarity": "common",
+"level": 1,
+"effect": {
+"hunger": 40,
+"happiness": 5,
+"energy": 5
+},
+"season": null,
+"name": "Rice ball"
+},
+{
+"code": "food_berries",
+"category": "food",
+"price": 18,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"hunger": 20,
+"happiness": 10,
+"energy": 10
+},
+"season": null,
+"name": "Berry bowl"
+},
+{
+"code": "food_cake",
+"category": "food",
+"price": 40,
+"rarity": "epic",
+"level": 3,
+"effect": {
+"hunger": 35,
+"happiness": 25,
+"energy": 10
+},
+"season": null,
+"name": "Celebration cake"
+},
+{
+"code": "toy_ball",
+"category": "toy",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {
+"happiness": 15,
+"energy": 15
+},
+"season": null,
+"name": "Bouncy ball"
+},
+{
+"code": "toy_yarn",
+"category": "toy",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {
+"happiness": 15,
+"energy": 15
+},
+"season": null,
+"name": "Yarn ball"
+},
+{
+"code": "toy_feather",
+"category": "toy",
+"price": 80,
+"rarity": "common",
+"level": 1,
+"effect": {
+"happiness": 18,
+"energy": 15
+},
+"season": null,
+"name": "Feather wand"
+},
+{
+"code": "toy_plush",
+"category": "toy",
+"price": 120,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"happiness": 20,
+"energy": 10
+},
+"season": null,
+"name": "Plush buddy"
+},
+{
+"code": "toy_kite",
+"category": "toy",
+"price": 200,
+"rarity": "epic",
+"level": 4,
+"effect": {
+"happiness": 28,
+"energy": 25
+},
+"season": null,
+"name": "Kite"
+},
+{
+"code": "decor_window",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "window"
+},
+"season": null,
+"name": "Classic window"
+},
+{
+"code": "decor_window_curtains",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "window"
+},
+"season": null,
+"name": "Window with curtains"
+},
+{
+"code": "decor_window_round",
+"category": "decor",
+"price": 200,
+"rarity": "rare",
+"level": 3,
+"effect": {
+"slot": "window"
+},
+"season": null,
+"name": "Round window"
+},
+{
+"code": "decor_frame_heart",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wall"
+},
+"season": null,
+"name": "Heart frame"
+},
+{
+"code": "decor_poster_planet",
+"category": "decor",
+"price": 100,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wall"
+},
+"season": null,
+"name": "Planet poster"
+},
+{
+"code": "decor_clock",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wall"
+},
+"season": null,
+"name": "Wall clock"
+},
+{
+"code": "decor_garland",
+"category": "decor",
+"price": 150,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "wall"
+},
+"season": null,
+"name": "Bunting"
+},
+{
+"code": "decor_lamp_mobile",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "lamp"
+},
+"season": null,
+"name": "Crystal mobile"
+},
+{
+"code": "decor_lamp_pendant",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "lamp"
+},
+"season": null,
+"name": "Pendant lamp"
+},
+{
+"code": "decor_fairy_lights",
+"category": "decor",
+"price": 200,
+"rarity": "rare",
+"level": 3,
+"effect": {
+"slot": "lamp"
+},
+"season": null,
+"name": "Fairy lights"
+},
+{
+"code": "decor_plant",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"season": null,
+"name": "Leafy plant"
+},
+{
+"code": "decor_cactus",
+"category": "decor",
+"price": 80,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"season": null,
+"name": "Cactus"
+},
+{
+"code": "decor_sunflower",
+"category": "decor",
+"price": 100,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"season": null,
+"name": "Sunflower"
+},
+{
+"code": "decor_cabinet",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "furniture"
+},
+"season": null,
+"name": "Cabinet"
+},
+{
+"code": "decor_bed",
+"category": "decor",
+"price": 200,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "furniture"
+},
+"season": null,
+"name": "Cosy bed"
+},
+{
+"code": "decor_sofa",
+"category": "decor",
+"price": 220,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "furniture"
+},
+"season": null,
+"name": "Sofa"
+},
+{
+"code": "decor_bookshelf",
+"category": "decor",
+"price": 250,
+"rarity": "rare",
+"level": 4,
+"effect": {
+"slot": "furniture"
+},
+"season": null,
+"name": "Bookshelf"
+},
+{
+"code": "decor_rug",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "rug"
+},
+"season": null,
+"name": "Striped rug"
+},
+{
+"code": "decor_rug_round",
+"category": "decor",
+"price": 100,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "rug"
+},
+"season": null,
+"name": "Round rug"
+},
+{
+"code": "decor_rug_star",
+"category": "decor",
+"price": 160,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "rug"
+},
+"season": null,
+"name": "Star rug"
+},
+{
+"code": "decor_sign_meow",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "floor"
+},
+"season": null,
+"name": "Welcome sign"
+},
+{
+"code": "decor_cushion",
+"category": "decor",
+"price": 80,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "floor"
+},
+"season": null,
+"name": "Floor cushion"
+},
+{
+"code": "decor_toybox",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "floor"
+},
+"season": null,
+"name": "Toy box"
+},
+{
+"code": "seasonal_pumpkin",
+"category": "seasonal",
+"price": 120,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"wear": "hat"
+},
+"season": "autumn",
+"name": "Pumpkin hat"
+},
+{
+"code": "seasonal_pumpkins",
+"category": "seasonal",
+"price": 140,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"season": "autumn",
+"name": "Pumpkin patch"
+},
+{
+"code": "seasonal_santa",
+"category": "seasonal",
+"price": 150,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"wear": "hat"
+},
+"season": "winter",
+"name": "Festive hat"
+},
+{
+"code": "seasonal_sweater_snow",
+"category": "seasonal",
+"price": 180,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"wear": "outfit"
+},
+"season": "winter",
+"name": "Snowflake jumper"
+},
+{
+"code": "seasonal_wreath",
+"category": "seasonal",
+"price": 120,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "wall"
+},
+"season": "winter",
+"name": "Winter wreath"
+},
+{
+"code": "seasonal_tree",
+"category": "seasonal",
+"price": 260,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"season": "winter",
+"name": "Twinkly tree"
+},
+{
+"code": "seasonal_snowman",
+"category": "seasonal",
+"price": 200,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "floor"
+},
+"season": "winter",
+"name": "Snow buddy"
+},
+{
+"code": "seasonal_lanterns",
+"category": "seasonal",
+"price": 220,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "lamp"
+},
+"season": "festival",
+"name": "Lanterns"
+},
+{
+"code": "streak_shield",
+"category": "powerup",
+"price": 120,
+"rarity": "rare",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Streak shield"
+},
+{
+"code": "cat_tabby",
+"category": "breed",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Orange tabby"
+},
+{
+"code": "cat_tuxedo",
+"category": "breed",
+"price": 250,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Tuxedo"
+},
+{
+"code": "cat_calico",
+"category": "breed",
+"price": 300,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Calico"
+},
+{
+"code": "cat_siamese",
+"category": "breed",
+"price": 400,
+"rarity": "epic",
+"level": 6,
+"effect": {},
+"season": null,
+"name": "Siamese"
+},
+{
+"code": "cat_grey",
+"category": "breed",
+"price": 550,
+"rarity": "legendary",
+"level": 10,
+"effect": {},
+"season": null,
+"name": "British blue"
+},
+{
+"code": "dog_beagle",
+"category": "breed",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Beagle"
+},
+{
+"code": "dog_shiba",
+"category": "breed",
+"price": 250,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Shiba"
+},
+{
+"code": "dog_golden",
+"category": "breed",
+"price": 300,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Golden retriever"
+},
+{
+"code": "dog_dalmatian",
+"category": "breed",
+"price": 400,
+"rarity": "epic",
+"level": 6,
+"effect": {},
+"season": null,
+"name": "Dalmatian"
+},
+{
+"code": "dog_husky",
+"category": "breed",
+"price": 550,
+"rarity": "legendary",
+"level": 10,
+"effect": {},
+"season": null,
+"name": "Husky"
+},
+{
+"code": "rabbit_snow",
+"category": "breed",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Snow white"
+},
+{
+"code": "rabbit_chocolate",
+"category": "breed",
+"price": 250,
+"rarity": "common",
+"level": 1,
+"effect": {},
+"season": null,
+"name": "Chocolate"
+},
+{
+"code": "rabbit_dutch",
+"category": "breed",
+"price": 300,
+"rarity": "rare",
+"level": 3,
+"effect": {},
+"season": null,
+"name": "Dutch"
+},
+{
+"code": "rabbit_cinnamon",
+"category": "breed",
+"price": 400,
+"rarity": "epic",
+"level": 6,
+"effect": {},
+"season": null,
+"name": "Cinnamon"
+},
+{
+"code": "rabbit_lilac",
+"category": "breed",
+"price": 550,
+"rarity": "legendary",
+"level": 10,
+"effect": {},
+"season": null,
+"name": "Lilac"
+},
+{
+"code": "wall_lavender",
+"category": "wallpaper",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wallpaper"
+},
+"name": "Lavender stripes"
+},
+{
+"code": "wall_mint",
+"category": "wallpaper",
+"price": 90,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wallpaper"
+},
+"name": "Mint gingham"
+},
+{
+"code": "wall_peach",
+"category": "wallpaper",
+"price": 90,
+"rarity": "common",
+"level": 2,
+"effect": {
+"slot": "wallpaper"
+},
+"name": "Peach dots"
+},
+{
+"code": "wall_night",
+"category": "wallpaper",
+"price": 180,
+"rarity": "rare",
+"level": 4,
+"effect": {
+"slot": "wallpaper"
+},
+"name": "Starry night"
+},
+{
+"code": "wall_sakura",
+"category": "wallpaper",
+"price": 220,
+"rarity": "epic",
+"level": 6,
+"effect": {
+"slot": "wallpaper"
+},
+"name": "Blossom"
+},
+{
+"code": "floor_wood",
+"category": "flooring",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "flooring"
+},
+"name": "Honey boards"
+},
+{
+"code": "floor_tiles",
+"category": "flooring",
+"price": 90,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "flooring"
+},
+"name": "Checker tiles"
+},
+{
+"code": "floor_grass",
+"category": "flooring",
+"price": 150,
+"rarity": "rare",
+"level": 3,
+"effect": {
+"slot": "flooring"
+},
+"name": "Garden lawn"
+},
+{
+"code": "floor_cloud",
+"category": "flooring",
+"price": 260,
+"rarity": "epic",
+"level": 7,
+"effect": {
+"slot": "flooring"
+},
+"name": "Cloud carpet"
+},
+{
+"code": "collect_trophy",
+"category": "collectible",
+"price": null,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "floor"
+},
+"name": "Halfway trophy",
+"earned": "halfway"
+},
+{
+"code": "collect_medal",
+"category": "collectible",
+"price": null,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "wall"
+},
+"name": "Streak medal",
+"earned": "streak_7"
+},
+{
+"code": "collect_star_lamp",
+"category": "collectible",
+"price": null,
+"rarity": "legendary",
+"level": 1,
+"effect": {
+"slot": "lamp"
+},
+"name": "Star lamp",
+"earned": "perfect_5"
+},
+{
+"code": "collect_globe",
+"category": "collectible",
+"price": null,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "plant"
+},
+"name": "Explorer globe",
+"earned": "improver"
+}
+]

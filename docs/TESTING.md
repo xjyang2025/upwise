@@ -1,0 +1,141 @@
+# Testing report
+
+Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+
+| Suite | Command | Result |
+|---|---|---|
+| Server type-check | `npm --prefix server run typecheck` | Clean |
+| Client type-check | `npm --prefix client run typecheck` | Clean |
+| Production build | `npm run build` | Builds (Vite, about 4 s) |
+| Unit tests (marking, answer keys, activities) | `npm test` | **17 / 17 pass** |
+| End-to-end, per role | `npm run test:e2e` | **16 / 16 pass** (about 30 s) |
+| Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
+| Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
+| File reading | PNG (OCR), PDF and DOCX answer keys uploaded through the API | All 4 answers extracted correctly from each file. All three keys waited for teacher review. |
+
+## Unit tests (`server/tests`)
+
+**Marking engine and answer keys**
+
+- Parses a typical answer key, including multiple answers on one line and gaps in the numbering.
+- Flags units garbled by OCR, and readings with low confidence.
+- Marks subjective answers for manual marking.
+- Multiple choice: handles answer formats such as "B", "(b)" and "b) text".
+- Numbers: units and tolerance.
+- Algebraic equivalence, e.g. `x^2-4x+4+1` matches `(x-2)^2+1`.
+- Short text: capitals, spelling slips, accepted alternatives and differences in wording.
+- **Never auto-finalises unreadable or subjective answers.**
+- Spacing and symbol variants are not marked wrong (`-1<x<4`, `−1 < x < 4`, `x≤3`).
+- Rewritten inequalities, and answers with the right numbers written in words (e.g. "x between -1 and 4"), go to the teacher instead of being marked wrong.
+- Reads labelled student answers from extracted text.
+
+**Activities**
+
+- Concept analysis finds definitions, step sequences and headed lists.
+- A document's title line is not treated as a definition.
+- All 11 activity types generate and score. Perfect answers score full marks and empty answers score zero.
+- Matching and ordering games do not reveal answers through item ids. Answers use per-attempt opaque tokens.
+- When the material is too thin, generation gives a clear error instead of inventing content.
+
+## End-to-end tests (`e2e/tests`)
+
+Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300.
+
+**Student (Mei)**
+
+- The dashboard shows due work, the pet and missions.
+- `/teach` redirects away, and teacher and admin APIs answer 403 or 404.
+- Hands in typed homework:
+  - The draft autosaves to the server.
+  - Rewards are given.
+  - A second hand-in is refused, so there is no double reward.
+- Timed essay:
+  - Text typed in the editor autosaves and is still there after a reload.
+  - A save with a stale version number is refused with a 409 conflict, so a newer draft is never overwritten.
+- Shop:
+  - Repeating a purchase with the same request id is ignored.
+  - Buying an item already owned is refused.
+  - An item that costs more than the student has is refused, and the coin balance never goes below zero.
+- Finishing an activity faster than the minimum time gives **no** XP and shows "Take your time".
+- The pet page renders and the care action works.
+
+**Teacher (Mr Koh)**
+
+- The work queue and classes load, and admin APIs are refused.
+- Answer keys:
+  - A pasted answer key is extracted into at least 4 items and is **not** confirmed automatically.
+  - The review page renders.
+  - The key can be confirmed once flagged items are resolved.
+- Marking:
+  - Release is blocked (400) while an answer is undecided, and the Release button is disabled.
+  - The teacher marks each pending answer in the UI, releases, and the status becomes `released`.
+- Activities:
+  - An activity generated from a material is always a **draft**, and every item carries its source sentence.
+  - Publishing it through the UI makes it published.
+- Attendance is recorded for a past lesson.
+- A teacher cannot open another teacher's class or gradebook (403 or 404).
+
+**Admin (Grace)**
+
+- Overview, timetable, reports, fees, audit and courses load without errors.
+- Creating a student:
+  - A temporary password is shown, and the new student can sign in with it.
+  - They are **forced to choose a new password**: the API refuses changes until they do.
+  - Afterwards they are sent to the adopt-a-pet step. The action is in the audit log.
+- Settings:
+  - A reckless auto-mark threshold (0.1) is rejected.
+  - Renaming the centre shows up on the public sign-in data.
+- Bulk import with one bad row creates **nothing**.
+
+## Route crawl
+
+A Playwright script signs in as each role and opens every page in the menu. It then follows the first link to each kind of detail page: homework, play, course, material, class, assignment marking, answer key, activity, lesson, submission and student profile. It fails a page on any of these:
+
+- a console error
+- an uncaught exception
+- an API response of 400 or above
+- an error alert on the page
+- the "Page not found" page
+
+Result: student 19, teacher 21, admin 10, all clean.
+
+## Bugs found by testing and fixed
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Visual check of the marking screen | "x between -1 and 4" for `-1 < x < 4` was **auto-marked wrong at 80% confidence** | Answers with the expected numbers written in words now go to review. Longer answers that don't match stay below the auto-final threshold. Regression test added. |
+| Earlier test pass | `-1<x<4` vs `-1 < x < 4` was marked wrong | Matching now ignores spacing and symbol forms. Rewritten inequalities go to review. |
+| Test review | Matching and ordering games leaked answers through item ids | Per-attempt opaque tokens, decoded on the server. Test added. |
+| Test review | Submitting an essay with a stale version silently dropped the latest edits | Now a 409 conflict, and the student chooses which version to keep |
+| Generator output | A material's title line ("Vocabulaire — La routine quotidienne") became a flashcard | The first heading line is skipped. Test added. |
+| Code review | Regenerating a pasted-text activity left it stuck at "generating" | The input is validated before the status changes |
+| Admin E2E | A temporary password was not enforced | Server blocks changes until the password is changed. The client redirects to Settings. |
+| Admin E2E | A new student with a temporary password looped between Settings and Adopt | The gates are now checked in order |
+| Phone check | Long titles and wide tables pushed three pages wider than the screen | Grid children can now shrink. Section content scrolls horizontally when needed. |
+
+## Not covered by automated tests
+
+These parts are implemented but were **not** exercised end to end in this environment.
+
+- **Live AI providers.** No API key is configured here. The AI layer's "not configured" paths are tested and the UI states them honestly. Calls to Anthropic or OpenAI-compatible endpoints were not made.
+- **SMTP delivery.** No mail server here. Emails are logged with the status `not_configured`.
+- **Offline essay writing.** The local backup and resync code is in place, but going offline was not simulated in E2E. Autosave, reload recovery and the version conflict are covered.
+- **Time running out on an essay.** The server sweeper and the auto-submit on expiry were not run to completion in E2E, because that would mean waiting for the timer.
+- **Each activity player in the browser.** All 11 types are covered by unit tests for generation and scoring, and one published activity was opened in the crawl. Playing each type through the UI was not automated.
+- **Handwriting OCR on real handwriting.** OCR was verified on a clean rendered image. Real handwriting is read less reliably, which is why low-confidence readings go to teacher review.
+- **Accessibility.** The app uses labelled form controls, a skip link, focus styles, keyboard-operable controls and reduced-motion support. No automated axe audit or screen-reader pass was done.
+- **Load and concurrency** beyond a single centre.
+
+## How to rerun
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:e2e
+```

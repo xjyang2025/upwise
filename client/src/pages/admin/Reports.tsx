@@ -1,0 +1,34 @@
+// Centre reports: per-class attendance, marks and marking backlog, plus students with low attendance.
+import React from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { Chip, PageHeader, ProgressBar, Query, Section } from "../../components/ui";
+
+export default function Reports() {
+  const q = useQuery({ queryKey: ["admin-reports"], queryFn: () => api.get("/admin/reports") });
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Reports" sub="Averages use released marks only." />
+      <Query q={q}>{(d: any) => (<>
+        <Section title="Classes">
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>Students</th><th className="w-40">Attendance</th><th className="w-40">Average mark</th><th>Hand-ins</th><th>Awaiting release</th></tr></thead><tbody>
+            {d.classes.map((k: any) => (
+              <tr key={k.id}>
+                <td className="font-bold"><Link className="link" to={`/teach/gradebook/${k.id}`}>{k.name}</Link><span className="block text-xs font-normal text-muted">{k.course_name}</span></td>
+                <td>{k.teacher_name ?? "—"}</td><td>{k.students}</td>
+                <td>{k.attendance_rate !== null ? <ProgressBar value={k.attendance_rate} tone={k.attendance_rate < 80 ? "warn" : "success"} label={`${k.attendance_rate}%`} /> : "—"}<span className="text-xs">{k.attendance_rate !== null ? `${k.attendance_rate}%` : ""}</span></td>
+                <td>{k.average !== null ? <ProgressBar value={k.average} label={`${k.average}%`} /> : "—"}<span className="text-xs">{k.average !== null ? `${k.average}%` : ""}</span></td>
+                <td>{k.submissions}</td>
+                <td>{k.awaiting_release ? <Chip tone="warn">{k.awaiting_release}</Chip> : "0"}</td>
+              </tr>))}
+          </tbody></table></div>
+        </Section>
+        <Section title="Attendance below 80%">
+          {!d.at_risk.length ? <p className="text-muted">No students below 80% attendance.</p> : (
+            <ul className="divide-y divide-edge/60">{d.at_risk.map((s: any) => <li key={s.id} className="flex items-center justify-between py-2"><Link className="link font-bold" to={`/teach/students/${s.id}`}>{s.name}</Link><span className="text-sm"><b className="text-warn">{s.att.rate}%</b> · {s.att.absent} absent of {s.att.total}</span></li>)}</ul>)}
+        </Section>
+      </>)}</Query>
+    </div>
+  );
+}

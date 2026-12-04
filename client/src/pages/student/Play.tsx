@@ -1,0 +1,322 @@
+// Plays every activity type. Answers are only ever checked by the server; the view never contains answers.
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { fmtDuration } from "../../lib/format";
+import { Confirm, ErrorBox, Icon, PageHeader, ProgressBar, Spinner, useToast } from "../../components/ui";
+
+type Ans = Record<string, any>;
+interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null } }
+const INSTANT = new Set(["mcq", "truefalse", "fill", "short"]);
+const HOW: Record<string, string> = {
+  mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank.", short: "Type a short answer.",
+  flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",
+  categorise: "Drag each card into the right group (or tap a card, then a group).", crossword: "Fill in the grid using the clues.", wordsearch: "Find the words: tap the first letter, then the last.", practice: "Answer every question, then finish to see your score.",
+};
+
+export default function Play() {
+  const { id } = useParams();
+  const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState<unknown>(null);
+  const [key, setKey] = useState(0);
+  useEffect(() => { setS(null); api.post(`/activities/${id}/start`).then(setS, setErr); }, [id, key]);
+  if (err) return <ErrorBox error={err} />;
+  if (!s) return <Spinner label="Getting the activity ready…" />;
+  return <Player key={s.attempt_id} id={id!} s={s} again={() => setKey((k) => k + 1)} />;
+}
+
+function Player({ id, s, again }: { id: string; s: Session; again: () => void }) {
+  const [answers, setAnswers] = useState<Ans>({});
+  const [feedback, setFeedback] = useState<Record<string, any>>({});
+  const [result, setResult] = useState<any>(null);
+  const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const t = useToast(); const qc = useQueryClient();
+  const start = useRef(Date.now());
+  useEffect(() => { const h = window.setInterval(() => setElapsed(Math.round((Date.now() - start.current) / 1000)), 1000); return () => window.clearInterval(h); }, []);
+  const set = (k: string, v: any) => setAnswers((a) => ({ ...a, [k]: v }));
+  const check = async (itemId: string, answer: any) => {
+    try { const r = await api.post(`/activities/${id}/check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
+    catch (e) { t.err(e); }
+  };
+  const total = s.type === "matching" ? s.view.left.length : s.view.items.length;
+  const done = s.type === "matching" ? Object.keys(answers.pairs ?? {}).length : s.type === "wordsearch" ? Object.keys(answers.found ?? {}).length
+    : s.view.items.filter((i: any) => answers[i.id] !== undefined && answers[i.id] !== "" && !(Array.isArray(answers[i.id]) && answers[i.id].every((x: any) => !x))).length;
+  const finish = async () => {
+    setBusy(true);
+    try {
+      const difficult = s.type === "flashcards" ? Object.entries(answers).filter(([, v]) => v === "again").map(([k]) => k) : undefined;
+      const r = await api.post(`/activities/${id}/finish`, { attempt_id: s.attempt_id, answers, difficult });
+      setResult(r); setConfirm(false);
+      ["activities", "dashboard", "me", "mistakes", "pet"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    } catch (e) { t.err(e); } finally { setBusy(false); }
+  };
+  if (result) return <Result s={s} r={result} again={again} />;
+  const fb = s.type === "practice" ? {} : feedback;
+  return (
+    <div className="mx-auto max-w-4xl">
+      <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} actions={<span className="chip bg-sunken font-mono">⏱ {fmtDuration(elapsed)}</span>} />
+      <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="success" label="Progress" /></div><span className="text-sm font-extrabold text-muted">{done}/{total}</span></div>
+      <div className="px-card p-4 sm:p-6">
+        {s.type === "mcq" && s.view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
+        {s.type === "truefalse" && s.view.items.map((it: any, i: number) => <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); check(it.id, v); }} fb={fb[it.id]} />)}
+        {s.type === "fill" && <><WordBank words={s.view.wordBank} />{s.view.items.map((it: any, i: number) => <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}</>}
+        {s.type === "short" && s.view.items.map((it: any, i: number) => <Short key={it.id} n={i + 1} prompt={it.prompt} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
+        {s.type === "practice" && s.view.items.map((it: any, i: number) => (
+          it.kind === "mcq" ? <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
+          : it.kind === "truefalse" ? <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
+          : it.kind === "fill" ? <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
+          : <Short key={it.id} n={i + 1} prompt={it.prompt ?? it.front} v={answers[it.id]} set={(v) => set(it.id, v)} />))}
+        {s.type === "flashcards" && <Flashcards items={s.view.items} answers={answers} set={set} onDone={() => setConfirm(true)} />}
+        {s.type === "matching" && <Matching left={s.view.left} right={s.view.right} pairs={answers.pairs ?? {}} set={(p) => set("pairs", p)} />}
+        {s.type === "ordering" && s.view.items.map((it: any) => <Ordering key={it.id} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />)}
+        {s.type === "categorise" && s.view.items.map((it: any) => <Categorise key={it.id} it={it} v={answers[it.id] ?? {}} set={(v) => set(it.id, v)} />)}
+        {s.type === "crossword" && <Crossword view={s.view} answers={answers} set={set} />}
+        {s.type === "wordsearch" && <WordSearch view={s.view} found={answers.found ?? {}} set={(f) => set("found", f)} />}
+      </div>
+      <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={busy || done === 0}>Finish</button></div>
+      <Confirm open={confirm} title="Finish and see your score?" confirmLabel="Finish" busy={busy} onConfirm={finish} onClose={() => setConfirm(false)}>
+        {done < total ? <p>You've answered {done} of {total}. Unanswered ones count as wrong.</p> : <p>All done — nice work!</p>}
+      </Confirm>
+    </div>
+  );
+}
+
+const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-2 font-bold"><span className="mr-2 inline-grid h-6 w-6 place-items-center rounded-full bg-primary-soft text-xs font-black">{n}</span>{children}</div>;
+function Feedback({ fb }: { fb?: any }) {
+  if (!fb) return null;
+  const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
+  return (
+    <div className={`mt-2 rounded-[8px] p-2 text-sm anim-pop ${tone}`} role="status">
+      <b>{fb.review ? "Your teacher will check this one." : fb.correct ? "Correct!" : fb.score > 0 ? "Partly right." : "Not quite."}</b>
+      {!fb.correct && !fb.review && fb.expected !== undefined && <span> Answer: <b>{Array.isArray(fb.expected) ? fb.expected.join(", ") : String(fb.expected === true ? "True" : fb.expected === false ? "False" : fb.expected)}</b></span>}
+      {fb.feedback && !fb.review && <div className="text-muted">{fb.feedback}</div>}
+    </div>
+  );
+}
+function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) {
+  const sel = v ?? [];
+  const toggle = (o: string) => set(it.multi ? (sel.includes(o) ? sel.filter((x) => x !== o) : [...sel, o]) : [o]);
+  return (
+    <div className="mb-6">
+      <Q n={n}>{it.prompt}{it.multi && <span className="ml-2 text-xs text-muted">(choose all that apply)</span>}</Q>
+      <div className="grid gap-2 sm:grid-cols-2">{it.options.map((o: any) => (
+        <button type="button" key={o.id} disabled={!!fb} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`rounded-[8px] border-2 p-3 text-left text-sm font-bold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
+      {check && !fb && sel.length > 0 && <button className="btn btn-soft btn-sm mt-2" onClick={check}>Check</button>}
+      <Feedback fb={fb} />
+    </div>
+  );
+}
+function TrueFalse({ n, it, v, set, fb }: { n: number; it: any; v?: boolean; set: (v: boolean) => void; fb?: any }) {
+  return (
+    <div className="mb-6"><Q n={n}>{it.statement}</Q>
+      <div className="flex gap-2">{[true, false].map((b) => <button key={String(b)} disabled={!!fb} className={`btn ${v === b ? "btn-primary" : "btn-soft"}`} onClick={() => set(b)}>{b ? "True" : "False"}</button>)}</div>
+      <Feedback fb={fb} /></div>
+  );
+}
+function WordBank({ words }: { words?: string[] | null }) {
+  if (!words?.length) return null;
+  return <div className="mb-4 rounded-[8px] bg-sunken p-3"><div className="mb-1 text-xs font-extrabold uppercase text-muted">Word bank</div><div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="chip bg-surface border border-edge">{w}</span>)}</div></div>;
+}
+function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) {
+  const parts = String(it.text).split("___");
+  const vals = v ?? Array(it.blanks).fill("");
+  return (
+    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb} className="mx-1 inline-block w-36 rounded-[6px] border-2 border-edge bg-surface px-2 py-0.5 font-bold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
+        {parts.length === 1 && <input aria-label="Answer" disabled={!!fb} className="input mt-2" value={vals[0] ?? ""} onChange={(e) => set([e.target.value])} />}</span></Q>
+      {check && !fb && vals.some((x) => x) && <button className="btn btn-soft btn-sm" onClick={check}>Check</button>}
+      <Feedback fb={fb} /></div>
+  );
+}
+function Short({ n, prompt, v, set, fb, check }: { n: number; prompt: string; v?: string; set: (v: string) => void; fb?: any; check?: () => void }) {
+  return (
+    <div className="mb-6"><Q n={n}>{prompt}</Q>
+      <div className="flex gap-2"><input className="input" disabled={!!fb} value={v ?? ""} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check && v) check(); }} />{check && !fb && v && <button className="btn btn-soft" onClick={check}>Check</button>}</div>
+      <Feedback fb={fb} /></div>
+  );
+}
+
+function Flashcards({ items, answers, set, onDone }: { items: any[]; answers: Ans; set: (k: string, v: any) => void; onDone: () => void }) {
+  const queue = items.filter((i) => answers[i.id] === undefined);
+  const [flip, setFlip] = useState(false);
+  const cur = queue[0];
+  if (!cur) return <div className="py-10 text-center"><p className="h2">All cards reviewed!</p><p className="text-muted">{Object.values(answers).filter((v) => v === "again").length} to practise again — they'll go into your mistake notebook.</p><button className="btn btn-primary mt-4" onClick={onDone}>Finish</button></div>;
+  const mark = (v: "known" | "again") => { set(cur.id, v); setFlip(false); };
+  return (
+    <div className="flex flex-col items-center">
+      <button onClick={() => setFlip(!flip)} className="flashcard relative h-64 w-full max-w-md [perspective:1000px]" aria-label={flip ? "Show front" : "Flip card"}>
+        <div className={`relative h-full w-full transition-transform duration-500 [transform-style:preserve-3d] ${flip ? "[transform:rotateY(180deg)]" : ""}`}>
+          <div className="absolute inset-0 grid place-items-center rounded-[14px] border-2 border-plum bg-primary-soft p-6 text-2xl font-black shadow-px [backface-visibility:hidden]">{cur.front}</div>
+          <div className="absolute inset-0 grid place-items-center rounded-[14px] border-2 border-plum bg-surface p-6 text-xl font-bold shadow-px [backface-visibility:hidden] [transform:rotateY(180deg)]">{cur.back}</div>
+        </div>
+      </button>
+      <p className="mt-3 text-sm text-muted">{items.length - queue.length + 1} of {items.length} · tap the card to flip</p>
+      <div className="mt-4 flex gap-3"><button className="btn btn-soft" disabled={!flip} onClick={() => mark("again")}>Still learning</button><button className="btn btn-success" disabled={!flip} onClick={() => mark("known")}>Got it</button></div>
+    </div>
+  );
+}
+
+const PAIR_COLOURS = ["bg-primary-soft border-primary", "bg-success-soft border-success", "bg-warn-soft border-warn", "bg-info-soft border-info", "bg-lilac-soft border-lilac", "bg-danger-soft border-danger"];
+function Matching({ left, right, pairs, set }: { left: any[]; right: any[]; pairs: Record<string, string>; set: (p: Record<string, string>) => void }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const colourOf = (lid: string) => PAIR_COLOURS[left.findIndex((l) => l.id === lid) % PAIR_COLOURS.length];
+  const rightOwner = (rid: string) => Object.entries(pairs).find(([, r]) => r === rid)?.[0];
+  const pickRight = (rid: string) => {
+    if (!sel) { const o = rightOwner(rid); if (o) { const p = { ...pairs }; delete p[o]; set(p); } return; }
+    const p = { ...pairs }; const o = rightOwner(rid); if (o) delete p[o]; p[sel] = rid; set(p); setSel(null);
+  };
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-6">
+      <div className="space-y-2">{left.map((l) => <button key={l.id} onClick={() => setSel(sel === l.id ? null : l.id)} className={`w-full rounded-[8px] border-2 p-3 text-left text-sm font-bold ${pairs[l.id] ? colourOf(l.id) : "border-edge"} ${sel === l.id ? "ring-2 ring-primary ring-offset-2" : ""}`}>{l.text}</button>)}</div>
+      <div className="space-y-2">{right.map((r) => { const o = rightOwner(r.id); return <button key={r.id} onClick={() => pickRight(r.id)} className={`w-full rounded-[8px] border-2 p-3 text-left text-sm ${o ? colourOf(o) : "border-edge"} ${sel && !o ? "hover:bg-sunken" : ""}`}>{r.text}</button>; })}</div>
+      <p className="col-span-2 text-xs text-muted">Tap a matched answer again to undo it.</p>
+    </div>
+  );
+}
+
+function Ordering({ it, v, set }: { it: any; v?: string[]; set: (v: string[]) => void }) {
+  const order: string[] = v ?? it.steps.map((s: any) => s.id);
+  useEffect(() => { if (!v) set(order); }, []);
+  const text = (sid: string) => it.steps.find((s: any) => s.id === sid)?.text;
+  const [drag, setDrag] = useState<number | null>(null);
+  const move = (from: number, to: number) => { if (to < 0 || to >= order.length) return; const c = [...order]; const [x] = c.splice(from, 1); c.splice(to, 0, x); set(c); };
+  return (
+    <div className="mb-6"><h3 className="mb-2 font-black">{it.prompt}</h3>
+      <ol className="space-y-2">{order.map((sid, i) => (
+        <li key={sid} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, i); setDrag(null); }}
+          className="flex cursor-grab items-center gap-2 rounded-[8px] border-2 border-edge bg-surface p-2 active:cursor-grabbing">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-black">{i + 1}</span>
+          <span className="flex-1 text-sm">{text(sid)}</span>
+          <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
+          <button className="btn btn-ghost btn-sm" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>↓</button>
+        </li>))}</ol>
+    </div>
+  );
+}
+
+function Categorise({ it, v, set }: { it: any; v: Record<string, string>; set: (v: Record<string, string>) => void }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const place = (card: string, cat: string | null) => { const c = { ...v }; if (cat) c[card] = cat; else delete c[card]; set(c); setSel(null); };
+  const loose = it.cards.filter((c: string) => !v[c]);
+  const Card = ({ c }: { c: string }) => <button draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", c)} onClick={() => setSel(sel === c ? null : c)} className={`chip cursor-grab border-2 bg-surface px-3 py-1.5 text-sm ${sel === c ? "border-primary ring-2 ring-primary" : "border-edge"}`}>{c}</button>;
+  return (
+    <div className="mb-6"><h3 className="mb-2 font-black">{it.prompt}</h3>
+      <div className="mb-3 flex min-h-[48px] flex-wrap gap-2 rounded-[8px] bg-sunken p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), null)} onClick={(e) => { if (sel && e.target === e.currentTarget) place(sel, null); }}>
+        {loose.length ? loose.map((c: string) => <Card key={c} c={c} />) : <span className="text-sm text-muted">All cards placed.</span>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">{it.categories.map((cat: string) => (
+        <div key={cat} onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), cat)} onClick={() => sel && place(sel, cat)}
+          className={`min-h-[110px] rounded-[10px] border-2 border-dashed p-2 ${sel ? "border-primary bg-primary-soft/40 cursor-pointer" : "border-edge"}`}>
+          <div className="mb-2 font-extrabold">{cat}</div>
+          <div className="flex flex-wrap gap-2">{Object.entries(v).filter(([, c]) => c === cat).map(([card]) => <Card key={card} c={card} />)}</div>
+        </div>))}</div>
+    </div>
+  );
+}
+
+function Crossword({ view, answers, set }: { view: any; answers: Ans; set: (k: string, v: any) => void }) {
+  const cells = useMemo(() => {
+    const m = new Map<string, { entries: { id: string; k: number }[]; number?: number }>();
+    for (const e of view.items) for (let k = 0; k < e.length; k++) {
+      const key = e.dir === "across" ? `${e.row},${e.col + k}` : `${e.row + k},${e.col}`;
+      const c = m.get(key) ?? { entries: [] }; c.entries.push({ id: e.id, k }); if (k === 0) c.number = e.number; m.set(key, c);
+    }
+    return m;
+  }, [view]);
+  const [active, setActive] = useState<string>(view.items[0]?.id);
+  const refs = useRef<Record<string, HTMLInputElement | null>>({});
+  const entry = (id: string) => view.items.find((e: any) => e.id === id);
+  const letter = (key: string) => { const c = cells.get(key)!; const { id, k } = c.entries[0]; return (answers[id] ?? "")[k] && (answers[id] ?? "")[k] !== " " ? answers[id][k] : ""; };
+  const write = (key: string, ch: string) => {
+    for (const { id, k } of cells.get(key)!.entries) { const e = entry(id); const cur = (answers[id] ?? "").padEnd(e.length, " ").split(""); cur[k] = ch || " "; set(id, cur.join("").replace(/\s+$/, "")); }
+  };
+  const next = (key: string, d: number) => {
+    const e = entry(cells.get(key)!.entries.find((x) => x.id === active)?.id ?? cells.get(key)!.entries[0].id);
+    const k = cells.get(key)!.entries.find((x) => x.id === e.id)!.k + d;
+    if (k < 0 || k >= e.length) return;
+    const nk = e.dir === "across" ? `${e.row},${e.col + k}` : `${e.row + k},${e.col}`;
+    refs.current[nk]?.focus();
+  };
+  const act = entry(active);
+  const inActive = (key: string) => cells.get(key)?.entries.some((x) => x.id === active);
+  return (
+    <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
+      <div className="overflow-x-auto"><div className="inline-grid gap-px rounded-[6px] border-2 border-plum bg-plum p-px" style={{ gridTemplateColumns: `repeat(${view.cols}, minmax(26px, 34px))` }}>
+        {Array.from({ length: view.rows * view.cols }, (_, i) => {
+          const key = `${Math.floor(i / view.cols)},${i % view.cols}`; const c = cells.get(key);
+          if (!c) return <div key={key} className="aspect-square bg-plum" />;
+          return (
+            <div key={key} className={`relative aspect-square ${inActive(key) ? "bg-primary-soft" : "bg-surface"}`}>
+              {c.number && <span className="absolute left-0.5 top-0 text-[9px] font-black leading-none">{c.number}</span>}
+              <input ref={(el) => { refs.current[key] = el; }} aria-label={`Row ${Math.floor(i / view.cols) + 1} column ${(i % view.cols) + 1}`} maxLength={1} value={letter(key)}
+                onFocus={() => { if (!c.entries.some((x) => x.id === active)) setActive(c.entries[0].id); }}
+                onClick={() => { if (c.entries.length > 1 && c.entries.some((x) => x.id === active)) setActive(c.entries.find((x) => x.id !== active)!.id); }}
+                onKeyDown={(e) => { if (e.key === "Backspace" && !letter(key)) { e.preventDefault(); next(key, -1); } }}
+                onChange={(e) => { const ch = e.target.value.slice(-1).toUpperCase().replace(/[^A-Z]/, ""); write(key, ch); if (ch) next(key, 1); }}
+                className="h-full w-full bg-transparent text-center text-base font-black uppercase outline-none focus:bg-butter/50" />
+            </div>
+          );
+        })}
+      </div></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        {act && <div className="rounded-[8px] bg-primary-soft p-2 text-sm font-bold lg:hidden">{act.number} {act.dir}: {act.clue}</div>}
+        {(["across", "down"] as const).map((d) => (
+          <div key={d}><h3 className="mb-1 font-black capitalize">{d}</h3><ul className="space-y-1 text-sm">{view.items.filter((e: any) => e.dir === d).map((e: any) => (
+            <li key={e.id}><button onClick={() => { setActive(e.id); refs.current[d === "across" ? `${e.row},${e.col}` : `${e.row},${e.col}`]?.focus(); }} className={`w-full rounded-[6px] p-1 text-left ${active === e.id ? "bg-primary-soft font-bold" : "hover:bg-sunken"}`}><b>{e.number}.</b> {e.clue} <span className="text-muted">({e.length})</span>{(answers[e.id] ?? "").replace(/\s/g, "").length === e.length && " ✓"}</button></li>))}</ul></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WordSearch({ view, found, set }: { view: any; found: Record<string, [number, number][]>; set: (f: Record<string, [number, number][]>) => void }) {
+  const [startCell, setStart] = useState<[number, number] | null>(null);
+  const [miss, setMiss] = useState(false);
+  const grid: string[][] = view.grid.map((r: any) => (Array.isArray(r) ? r : String(r).split("")));
+  const foundCells = new Set(Object.values(found).flat().map(([r, c]) => `${r},${c}`));
+  const pick = (r: number, c: number) => {
+    if (!startCell) { setStart([r, c]); return; }
+    const [r0, c0] = startCell; setStart(null);
+    const dr = Math.sign(r - r0), dc = Math.sign(c - c0), len = Math.max(Math.abs(r - r0), Math.abs(c - c0)) + 1;
+    if (!(r0 === r || c0 === c || Math.abs(r - r0) === Math.abs(c - c0)) || len < 2) return;
+    const path: [number, number][] = Array.from({ length: len }, (_, k) => [r0 + dr * k, c0 + dc * k]);
+    const word = path.map(([a, b]) => grid[a][b]).join("").toUpperCase();
+    const hit = view.items.find((w: any) => !found[w.word] && [word, [...word].reverse().join("")].includes(String(w.word).toUpperCase().replace(/[^A-Z]/g, "")));
+    if (hit) set({ ...found, [hit.word]: word === String(hit.word).toUpperCase().replace(/[^A-Z]/g, "") ? path : [...path].reverse() });
+    else { setMiss(true); window.setTimeout(() => setMiss(false), 600); }
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
+      <div className={`inline-grid gap-0.5 self-start rounded-[8px] border-2 border-plum bg-surface p-1 ${miss ? "anim-shake" : ""}`} style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 0}, minmax(24px, 32px))` }}>
+        {grid.flatMap((row, r) => row.map((ch, c) => (
+          <button key={`${r},${c}`} onClick={() => pick(r, c)} aria-label={`${ch}, row ${r + 1} column ${c + 1}`}
+            className={`aspect-square rounded-[4px] text-sm font-black uppercase ${foundCells.has(`${r},${c}`) ? "bg-success-soft text-success" : startCell && startCell[0] === r && startCell[1] === c ? "bg-primary text-white" : "hover:bg-sunken"}`}>{ch}</button>)))}
+      </div>
+      <ul className="grid content-start gap-1.5 sm:grid-cols-2 lg:grid-cols-1">{view.items.map((w: any) => (
+        <li key={w.id} className={`rounded-[6px] border-2 p-2 text-sm ${found[w.word] ? "border-success bg-success-soft" : "border-edge"}`}><b className={found[w.word] ? "line-through" : ""}>{w.word}</b>{w.clue && <span className="block text-xs text-muted">{w.clue}</span>}</li>))}</ul>
+    </div>
+  );
+}
+
+function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
+  const p = r.max ? Math.round((r.score / r.max) * 100) : null;
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="px-card p-6 text-center">
+        <p className="pixel text-4xl">{s.type === "flashcards" ? "Done!" : `${p}%`}</p>
+        <p className="mt-1 font-bold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
+        {r.rewards?.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-coin-soft">{x}</span>)}</div>}
+        {r.already && <p className="mt-2 text-sm text-muted">This attempt was already finished.</p>}
+        <div className="mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</div>
+      </div>
+      {s.type !== "flashcards" && (
+        <ul className="space-y-2">{r.results.map((x: any, i: number) => (
+          <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
+            <div className="font-bold">{i + 1}. {x.question ?? ""}</div>
+            <div>{x.review ? "Your teacher will check this." : x.correct ? "✓ Correct" : <>✗ {x.expected !== undefined && <>Answer: <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
+            {x.feedback && !x.review && <div className="text-muted">{x.feedback}</div>}
+          </li>))}</ul>
+      )}
+    </div>
+  );
+}

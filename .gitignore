@@ -1,0 +1,8 @@
+node_modules/
+client/dist/
+server/data/
+server/.e2e-data/
+server/.env
+e2e/test-results/
+e2e/playwright-report/
+.DS_Store

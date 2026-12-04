@@ -1,0 +1,160 @@
+// Answer keys: upload → automatic reading → teacher review/edit → confirm. Only confirmed keys mark homework.
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { fmtDateTime, relTime } from "../../lib/format";
+import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
+import { FilePreview } from "../common/MaterialView";
+import { useMyCourses } from "./Materials";
+
+const QTYPES: [string, string][] = [["short", "Short answer"], ["numeric", "Number"], ["math", "Maths expression"], ["mcq", "Multiple choice"], ["truefalse", "True / false"], ["subjective", "Open-ended (teacher marks)"]];
+
+export function AnswerKeys() {
+  const q = useQuery({ queryKey: ["answer-keys"], queryFn: () => api.get("/answer-keys"), refetchInterval: (qq) => ((qq.state.data as any[])?.some((k) => k.status === "processing") ? 3000 : false) });
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <PageHeader title="Answer keys" sub="Upload a key in any format. We read it, you check it, and only confirmed keys are used for marking."
+        actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> New answer key</button>} />
+      <Query q={q}>{(ks: any[]) => ks.length === 0 ? <Empty title="No answer keys yet" icon="note" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>Upload one</button>} /> : (
+        <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>Key</th><th>Course</th><th>Questions</th><th>Status</th><th>Used by</th><th>Updated</th></tr></thead><tbody>
+          {ks.map((k) => (
+            <tr key={k.id}>
+              <td><Link className="link font-bold" to={`/teach/answer-keys/${k.id}`}>{k.title}</Link><div className="text-xs text-muted">{k.original_name ?? "Typed by hand"}</div></td>
+              <td className="text-sm">{k.course_name ?? "—"}</td>
+              <td>{k.items} <span className="text-xs text-muted">({k.total_marks} marks)</span>{k.flagged > 0 && <Chip tone="warn" className="ml-1">{k.flagged} to check</Chip>}</td>
+              <td><StatusChip s={k.status === "review" ? "review" : k.status === "processing" ? "processing" : k.status} /></td>
+              <td>{k.used_by || "—"}</td>
+              <td className="whitespace-nowrap text-sm">{relTime(k.updated_at)}</td>
+            </tr>))}
+        </tbody></table></div>)}</Query>
+      <NewKey open={open} onClose={() => setOpen(false)} />
+    </div>
+  );
+}
+
+function NewKey({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const courses = useMyCourses();
+  const [mode, setMode] = useState<"file" | "text" | "manual">("file");
+  const [title, setTitle] = useState(""); const [course, setCourse] = useState(""); const [file, setFile] = useState<File | null>(null); const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false); const nav = useNavigate(); const t = useToast(); const qc = useQueryClient();
+  const go = async () => {
+    setBusy(true);
+    try {
+      let r: any;
+      if (mode === "manual") r = await api.post("/answer-keys/manual", { title, course_id: course || null });
+      else { const fd = new FormData(); fd.append("title", title); if (course) fd.append("course_id", course); if (mode === "file" && file) fd.append("file", file); else fd.append("text", text); r = await api.upload("/answer-keys", fd); }
+      qc.invalidateQueries({ queryKey: ["answer-keys"] }); onClose(); nav(`/teach/answer-keys/${r.id}`);
+    } catch (e) { t.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} wide title="New answer key" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !title || (mode === "file" && !file) || (mode === "text" && !text.trim())} onClick={go}>{busy ? "Uploading…" : mode === "manual" ? "Create" : "Upload & read"}</button></>}>
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Title"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Quadratics Homework 2" /></Field>
+          <Field label="Course"><select className="input" value={course} onChange={(e) => setCourse(e.target.value)}><option value="">—</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        </div>
+        <Tabs tabs={[["file", "Upload file"], ["text", "Paste answers"], ["manual", "Type it in"]]} value={mode} onChange={setMode} />
+        {mode === "file" && <><FileDrop accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.txt" onFile={(f) => { setFile(f); if (!title) setTitle(f.name.replace(/\.[^.]+$/, "")); }} hint="PDF, Word, a photo or scan (read with OCR), or text. Lines like “1. 42 cm (2 marks)” work best." />{file && <p className="text-sm font-bold">{file.name}</p>}</>}
+        {mode === "text" && <textarea className="input min-h-[200px] font-mono text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder={"1. x = 3\n2. (x - 2)^2 + 1 [2]\n3. B\n4. 2.5 cm ±0.05"} />}
+        {mode === "manual" && <p className="text-sm text-muted">You'll add each question and answer yourself on the next screen.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+export function AnswerKeyReview() {
+  const { id } = useParams();
+  const q = useQuery({ queryKey: ["answer-key", id], queryFn: () => api.get(`/answer-keys/${id}`), refetchInterval: (qq) => ((qq.state.data as any)?.status === "processing" ? 2500 : false) });
+  const [showSource, setShowSource] = useState(true);
+  const [edit, setEdit] = useState<any>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["answer-key", id] }); qc.invalidateQueries({ queryKey: ["answer-keys"] }); };
+  const act = async (path: string, ok: string) => { try { const r = await api.post(`/answer-keys/${id}/${path}`); t.ok(ok); refresh(); if (path === "duplicate") nav(`/teach/answer-keys/${r.id}`); } catch (e) { t.err(e); } };
+  const approve = async (it: any) => { try { await api.patch(`/answer-keys/${id}/items/${it.id}`, { review_status: "ready" }); refresh(); } catch (e) { t.err(e); } };
+  return (
+    <Query q={q}>{(k: any) => {
+      const flagged = k.items.filter((i: any) => i.review_status === "needs_review");
+      const locked = k.status === "confirmed" && k.used_by.some((a: any) => a.status !== "draft");
+      return (
+        <div className="space-y-4">
+          <PageHeader back="/teach/answer-keys" title={k.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={k.status === "review" ? "review" : k.status} />{k.extraction_method && <span className="text-xs">Read with: {k.extraction_method}</span>}{k.confirmed_at && <span className="text-xs">Confirmed {fmtDateTime(k.confirmed_at)}</span>}</span>}
+            actions={<>
+              {k.file && <button className="btn btn-ghost btn-sm" onClick={() => setShowSource(!showSource)}>{showSource ? "Hide" : "Show"} original</button>}
+              {k.file && !locked && <button className="btn btn-soft btn-sm" onClick={() => act("reprocess", "Reading the file again…")}>Read again</button>}
+              <button className="btn btn-soft btn-sm" onClick={() => act("duplicate", "Copied.")}>Duplicate</button>
+              {!k.used_by.length && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirmDel(true)}>Delete</button>}
+              {k.status !== "confirmed" && k.status !== "processing" && <button className="btn btn-success" disabled={!!flagged.length || !k.items.length} title={flagged.length ? "Check the flagged answers first" : undefined} onClick={() => act("confirm", "Confirmed — this key can now mark homework.")}><Icon name="check" size={14} /> Confirm key</button>}
+            </>} />
+          {k.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-4 font-bold"><span className="h-4 w-4 animate-spin rounded-full border-2 border-plum border-t-transparent" /> Reading your answer key… this page updates by itself.</div>}
+          {k.status === "failed" && <div className="card bg-danger-soft p-4"><b>We couldn't read this file.</b> {k.notes?.join(" ")} You can try again, paste the answers, or add them by hand below.</div>}
+          {k.notes?.length > 0 && k.status !== "failed" && <div className="card bg-info-soft p-3 text-sm"><b>Notes from reading:</b><ul className="list-disc pl-5">{k.notes.map((n: string) => <li key={n}>{n}</li>)}</ul></div>}
+          {k.status === "review" && <div className={`card p-3 text-sm font-bold ${flagged.length ? "bg-warn-soft" : "bg-success-soft"}`}>{flagged.length ? `${flagged.length} answer${flagged.length > 1 ? "s" : ""} flagged — check ${flagged.length > 1 ? "them" : "it"} against the original, then confirm.` : "Everything looks readable. Check the answers, then confirm the key."}</div>}
+          {locked && <div className="card bg-sunken p-3 text-sm">This key is used by published homework, so it's locked. Duplicate it to make changes.</div>}
+          <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
+            {showSource && k.file && <Section title="Original" className="lg:sticky lg:top-2 lg:self-start"><div className="max-h-[75vh] overflow-auto"><FilePreview fileId={k.file.id} /></div></Section>}
+            <Section title={`Answers (${k.items.length} · ${k.items.reduce((a: number, i: any) => a + i.marks, 0)} marks)`} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> Add question</button>}>
+              {k.items.length === 0 ? <Empty title="No answers yet" /> : (
+                <ul className="space-y-2">{k.items.map((it: any) => (
+                  <li key={it.id} className={`rounded-[8px] border-2 p-3 ${it.review_status === "needs_review" ? "border-warn bg-warn-soft" : "border-edge"}`}>
+                    <div className="flex flex-wrap items-start gap-2">
+                      <span className="grid h-7 min-w-[28px] place-items-center rounded-full bg-primary-soft px-1 text-sm font-black">{it.label}</span>
+                      <div className="min-w-0 flex-1">
+                        {it.prompt && <div className="text-sm text-muted">{it.prompt}</div>}
+                        <div className="font-mono font-bold">{it.manual_only || it.qtype === "subjective" ? <span className="font-sans italic text-muted">Teacher marks by hand{it.answer ? ` · model answer: ${it.answer}` : ""}</span> : it.answer || <span className="text-danger">No answer</span>}{it.unit ? ` ${it.unit}` : ""}</div>
+                        <div className="mt-1 flex flex-wrap gap-1 text-xs"><Chip>{QTYPES.find(([q]) => q === it.qtype)?.[1] ?? it.qtype}</Chip><Chip>{it.marks} mark{it.marks === 1 ? "" : "s"}</Chip>{it.alternatives?.length > 0 && <Chip tone="info">Also accepts: {it.alternatives.join(" · ")}</Chip>}{it.tolerance !== null && <Chip>±{it.tolerance}</Chip>}{it.confidence < 0.8 && <Chip tone="warn">Read confidence {Math.round(it.confidence * 100)}%</Chip>}</div>
+                        {it.review_reason && it.review_status === "needs_review" && <p className="mt-1 text-sm font-bold text-warn">⚠ {it.review_reason}</p>}
+                        {it.source_text && <p className="mt-1 text-xs text-muted">From the file: “{it.source_text}”</p>}
+                      </div>
+                      {!locked && <div className="flex gap-1">{it.review_status === "needs_review" && <button className="btn btn-success btn-sm" onClick={() => approve(it)}>Looks right</button>}<button className="btn btn-soft btn-sm" onClick={() => setEdit(it)}>Edit</button></div>}
+                    </div>
+                  </li>))}</ul>)}
+            </Section>
+          </div>
+          {k.used_by.length > 0 && <Section title="Used by">{k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}</Section>}
+          {edit && <ItemEditor keyId={k.id} item={edit} onClose={() => setEdit(null)} onSaved={refresh} />}
+          <Confirm open={confirmDel} danger title="Delete this answer key?" confirmLabel="Delete" onClose={() => setConfirmDel(false)} onConfirm={async () => { try { await api.del(`/answer-keys/${k.id}`); nav("/teach/answer-keys"); } catch (e) { t.err(e); } }} />
+        </div>
+      );
+    }}</Query>
+  );
+}
+
+function ItemEditor({ keyId, item, onClose, onSaved }: { keyId: string; item: any; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState<any>({ ...item, alternatives: (item.alternatives ?? []).join("\n"), options: item.options ?? [{ id: "A", text: "" }, { id: "B", text: "" }, { id: "C", text: "" }, { id: "D", text: "" }] });
+  const t = useToast();
+  const save = async () => {
+    const body: any = {
+      label: String(f.label), prompt: f.prompt || null, qtype: f.qtype, answer: f.answer ?? null, marks: Number(f.marks),
+      alternatives: String(f.alternatives).split("\n").map((s: string) => s.trim()).filter(Boolean), unit: f.unit || null, unit_required: !!f.unit_required,
+      tolerance: f.tolerance === "" || f.tolerance === null || f.tolerance === undefined ? null : Number(f.tolerance), case_sensitive: !!f.case_sensitive, accept_spelling: !!f.accept_spelling,
+      manual_only: f.qtype === "subjective" ? true : !!f.manual_only, rubric: f.rubric || null, explanation: f.explanation || null,
+      options: f.qtype === "mcq" ? f.options.filter((o: any) => o.text.trim()) : null,
+    };
+    try { if (item.id) await api.patch(`/answer-keys/${keyId}/items/${item.id}`, body); else await api.post(`/answer-keys/${keyId}/items`, body); onSaved(); onClose(); }
+    catch (e) { t.err(e); }
+  };
+  const del = async () => { if (!item.id) return onClose(); try { await api.del(`/answer-keys/${keyId}/items/${item.id}`); onSaved(); onClose(); } catch (e) { t.err(e); } };
+  return (
+    <Modal open onClose={onClose} wide title={item.id ? `Question ${item.label}` : "Add a question"} footer={<>{item.id && <button className="btn btn-ghost mr-auto text-danger" onClick={del}>Delete</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Save</button></>}>
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Number"><input className="input" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
+          <Field label="Type"><select className="input" value={f.qtype} onChange={(e) => setF({ ...f, qtype: e.target.value })}>{QTYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Marks"><input className="input" type="number" min={0} step={0.5} value={f.marks} onChange={(e) => setF({ ...f, marks: e.target.value })} /></Field>
+        </div>
+        <Field label="Question (shown to students)"><input className="input" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
+        {f.qtype === "mcq" && <Field label="Options">{f.options.map((o: any, i: number) => <div key={i} className="mb-1 flex gap-2"><input className="input w-14" value={o.id} onChange={(e) => { const c = [...f.options]; c[i] = { ...o, id: e.target.value }; setF({ ...f, options: c }); }} /><input className="input" value={o.text} onChange={(e) => { const c = [...f.options]; c[i] = { ...o, text: e.target.value }; setF({ ...f, options: c }); }} /></div>)}</Field>}
+        <Field label={f.qtype === "subjective" ? "Model answer (optional)" : "Correct answer"} hint={f.qtype === "mcq" ? "The letter of the correct option." : f.qtype === "truefalse" ? "True or False" : undefined}><input className="input font-mono" value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })} /></Field>
+        {f.qtype !== "subjective" && f.qtype !== "mcq" && f.qtype !== "truefalse" && <Field label="Also accept (one per line)"><textarea className="input font-mono text-sm" value={f.alternatives} onChange={(e) => setF({ ...f, alternatives: e.target.value })} /></Field>}
+        {(f.qtype === "numeric") && <div className="grid grid-cols-3 gap-3"><Field label="Unit"><input className="input" value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field><Field label="± tolerance"><input className="input" type="number" step="any" value={f.tolerance ?? ""} onChange={(e) => setF({ ...f, tolerance: e.target.value })} /></Field><label className="mt-6 flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={!!f.unit_required} onChange={(e) => setF({ ...f, unit_required: e.target.checked })} /> Unit required</label></div>}
+        {f.qtype === "short" && <div className="flex flex-wrap gap-4 text-sm font-bold"><label className="flex items-center gap-2"><input type="checkbox" checked={!!f.accept_spelling} onChange={(e) => setF({ ...f, accept_spelling: e.target.checked })} /> Accept small spelling mistakes</label><label className="flex items-center gap-2"><input type="checkbox" checked={!!f.case_sensitive} onChange={(e) => setF({ ...f, case_sensitive: e.target.checked })} /> Capitals matter</label></div>}
+        {f.qtype !== "subjective" && <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={!!f.manual_only} onChange={(e) => setF({ ...f, manual_only: e.target.checked })} /> Always let me mark this one by hand</label>}
+        {(f.qtype === "subjective" || f.manual_only) && <Field label="Marking guidance"><textarea className="input" value={f.rubric ?? ""} onChange={(e) => setF({ ...f, rubric: e.target.value })} placeholder="e.g. 1 mark for the method, 1 for the conclusion" /></Field>}
+        <Field label="Explanation (shown after release, if you allow answers)"><input className="input" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} /></Field>
+      </div>
+    </Modal>
+  );
+}

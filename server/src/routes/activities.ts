@@ -1,0 +1,323 @@
+// Material → interactive activities: generate (background), teacher review/edit, publish, play, server-side scoring, analytics.
+import { Router } from "express";
+import { z } from "zod";
+import { h, parse, zDate } from "../lib/http.js";
+import { all, insert, one, run, tx, update } from "../lib/db.js";
+import { requireRole } from "../lib/auth.js";
+import { badRequest, forbidden, notFound, nowIso, parseJson, uid } from "../lib/util.js";
+import { canViewCourse, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
+import { audit } from "../lib/audit.js";
+import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
+import { studentView, scoreAttempt, itemQuestion, decodeAnswers } from "../services/activities/play.js";
+import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
+import { materialText } from "./content.js";
+import { notify } from "../services/notify.js";
+import { grant, touchStreak, bump, checkAchievements, today } from "../services/rewards.js";
+import { getSettings } from "../lib/settings.js";
+import { petEvent } from "../services/pets.js";
+import { AiError, aiStatus } from "../services/ai/index.js";
+
+export const activities = Router();
+const staff = requireRole("teacher", "admin");
+
+const GenBody = z.object({
+  material_id: z.string().optional(), text: z.string().max(200_000).optional(), course_id: z.string().optional(), topic_id: z.string().nullable().optional(),
+  type: z.enum(ACTIVITY_TYPES), count: z.number().int().min(1).max(30).default(10), difficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
+  engine: z.enum(["auto", "local", "ai"]).default("auto"), purpose: z.enum(["practice", "revision", "challenge", "homework"]).default("practice"),
+  title: z.string().trim().max(160).optional(), focus: z.string().max(300).optional(),
+});
+
+activities.get("/activities/types", h(() => ({ types: ACTIVITY_TYPES.map((t) => ({ type: t, label: TYPE_LABEL[t] })), ai: aiStatus() })));
+
+activities.post("/activities/generate", staff, h(async (req) => {
+  const b = parse(GenBody, req.body);
+  let courseId = b.course_id, topicId = b.topic_id ?? null, title = b.title;
+  if (b.material_id) {
+    const m = one<any>("SELECT * FROM materials WHERE id=?", [b.material_id]);
+    if (!m || !teachesCourse(req.user!, m.course_id)) throw notFound("Material not found.");
+    courseId = m.course_id; topicId = topicId ?? m.topic_id; title ??= `${m.title} — ${TYPE_LABEL[b.type]}`;
+  } else if (!b.text?.trim()) throw badRequest("Choose a material or paste some text.");
+  if (!courseId || !teachesCourse(req.user!, courseId)) throw forbidden("Choose a course you teach.");
+  const id = uid("x_");
+  insert("activities", {
+    id, course_id: courseId, topic_id: topicId, material_id: b.material_id ?? null, title: title || TYPE_LABEL[b.type], type: b.type, purpose: b.purpose, difficulty: b.difficulty,
+    status: "generating", settings_json: JSON.stringify({ request: { count: b.count, engine: b.engine, focus: b.focus } }), created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
+  });
+  enqueue("activity.generate", { activityId: id, text: b.material_id ? null : b.text, userId: req.user!.id }, { dedupeKey: `gen:${id}`, maxAttempts: 2 });
+  audit(req, "activity.generate", "activity", id, { type: b.type, material: b.material_id, engine: b.engine });
+  return { id };
+}));
+
+registerJob("activity.generate", async ({ activityId, text, userId, seed }) => {
+  const x = one<any>("SELECT * FROM activities WHERE id=?", [activityId]);
+  if (!x) return;
+  const reqOpts = parseJson<any>(x.settings_json, {}).request ?? {};
+  try {
+    const src = text ?? (x.material_id ? await materialText(x.material_id) : "");
+    const r = await generateActivity(src, { type: x.type, count: reqOpts.count ?? 10, difficulty: x.difficulty, engine: reqOpts.engine ?? "auto", seed: seed ?? Math.floor(Math.random() * 1e6), userId, focus: reqOpts.focus });
+    run("UPDATE activities SET status='draft', content_json=?, settings_json=?, generated_by=?, error=?, updated_at=? WHERE id=?",
+      [JSON.stringify(r.content), JSON.stringify({ ...r.settings, request: reqOpts, notes: r.notes }), r.engine, null, nowIso(), activityId]);
+    notify(userId, "activity", `Activity ready to review: ${x.title}`, r.notes.length ? r.notes[0] : null, `/teach/activities/${activityId}`);
+  } catch (e: any) {
+    if (e instanceof AiError && e.retryable) throw e;
+    const msg = e instanceof GenerationError || e instanceof AiError ? e.message : `Generation failed: ${e.message ?? e}`;
+    run("UPDATE activities SET status='failed', error=?, updated_at=? WHERE id=?", [msg, nowIso(), activityId]);
+    notify(userId, "activity", `Couldn't create: ${x.title}`, msg, `/teach/activities/${activityId}`);
+    throw new PermanentJobError(msg);
+  }
+});
+registerJob("activity.generate:failed", async ({ activityId }) => {
+  const last = one<any>("SELECT last_error FROM jobs WHERE dedupe_key=?", [`gen:${activityId}`]);
+  run("UPDATE activities SET status='failed', error=COALESCE(error, ?) WHERE id=? AND status='generating'", [last?.last_error ?? "Generation failed.", activityId]);
+});
+
+function actFor(req: any, manage = false) {
+  const x = one<any>("SELECT * FROM activities WHERE id=?", [req.params.id]);
+  if (!x) throw notFound("Activity not found.");
+  const u = req.user;
+  if (u.role === "student") {
+    if (x.status !== "published" || !one(`SELECT 1 FROM activity_classes ac WHERE ac.activity_id=? AND ac.class_id IN (${studentClassIds(u.id).map(() => "?").join(",") || "''"})`, [x.id, ...studentClassIds(u.id)])
+      && !one(`SELECT 1 FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE a.activity_id=? AND a.status='published' AND ac.class_id IN (${studentClassIds(u.id).map(() => "?").join(",") || "''"})`, [x.id, ...studentClassIds(u.id)]))
+      throw notFound("Activity not found.");
+    return x;
+  }
+  if (!teachesCourse(u, x.course_id)) throw notFound("Activity not found.");
+  if (manage && x.status === "generating") throw badRequest("This activity is still being generated.");
+  return x;
+}
+
+activities.get("/activities", h((req) => {
+  const u = req.user!;
+  const q = parse(z.object({ course_id: z.string().optional(), status: z.string().optional(), material_id: z.string().optional() }), req.query);
+  if (u.role === "student") {
+    const cls = studentClassIds(u.id);
+    if (!cls.length) return [];
+    return all<any>(`SELECT DISTINCT x.id, x.title, x.type, x.purpose, x.difficulty, x.course_id, x.topic_id, c.name course_name, c.colour, t.title topic_title, ac.due_at, x.published_at
+      FROM activities x JOIN activity_classes ac ON ac.activity_id=x.id JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id
+      WHERE x.status='published' AND ac.class_id IN (${cls.map(() => "?").join(",")}) ${q.course_id ? "AND x.course_id=?" : ""} ORDER BY x.published_at DESC`, [...cls, ...(q.course_id ? [q.course_id] : [])])
+      .map((x) => {
+        const best = one<any>("SELECT MAX(score) best, max_score, COUNT(*) n FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NOT NULL", [x.id, u.id]);
+        return { ...x, label: TYPE_LABEL[x.type as ActivityType], attempts: best?.n ?? 0, best: best?.best ?? null, max: best?.max_score ?? null };
+      });
+  }
+  const courses = u.role === "admin" ? null : all<any>("SELECT DISTINCT course_id FROM classes WHERE teacher_id=? AND archived=0", [u.id]).map((r) => r.course_id);
+  if (courses && !courses.length) return [];
+  return all<any>(`SELECT x.id, x.title, x.type, x.purpose, x.difficulty, x.status, x.course_id, x.topic_id, x.material_id, x.generated_by, x.error, x.created_at, x.updated_at, x.published_at,
+    c.name course_name, c.colour, t.title topic_title, m.title material_title, (SELECT COUNT(DISTINCT student_id) FROM activity_attempts WHERE activity_id=x.id AND finished_at IS NOT NULL) players
+    FROM activities x JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id LEFT JOIN materials m ON m.id=x.material_id
+    WHERE x.status!='archived' ${courses ? `AND x.course_id IN (${courses.map(() => "?").join(",")})` : ""} ${q.course_id ? "AND x.course_id=?" : ""} ${q.status ? "AND x.status=?" : ""} ${q.material_id ? "AND x.material_id=?" : ""}
+    ORDER BY x.updated_at DESC`, [...(courses ?? []), ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : []), ...(q.material_id ? [q.material_id] : [])])
+    .map((x) => ({ ...x, label: TYPE_LABEL[x.type as ActivityType] }));
+}));
+
+activities.get("/activities/:id", h((req) => {
+  const x = actFor(req);
+  const u = req.user!;
+  if (u.role === "student") {
+    const attempts = all<any>("SELECT id, started_at, finished_at, score, max_score, time_spent_sec FROM activity_attempts WHERE activity_id=? AND student_id=? ORDER BY started_at DESC LIMIT 10", [x.id, u.id]);
+    return { id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: parseJson<any>(x.settings_json, {}).timeLimitMin ?? null }, attempts };
+  }
+  const settings = parseJson<any>(x.settings_json, {});
+  return { ...x, label: TYPE_LABEL[x.type as ActivityType], content: parseJson(x.content_json, { items: [] }), settings, notes: settings.notes ?? [],
+    locked: !!one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [x.id]),
+    classes: all<any>("SELECT ac.class_id, ac.due_at, k.name FROM activity_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.activity_id=?", [x.id]),
+    available_classes: all<any>("SELECT id, name FROM classes WHERE course_id=? AND archived=0", [x.course_id]).filter((k) => teachesClass(u, k.id)),
+    material: x.material_id ? one<any>("SELECT id, title FROM materials WHERE id=?", [x.material_id]) : null };
+}));
+
+// Teacher edits the content. Items keep their `source` so support stays visible.
+activities.patch("/activities/:id", staff, h((req) => {
+  const x = actFor(req, true);
+  const b = parse(z.object({ title: z.string().trim().min(1).max(160).optional(), purpose: z.enum(["practice", "revision", "challenge", "homework"]).optional(), difficulty: z.enum(["easy", "medium", "hard"]).optional(),
+    content: z.object({ items: z.array(z.any()).max(60) }).passthrough().optional(), timeLimitMin: z.number().min(1).max(180).nullable().optional() }), req.body);
+  if (b.content && one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [x.id])) throw badRequest("Students have already played this activity. Duplicate it to change the questions.");
+  let content = b.content, dropped: string[] = [];
+  if (content) {
+    validateContent(x.type, content);
+    const r = rebuildDerived(x.type, content, b.difficulty ?? x.difficulty); content = r.content; dropped = r.dropped;
+  }
+  const settings = parseJson<any>(x.settings_json, {});
+  if (b.timeLimitMin !== undefined) settings.timeLimitMin = b.timeLimitMin;
+  update("activities", x.id, { ...(b.title ? { title: b.title } : {}), ...(b.purpose ? { purpose: b.purpose } : {}), ...(b.difficulty ? { difficulty: b.difficulty } : {}),
+    ...(content ? { content_json: JSON.stringify(content) } : {}), settings_json: JSON.stringify(settings), updated_at: nowIso() });
+  return { ok: true, dropped };
+}));
+
+function validateContent(type: string, c: any) {
+  const items: any[] = c.items;
+  if (!items.length) throw badRequest("Keep at least one question.");
+  const req = (cond: boolean, msg: string) => { if (!cond) throw badRequest(msg); };
+  for (const [n, i] of items.entries()) {
+    const at = `Item ${n + 1}: `;
+    const kind = type === "practice" ? i.kind : type;
+    if (!i.id) i.id = uid("q");
+    switch (kind) {
+      case "mcq": req(typeof i.prompt === "string" && i.prompt.trim() && Array.isArray(i.options) && i.options.length >= 2 && Array.isArray(i.correct) && i.correct.length >= 1 && i.correct.every((c: string) => i.options.some((o: any) => o.id === c)), `${at}needs a question, at least two options and a correct answer.`); break;
+      case "truefalse": req(typeof i.statement === "string" && i.statement.trim() && typeof i.answer === "boolean", `${at}needs a statement and true/false answer.`); break;
+      case "fill": req(typeof i.text === "string" && i.text.includes("___") && Array.isArray(i.answers) && i.answers.length >= 1, `${at}needs a sentence with ___ and the answer.`); break;
+      case "short": req(typeof i.prompt === "string" && i.prompt.trim() && typeof i.answer === "string" && i.answer.trim(), `${at}needs a question and answer.`); break;
+      case "flashcards": req(i.front?.trim() && i.back?.trim(), `${at}needs a front and back.`); break;
+      case "matching": req(i.left?.trim() && i.right?.trim(), `${at}needs both sides.`); break;
+      case "ordering": req(i.prompt?.trim() && Array.isArray(i.steps) && i.steps.length >= 2, `${at}needs at least two steps.`); break;
+      case "categorise": req(Array.isArray(i.categories) && i.categories.length >= 2 && i.categories.every((c: any) => c.name?.trim() && c.members?.length), `${at}needs at least two groups with items.`); break;
+      case "crossword": req(/[a-z]{2,}/i.test(i.answer ?? "") && i.clue?.trim(), `${at}needs an answer and a clue.`); break;
+      case "wordsearch": req(/^[a-z]{3,}$/i.test(String(i.word ?? "").replace(/[^a-z]/gi, "")), `${at}words need 3+ letters.`); break;
+    }
+  }
+}
+
+activities.post("/activities/:id/regenerate", staff, h((req) => {
+  const x = actFor(req, true);
+  if (one("SELECT 1 FROM activity_attempts WHERE activity_id=?", [x.id])) throw badRequest("Students have already played this activity. Create a new one instead.");
+  const b = parse(z.object({ count: z.number().int().min(1).max(30).optional(), engine: z.enum(["auto", "local", "ai"]).optional(), difficulty: z.enum(["easy", "medium", "hard"]).optional(), focus: z.string().max(300).optional() }), req.body ?? {});
+  const s = parseJson<any>(x.settings_json, {});
+  const reqOpts = { ...(s.request ?? {}), ...(b.count ? { count: b.count } : {}), ...(b.engine ? { engine: b.engine } : {}), ...(b.focus !== undefined ? { focus: b.focus } : {}) };
+  if (!x.material_id) throw badRequest("This activity was made from pasted text. Paste the text again to regenerate.");
+  run("UPDATE activities SET status='generating', error=NULL, difficulty=COALESCE(?, difficulty), settings_json=?, updated_at=? WHERE id=?", [b.difficulty ?? null, JSON.stringify({ ...s, request: reqOpts }), nowIso(), x.id]);
+  enqueue("activity.generate", { activityId: x.id, text: null, userId: req.user!.id, seed: Math.floor(Math.random() * 1e6) }, { dedupeKey: `gen:${x.id}`, force: true, maxAttempts: 2 });
+  return { ok: true };
+}));
+
+activities.post("/activities/:id/publish", staff, h((req) => {
+  const x = actFor(req, true);
+  if (!["draft", "published"].includes(x.status)) throw badRequest("Only reviewed activities can be published.");
+  const b = parse(z.object({ classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1) }), req.body);
+  for (const c of b.classes) { const k = one<any>("SELECT course_id FROM classes WHERE id=?", [c.class_id]); if (!k || k.course_id !== x.course_id || !teachesClass(req.user!, c.class_id)) throw badRequest("Choose classes from this course that you teach."); }
+  tx(() => {
+    for (const c of b.classes) run("INSERT INTO activity_classes (activity_id, class_id, due_at, published_at) VALUES (?,?,?,?) ON CONFLICT(activity_id, class_id) DO UPDATE SET due_at=excluded.due_at", [x.id, c.class_id, c.due_at ?? null, nowIso()]);
+    run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", [nowIso(), nowIso(), x.id]);
+  });
+  for (const c of b.classes) for (const s of all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [c.class_id]))
+    notify(s.student_id, "activity", `New activity: ${x.title}`, TYPE_LABEL[x.type as ActivityType], `/play/${x.id}`, `act:${x.id}`);
+  audit(req, "activity.publish", "activity", x.id, { classes: b.classes.map((c) => c.class_id) });
+  return { ok: true };
+}));
+activities.post("/activities/:id/unpublish", staff, h((req) => {
+  const x = actFor(req, true);
+  const b = parse(z.object({ class_id: z.string().optional() }), req.body ?? {});
+  if (b.class_id) run("DELETE FROM activity_classes WHERE activity_id=? AND class_id=?", [x.id, b.class_id]);
+  else run("DELETE FROM activity_classes WHERE activity_id=?", [x.id]);
+  if (!one("SELECT 1 FROM activity_classes WHERE activity_id=?", [x.id])) run("UPDATE activities SET status='draft' WHERE id=?", [x.id]);
+  return { ok: true };
+}));
+activities.post("/activities/:id/duplicate", staff, h((req) => {
+  const x = actFor(req, true);
+  const id = uid("x_");
+  insert("activities", { ...x, id, title: `${x.title} (copy)`, status: "draft", published_at: null, created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso() });
+  return { id };
+}));
+activities.delete("/activities/:id", staff, h((req) => {
+  const x = actFor(req);
+  if (one("SELECT 1 FROM activity_attempts WHERE activity_id=?", [x.id]) || one("SELECT 1 FROM assignments WHERE activity_id=?", [x.id])) { run("UPDATE activities SET status='archived' WHERE id=?", [x.id]); return { archived: true }; }
+  run("DELETE FROM activities WHERE id=?", [x.id]);
+  return { ok: true };
+}));
+// Convert to homework: creates a draft assignment linked to this activity.
+activities.post("/activities/:id/to-assignment", staff, h((req) => {
+  const x = actFor(req, true);
+  const b = parse(z.object({ class_ids: z.array(z.string()).min(1), due_at: zDate, category: z.enum(["homework", "quiz"]).default("homework") }), req.body);
+  for (const k of b.class_ids) if (!teachesClass(req.user!, k)) throw forbidden();
+  const id = uid("a_");
+  const max = parseJson<any>(x.content_json, { items: [] }).items.length;
+  tx(() => {
+    insert("assignments", { id, course_id: x.course_id, topic_id: x.topic_id, title: x.title, kind: "activity", category: b.category, activity_id: x.id, max_marks: max, due_at: b.due_at, status: "draft", created_by: req.user!.id, created_at: nowIso(), show_answers: true });
+    for (const k of b.class_ids) insert("assignment_classes", { assignment_id: id, class_id: k });
+  });
+  return { id };
+}));
+
+// ───────────────────────── play
+activities.post("/activities/:id/start", requireRole("student"), h((req) => {
+  const x = actFor(req);
+  const open = one<any>("SELECT id, started_at FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NULL ORDER BY started_at DESC LIMIT 1", [x.id, req.user!.id]);
+  const attemptId = open?.id ?? uid("at_");
+  if (!open) insert("activity_attempts", { id: attemptId, activity_id: x.id, student_id: req.user!.id, started_at: nowIso() });
+  const content = parseJson<any>(x.content_json, { items: [] });
+  return { attempt_id: attemptId, started_at: open?.started_at ?? nowIso(), view: studentView(x.type, content, attemptId), type: x.type, title: x.title, settings: { timeLimitMin: parseJson<any>(x.settings_json, {}).timeLimitMin ?? null } };
+}));
+
+// Instant feedback on one item (does not finish the attempt).
+activities.post("/activities/:id/check", requireRole("student"), h((req) => {
+  const x = actFor(req);
+  const b = parse(z.object({ attempt_id: z.string(), item_id: z.string(), answer: z.any() }), req.body);
+  const at = one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, req.user!.id, x.id]);
+  if (!at || at.finished_at) throw badRequest("This attempt has finished. Start again to keep practising.");
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const item = content.items.find((i: any) => i.id === b.item_id);
+  if (!item) throw notFound();
+  const kind = x.type === "practice" ? item.kind : x.type;
+  const single = decodeAnswers(kind, { items: [item] }, kind === "matching" ? { pairs: { [item.id]: b.answer } } : { [item.id]: b.answer }, at.id);
+  const r = scoreAttempt(kind === "matching" || kind === "ordering" || kind === "categorise" ? kind : x.type === "practice" ? kind : x.type, { ...content, items: [item] }, single as any).results[0];
+  const answers = parseJson<any>(at.answers_json, {}); answers[b.item_id] = b.answer;
+  run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify(answers), at.id]);
+  return r;
+}));
+
+activities.post("/activities/:id/finish", requireRole("student"), h((req) => {
+  const u = req.user!;
+  const x = actFor(req);
+  const b = parse(z.object({ attempt_id: z.string(), answers: z.record(z.string(), z.any()), difficult: z.array(z.string()).optional() }), req.body);
+  const at = one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, u.id, x.id]);
+  if (!at) throw notFound("Attempt not found.");
+  if (at.finished_at) return { ...JSON.parse(at.results_json), already: true };
+  const content = parseJson<any>(x.content_json, { items: [] });
+  b.answers = decodeAnswers(x.type, content, b.answers, at.id);
+  const scored = scoreAttempt(x.type, content, b.answers);
+  const spent = Math.round((Date.now() - new Date(at.started_at).getTime()) / 1000);
+  const R = getSettings().rewards;
+  const results = scored.results.map((r) => ({ ...r, ...(x.type === "flashcards" ? {} : { question: itemQuestion(x.type, content.items.find((i: any) => i.id === r.id)).question }) }));
+  const payload = { results, score: scored.score, max: scored.max, time_spent_sec: spent };
+  tx(() => {
+    run("UPDATE activity_attempts SET finished_at=?, score=?, max_score=?, time_spent_sec=?, answers_json=?, results_json=? WHERE id=? AND finished_at IS NULL", [nowIso(), scored.score, scored.max, spent, JSON.stringify(b.answers), JSON.stringify(payload), at.id]);
+    // Mistakes → notebook (flashcards: the ones marked "again" / difficult).
+    const wrong = x.type === "flashcards" ? content.items.filter((i: any) => b.answers[i.id] === "again" || b.difficult?.includes(i.id)) : scored.results.filter((r) => !r.correct && !r.review && r.max > 0).map((r) => content.items.find((i: any) => i.id === r.id));
+    for (const item of wrong.filter(Boolean)) {
+      const qa = itemQuestion(x.type, item);
+      run(`INSERT INTO mistakes (id, student_id, source_type, source_id, item_ref, course_id, topic_id, question, my_answer, correct_answer, explanation, due_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(student_id, source_type, source_id, item_ref) DO UPDATE SET mastered=0, due_at=excluded.due_at, my_answer=excluded.my_answer`,
+        [uid("mk_"), u.id, x.type === "flashcards" ? "flashcard" : "activity", x.id, item.id, x.course_id, x.topic_id, qa.question, x.type === "flashcards" ? null : fmtAnswer(b.answers[item.id]), qa.answer, item.explanation ?? null, nowIso(), nowIso()]);
+    }
+  });
+  // Rewards: only for genuine effort (minimum time, daily cap), once per activity; perfect bonus once.
+  const rewards: string[] = [];
+  const minTime = Math.min(R.minActivitySeconds, 3 * Math.max(1, content.items.length));
+  const doneToday = one<any>("SELECT n FROM daily_counters WHERE student_id=? AND day=? AND key='activity'", [u.id, today()])?.n ?? 0;
+  touchStreak(u.id); bump(u.id, "activity");
+  if (x.type === "flashcards") bump(u.id, "review", content.items.length);
+  if (spent >= minTime && doneToday < R.dailyActivityCap) {
+    if (grant(u.id, `act:${x.id}`, R.activityComplete.xp, R.activityComplete.coins, `Completed: ${x.title}`, 4)) rewards.push(`+${R.activityComplete.xp} XP · +${R.activityComplete.coins} coins`);
+    if (scored.max > 0 && scored.score >= scored.max && grant(u.id, `act-perfect:${x.id}`, R.activityPerfect.xp, R.activityPerfect.coins, `Perfect: ${x.title}`, 4)) { rewards.push("Perfect score bonus!"); petEvent(u.id, "celebrate"); }
+  } else if (spent < minTime) rewards.push("Take your time — rewards are given for careful practice.");
+  checkAchievements(u.id);
+  // Homework linked to this activity → submission (auto-scored; teacher releases).
+  for (const a of all<any>(`SELECT a.* FROM assignments a WHERE a.activity_id=? AND a.status='published'`, [x.id])) {
+    if (!one("SELECT 1 FROM submissions WHERE assignment_id=? AND student_id=?", [a.id, u.id]) && isRecipientSafe(a.id, u.id)) {
+      const needs = scored.results.some((r) => r.review);
+      insert("submissions", { id: uid("sub_"), assignment_id: a.id, student_id: u.id, status: needs ? "needs_review" : "ready", answers_json: JSON.stringify(b.answers), submitted_at: nowIso(), is_late: new Date() > new Date(a.due_at), score: scored.score, max_score: scored.max, submit_reason: "Activity completed", created_at: nowIso(), updated_at: nowIso() });
+    }
+  }
+  return { ...payload, rewards };
+}));
+import { isRecipient } from "../lib/access.js";
+const isRecipientSafe = (a: string, s: string) => { try { return isRecipient(a, s); } catch { return false; } };
+const fmtAnswer = (v: any) => v === undefined || v === null ? null : typeof v === "string" ? v : Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "True" : "False") : JSON.stringify(v);
+
+// Teacher: per-activity analytics (completion, average, hardest items).
+activities.get("/activities/:id/analytics", staff, h((req) => {
+  const x = actFor(req);
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const attempts = all<any>("SELECT t.*, u.name FROM activity_attempts t JOIN users u ON u.id=t.student_id WHERE t.activity_id=? AND t.finished_at IS NOT NULL ORDER BY t.finished_at DESC", [x.id]);
+  const per: Record<string, { right: number; total: number }> = {};
+  for (const t of attempts) for (const r of parseJson<any>(t.results_json, { results: [] }).results ?? []) { per[r.id] ??= { right: 0, total: 0 }; per[r.id].total++; if (r.correct) per[r.id].right++; }
+  const cls = all<any>("SELECT class_id FROM activity_classes WHERE activity_id=?", [x.id]).map((r) => r.class_id);
+  const assigned = cls.length ? one<{ n: number }>(`SELECT COUNT(DISTINCT student_id) n FROM enrolments WHERE status='active' AND class_id IN (${cls.map(() => "?").join(",")})`, cls)!.n : 0;
+  const players = new Set(attempts.map((a) => a.student_id));
+  return {
+    assigned, completed: players.size, attempts: attempts.length,
+    average: attempts.length && attempts[0].max_score ? Math.round(attempts.reduce((t, a) => t + (a.score / Math.max(1, a.max_score)) * 100, 0) / attempts.length) : null,
+    avg_time_sec: attempts.length ? Math.round(attempts.reduce((t, a) => t + (a.time_spent_sec ?? 0), 0) / attempts.length) : null,
+    items: content.items.map((i: any) => ({ id: i.id, question: itemQuestion(x.type, i).question, right: per[i.id]?.right ?? 0, total: per[i.id]?.total ?? 0 })).sort((a: any, b: any) => (a.total ? a.right / a.total : 1) - (b.total ? b.right / b.total : 1)),
+    recent: attempts.slice(0, 20).map((a) => ({ name: a.name, score: a.score, max: a.max_score, finished_at: a.finished_at, time_spent_sec: a.time_spent_sec })),
+  };
+}));
+export { canViewCourse };

@@ -1,0 +1,65 @@
+import React from "react";
+import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+import { fmtDate, relTime } from "../../lib/format";
+import { Chip, Empty, Icon, PageHeader, Query, Section } from "../../components/ui";
+
+export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; fallbackText?: string | null }) {
+  const q = useQuery({ queryKey: ["preview", fileId], queryFn: () => api.get(`/files/${fileId}/preview`), enabled: !!fileId, staleTime: 600_000 });
+  if (!fileId) return fallbackText ? <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed">{fallbackText}</pre> : <Empty title="No content" />;
+  return (
+    <Query q={q} label="Opening the file…">{(p: any) => (
+      <div>
+        {p.kind === "html" && <div className="prose-essay" dangerouslySetInnerHTML={{ __html: p.html }} />}
+        {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed">{p.text || "This file has no readable text."}</pre>}
+        {p.kind === "pdf" && <iframe title={p.name} src={p.url} className="h-[75vh] w-full rounded-[8px] border-2 border-edge bg-white" />}
+        {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] rounded-[8px] border-2 border-edge" />}
+        <a className="btn btn-soft btn-sm mt-3" href={`/api/files/${fileId}`} download={p.name}><Icon name="file" size={14} /> Download {p.name}</a>
+      </div>
+    )}</Query>
+  );
+}
+
+export default function MaterialView() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const staff = user?.role !== "student";
+  const q = useQuery({ queryKey: ["material", id], queryFn: () => api.get(`/materials/${id}`) });
+  return (
+    <Query q={q}>{(m: any) => (
+      <div>
+        <PageHeader back={staff ? "/teach/materials" : "/materials"} title={m.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{m.course_name}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<span>Added {fmtDate(m.created_at)}</span>{staff && !m.visible && <Chip tone="warn">Hidden from students</Chip>}</span>} />
+        <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+          <Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}<FilePreview fileId={m.file_id} fallbackText={m.body_text} /></Section>
+          <div className="space-y-4">
+            <Section title="Practise this">
+              {m.activities?.length ? (
+                <ul className="space-y-2">{m.activities.map((a: any) => (
+                  <li key={a.id}><Link className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-edge p-2 hover:bg-sunken" to={staff ? `/teach/activities/${a.id}` : `/play/${a.id}`}>
+                    <span className="font-bold text-sm">{a.title}</span>{staff ? <Chip tone={a.status === "published" ? "success" : "warn"}>{a.status}</Chip> : <Icon name="play" size={14} />}
+                  </Link></li>))}</ul>
+              ) : <p className="text-sm text-muted">{staff ? "No activities made from this material yet." : "No practice activities for this material yet."}</p>}
+              {staff && <Link to={`/teach/activities?material=${m.id}`} className="btn btn-primary btn-sm mt-3 w-full"><Icon name="sparkle" size={14} /> Make an activity</Link>}
+            </Section>
+            {staff && m.analysis && (
+              <Section title="What we found in it">
+                <p className="text-xs text-muted mb-2">Everything below comes straight from the material — nothing is added.</p>
+                <ul className="text-sm space-y-1">
+                  <li><b>{m.analysis.definitions?.length ?? 0}</b> terms with definitions</li>
+                  <li><b>{m.analysis.sequences?.length ?? 0}</b> step-by-step processes</li>
+                  <li><b>{m.analysis.categories?.length ?? 0}</b> groupings</li>
+                  <li><b>{m.analysis.facts?.length ?? 0}</b> facts · <b>{m.analysis.formulas?.length ?? 0}</b> formulas</li>
+                  <li><b>{m.analysis.wordCount ?? 0}</b> words</li>
+                </ul>
+                {m.analysis.warnings?.map((w: string) => <p key={w} className="mt-2 rounded-[6px] bg-warn-soft p-2 text-xs font-bold">{w}</p>)}
+              </Section>
+            )}
+            {staff && <Section title="Who has opened it">{m.views?.length ? <ul className="text-sm space-y-1">{m.views.map((v: any) => <li key={v.name} className="flex justify-between"><span>{v.name}</span><span className="text-muted">{v.count}× · {relTime(v.last_at)}</span></li>)}</ul> : <p className="text-sm text-muted">No students have opened this yet.</p>}</Section>}
+          </div>
+        </div>
+      </div>
+    )}</Query>
+  );
+}
