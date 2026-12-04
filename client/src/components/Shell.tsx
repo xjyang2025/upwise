@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { relTime } from "../lib/format";
-import { Coin, Icon, Logo } from "./ui";
+import { Coin, Icon, Logo, ProgressBar, Scene, Vignette } from "./ui";
 
 type Item = { to: string; label: string; icon: string; end?: boolean };
 const NAV: Record<string, { group?: string; items: Item[] }[]> = {
@@ -35,11 +35,14 @@ const MOBILE: Record<string, Item[]> = {
 
 function NavItem({ it, onClick }: { it: Item; onClick?: () => void }) {
   return (
-    <NavLink to={it.to} end={it.end} onClick={onClick}
-      className={({ isActive }) => `flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-sm font-bold ${isActive ? "bg-primary-soft text-primary-ink border-2 border-plum shadow-pxsm" : "text-muted hover:bg-sunken hover:text-ink border-2 border-transparent"}`}>
-      <Icon name={it.icon} size={16} />{it.label}
+    <NavLink to={it.to} end={it.end} onClick={onClick} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+      <span className="nav-ico"><Icon name={it.icon} size={16} /></span><span className="truncate">{it.label}</span>
     </NavLink>
   );
+}
+
+function useOutside(ref: React.RefObject<HTMLElement>, close: () => void) {
+  useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) close(); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [ref, close]);
 }
 
 function Notifications() {
@@ -48,26 +51,26 @@ function Notifications() {
   const nav = useNavigate();
   const q = useQuery({ queryKey: ["notifications"], queryFn: () => api.get("/notifications"), refetchInterval: 45_000 });
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
+  useOutside(ref, () => setOpen(false));
   const readAll = async () => { await api.post("/notifications/read", {}); qc.invalidateQueries({ queryKey: ["notifications"] }); };
   const go = async (n: any) => { setOpen(false); if (!n.read_at) { await api.post("/notifications/read", { ids: [n.id] }); qc.invalidateQueries({ queryKey: ["notifications"] }); } if (n.link) nav(n.link); };
   const unread = q.data?.unread ?? 0;
   return (
     <div className="relative" ref={ref}>
-      <button className="btn btn-ghost btn-sm relative" onClick={() => setOpen(!open)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}>
+      <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setOpen(!open)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open}>
         <Icon name="bell" size={18} />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center bg-danger px-1 font-pixel text-[10px] text-white pxc">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className="px-card anim-pop absolute right-0 top-11 z-40 w-[min(92vw,380px)] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-edge px-3 py-2"><span className="font-black">Notifications</span>{unread > 0 && <button className="link text-xs" onClick={readAll}>Mark all read</button>}</div>
+        <div className="px-card pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] overflow-hidden">
+          <div className="flex items-center justify-between bg-sunken px-3 py-2.5" style={{ borderBottom: "2px solid rgb(var(--edge))" }}><span className="font-pixel text-base">Notifications</span>{unread > 0 && <button className="link text-xs" onClick={readAll}>Mark all read</button>}</div>
           <ul className="max-h-[60vh] overflow-y-auto">
-            {(q.data?.items ?? []).length === 0 && <li className="p-6 text-center text-sm text-muted">You're all caught up.</li>}
+            {(q.data?.items ?? []).length === 0 && <li className="p-6 text-center text-sm text-muted"><Vignette seed="caught-up" size={64} /><p className="font-pixel text-ink mt-1">All caught up</p></li>}
             {(q.data?.items ?? []).map((n: any) => (
               <li key={n.id}>
-                <button onClick={() => go(n)} className={`w-full text-left px-3 py-2.5 border-b border-edge/60 hover:bg-sunken flex gap-2 ${n.read_at ? "opacity-70" : ""}`}>
-                  {!n.read_at && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
-                  <span className="min-w-0"><span className="block text-sm font-extrabold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[11px] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
+                <button onClick={() => go(n)} className={`w-full text-left px-3 py-2.5 border-b border-line hover:bg-primary-soft/50 flex gap-2.5 ${n.read_at ? "opacity-70" : ""}`}>
+                  <span className={`mt-1.5 h-2 w-2 shrink-0 ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
+                  <span className="min-w-0"><span className="block text-sm font-semibold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[11px] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
                 </button>
               </li>
             ))}
@@ -78,24 +81,64 @@ function Notifications() {
   );
 }
 
-function StudentStats() {
+function StudentHud() {
   const q = useQuery({ queryKey: ["rewards"], queryFn: () => api.get("/me/rewards"), staleTime: 30_000 });
   const s = q.data?.stats;
   if (!s) return null;
   return (
-    <div className="hidden sm:flex items-center gap-2 text-sm font-extrabold">
-      <span className="chip bg-warn-soft text-ink border border-edge" title="Day streak"><Icon name="flame" size={12} /> {s.streak}</span>
-      <span className="chip bg-butter/50 text-ink border border-edge" title="Coins"><Coin size={12} /> {s.coins}</span>
-      <span className="chip bg-lilac-soft text-ink border border-edge" title="Level">Lv {s.level}</span>
+    <div className="flex items-center gap-1.5">
+      <Link to="/journey" className="hud bg-peach-soft max-[380px]:!hidden" title={`${s.streak}-day streak`} aria-label={`${s.streak}-day streak`}><span className="text-streak"><Icon name="flame" size={16} /></span>{s.streak}</Link>
+      <Link to="/pet/shop" className="hud bg-butter-soft" title={`${s.coins} coins`} aria-label={`${s.coins} coins`}><Coin size={15} />{s.coins}</Link>
+      <Link to="/journey" className="hud bg-lilac-soft max-sm:!hidden" title={`Level ${s.level}`} aria-label={`Level ${s.level}`}><span className="text-lilac-ink"><Icon name="star" size={15} /></span>Lv {s.level}</Link>
     </div>
   );
 }
 
-export function Shell({ children }: { children: React.ReactNode }) {
+function LevelCard() {
+  const q = useQuery({ queryKey: ["rewards"], queryFn: () => api.get("/me/rewards"), staleTime: 30_000 });
+  const s = q.data?.stats;
+  if (!s) return null;
+  const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
+  return (
+    <Link to="/journey" className="block card-flat p-3 hover:bg-primary-soft/40 transition">
+      <div className="flex items-center justify-between text-xs"><span className="font-pixel text-sm text-ink">Level {s.level}</span><span className="text-muted">{into} / {span} XP</span></div>
+      <div className="mt-1.5"><ProgressBar value={into} max={span} tone="butter" label="Progress to next level" /></div>
+    </Link>
+  );
+}
+
+function AccountMenu() {
   const { user, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const nav = useNavigate();
+  useOutside(ref, () => setOpen(false));
+  if (!user) return null;
+  const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return (
+    <div className="relative" ref={ref}>
+      <button className="btn btn-ghost btn-sm gap-2 px-1.5" onClick={() => setOpen(!open)} aria-label="Account" aria-expanded={open}>
+        <span className="grid h-8 w-8 place-items-center bg-pink-soft font-pixel text-sm text-pink-ink pxc" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
+        <span className="hidden md:block text-left leading-tight"><span className="block text-[13px] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[11px] capitalize text-muted">{user.role}</span></span>
+      </button>
+      {open && (
+        <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
+          <div className="px-2.5 py-2 text-xs text-muted">Signed in as<br /><b className="text-ink text-sm">{user.name}</b></div>
+          <div className="px-divider my-1" />
+          <button className="nav-item w-full" onClick={() => { setOpen(false); nav("/settings"); }}><span className="nav-ico"><Icon name="gear" size={16} /></span>Settings</button>
+          <button className="nav-item w-full" onClick={async () => { await signOut(); nav("/login"); }}><span className="nav-ico"><Icon name="logout" size={16} /></span>Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SIDE_SCENE: Record<string, "garden" | "library" | "classroom"> = { student: "garden", teacher: "library", admin: "classroom" };
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const loc = useLocation();
-  const nav = useNavigate();
   useEffect(() => setMenu(false), [loc.pathname]);
   if (!user) return null;
   const groups = NAV[user.role];
@@ -104,51 +147,52 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const sidebar = (
     <nav aria-label="Main" className="flex flex-col gap-4">
       {groups.map((g, i) => (
-        <div key={i} className="flex flex-col gap-1">
-          {g.group && <div className="px-2.5 text-[11px] font-black uppercase tracking-wider text-faint">{g.group}</div>}
+        <div key={i} className="flex flex-col gap-0.5">
+          {g.group && <div className="eyebrow px-2.5 pb-1 text-[11px]">{g.group}</div>}
           {g.items.map((it) => <NavItem key={it.to} it={it} onClick={() => setMenu(false)} />)}
         </div>
       ))}
     </nav>
   );
+  const home = user.role === "student" ? "/" : user.role === "teacher" ? "/teach" : "/admin";
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-2 border-plum/80 bg-surface px-3 py-4 lg:flex">
-        <Link to="/" className="mb-5 px-2"><Logo size={34} dark={night} /></Link>
-        <div className="flex-1 overflow-y-auto pb-4">{sidebar}</div>
-        <div className="border-t border-edge pt-3 text-xs text-muted px-2">Signed in as <b className="text-ink">{user.name}</b><br /><span className="capitalize">{user.role}</span></div>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-surface lg:flex" style={{ borderRight: "2px solid rgb(var(--edge))" }}>
+        <Link to={home} className="flex items-center gap-2 px-5 pt-5 pb-4"><Logo size={36} dark={night} /></Link>
+        <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}</div>
+        <Scene kind={SIDE_SCENE[user.role]} night={night} className="h-16 shrink-0 border-t-2 border-edge [@media(max-height:860px)]:hidden" />
       </aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
-          <div className="absolute inset-0 bg-ink/40" />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-surface p-4 anim-rise" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-center justify-between"><Logo size={30} dark={night} /><button className="btn btn-ghost btn-sm" onClick={() => setMenu(false)} aria-label="Close menu"><Icon name="close" size={14} /></button></div>
-            {sidebar}
+          <div className="absolute inset-0 bg-plum/45" />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col bg-surface anim-rise" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4"><Logo size={30} dark={night} /><button className="btn btn-ghost btn-sm btn-icon" onClick={() => setMenu(false)} aria-label="Close menu"><Icon name="close" size={14} /></button></div>
+            <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}{user.role === "student" && <div className="mt-4"><LevelCard /></div>}</div>
+            <Scene kind={SIDE_SCENE[user.role]} night={night} className="h-14 shrink-0" />
           </aside>
         </div>
       )}
-      <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b-2 border-plum/80 bg-surface/95 px-3 backdrop-blur sm:px-5">
-          <button className="btn btn-ghost btn-sm lg:hidden" onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" size={18} /></button>
-          <Link to="/" className="lg:hidden"><Logo size={26} withText={false} dark={night} /></Link>
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-canvas/90 px-3 backdrop-blur sm:px-6" style={{ borderBottom: "2px solid rgb(var(--edge))" }}>
+          <Link to={home} className="lg:hidden"><Logo size={30} withText={false} dark={night} /></Link>
           <div className="flex-1" />
-          {user.role === "student" && <StudentStats />}
-          <button className="btn btn-ghost btn-sm" onClick={toggleNight} aria-label={night ? "Switch to day mode" : "Switch to night mode"} title="Night mode"><Icon name={night ? "sun" : "moon"} size={18} /></button>
+          {user.role === "student" && <StudentHud />}
+          <button className="btn btn-ghost btn-sm btn-icon" onClick={toggleNight} aria-label={night ? "Switch to day mode" : "Switch to night mode"} title={night ? "Day mode" : "Night mode"}><Icon name={night ? "sun" : "moon"} size={18} /></button>
           <Notifications />
-          <div className="relative group">
-            <button className="btn btn-ghost btn-sm" onClick={() => nav("/settings")} aria-label="Account settings"><span className="grid h-7 w-7 place-items-center rounded-full bg-lilac-soft text-xs font-black border-2 border-plum">{user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span></button>
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={async () => { await signOut(); nav("/login"); }} aria-label="Sign out" title="Sign out"><Icon name="logout" size={18} /></button>
+          <AccountMenu />
         </header>
-        <main id="main" className="mx-auto max-w-6xl px-3 pb-24 pt-5 sm:px-6 lg:pb-10">{children}</main>
+        <main id="main" className="mx-auto max-w-6xl px-3 pb-28 pt-6 sm:px-6 lg:pb-12">{children}</main>
       </div>
-      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-plum/80 bg-surface lg:hidden">
+      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-surface lg:hidden" style={{ borderTop: "2px solid rgb(var(--edge))", paddingBottom: "env(safe-area-inset-bottom)" }}>
         {MOBILE[user.role].map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-extrabold ${isActive ? "text-primary-ink" : "text-muted"}`}>
-            <Icon name={it.icon} size={18} />{it.label}
+          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-primary-ink" : "text-muted"}`}>
+            {({ isActive }) => <><span className={`grid h-7 w-10 place-items-center pxc ${isActive ? "bg-primary text-white" : ""}`}><Icon name={it.icon} size={17} /></span>{it.label}</>}
           </NavLink>
         ))}
+        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium text-muted" aria-label="More pages" aria-expanded={menu}>
+          <span className="grid h-7 w-10 place-items-center"><Icon name="menu" size={17} /></span>More
+        </button>
       </nav>
     </div>
   );

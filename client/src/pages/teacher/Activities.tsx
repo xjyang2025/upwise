@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, isoLocalInput, relTime } from "../../lib/format";
-import { Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
 import { useMyCourses } from "./Materials";
 
 const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle" };
@@ -17,7 +17,7 @@ export function TeacherActivities() {
   const [gen, setGen] = useState(!!sp.get("material"));
   return (
     <div className="space-y-4">
-      <PageHeader title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> New activity</button>} />
+      <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> New activity</button>} />
       <Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} />
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((x) => status === "all" || x.status === status || (status === "draft" && x.status === "generating"));
@@ -26,12 +26,12 @@ export function TeacherActivities() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((x) => (
               <Link key={x.id} to={`/teach/activities/${x.id}`} className="card card-hover flex flex-col gap-2 p-4">
-                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-[8px] bg-primary-soft"><Icon name={TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-extrabold">{x.title}</p><p className="text-xs text-muted">{x.label} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
+                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center pxc bg-primary-soft"><Icon name={TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{x.title}</p><p className="text-xs text-muted">{x.label} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
                   {x.status === "generating" ? <Chip tone="info">Generating…</Chip> : <StatusChip s={x.status} />}
                   <Chip>{x.difficulty}</Chip>
                   {x.generated_by && <span className="text-muted">{x.generated_by === "ai" ? "AI-assisted" : "Built from text"}</span>}
-                  {x.status === "published" && <span className="ml-auto font-bold">{x.players} played</span>}
+                  {x.status === "published" && <span className="ml-auto font-semibold">{x.players} played</span>}
                 </div>
                 {x.status === "failed" && <p className="text-xs text-danger">{x.error}</p>}
               </Link>
@@ -102,16 +102,16 @@ function EditorView({ x }: { x: any }) {
   const [tab, setTab] = useState<"content" | "publish" | "analytics">(x.status === "published" ? "analytics" : "content");
   const [del, setDel] = useState(false); const [hw, setHw] = useState(false);
   const act = async (path: string, body?: any, msg?: string) => { try { const r = await api.post(`/activities/${x.id}/${path}`, body); if (msg) t.ok(msg); refresh(); return r; } catch (e) { t.err(e); } };
-  if (x.status === "generating") return <div className="space-y-4"><PageHeader back="/teach/activities" title={x.title} /><div className="card flex items-center gap-3 p-6 font-bold"><span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" /> Building your {x.label.toLowerCase()} from the material…</div></div>;
+  if (x.status === "generating") return <div className="space-y-4"><PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} /><div className="card flex items-center gap-3 p-6 font-semibold"><PxDots className="bg-primary" /> Building your {x.label.toLowerCase()} from the material…</div></div>;
   return (
     <div className="space-y-4">
-      <PageHeader back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {x.label} · {x.difficulty}{x.material && <> · from <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}</span>}
+      <PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {x.label} · {x.difficulty}{x.material && <> · from <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}</span>}
         actions={<>
           {x.status !== "failed" && <button className="btn btn-soft btn-sm" onClick={() => setHw(true)}>Set as homework</button>}
           <button className="btn btn-ghost btn-sm" onClick={async () => { const r = await act("duplicate", undefined, "Copied as a new draft."); if (r) nav(`/teach/activities/${r.id}`); }}>Duplicate</button>
           <button className="btn btn-ghost btn-sm text-danger" onClick={() => setDel(true)}>Delete</button>
         </>} />
-      {x.status === "failed" && <div className="card bg-danger-soft p-4"><p className="font-bold">{x.error}</p>{x.material_id && <button className="btn btn-soft btn-sm mt-2" onClick={() => act("regenerate", {}, "Trying again…")}>Try again</button>}</div>}
+      {x.status === "failed" && <div className="card bg-danger-soft p-4"><p className="font-semibold">{x.error}</p>{x.material_id && <button className="btn btn-soft btn-sm mt-2" onClick={() => act("regenerate", {}, "Trying again…")}>Try again</button>}</div>}
       {x.notes?.length > 0 && <div className="card bg-info-soft p-3 text-sm"><ul className="list-disc pl-5">{x.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul></div>}
       {x.status !== "failed" && <>
         <Tabs tabs={[["content", "Review & edit"], ["publish", "Publish"], ["analytics", "Results"]]} value={tab} onChange={setTab} />
@@ -156,7 +156,7 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
   const addKind = x.type === "practice" ? null : x.type;
   return (
     <div className="space-y-4">
-      <Section title="Settings">
+      <Section title="Settings" icon="gear" tone="lilac">
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Title"><input className="input" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
           <Field label="Difficulty"><select className="input" value={meta.difficulty} onChange={(e) => setMeta({ ...meta, difficulty: e.target.value })}>{["easy", "medium", "hard"].map((d) => <option key={d}>{d}</option>)}</select></Field>
@@ -166,17 +166,17 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
       </Section>
       <Section title={`Questions (${items.length})`} action={!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}>
         <p className="mb-3 text-sm text-muted">Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</p>
-        {locked && <p className="mb-3 rounded bg-warn-soft p-2 text-sm font-bold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
+        {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
         <ol className="space-y-3">
           {items.map((it, i) => {
             const kind = x.type === "practice" ? it.kind : x.type;
             return (
-              <li key={it.id ?? i} className="rounded-[10px] border-2 border-edge p-3">
-                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center rounded-full bg-primary-soft text-xs font-black">{i + 1}</span>{x.type === "practice" && <Chip>{kind}</Chip>}
+              <li key={it.id ?? i} className="pxc border-2 border-edge p-3">
+                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{kind}</Chip>}
                   {!locked && <button className="btn btn-ghost btn-sm ml-auto text-danger" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove item ${i + 1}`}>Remove</button>}</div>
                 {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
                   <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
-                {it.source && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer font-bold">Source in material</summary><blockquote className="mt-1 whitespace-pre-wrap border-l-4 border-edge pl-2">{it.source}</blockquote></details>}
+                {it.source && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer font-semibold">Source in material</summary><blockquote className="mt-1 whitespace-pre-wrap border-l-4 border-edge pl-2">{it.source}</blockquote></details>}
               </li>
             );
           })}
@@ -192,13 +192,13 @@ function ItemField({ it, k, label, ty, disabled, onChange }: { it: any; k: strin
   if (ty === "bool") return <Field label={label}><select className="input" disabled={disabled} value={String(it[k])} onChange={(e) => onChange({ [k]: e.target.value === "true" })}><option value="true">True</option><option value="false">False</option></select></Field>;
   if (ty === "list") return <Field label={label}><textarea className="input min-h-[70px]" disabled={disabled} value={(it[k] ?? []).join("\n")} onChange={(e) => onChange({ [k]: e.target.value.split("\n") })} onBlur={(e) => onChange({ [k]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></Field>;
   if (ty === "options") return (
-    <div className="sm:col-span-2"><p className="mb-1 text-sm font-bold">{label} <span className="font-normal text-muted">(tick the correct one{it.correct?.length > 1 ? "s" : ""})</span></p>
+    <div className="sm:col-span-2"><p className="mb-1 text-sm font-semibold">{label} <span className="font-normal text-muted">(tick the correct one{it.correct?.length > 1 ? "s" : ""})</span></p>
       <ul className="space-y-1">{(it.options ?? []).map((o: any, j: number) => (
         <li key={o.id} className="flex items-center gap-2">
           <input type="checkbox" disabled={disabled} checked={it.correct?.includes(o.id)} aria-label={`Option ${o.id} correct`} onChange={(e) => onChange({ correct: e.target.checked ? [...(it.correct ?? []), o.id] : it.correct.filter((c: string) => c !== o.id) })} />
-          <span className="w-5 font-black">{o.id}</span>
+          <span className="w-5 font-semibold">{o.id}</span>
           <input className="input h-8" disabled={disabled} value={o.text} onChange={(e) => onChange({ options: it.options.map((p: any, m: number) => (m === j ? { ...p, text: e.target.value } : p)) })} />
-          {!disabled && it.options.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ options: it.options.filter((_: any, m: number) => m !== j), correct: it.correct.filter((c: string) => c !== o.id) })} aria-label="Remove option">✕</button>}
+          {!disabled && it.options.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ options: it.options.filter((_: any, m: number) => m !== j), correct: it.correct.filter((c: string) => c !== o.id) })} aria-label="Remove option"><Icon name="close" size={12} /></button>}
         </li>))}</ul>
       {!disabled && it.options.length < 6 && <button className="btn btn-ghost btn-sm mt-1" onClick={() => { const nid = "abcdef".split("").find((c) => !it.options.some((o: any) => o.id === c))!; onChange({ options: [...it.options, { id: nid, text: "" }] }); }}>+ Option</button>}
     </div>);
@@ -212,8 +212,8 @@ function CategoriseEdit({ it, disabled, onChange }: { it: any; disabled: boolean
     <div className="space-y-2">
       <Field label="Instructions"><input className="input" disabled={disabled} value={it.prompt ?? ""} onChange={(e) => onChange({ prompt: e.target.value })} /></Field>
       <div className="grid gap-2 sm:grid-cols-2">{cats.map((c: any, j: number) => (
-        <div key={j} className="rounded-[8px] bg-sunken p-2">
-          <div className="flex gap-1"><input className="input h-8 font-bold" disabled={disabled} placeholder="Group name" value={c.name} onChange={(e) => setCat(j, { name: e.target.value })} />{!disabled && cats.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ categories: cats.filter((_: any, m: number) => m !== j) })} aria-label="Remove group">✕</button>}</div>
+        <div key={j} className="pxc bg-sunken p-2">
+          <div className="flex gap-1"><input className="input h-8 font-semibold" disabled={disabled} placeholder="Group name" value={c.name} onChange={(e) => setCat(j, { name: e.target.value })} />{!disabled && cats.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ categories: cats.filter((_: any, m: number) => m !== j) })} aria-label="Remove group"><Icon name="close" size={12} /></button>}</div>
           <textarea className="input mt-1 min-h-[80px]" disabled={disabled} placeholder="One item per line" value={(c.members ?? []).join("\n")} onChange={(e) => setCat(j, { members: e.target.value.split("\n") })} onBlur={(e) => setCat(j, { members: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
         </div>))}</div>
       {!disabled && cats.length < 5 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ categories: [...cats, { name: "", members: [] }] })}>+ Group</button>}
@@ -233,13 +233,13 @@ function PublishPanel({ x, onDone }: { x: any; onDone: () => void }) {
   };
   const unpub = async (class_id?: string) => { try { await api.post(`/activities/${x.id}/unpublish`, class_id ? { class_id } : {}); t.ok("Unpublished."); onDone(); } catch (e) { t.err(e); } };
   return (
-    <Section title="Publish to classes">
+    <Section title="Publish to classes" icon="rocket" tone="primary">
       {!x.available_classes.length ? <p className="text-muted">You don't teach any classes in this course.</p> : (
         <ul className="space-y-2">{x.available_classes.map((k: any) => {
           const on = sel[k.id] !== undefined; const live = current[k.id] !== undefined;
           return (
-            <li key={k.id} className="flex flex-wrap items-center gap-3 rounded-[8px] border-2 border-edge p-2">
-              <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={on} onChange={(e) => setSel({ ...sel, [k.id]: e.target.checked ? "" : undefined })} />{k.name}</label>
+            <li key={k.id} className="flex flex-wrap items-center gap-3 pxc border-2 border-edge p-2">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={on} onChange={(e) => setSel({ ...sel, [k.id]: e.target.checked ? "" : undefined })} />{k.name}</label>
               {live && <Chip tone="success">Live</Chip>}
               {on && <label className="flex items-center gap-1 text-sm">Due (optional) <input className="input h-8 w-auto" type="datetime-local" value={sel[k.id] ?? ""} onChange={(e) => setSel({ ...sel, [k.id]: e.target.value })} /></label>}
               {live && <button className="btn btn-ghost btn-sm ml-auto" onClick={() => unpub(k.id)}>Unpublish</button>}
@@ -262,12 +262,12 @@ function ActivityAnalytics({ id }: { id: string }) {
         <Stat label="Average" value={a.average != null ? `${a.average}%` : "—"} icon="chart" tone="success" />
         <Stat label="Avg time" value={a.avg_time_sec ? fmtDuration(a.avg_time_sec) : "—"} icon="clock" tone="warn" />
       </div>
-      <Section title="Hardest first">
+      <Section title="Hardest first" icon="target" tone="pink">
         <table className="tbl"><thead><tr><th>Question</th><th className="w-32">Right</th></tr></thead><tbody>
-          {a.items.map((i: any) => <tr key={i.id}><td>{i.question}</td><td>{i.total ? <span className={i.right / i.total < 0.5 ? "font-bold text-danger" : ""}>{i.right}/{i.total} ({Math.round((i.right / i.total) * 100)}%)</span> : "—"}</td></tr>)}
+          {a.items.map((i: any) => <tr key={i.id}><td>{i.question}</td><td>{i.total ? <span className={i.right / i.total < 0.5 ? "font-semibold text-danger" : ""}>{i.right}/{i.total} ({Math.round((i.right / i.total) * 100)}%)</span> : "—"}</td></tr>)}
         </tbody></table>
       </Section>
-      <Section title="Recent attempts"><table className="tbl"><thead><tr><th>Student</th><th>Score</th><th>Time</th><th>When</th></tr></thead><tbody>
+      <Section title="Recent attempts" icon="clock" tone="sky"><table className="tbl"><thead><tr><th>Student</th><th>Score</th><th>Time</th><th>When</th></tr></thead><tbody>
         {a.recent.map((r: any, i: number) => <tr key={i}><td>{r.name}</td><td>{r.score}/{r.max}</td><td>{fmtDuration(r.time_spent_sec ?? 0)}</td><td>{relTime(r.finished_at)}</td></tr>)}
       </tbody></table></Section>
     </div>)}</Query>;

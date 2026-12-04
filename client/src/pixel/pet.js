@@ -12,10 +12,10 @@
  * plays a short reaction.
  */
 // ================================================================== catalogue
-/** The five starter breeds a student can adopt (permanent identity). */
-const BREEDS = ["cat", "dog", "rabbit", "hamster", "fox"];
-/** Every look a pet can wear: the starter breeds plus shop-only races. */
-const SKINS = [...BREEDS, "panda", "penguin", "frog"];
+/** The three animals a student can adopt (permanent identity): cats, dogs and rabbits only. */
+const BREEDS = ["cat", "dog", "rabbit"];
+/** Every look a pet can wear is one of the three animals. */
+const SKINS = [...BREEDS];
 const OUTFITS = ["outfit_bowtie", "outfit_scarf", "outfit_hoodie", "outfit_sweater", "outfit_raincoat", "outfit_overalls", "outfit_kimono", "outfit_cape", "outfit_astronaut", "seasonal_sweater_snow"];
 const HATS = ["hat_cap", "hat_beanie", "hat_flowers", "hat_beret", "hat_party", "hat_straw", "hat_grad", "hat_wizard", "hat_crown", "seasonal_pumpkin", "seasonal_santa"];
 const ACCESSORIES = ["acc_bell", "acc_glasses", "acc_flower", "acc_star", "acc_sunglasses", "acc_headphones", "acc_backpack", "acc_wings"];
@@ -24,8 +24,6 @@ const ANIMAL_BREEDS = {
     cat: ["cat_tabby", "cat_tuxedo", "cat_calico", "cat_siamese", "cat_grey"],
     dog: ["dog_beagle", "dog_shiba", "dog_golden", "dog_dalmatian", "dog_husky"],
     rabbit: ["rabbit_snow", "rabbit_chocolate", "rabbit_dutch", "rabbit_cinnamon", "rabbit_lilac"],
-    hamster: ["hamster_golden", "hamster_winter", "hamster_panda", "hamster_cinnamon", "hamster_cream"],
-    fox: ["fox_red", "fox_arctic", "fox_fennec", "fox_silver", "fox_marble"],
 };
 const animalOf = (skin) => {
     const a = String(skin ?? "").split("_")[0];
@@ -33,7 +31,7 @@ const animalOf = (skin) => {
 };
 /** Personality shown when choosing (each breed also has its own idle style). */
 const BREED_TRAITS = {
-    cat: { stat: "curious" }, dog: { stat: "loyal" }, rabbit: { stat: "gentle" }, hamster: { stat: "busy" }, fox: { stat: "clever" },
+    cat: { stat: "curious" }, dog: { stat: "loyal" }, rabbit: { stat: "gentle" },
 };
 /** Tricks unlock as the bond grows (shown on the pet page). */
 const TRICKS = [
@@ -75,11 +73,6 @@ const PAL = {
     cat: { fur: "#f2b36b", shade: "#e0974e", light: "#fff3df", inner: "#f6b9a6", mark: "#cf8240", line: "#5e4237", nose: "#f19c96" },
     dog: { fur: "#f4e4c9", shade: "#e6cfab", light: "#fffaf0", inner: "#e8a990", mark: "#b98657", line: "#56463b", nose: "#3d3a5c" },
     rabbit: { fur: "#f5f3fa", shade: "#dcd7ea", light: "#ffffff", inner: "#f2bccb", mark: "#c7c0dc", line: "#57506f", nose: "#f2a7b4" },
-    hamster: { fur: "#f1c47e", shade: "#dfa95f", light: "#fff8ea", inner: "#f3b2a6", mark: "#c98e45", line: "#64492f", nose: "#f2a7b4" },
-    fox: { fur: "#ec9152", shade: "#d97a3c", light: "#fff4e8", inner: "#f5c09a", mark: "#6e4031", line: "#55301f", nose: "#3d3a5c" },
-    panda: { fur: "#fbfaf6", shade: "#e7e4dc", light: "#ffffff", inner: "#4a4666", mark: "#4a4666", line: "#3d3a5c", nose: "#3d3a5c" },
-    penguin: { fur: "#55608a", shade: "#46507a", light: "#fbfaf6", inner: "#55608a", mark: "#f2b36b", line: "#2f3452", nose: "#f2b36b" },
-    frog: { fur: "#9fd08f", shade: "#86bd76", light: "#e9f5dc", inner: "#86bd76", mark: "#6aa35e", line: "#3f5f3a", nose: "#3f5f3a" },
 };
 const BREED_STYLE = {
     cat_tabby: { pal: {} },
@@ -121,26 +114,8 @@ const BREED_STYLE = {
             onFilled(g, (t) => ell(t, 20, 27, 8, 3, "x"), "#ffffff"); } },
     rabbit_cinnamon: { pal: { fur: "#d39a6a", shade: "#c2875a", light: "#f6e3d1", inner: "#f0b8a4", line: "#5e3c26" } },
     rabbit_lilac: { pal: { fur: "#cfc6de", shade: "#bcb2cf", light: "#f1edf7", inner: "#efb8c8", line: "#544a6c" } },
-    hamster_golden: { pal: {} },
-    hamster_winter: { pal: { fur: "#d6d8e2", shade: "#c2c5d3", light: "#ffffff", line: "#4f5366" },
-        marks: (g, part) => { if (part === "head")
-            rect(g, 19, 10, 2, 5, "#7c8197"); } },
-    hamster_panda: { pal: { fur: "#fbfaf6", shade: "#ecebe4", light: "#ffffff", inner: "#e8a9b4", line: "#3d3a5c" },
-        marks: (g, part) => { if (part === "head")
-            onFilled(g, (t) => { ell(t, 13, 14, 4.2, 4, "x"); ell(t, 27, 14, 4.2, 4, "x"); }, "#4a4762");
-        else
-            onFilled(g, (t) => ell(t, 20, 28, 9, 1.8, "x"), "#4a4762"); } },
-    hamster_cinnamon: { pal: { fur: "#d9915c", shade: "#c67e4a", light: "#fff2e4", line: "#5e3a20" } },
-    hamster_cream: { pal: { fur: "#f3e2c4", shade: "#e6d1ad", light: "#fffaf0", line: "#6b5a3e" } },
-    fox_red: { pal: {} },
-    fox_arctic: { pal: { fur: "#f4f6fb", shade: "#e2e6f0", light: "#ffffff", inner: "#d9dcea", mark: "#aab0c8", line: "#4f5670" } },
-    fox_fennec: { pal: { fur: "#efcf9a", shade: "#e2bd83", light: "#fff8ea", inner: "#f3c0a8", mark: "#c99a5c", line: "#6b4e28" } },
-    fox_silver: { pal: { fur: "#9c98b2", shade: "#8a86a0", light: "#e9e7f1", inner: "#b7b2c8", mark: "#3f3c52", line: "#2b2940" } },
-    fox_marble: { pal: { fur: "#f6f2ec", shade: "#e8e0d4", light: "#ffffff", mark: "#8a6a58", line: "#5a4436" },
-        marks: (g, part) => { if (part === "head")
-            onFilled(g, (t) => { ell(t, 13, 14, 3, 2.6, "x"); ell(t, 27, 14, 3, 2.6, "x"); }, "#c9a58a"); } },
 };
-const INK = "#3d3a5c";
+const INK = "#3b2c40";
 const WHITE = "#ffffff";
 const BLUSH = "#f4a3a0";
 const C = { peri: "#7c83db", periD: "#5b62bd", periL: "#b9bdf0", sage: "#8fbf9a", sageD: "#6a9c76", butter: "#f6d77b", butterD: "#d9b24a", sky: "#8ec5e8", skyD: "#5fa2cc", peach: "#f4a98a", peachD: "#d9846a", lilac: "#b79ad9", lilacD: "#9577bd", coral: "#e58a7d", coralD: "#c46a5e", cream: "#fffdf8", denim: "#6f8fc4", denimD: "#536fa3" };
@@ -213,25 +188,7 @@ const layer = (cls, g, line) => `<g class="${cls}">${svgRects(line ? outlined(g,
 // ================================================================== anatomy
 // Head centre (20,17.5); body centre (20,29.5); feet at y 34–36; eyes at x 15–16 / 23–24, y 17–18.
 function headShape(g, s, p) {
-    if (s === "hamster") {
-        ell(g, 20, 19, 12, 9.5, p.fur);
-        return;
-    }
-    if (s === "penguin") {
-        ell(g, 20, 18, 10, 8.5, p.fur);
-        return;
-    }
-    if (s === "frog") {
-        ell(g, 20, 18.5, 11.5, 7.5, p.fur);
-        ell(g, 14.5, 12.5, 3.6, 3.4, p.fur);
-        ell(g, 25.5, 12.5, 3.6, 3.4, p.fur);
-        return;
-    }
     ell(g, 20, 17.5, s === "rabbit" ? 9.5 : 10.5, 8, p.fur);
-    if (s === "fox") {
-        rect(g, 9, 19, 3, 2, p.fur);
-        rect(g, 28, 19, 3, 2, p.fur);
-    }
     if (s === "cat") {
         px(g, 9, 20, p.fur);
         px(g, 30, 20, p.fur);
@@ -254,38 +211,16 @@ function headMarks(g, s, p) {
         case "rabbit":
             onFilled(g, (t) => ell(t, 20, 21.5, 4.5, 2.8, "x"), p.light);
             break;
-        case "hamster":
-            onFilled(g, (t) => ell(t, 20, 25, 10, 5.5, "x"), p.light);
-            onFilled(g, (t) => ell(t, 20, 11.5, 4, 2.5, "x"), p.shade);
-            break;
-        case "fox":
-            onFilled(g, (t) => { ell(t, 13, 21, 5, 3.6, "x"); ell(t, 27, 21, 5, 3.6, "x"); ell(t, 20, 22.5, 3, 2, "x"); }, p.light);
-            break;
-        case "panda":
-            onFilled(g, (t) => { ell(t, 15.5, 17.5, 2.8, 3.2, "x"); ell(t, 24.5, 17.5, 2.8, 3.2, "x"); }, p.mark);
-            break;
-        case "penguin":
-            onFilled(g, (t) => { ell(t, 16, 19, 4.6, 5, "x"); ell(t, 24, 19, 4.6, 5, "x"); ell(t, 20, 22, 6, 3.5, "x"); }, p.light);
-            break;
-        case "frog":
-            onFilled(g, (t) => ell(t, 20, 23, 8, 3, "x"), p.light);
-            break;
     }
 }
 function ears(g, s, p) {
     const t = grid();
     if (s === "cat")
         rows(t, 10, 7, ["f....", "ff...", "fif..", "fiff.", "fiiff", "fiiif"], { f: p.fur, i: p.inner });
-    else if (s === "fox")
-        rows(t, 10, 4, ["k....", "kk...", "kfk..", "kfff.", "ffiff", "ffiif", "fiiif"], { f: p.fur, i: p.inner, k: p.mark });
     else if (s === "rabbit")
         rows(t, 13, 0, [".ff.", "ffff", "fiif", "fiif", "fiif", "fiif", "fiif", "ffff", "ffff", ".ff."], { f: p.fur, i: p.inner });
-    else if (s === "hamster")
-        rows(t, 10, 9, [".ff.", "fiif", "fiif"], { f: p.fur, i: p.inner });
     else if (s === "dog")
         rows(t, 7, 11, ["..mmm", ".mmmm", "mmmmm", "mmmm.", "mmmm.", "mmm..", ".mm.."], { m: p.mark });
-    else if (s === "panda")
-        rows(t, 11, 9, [".mm.", "mmmm", "mmmm"], { m: p.mark });
     mirror(t);
     for (let y = 0; y < H; y++)
         for (let x = 0; x < W; x++)
@@ -293,40 +228,14 @@ function ears(g, s, p) {
                 g[y][x] = t[y][x];
 }
 function body(g, s, p) {
-    if (s === "hamster") {
-        ell(g, 20, 30, 10, 6.5, p.fur);
-        onFilled(g, (t) => ell(t, 20, 31, 7, 5, "x"), p.light);
-        rect(g, 15, 35, 3, 2, p.fur);
-        rect(g, 22, 35, 3, 2, p.fur);
-        rect(g, 16, 28, 2, 1, p.shade);
-        rect(g, 22, 28, 2, 1, p.shade);
-        return;
-    }
-    if (s === "penguin") {
-        ell(g, 20, 29.5, 8, 7, p.fur);
-        onFilled(g, (t) => ell(t, 20, 30.5, 5, 5.5, "x"), p.light);
-        rect(g, 10, 26, 2, 6, p.shade);
-        rect(g, 28, 26, 2, 6, p.shade);
-        rect(g, 14, 35, 4, 2, p.mark);
-        rect(g, 22, 35, 4, 2, p.mark);
-        return;
-    }
     ell(g, 20, 29.5, 7.5, 6.5, p.fur);
     onFilled(g, (t) => ell(t, 20, 30.5, 4, 4.5, "x"), p.light);
-    const foot = s === "fox" || s === "panda" ? p.mark : p.fur;
+    const foot = p.fur;
     rect(g, 14, 34, 4, 3, foot);
     rect(g, 22, 34, 4, 3, foot);
-    if (s === "panda") {
-        rect(g, 12, 25, 3, 6, p.mark);
-        rect(g, 25, 25, 3, 6, p.mark);
-    }
     if (s === "cat") {
         rect(g, 14, 36, 4, 1, p.light);
         rect(g, 22, 36, 4, 1, p.light);
-    }
-    if (s === "frog") {
-        rect(g, 12, 35, 6, 2, p.fur);
-        rect(g, 22, 35, 6, 2, p.fur);
     }
 }
 function tail(g, s, p) {
@@ -336,15 +245,9 @@ function tail(g, s, p) {
         rows(g, 26, 24, ["..ff", ".fff", "ffff", "fff.", "ff.."], { f: p.fur });
     else if (s === "rabbit")
         ell(g, 28, 33, 2.6, 2.4, p.light);
-    else if (s === "fox") {
-        ell(g, 30, 28, 4.2, 6.5, p.fur);
-        onFilled(g, (t) => ell(t, 31, 23, 3.6, 2.8, "x"), p.light);
-    }
-    else if (s === "panda")
-        ell(g, 27.5, 33.5, 2, 1.8, p.fur);
 }
 function wavingPaw(g, s, p) {
-    const c = s === "panda" ? p.mark : s === "penguin" ? p.shade : p.fur;
+    const c = p.fur;
     rows(g, 7, 20, [".cc.", "cccc", "cccc", ".ccc", "..cc", "...c"], { c });
 }
 // ================================================================== faces
@@ -406,44 +309,11 @@ function face(g, s, p, e) {
     const t = grid();
     eye(t, 15, e, true);
     eye(t, 23, e, false);
-    if (s === "panda") {
-        // light pupils so the eyes read on the dark patches
-        for (let y = 0; y < H; y++)
-            for (let x = 0; x < W; x++)
-                if (t[y][x] === INK && y >= 15 && y <= 20)
-                    t[y][x] = "#1f1d33";
-        if (OPEN_EYES.includes(e))
-            for (const x of [15, 23])
-                px(t, x, 17, WHITE);
-    }
-    if (e !== "sleepy" && s !== "penguin") {
+    if (e !== "sleepy") {
         rect(t, 12, 20, 2, 1, BLUSH);
         rect(t, 26, 20, 2, 1, BLUSH);
     }
-    if (s === "penguin") {
-        rows(t, 18, 20, ["bbbb", ".bb."], { b: p.nose });
-        if (e === "eating" || e === "excited" || e === "surprised")
-            rect(t, 19, 22, 2, 1, C.coralD);
-    }
-    else if (s === "frog") {
-        const open = e === "excited" || e === "surprised" || e === "eating";
-        if (open) {
-            rect(t, 16, 21, 8, 1, INK);
-            rect(t, 17, 22, 6, 1, "#e58a8a");
-            rect(t, 17, 23, 6, 1, INK);
-        }
-        else if (e === "sad" || e === "hungry") {
-            rect(t, 17, 22, 6, 1, INK);
-            px(t, 16, 23, INK);
-            px(t, 23, 23, INK);
-        }
-        else {
-            px(t, 15, 21, INK);
-            rect(t, 16, 22, 8, 1, INK);
-            px(t, 24, 21, INK);
-        }
-    }
-    else {
+    {
         rect(t, 19, 20, 2, 1, p.nose);
         const mouth = e === "excited" || e === "surprised" ? "open" : e === "eating" ? "chew" : e === "sad" || e === "hungry" ? "frown" : e === "sleepy" || e === "focus" ? "small" : "smile";
         if (mouth === "smile") {
@@ -469,27 +339,27 @@ function face(g, s, p, e) {
             rect(t, 18, 21, 4, 2, INK);
             rect(t, 19, 22, 2, 1, "#f08f8f");
         }
-        if (s === "cat" || s === "fox") {
+        if (s === "cat") {
             px(t, 10, 21, p.line);
             px(t, 9, 22, p.line);
             px(t, 29, 21, p.line);
             px(t, 30, 22, p.line);
         }
-        if (s === "rabbit" || s === "hamster") {
+        if (s === "rabbit") {
             px(t, 19, 23, WHITE);
             px(t, 20, 23, WHITE);
         }
     }
-    const dy = s === "hamster" ? 1 : 0;
+    const dy = 0;
     for (let y = 0; y < H - 1; y++)
         for (let x = 0; x < W; x++)
             if (t[y][x])
                 px(g, x, y + dy, t[y][x]);
 }
 // ================================================================== wearables
-function topOf(s) { return s === "hamster" || s === "rabbit" ? 10 : s === "frog" ? 8 : 9; }
+function topOf(s) { return s === "rabbit" ? 10 : 9; }
 function outfit(g, back, code, s) {
-    const big = s === "hamster";
+    const big = false;
     const top = big ? 26 : 25, cy = big ? 30 : 29.5, rx = big ? 10.2 : 7.7;
     const torso = (c) => ell(g, 20, cy, rx, 6.7, c, (_x, y) => y >= top && y <= 34);
     const neck = (c, w = 12) => rect(g, 20 - w / 2, top - 1, w, 2, c);
@@ -652,8 +522,8 @@ function hat(g, code, s) {
     }
 }
 function accessory(g, back, code, s) {
-    const dy = s === "hamster" ? 1 : 0;
-    const neckY = s === "hamster" ? 26 : 25;
+    const dy = 0;
+    const neckY = 25;
     switch (code) {
         case "acc_glasses":
             for (const x of [13, 22]) {
@@ -748,7 +618,7 @@ function renderPet(look, opts = {}) {
     // Open eyes go in their own group so they can blink.
     const headO = outlined(head, p.line), eyes = grid();
     if (OPEN_EYES.includes(expr)) {
-        const dy = s === "hamster" ? 1 : 0, under = s === "panda" ? p.mark : s === "penguin" ? p.light : p.fur;
+        const dy = 0, under = p.fur;
         for (const x0 of [15, 23])
             for (let y = 15 + dy; y <= 19 + dy; y++)
                 for (let x = x0 - 1; x <= x0 + 2; x++) {

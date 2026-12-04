@@ -6,7 +6,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 
 | Item | Where |
 |---|---|
-| Visual identity: periwinkle, lilac and butter palette as CSS tokens; Nunito with Silkscreen; chunky 3 px "px-card" frames; night mode | `client/src/index.css`, `tailwind.config` |
+| Visual identity, **redesigned** as "Cosy Study": cream, lavender, dusty pink, sage, sky, peach and butter tokens with darker ink shades; Pixelify Sans headings with Lexend body text (self-hosted, OFL); notched pixel frames; original 12×12 icon set (no emoji); garden, classroom, library and study scenes; night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/pixel/` |
 | **Sage the owl**: covers its eyes on the password field, peeks when it is shown, looks sad on errors | `pages/common/Auth.tsx` |
 | Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
 | Forgiving pet needs: needs never drop below a floor, and the pet never gets ill or leaves | `server/src/services/pets.ts` |

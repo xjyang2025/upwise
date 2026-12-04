@@ -12,7 +12,7 @@ import CharacterCount from "@tiptap/extension-character-count";
 import Placeholder from "@tiptap/extension-placeholder";
 import { api, ApiError } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Confirm, ErrorBox, Icon, Modal, Spinner, useToast } from "../../components/ui";
+import { Chip, Confirm, ErrorBox, Icon, IconTile, Modal, Notice, Spinner, useToast, Vignette } from "../../components/ui";
 
 type State = { id: string; status: string; version: number; html: string; word_count: number; remaining_ms: number | null; in_grace: boolean; expired: boolean; grace_sec: number; last_saved_at: string | null; submitted_at: string | null; auto_submitted: boolean; time_limit_sec: number | null; extension_sec: number };
 type SaveState = "saved" | "saving" | "dirty" | "offline" | "error";
@@ -138,8 +138,8 @@ function Writer({ a, initial }: { a: any; initial: State }) {
 
   if (st.status === "submitted") {
     return (
-      <div className="mx-auto max-w-2xl px-card p-8 text-center">
-        <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-full bg-success-soft"><Icon name="check" size={32} /></div>
+      <div className="mx-auto max-w-2xl px-card p-8 text-center pop-in">
+        <div className="mb-3 flex justify-center"><Vignette seed={a.id} size={120} /></div>
         <h1 className="h1">{st.auto_submitted ? "Time's up — your essay was handed in" : "Essay handed in"}</h1>
         <p className="mt-2 text-muted">{st.auto_submitted ? "Your last saved draft was submitted automatically. " : ""}{st.word_count} words · submitted {relTime(st.submitted_at)}. Your teacher will mark it and release your result.</p>
         <Link to={`/homework/${a.id}`} className="btn btn-primary mt-5">Back to the assignment</Link>
@@ -148,33 +148,33 @@ function Writer({ a, initial }: { a: any; initial: State }) {
   }
   const over = cfg.max_words && words > cfg.max_words;
   const under = cfg.min_words && words < cfg.min_words;
-  const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-white" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn" : "bg-sunken";
+  const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-white" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn-ink" : "bg-sky-soft text-sky-ink";
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="sticky top-0 z-20 -mx-2 mb-3 flex flex-wrap items-center gap-2 rounded-b-[10px] border-b-2 border-edge bg-bg/95 px-2 py-2 backdrop-blur">
+      <div className="sticky top-0 z-20 -mx-2 mb-3 flex flex-wrap items-center gap-2 frame bg-canvas/95 px-3 py-2 backdrop-blur">
         <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> Exit</Link>
-        <div className="min-w-0 flex-1"><div className="truncate font-black">{a.title}</div><div className="text-xs text-muted" aria-live="polite">{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? "Saving…" : save === "dirty" ? "Unsaved changes…" : save === "offline" ? "Offline — saved on this device, will sync when you reconnect" : "Couldn't save — retrying"}</div></div>
+        <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? "Saving…" : save === "dirty" ? "Unsaved changes…" : save === "offline" ? "Offline — saved on this device, will sync when you reconnect" : "Couldn't save — retrying"}</div></div>
         {remaining !== null && (
-          <div className={`rounded-[8px] border-2 border-plum px-3 py-1 text-center font-mono font-black ${timerTone}`} role="timer" aria-label="Time remaining">
-            {st.status === "paused" ? `⏸ ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : "Time's up"}
+          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center font-pixel text-lg ${timerTone}`} role="timer" aria-label="Time remaining">
+            <Icon name="clock" size={14} />{st.status === "paused" ? `Paused ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : "Time's up"}
           </div>
         )}
-        <span className={`chip ${over ? "bg-danger-soft text-danger" : under ? "bg-warn-soft text-warn" : "bg-success-soft text-success"}`}>{words}{cfg.max_words ? ` / ${cfg.max_words}` : ""} words</span>
+        <span className={`chip ${over ? "bg-danger-soft text-danger-ink" : under ? "bg-warn-soft text-warn-ink" : "bg-sage-soft text-sage-ink"}`}>{words}{cfg.max_words ? ` / ${cfg.max_words}` : ""} words</span>
         {cfg.allow_pause && remaining !== null && <button className="btn btn-soft btn-sm" disabled={busy || st.expired} onClick={() => pause(st.status !== "paused")}>{st.status === "paused" ? "Resume" : "Pause"}</button>}
         <button className="btn btn-primary btn-sm" disabled={busy || !words || !!over || st.status === "paused" || (graceLeft !== null && graceLeft <= 0)} onClick={() => setConfirmSubmit(true)}>Hand in</button>
       </div>
-      {remaining !== null && remaining <= 0 && graceLeft! > 0 && <div className="mb-3 rounded-[8px] bg-danger-soft p-3 font-bold text-danger">Time's up! You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.</div>}
-      {st.status === "paused" && <div className="mb-3 rounded-[8px] bg-info-soft p-3 font-bold">Paused — the timer has stopped. Resume when you're ready.</div>}
+      {remaining !== null && remaining <= 0 && graceLeft! > 0 && <Notice tone="danger" icon="alert" title="Time's up!" className="mb-3">You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.</Notice>}
+      {st.status === "paused" && <Notice tone="info" icon="clock" title="Paused" className="mb-3">The timer has stopped. Resume when you're ready.</Notice>}
       {st.extension_sec > 0 && <div className="mb-3"><Chip tone="info">Your teacher added {Math.round(st.extension_sec / 60)} extra minutes</Chip></div>}
-      <details className="mb-3 rounded-[10px] border-2 border-edge bg-surface p-3" open={!initial.html}>
-        <summary className="cursor-pointer font-extrabold">Task</summary>
-        {cfg.prompt && <p className="mt-2 font-bold">{cfg.prompt}</p>}
+      <details className="mb-3 card-flat p-3" open={!initial.html}>
+        <summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />Task</summary>
+        {cfg.prompt && <p className="mt-2 font-semibold">{cfg.prompt}</p>}
         {a.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{a.instructions}</p>}
         <p className="mt-1 text-xs text-muted">{cfg.min_words ? `At least ${cfg.min_words} words. ` : ""}{cfg.max_words ? `No more than ${cfg.max_words} words.` : ""}</p>
-        {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="rounded bg-sunken p-1.5"><b>{c.label}</b> · {c.max} marks</li>)}</ul>}
+        {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {c.max} marks</li>)}</ul>}
       </details>
       <Toolbar editor={editor} disabled={locked} />
-      <div className={`px-card prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
+      <div className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
       <Confirm open={confirmSubmit} title="Hand in your essay?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirmSubmit(false)}>
         <p>{words} words.{under ? <b className="text-warn"> That's below the {cfg.min_words}-word minimum — you can still hand in.</b> : ""}</p>
         <p className="text-sm text-muted mt-1">You can't edit it after handing in.</p>
@@ -182,8 +182,8 @@ function Writer({ a, initial }: { a: any; initial: State }) {
       <Modal open={!!conflictState} onClose={() => {}} title="Your essay changed somewhere else" footer={<><button className="btn btn-soft" onClick={() => resolve("server")}>Use the saved version</button><button className="btn btn-primary" onClick={() => resolve("mine")}>Keep what's on this screen</button></>}>
         <p>It looks like this essay was edited in another tab or device. Choose which version to keep — the other will be replaced.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
-          <div className="rounded-[8px] border-2 border-edge p-2"><b>Saved version</b><div className="text-muted">{conflictState?.word_count} words · {relTime(conflictState?.last_saved_at)}</div></div>
-          <div className="rounded-[8px] border-2 border-primary p-2"><b>This screen</b><div className="text-muted">{words} words</div></div>
+          <div className="card-flat p-2"><b>Saved version</b><div className="text-muted">{conflictState?.word_count} words · {relTime(conflictState?.last_saved_at)}</div></div>
+          <div className="pxc border-2 border-primary bg-primary-soft p-2"><b>This screen</b><div className="text-muted">{words} words</div></div>
         </div>
       </Modal>
     </div>
@@ -193,10 +193,10 @@ function Writer({ a, initial }: { a: any; initial: State }) {
 function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolean }) {
   if (!editor) return null;
   const B = ({ on, active, label, children }: { on: () => void; active?: boolean; label: string; children: React.ReactNode }) =>
-    <button type="button" aria-label={label} title={label} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on} className={`min-w-[34px] rounded-[6px] border-2 px-2 py-1 text-sm font-extrabold ${active ? "border-primary bg-primary-soft" : "border-edge bg-surface"} disabled:opacity-50`}>{children}</button>;
+    <button type="button" aria-label={label} title={label} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on} className={`grid h-9 min-w-9 place-items-center pxc border-2 px-2 text-sm font-semibold transition-transform active:translate-y-px ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-edge bg-surface hover:bg-sunken"} disabled:opacity-50`}>{children}</button>;
   const c = () => editor.chain().focus();
   return (
-    <div className="mb-2 flex flex-wrap gap-1" role="toolbar" aria-label="Formatting">
+    <div className="mb-2 flex flex-wrap gap-1 card-flat p-1.5" role="toolbar" aria-label="Formatting">
       <B label="Bold" on={() => c().toggleBold().run()} active={editor.isActive("bold")}>B</B>
       <B label="Italic" on={() => c().toggleItalic().run()} active={editor.isActive("italic")}><i>I</i></B>
       <B label="Underline" on={() => c().toggleUnderline().run()} active={editor.isActive("underline")}><u>U</u></B>
@@ -204,9 +204,9 @@ function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolea
       <B label="Heading" on={() => c().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })}>H2</B>
       <B label="Bulleted list" on={() => c().toggleBulletList().run()} active={editor.isActive("bulletList")}>•</B>
       <B label="Numbered list" on={() => c().toggleOrderedList().run()} active={editor.isActive("orderedList")}>1.</B>
-      <B label="Quote" on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}>❝</B>
-      <B label="Undo" on={() => c().undo().run()}>↶</B>
-      <B label="Redo" on={() => c().redo().run()}>↷</B>
+      <B label="Quote" on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}><span className="font-pixel text-lg leading-none">“</span></B>
+      <B label="Undo" on={() => c().undo().run()}><Icon name="back" size={14} /></B>
+      <B label="Redo" on={() => c().redo().run()}><Icon name="arrow" size={14} /></B>
     </div>
   );
 }

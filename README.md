@@ -152,4 +152,11 @@ docs/     product plan, tracker, testing report, deployment
 
 ## Artwork
 
-All pixel art is drawn in code: the pets, room, items, icons and the owl. It lives in `client/src/pixel/`, was written for this project, and follows the general style of cosy pixel-art packs. **No third-party sprite assets are included or redistributed.** If you license a sprite pack such as ToffeeCraft, add it under its own licence and keep its licence file next to the assets.
+All pixel art is drawn in code and was written for this project. It lives in `client/src/pixel/`:
+
+- `pet.js`: the pets (cat, dog and rabbit only), with breeds, outfits and animations.
+- `kit.js`: the room, shop items, the owl and the logo.
+- `icons.js`: a 12×12 two-tone icon set used across the app. The interface uses no emoji.
+- `scenes.js`: the garden, classroom, library and study banners (day and night), plus the props the pets rest on in empty states.
+
+The look ("Cosy Study") takes the general direction of cosy pixel-art games: cream, lavender, dusty pink, sage, sky, peach and butter tones, notched pixel frames drawn in CSS, and night mode. Fonts are self-hosted from npm, with no Google Fonts requests: **Pixelify Sans** for headings and **Lexend** for body text, both under the SIL Open Font License. **No third-party sprite assets are included or redistributed.** If you license a sprite pack such as ToffeeCraft, add it under its own licence and keep its licence file next to the assets.

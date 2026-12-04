@@ -2,7 +2,7 @@
 import React from "react";
 import { renderPet } from "../pixel/pet.js";
 import { renderRoom, renderItemIcon, renderDecorThumb, wallpaperSwatch, flooringSwatch } from "../pixel/kit.js";
-import { Svg } from "./ui";
+import { Icon, Svg } from "./ui";
 
 export const ANIMATIONS = ["idle", "walking", "running", "sitting", "sleeping", "waking", "happy", "sad", "crying", "eating", "drinking", "playing", "petted", "dancing", "surprised", "tired", "celebrating"] as const;
 export type PetAnim = (typeof ANIMATIONS)[number];
@@ -34,7 +34,7 @@ export function PetSprite({ look, anim = "idle", size = 160, label, flip }: { lo
         <i className="fx-tear absolute rounded-sm bg-info" style={{ left: 14.5 * u, top: 20 * u, width: u, height: 2 * u }} />
         <i className="fx-tear b absolute rounded-sm bg-info" style={{ left: 24.5 * u, top: 20 * u, width: u, height: 2 * u }} />
       </>}
-      {anim === "surprised" && <span className="fx-bang absolute pixel font-bold text-danger" style={{ right: 2 * u, top: 0, fontSize: 8 * u }}>!</span>}
+      {anim === "surprised" && <span className="fx-bang absolute pixel font-semibold text-danger" style={{ right: 2 * u, top: 0, fontSize: 8 * u }}>!</span>}
       {(anim === "eating" || anim === "drinking") && <Bowl water={anim === "drinking"} u={u} />}
       {anim === "playing" && <span className="absolute anim-pop" style={{ left: 30 * u, top: 30 * u }}><Svg html={renderItemIcon("toy_ball", Math.round(8 * u)) ?? ""} /></span>}
       {anim === "celebrating" && <span className="fx-confetti pointer-events-none absolute inset-0 overflow-hidden">
@@ -45,13 +45,13 @@ export function PetSprite({ look, anim = "idle", size = 160, label, flip }: { lo
 }
 const Bowl = ({ water, u }: { water: boolean; u: number }) => (
   <svg className="absolute" style={{ left: 27 * u, top: 32 * u }} width={11 * u} height={6 * u} viewBox="0 0 11 6" shapeRendering="crispEdges" aria-hidden="true">
-    <rect x="1" y="0" width="9" height="2" fill={water ? "#a9dcf3" : "#e3b48a"} /><rect x="0" y="2" width="11" height="3" fill={water ? "#8f95ec" : "#ee8f9f"} /><rect x="1" y="5" width="9" height="1" fill="#3f3a4a" />
+    <rect x="1" y="0" width="9" height="2" fill={water ? "#a9dcf3" : "#e3b48a"} /><rect x="0" y="2" width="11" height="3" fill={water ? "#9c86dc" : "#e8a3b5"} /><rect x="1" y="5" width="9" height="1" fill="#3b2c40" />
   </svg>
 );
 
 export function Room({ layout, night, children, className = "" }: { layout: Record<string, string>; night?: boolean; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={`relative overflow-hidden rounded-[10px] border-2 border-plum ${className}`} style={{ aspectRatio: "4 / 3" }}>
+    <div className={`px-card relative overflow-hidden !p-0 ${className}`} style={{ aspectRatio: "4 / 3" }}>
       <Svg html={renderRoom(layout, night)} className="absolute inset-0 block" />
       <div className="absolute inset-x-0 bottom-[6%] flex justify-center">{children}</div>
     </div>
@@ -73,5 +73,5 @@ export function ItemThumb({ item, size = 56, species }: { item: { code: string; 
   if (icon) return <Svg html={icon} />;
   const thumb = renderDecorThumb(c);
   if (thumb) return <Svg html={thumb} className="block" style={{ width: size, height: size }} />;
-  return <span className="grid place-items-center text-2xl" style={{ width: size, height: size }}>★</span>;
+  return <span className="grid place-items-center text-lilac-ink" style={{ width: size, height: size }}><Icon name="sparkle" size={Math.round(size * 0.6)} /></span>;
 }

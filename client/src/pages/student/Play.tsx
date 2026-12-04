@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
-import { Confirm, ErrorBox, Icon, PageHeader, ProgressBar, Spinner, useToast } from "../../components/ui";
+import { Confirm, ErrorBox, Icon, Owl, PageHeader, ProgressBar, Scene, Spinner, useToast } from "../../components/ui";
 
 type Ans = Record<string, any>;
 interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null } }
@@ -55,8 +55,8 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
   const fb = s.type === "practice" ? {} : feedback;
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} actions={<span className="chip bg-sunken font-mono">⏱ {fmtDuration(elapsed)}</span>} />
-      <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="success" label="Progress" /></div><span className="text-sm font-extrabold text-muted">{done}/{total}</span></div>
+      <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
       <div className="px-card p-4 sm:p-6">
         {s.type === "mcq" && s.view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
         {s.type === "truefalse" && s.view.items.map((it: any, i: number) => <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); check(it.id, v); }} fb={fb[it.id]} />)}
@@ -82,12 +82,12 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
   );
 }
 
-const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-2 font-bold"><span className="mr-2 inline-grid h-6 w-6 place-items-center rounded-full bg-primary-soft text-xs font-black">{n}</span>{children}</div>;
+const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft font-pixel text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
 function Feedback({ fb }: { fb?: any }) {
   if (!fb) return null;
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
-    <div className={`mt-2 rounded-[8px] p-2 text-sm anim-pop ${tone}`} role="status">
+    <div className={`mt-2 pxc p-2 text-sm anim-pop ${tone}`} role="status">
       <b>{fb.review ? "Your teacher will check this one." : fb.correct ? "Correct!" : fb.score > 0 ? "Partly right." : "Not quite."}</b>
       {!fb.correct && !fb.review && fb.expected !== undefined && <span> Answer: <b>{Array.isArray(fb.expected) ? fb.expected.join(", ") : String(fb.expected === true ? "True" : fb.expected === false ? "False" : fb.expected)}</b></span>}
       {fb.feedback && !fb.review && <div className="text-muted">{fb.feedback}</div>}
@@ -101,7 +101,7 @@ function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; s
     <div className="mb-6">
       <Q n={n}>{it.prompt}{it.multi && <span className="ml-2 text-xs text-muted">(choose all that apply)</span>}</Q>
       <div className="grid gap-2 sm:grid-cols-2">{it.options.map((o: any) => (
-        <button type="button" key={o.id} disabled={!!fb} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`rounded-[8px] border-2 p-3 text-left text-sm font-bold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
+        <button type="button" key={o.id} disabled={!!fb} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`pxc border-2 p-3 text-left text-sm font-semibold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
       {check && !fb && sel.length > 0 && <button className="btn btn-soft btn-sm mt-2" onClick={check}>Check</button>}
       <Feedback fb={fb} />
     </div>
@@ -116,13 +116,13 @@ function TrueFalse({ n, it, v, set, fb }: { n: number; it: any; v?: boolean; set
 }
 function WordBank({ words }: { words?: string[] | null }) {
   if (!words?.length) return null;
-  return <div className="mb-4 rounded-[8px] bg-sunken p-3"><div className="mb-1 text-xs font-extrabold uppercase text-muted">Word bank</div><div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="chip bg-surface border border-edge">{w}</span>)}</div></div>;
+  return <div className="mb-4 card-flat p-3"><div className="eyebrow mb-1.5">Word bank</div><div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="chip bg-surface border border-edge">{w}</span>)}</div></div>;
 }
 function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) {
   const parts = String(it.text).split("___");
   const vals = v ?? Array(it.blanks).fill("");
   return (
-    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb} className="mx-1 inline-block w-36 rounded-[6px] border-2 border-edge bg-surface px-2 py-0.5 font-bold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
+    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb} className="mx-1 inline-block w-36 pxc border-2 border-edge bg-surface px-2 py-0.5 font-semibold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
         {parts.length === 1 && <input aria-label="Answer" disabled={!!fb} className="input mt-2" value={vals[0] ?? ""} onChange={(e) => set([e.target.value])} />}</span></Q>
       {check && !fb && vals.some((x) => x) && <button className="btn btn-soft btn-sm" onClick={check}>Check</button>}
       <Feedback fb={fb} /></div>
@@ -146,12 +146,12 @@ function Flashcards({ items, answers, set, onDone }: { items: any[]; answers: An
     <div className="flex flex-col items-center">
       <button onClick={() => setFlip(!flip)} className="flashcard relative h-64 w-full max-w-md [perspective:1000px]" aria-label={flip ? "Show front" : "Flip card"}>
         <div className={`relative h-full w-full transition-transform duration-500 [transform-style:preserve-3d] ${flip ? "[transform:rotateY(180deg)]" : ""}`}>
-          <div className="absolute inset-0 grid place-items-center rounded-[14px] border-2 border-plum bg-primary-soft p-6 text-2xl font-black shadow-px [backface-visibility:hidden]">{cur.front}</div>
-          <div className="absolute inset-0 grid place-items-center rounded-[14px] border-2 border-plum bg-surface p-6 text-xl font-bold shadow-px [backface-visibility:hidden] [transform:rotateY(180deg)]">{cur.back}</div>
+          <div className="absolute inset-0 grid place-items-center pxc2 border-2 border-plum bg-lilac-soft p-6 text-2xl font-semibold [backface-visibility:hidden]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">Front</span><span className="absolute bottom-3 right-3 text-lilac-ink opacity-60"><Icon name="replay" size={16} /></span>{cur.front}</div>
+          <div className="absolute inset-0 grid place-items-center pxc2 border-2 border-plum bg-surface p-6 text-xl font-medium [backface-visibility:hidden] [transform:rotateY(180deg)]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">Back</span>{cur.back}</div>
         </div>
       </button>
       <p className="mt-3 text-sm text-muted">{items.length - queue.length + 1} of {items.length} · tap the card to flip</p>
-      <div className="mt-4 flex gap-3"><button className="btn btn-soft" disabled={!flip} onClick={() => mark("again")}>Still learning</button><button className="btn btn-success" disabled={!flip} onClick={() => mark("known")}>Got it</button></div>
+      <div className="mt-4 flex gap-3"><button className="btn btn-soft" disabled={!flip} onClick={() => mark("again")}><Icon name="replay" size={14} />Still learning</button><button className="btn btn-success" disabled={!flip} onClick={() => mark("known")}><Icon name="check" size={14} />Got it</button></div>
     </div>
   );
 }
@@ -167,8 +167,8 @@ function Matching({ left, right, pairs, set }: { left: any[]; right: any[]; pair
   };
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-6">
-      <div className="space-y-2">{left.map((l) => <button key={l.id} onClick={() => setSel(sel === l.id ? null : l.id)} className={`w-full rounded-[8px] border-2 p-3 text-left text-sm font-bold ${pairs[l.id] ? colourOf(l.id) : "border-edge"} ${sel === l.id ? "ring-2 ring-primary ring-offset-2" : ""}`}>{l.text}</button>)}</div>
-      <div className="space-y-2">{right.map((r) => { const o = rightOwner(r.id); return <button key={r.id} onClick={() => pickRight(r.id)} className={`w-full rounded-[8px] border-2 p-3 text-left text-sm ${o ? colourOf(o) : "border-edge"} ${sel && !o ? "hover:bg-sunken" : ""}`}>{r.text}</button>; })}</div>
+      <div className="space-y-2">{left.map((l) => <button key={l.id} onClick={() => setSel(sel === l.id ? null : l.id)} className={`w-full pxc border-2 p-3 text-left text-sm font-semibold ${pairs[l.id] ? colourOf(l.id) : "border-edge"} ${sel === l.id ? "is-sel" : ""}`}>{l.text}</button>)}</div>
+      <div className="space-y-2">{right.map((r) => { const o = rightOwner(r.id); return <button key={r.id} onClick={() => pickRight(r.id)} className={`w-full pxc border-2 p-3 text-left text-sm ${o ? colourOf(o) : "border-edge"} ${sel && !o ? "hover:bg-sunken" : ""}`}>{r.text}</button>; })}</div>
       <p className="col-span-2 text-xs text-muted">Tap a matched answer again to undo it.</p>
     </div>
   );
@@ -181,14 +181,14 @@ function Ordering({ it, v, set }: { it: any; v?: string[]; set: (v: string[]) =>
   const [drag, setDrag] = useState<number | null>(null);
   const move = (from: number, to: number) => { if (to < 0 || to >= order.length) return; const c = [...order]; const [x] = c.splice(from, 1); c.splice(to, 0, x); set(c); };
   return (
-    <div className="mb-6"><h3 className="mb-2 font-black">{it.prompt}</h3>
+    <div className="mb-6"><h3 className="mb-2 font-semibold">{it.prompt}</h3>
       <ol className="space-y-2">{order.map((sid, i) => (
         <li key={sid} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, i); setDrag(null); }}
-          className="flex cursor-grab items-center gap-2 rounded-[8px] border-2 border-edge bg-surface p-2 active:cursor-grabbing">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-black">{i + 1}</span>
+          className="flex cursor-grab items-center gap-2 pxc border-2 border-edge bg-surface p-2 active:cursor-grabbing">
+          <span className="grid h-7 w-7 shrink-0 place-items-center bg-primary-soft font-pixel text-sm text-primary-ink pxc">{i + 1}</span>
           <span className="flex-1 text-sm">{text(sid)}</span>
-          <button className="btn btn-ghost btn-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
-          <button className="btn btn-ghost btn-sm" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>↓</button>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}><span className="inline-flex -rotate-90"><Icon name="arrow" size={13} /></span></button>
+          <button className="btn btn-ghost btn-sm btn-icon" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}><span className="inline-flex rotate-90"><Icon name="arrow" size={13} /></span></button>
         </li>))}</ol>
     </div>
   );
@@ -198,16 +198,16 @@ function Categorise({ it, v, set }: { it: any; v: Record<string, string>; set: (
   const [sel, setSel] = useState<string | null>(null);
   const place = (card: string, cat: string | null) => { const c = { ...v }; if (cat) c[card] = cat; else delete c[card]; set(c); setSel(null); };
   const loose = it.cards.filter((c: string) => !v[c]);
-  const Card = ({ c }: { c: string }) => <button draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", c)} onClick={() => setSel(sel === c ? null : c)} className={`chip cursor-grab border-2 bg-surface px-3 py-1.5 text-sm ${sel === c ? "border-primary ring-2 ring-primary" : "border-edge"}`}>{c}</button>;
+  const Card = ({ c }: { c: string }) => <button draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", c)} onClick={() => setSel(sel === c ? null : c)} className={`chip cursor-grab border-2 bg-surface px-3 py-1.5 text-sm ${sel === c ? "border-primary is-sel" : "border-edge"}`}>{c}</button>;
   return (
-    <div className="mb-6"><h3 className="mb-2 font-black">{it.prompt}</h3>
-      <div className="mb-3 flex min-h-[48px] flex-wrap gap-2 rounded-[8px] bg-sunken p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), null)} onClick={(e) => { if (sel && e.target === e.currentTarget) place(sel, null); }}>
+    <div className="mb-6"><h3 className="mb-2 font-semibold">{it.prompt}</h3>
+      <div className="mb-3 flex min-h-[48px] flex-wrap gap-2 pxc bg-sunken p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), null)} onClick={(e) => { if (sel && e.target === e.currentTarget) place(sel, null); }}>
         {loose.length ? loose.map((c: string) => <Card key={c} c={c} />) : <span className="text-sm text-muted">All cards placed.</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">{it.categories.map((cat: string) => (
         <div key={cat} onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), cat)} onClick={() => sel && place(sel, cat)}
-          className={`min-h-[110px] rounded-[10px] border-2 border-dashed p-2 ${sel ? "border-primary bg-primary-soft/40 cursor-pointer" : "border-edge"}`}>
-          <div className="mb-2 font-extrabold">{cat}</div>
+          className={`min-h-[110px] pxc border-2 border-dashed p-2 ${sel ? "border-primary bg-primary-soft/40 cursor-pointer" : "border-edge"}`}>
+          <div className="mb-2 font-semibold">{cat}</div>
           <div className="flex flex-wrap gap-2">{Object.entries(v).filter(([, c]) => c === cat).map(([card]) => <Card key={card} c={card} />)}</div>
         </div>))}</div>
     </div>
@@ -241,28 +241,28 @@ function Crossword({ view, answers, set }: { view: any; answers: Ans; set: (k: s
   const inActive = (key: string) => cells.get(key)?.entries.some((x) => x.id === active);
   return (
     <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
-      <div className="overflow-x-auto"><div className="inline-grid gap-px rounded-[6px] border-2 border-plum bg-plum p-px" style={{ gridTemplateColumns: `repeat(${view.cols}, minmax(26px, 34px))` }}>
+      <div className="overflow-x-auto"><div className="inline-grid gap-px pxc border-2 border-plum bg-plum p-px" style={{ gridTemplateColumns: `repeat(${view.cols}, minmax(26px, 34px))` }}>
         {Array.from({ length: view.rows * view.cols }, (_, i) => {
           const key = `${Math.floor(i / view.cols)},${i % view.cols}`; const c = cells.get(key);
           if (!c) return <div key={key} className="aspect-square bg-plum" />;
           return (
             <div key={key} className={`relative aspect-square ${inActive(key) ? "bg-primary-soft" : "bg-surface"}`}>
-              {c.number && <span className="absolute left-0.5 top-0 text-[9px] font-black leading-none">{c.number}</span>}
+              {c.number && <span className="absolute left-0.5 top-0 text-[9px] font-semibold leading-none">{c.number}</span>}
               <input ref={(el) => { refs.current[key] = el; }} aria-label={`Row ${Math.floor(i / view.cols) + 1} column ${(i % view.cols) + 1}`} maxLength={1} value={letter(key)}
                 onFocus={() => { if (!c.entries.some((x) => x.id === active)) setActive(c.entries[0].id); }}
                 onClick={() => { if (c.entries.length > 1 && c.entries.some((x) => x.id === active)) setActive(c.entries.find((x) => x.id !== active)!.id); }}
                 onKeyDown={(e) => { if (e.key === "Backspace" && !letter(key)) { e.preventDefault(); next(key, -1); } }}
                 onChange={(e) => { const ch = e.target.value.slice(-1).toUpperCase().replace(/[^A-Z]/, ""); write(key, ch); if (ch) next(key, 1); }}
-                className="h-full w-full bg-transparent text-center text-base font-black uppercase outline-none focus:bg-butter/50" />
+                className="h-full w-full bg-transparent text-center text-base font-semibold uppercase outline-none focus:bg-butter/50" />
             </div>
           );
         })}
       </div></div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        {act && <div className="rounded-[8px] bg-primary-soft p-2 text-sm font-bold lg:hidden">{act.number} {act.dir}: {act.clue}</div>}
+        {act && <div className="pxc bg-primary-soft p-2 text-sm font-semibold lg:hidden">{act.number} {act.dir}: {act.clue}</div>}
         {(["across", "down"] as const).map((d) => (
-          <div key={d}><h3 className="mb-1 font-black capitalize">{d}</h3><ul className="space-y-1 text-sm">{view.items.filter((e: any) => e.dir === d).map((e: any) => (
-            <li key={e.id}><button onClick={() => { setActive(e.id); refs.current[d === "across" ? `${e.row},${e.col}` : `${e.row},${e.col}`]?.focus(); }} className={`w-full rounded-[6px] p-1 text-left ${active === e.id ? "bg-primary-soft font-bold" : "hover:bg-sunken"}`}><b>{e.number}.</b> {e.clue} <span className="text-muted">({e.length})</span>{(answers[e.id] ?? "").replace(/\s/g, "").length === e.length && " ✓"}</button></li>))}</ul></div>
+          <div key={d}><h3 className="mb-1 font-semibold capitalize">{d}</h3><ul className="space-y-1 text-sm">{view.items.filter((e: any) => e.dir === d).map((e: any) => (
+            <li key={e.id}><button onClick={() => { setActive(e.id); refs.current[d === "across" ? `${e.row},${e.col}` : `${e.row},${e.col}`]?.focus(); }} className={`w-full pxc p-1 text-left ${active === e.id ? "bg-primary-soft font-semibold" : "hover:bg-sunken"}`}><b>{e.number}.</b> {e.clue} <span className="text-muted">({e.length})</span>{(answers[e.id] ?? "").replace(/\s/g, "").length === e.length && <span className="ml-1 inline-flex text-success-ink"><Icon name="check" size={11} label="Filled" /></span>}</button></li>))}</ul></div>
         ))}
       </div>
     </div>
@@ -287,13 +287,13 @@ function WordSearch({ view, found, set }: { view: any; found: Record<string, [nu
   };
   return (
     <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
-      <div className={`inline-grid gap-0.5 self-start rounded-[8px] border-2 border-plum bg-surface p-1 ${miss ? "anim-shake" : ""}`} style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 0}, minmax(24px, 32px))` }}>
+      <div className={`inline-grid gap-0.5 self-start pxc border-2 border-plum bg-surface p-1 ${miss ? "anim-shake" : ""}`} style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 0}, minmax(24px, 32px))` }}>
         {grid.flatMap((row, r) => row.map((ch, c) => (
           <button key={`${r},${c}`} onClick={() => pick(r, c)} aria-label={`${ch}, row ${r + 1} column ${c + 1}`}
-            className={`aspect-square rounded-[4px] text-sm font-black uppercase ${foundCells.has(`${r},${c}`) ? "bg-success-soft text-success" : startCell && startCell[0] === r && startCell[1] === c ? "bg-primary text-white" : "hover:bg-sunken"}`}>{ch}</button>)))}
+            className={`aspect-square pxc text-sm font-semibold uppercase ${foundCells.has(`${r},${c}`) ? "bg-success-soft text-success" : startCell && startCell[0] === r && startCell[1] === c ? "bg-primary text-white" : "hover:bg-sunken"}`}>{ch}</button>)))}
       </div>
       <ul className="grid content-start gap-1.5 sm:grid-cols-2 lg:grid-cols-1">{view.items.map((w: any) => (
-        <li key={w.id} className={`rounded-[6px] border-2 p-2 text-sm ${found[w.word] ? "border-success bg-success-soft" : "border-edge"}`}><b className={found[w.word] ? "line-through" : ""}>{w.word}</b>{w.clue && <span className="block text-xs text-muted">{w.clue}</span>}</li>))}</ul>
+        <li key={w.id} className={`pxc border-2 p-2 text-sm ${found[w.word] ? "border-success bg-success-soft" : "border-edge"}`}><b className={found[w.word] ? "line-through" : ""}>{w.word}</b>{w.clue && <span className="block text-xs text-muted">{w.clue}</span>}</li>))}</ul>
     </div>
   );
 }
@@ -302,18 +302,20 @@ function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
   const p = r.max ? Math.round((r.score / r.max) * 100) : null;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="px-card p-6 text-center">
-        <p className="pixel text-4xl">{s.type === "flashcards" ? "Done!" : `${p}%`}</p>
-        <p className="mt-1 font-bold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
-        {r.rewards?.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-coin-soft">{x}</span>)}</div>}
-        {r.already && <p className="mt-2 text-sm text-muted">This attempt was already finished.</p>}
-        <div className="mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</div>
+      <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
+        <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
+        <div className="relative"><Owl pose="happy" size={56} className="owl-bob mb-1" /></div>
+        <p className="relative font-pixel text-5xl">{s.type === "flashcards" ? "Done!" : `${p}%`}</p>
+        <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
+        {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
+        {r.already && <p className="relative mt-2 text-sm text-muted">This attempt was already finished.</p>}
+        <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</div>
       </div>
       {s.type !== "flashcards" && (
         <ul className="space-y-2">{r.results.map((x: any, i: number) => (
           <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
-            <div className="font-bold">{i + 1}. {x.question ?? ""}</div>
-            <div>{x.review ? "Your teacher will check this." : x.correct ? "✓ Correct" : <>✗ {x.expected !== undefined && <>Answer: <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
+            <div className="font-semibold">{i + 1}. {x.question ?? ""}</div>
+            <div className="flex flex-wrap items-center gap-1.5">{x.review ? "Your teacher will check this." : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />Correct</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />Not quite.</span> {x.expected !== undefined && <>Answer: <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
             {x.feedback && !x.review && <div className="text-muted">{x.feedback}</div>}
           </li>))}</ul>
       )}

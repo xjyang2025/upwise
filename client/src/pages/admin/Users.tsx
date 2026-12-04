@@ -12,7 +12,7 @@ export default function Users() {
   const [edit, setEdit] = useState<any>(null); const [imp, setImp] = useState(false);
   return (
     <div className="space-y-4">
-      <PageHeader title="People" actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
+      <PageHeader icon="users" tone="pink" title="People" actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
       <div className="flex flex-wrap items-center gap-3">
         <Tabs tabs={[["student", "Students"], ["teacher", "Teachers"], ["admin", "Admins"]]} value={role as any} onChange={setRole} />
         <input className="input h-9 max-w-xs" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
@@ -22,7 +22,7 @@ export default function Users() {
           <thead><tr><th>Name</th><th>Email</th><th>{role === "student" ? "Classes" : role === "teacher" ? "Teaching" : ""}</th>{role === "student" && <th>Guardian</th>}<th>Last sign-in</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
-              <td className="font-bold">{u.name}{u.must_change_password ? <Chip tone="info" className="ml-2">temp password</Chip> : null}</td>
+              <td className="font-semibold">{u.name}{u.must_change_password ? <Chip tone="info" className="ml-2">temp password</Chip> : null}</td>
               <td className="text-sm">{u.email}</td>
               <td className="text-sm">{u.classes ?? u.teaching ?? "—"}</td>
               {role === "student" && <td className="text-sm">{u.guardian_name ?? "—"}</td>}
@@ -59,7 +59,7 @@ function UserModal({ u, onClose }: { u: any; onClose: () => void }) {
   if (temp) return (
     <Modal open onClose={onClose} title="Temporary password" footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
       <p className="text-sm">Share this with {f.name} privately. They'll be asked to choose a new one when they sign in. It won't be shown again.</p>
-      <div className="mt-3 flex items-center gap-2"><code className="pixel rounded bg-sunken px-3 py-2 text-lg">{temp}</code><button className="btn btn-soft btn-sm" onClick={() => { navigator.clipboard.writeText(temp); t.ok("Copied."); }}>Copy</button></div>
+      <div className="mt-3 flex items-center gap-2"><code className="pixel pxc bg-sunken px-3 py-2 text-lg">{temp}</code><button className="btn btn-soft btn-sm" onClick={() => { navigator.clipboard.writeText(temp); t.ok("Copied."); }}>Copy</button></div>
     </Modal>);
   return (
     <Modal open onClose={onClose} title={isNew ? "Add person" : `Edit ${u.name}`} footer={<>
@@ -106,11 +106,11 @@ function ImportModal({ open, onClose }: { open: boolean; onClose: () => void }) 
   const download = () => { const csv = ["email,temp_password", ...result.created.map((c: any) => `${c.email},${c.temp_password}`)].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "new-accounts.csv"; a.click(); };
   return (
     <Modal open={open} onClose={close} wide title="Import people from CSV" footer={result ? <button className="btn btn-primary" onClick={close}>Done</button> : <><button className="btn btn-ghost" onClick={close}>Cancel</button><button className="btn btn-primary" disabled={!check?.ok} onClick={go}>Create {check?.valid ?? 0} accounts</button></>}>
-      {result ? (<div className="space-y-2"><p className="font-bold">Created {result.created.length} accounts.</p><p className="text-sm">Download their temporary passwords now — they won't be shown again.</p><button className="btn btn-soft" onClick={download}>Download passwords (CSV)</button></div>) : (
+      {result ? (<div className="space-y-2"><p className="font-semibold">Created {result.created.length} accounts.</p><p className="text-sm">Download their temporary passwords now — they won't be shown again.</p><button className="btn btn-soft" onClick={download}>Download passwords (CSV)</button></div>) : (
         <div className="space-y-3">
           <p className="text-sm">Columns: <code>name, email, role, year_level, guardian_name, guardian_email, guardian_phone, classes</code> (classes separated by <code>;</code>, by name or join code). Every row is checked first; nothing is created if any row has a problem.</p>
           <FileDrop accept=".csv,text/csv" onFile={load} label="Choose a CSV file" />
-          {check && (check.ok ? <p className="rounded bg-success-soft p-2 text-sm font-bold">All {check.valid} rows look good.</p> : <div className="rounded bg-danger-soft p-2 text-sm"><p className="font-bold">{check.errors.length} problem{check.errors.length > 1 ? "s" : ""} to fix:</p><ul className="list-disc pl-5">{check.errors.slice(0, 20).map((e: any) => <li key={e.row}>Row {e.row}: {e.error}</li>)}</ul></div>)}
+          {check && (check.ok ? <p className="pxc bg-success-soft p-2 text-sm font-semibold">All {check.valid} rows look good.</p> : <div className="pxc bg-danger-soft p-2 text-sm"><p className="font-semibold">{check.errors.length} problem{check.errors.length > 1 ? "s" : ""} to fix:</p><ul className="list-disc pl-5">{check.errors.slice(0, 20).map((e: any) => <li key={e.row}>Row {e.row}: {e.error}</li>)}</ul></div>)}
           {rows.length > 0 && <p className="text-xs text-muted">{rows.length} rows read.</p>}
         </div>)}
     </Modal>

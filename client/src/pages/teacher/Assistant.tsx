@@ -26,9 +26,9 @@ export default function Assistant() {
   };
   return (
     <div className="space-y-4">
-      <PageHeader title="Teaching assistant" sub="Drafts plans, feedback and updates from your class data. You review everything — nothing is sent to students or guardians automatically." />
+      <PageHeader icon="sparkle" tone="lilac" title="Teaching assistant" sub="Drafts plans, feedback and updates from your class data. You review everything — nothing is sent to students or guardians automatically." />
       {ai && !ai.configured && (
-        <div className="card flex items-center gap-4 bg-lilac-soft p-4"><Owl pose="think" size={64} /><div><p className="font-extrabold">The assistant isn't switched on</p><p className="text-sm">It needs an AI provider key, which your administrator adds in the server settings (see the README, “AI features”). Marking, activities and everything else work without it.</p></div></div>
+        <div className="card flex items-center gap-4 bg-lilac-soft p-4"><Owl pose="think" size={64} /><div><p className="font-semibold">The assistant isn't switched on</p><p className="text-sm">It needs an AI provider key, which your administrator adds in the server settings (see the README, “AI features”). Marking, activities and everything else work without it.</p></div></div>
       )}
       <Section>
         <div className="mb-3 flex flex-wrap gap-2">{TASKS.map(([k, l, p]) => <button key={k} className={`btn btn-sm ${task === k ? "btn-primary" : "btn-soft"}`} aria-pressed={task === k} onClick={() => { setTask(k); setQ(p); }}>{l}</button>)}</div>
@@ -42,8 +42,8 @@ export default function Assistant() {
       {hist.map((h, i) => (
         <Section key={i} title={h.q} action={<button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard.writeText(h.answer); t.ok("Copied."); }}>Copy</button>}>
           <div className="whitespace-pre-wrap">{h.answer}</div>
-          {h.suggestions?.length > 0 && <><p className="mt-3 font-bold">Suggestions</p><ul className="list-disc pl-5">{h.suggestions.map((s: string, j: number) => <li key={j}>{s}</li>)}</ul></>}
-          {h.caveats?.length > 0 && <p className="mt-3 rounded bg-warn-soft p-2 text-sm"><b>Check:</b> {h.caveats.join(" ")}</p>}
+          {h.suggestions?.length > 0 && <><p className="mt-3 font-semibold">Suggestions</p><ul className="list-disc pl-5">{h.suggestions.map((s: string, j: number) => <li key={j}>{s}</li>)}</ul></>}
+          {h.caveats?.length > 0 && <p className="mt-3 pxc bg-warn-soft p-2 text-sm"><b>Check:</b> {h.caveats.join(" ")}</p>}
           <p className="mt-2 text-xs text-muted">Draft by {h.provider} — review before using.</p>
         </Section>
       ))}

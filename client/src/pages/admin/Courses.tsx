@@ -13,17 +13,17 @@ export default function AdminCourses() {
   const [course, setCourse] = useState<any>(null); const [klass, setKlass] = useState<any>(null); const [topics, setTopics] = useState<any>(null); const [enrol, setEnrol] = useState<any>(null);
   return (
     <div className="space-y-4">
-      <PageHeader title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> New course</button>} />
+      <PageHeader icon="book" tone="sage" title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> New course</button>} />
       <Query q={q}>{(cs: any[]) => !cs.length ? <Empty title="No courses yet" action={<button className="btn btn-primary" onClick={() => setCourse({})}>Create the first course</button>} /> : (
         <div className="space-y-4">{cs.map((c) => (
-          <Section key={c.id} title={<span className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center rounded-[8px] ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={16} /></span>{c.name} <span className="text-sm font-bold text-muted">{c.code}</span></span>}
+          <Section key={c.id} title={<span className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center pxc ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={16} /></span>{c.name} <span className="text-sm font-semibold text-muted">{c.code}</span></span>}
             action={<div className="flex gap-1"><button className="btn btn-ghost btn-sm" onClick={() => setTopics(c)}>Topics ({c.topics.length})</button><button className="btn btn-ghost btn-sm" onClick={() => setCourse(c)}>Edit</button><button className="btn btn-soft btn-sm" onClick={() => setKlass({ course_id: c.id })}>+ Class</button></div>}>
             <p className="mb-2 text-sm text-muted">{c.subject}{c.level ? ` · ${c.level}` : ""} · weights: {Object.entries(c.grading).map(([k, v]) => `${k} ${v}%`).join(", ")}</p>
             {!c.classes.length ? <p className="text-sm text-muted">No classes yet.</p> : (
               <table className="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Room</th><th>Students</th><th>Fee</th><th>Code</th><th /></tr></thead><tbody>
                 {c.classes.map((k: any) => (
                   <tr key={k.id}>
-                    <td className="font-bold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
+                    <td className="font-semibold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
                     <td>{k.teacher_name ?? <Chip tone="warn">Unassigned</Chip>}</td>
                     <td className="text-sm">{k.day_of_week !== null ? `${DAYS[k.day_of_week]} ${k.start_time ?? ""}` : "—"}</td>
                     <td className="text-sm">{k.room ?? "—"}</td>
@@ -57,7 +57,7 @@ function CourseModal({ c, onClose }: { c: any; onClose: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Level"><input className="input" value={f.level} onChange={set("level")} /></Field>
           <Field label="Colour"><select className="input" value={f.colour} onChange={set("colour")}>{["primary", "lilac", "success", "warn", "info", "danger"].map((c) => <option key={c}>{c}</option>)}</select></Field></div>
         <Field label="Description"><textarea className="input" value={f.description} onChange={set("description")} /></Field>
-        <Field label={`Grade weights (must total 100 — now ${total})`}><div className="grid grid-cols-4 gap-2">{Object.keys(f.grading).map((k) => <label key={k} className="text-xs font-bold capitalize">{k}<input className="input mt-1" type="number" min={0} max={100} value={f.grading[k]} onChange={(e) => setF({ ...f, grading: { ...f.grading, [k]: Number(e.target.value) } })} /></label>)}</div></Field>
+        <Field label={`Grade weights (must total 100 — now ${total})`}><div className="grid grid-cols-4 gap-2">{Object.keys(f.grading).map((k) => <label key={k} className="text-xs font-semibold capitalize">{k}<input className="input mt-1" type="number" min={0} max={100} value={f.grading[k]} onChange={(e) => setF({ ...f, grading: { ...f.grading, [k]: Number(e.target.value) } })} /></label>)}</div></Field>
       </div>
       <Confirm open={arch} danger title="Archive this course?" onClose={() => setArch(false)} onConfirm={archive}>It's hidden from menus. Classes, marks and materials are kept.</Confirm>
     </Modal>
@@ -108,9 +108,9 @@ function TopicsModal({ c, onClose }: { c: any; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={`Topics · ${c.name}`} footer={<button className="btn btn-primary" onClick={onClose}>Done</button>}>
       <ol className="space-y-1">{list.map((x, i) => (
-        <li key={x.id} className="flex items-center gap-1"><span className="w-6 text-sm font-black text-muted">{i + 1}</span><input className="input h-8" defaultValue={x.title} onBlur={(e) => rename(x, e.target.value)} aria-label={`Topic ${i + 1}`} />
-          <button className="btn btn-ghost btn-sm" disabled={!i} onClick={() => move(i, -1)} aria-label="Move up">↑</button><button className="btn btn-ghost btn-sm" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-          <button className="btn btn-ghost btn-sm text-danger" onClick={() => setDel(x)} aria-label="Delete topic">✕</button></li>))}</ol>
+        <li key={x.id} className="flex items-center gap-1"><span className="w-6 text-sm font-semibold text-muted">{i + 1}</span><input className="input h-8" defaultValue={x.title} onBlur={(e) => rename(x, e.target.value)} aria-label={`Topic ${i + 1}`} />
+          <button className="btn btn-ghost btn-sm" disabled={!i} onClick={() => move(i, -1)} aria-label="Move up"><span className="inline-flex -rotate-90"><Icon name="arrow" size={12} /></span></button><button className="btn btn-ghost btn-sm" disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label="Move down"><span className="inline-flex rotate-90"><Icon name="arrow" size={12} /></span></button>
+          <button className="btn btn-ghost btn-sm text-danger" onClick={() => setDel(x)} aria-label="Delete topic"><Icon name="trash" size={13} /></button></li>))}</ol>
       <div className="mt-3 flex gap-2"><input className="input" placeholder="New topic" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && title.trim() && add()} /><button className="btn btn-soft" disabled={!title.trim()} onClick={add}>Add</button></div>
       <Confirm open={!!del} danger title={`Delete “${del?.title}”?`} onClose={() => setDel(null)} onConfirm={async () => { try { await api.del(`/topics/${del.id}`); setList(list.filter((x) => x.id !== del.id)); setDel(null); refresh(); } catch (e) { t.err(e); } }}>Lessons, materials and homework linked to it stay, but lose the topic link.</Confirm>
     </Modal>
@@ -125,7 +125,7 @@ function EnrolModal({ k, onClose }: { k: any; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={`Enrol into ${k.name}`} footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!sel.length} onClick={go}>Enrol {sel.length || ""}</button></>}>
       <input className="input mb-2" placeholder="Search students" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className="max-h-72 space-y-1 overflow-auto">{list.map((s: any) => <label key={s.id} className="flex items-center gap-2 rounded px-1 hover:bg-sunken"><input type="checkbox" checked={sel.includes(s.id)} onChange={(e) => setSel(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span className="font-bold">{s.name}</span><span className="text-xs text-muted">{s.year_level ?? ""}</span></label>)}{!list.length && <p className="text-sm text-muted">No students to add.</p>}</div>
+      <div className="max-h-72 space-y-1 overflow-auto">{list.map((s: any) => <label key={s.id} className="flex items-center gap-2 pxc px-1 hover:bg-sunken"><input type="checkbox" checked={sel.includes(s.id)} onChange={(e) => setSel(e.target.checked ? [...sel, s.id] : sel.filter((x) => x !== s.id))} /><span className="font-semibold">{s.name}</span><span className="text-xs text-muted">{s.year_level ?? ""}</span></label>)}{!list.length && <p className="text-sm text-muted">No students to add.</p>}</div>
       <p className="mt-2 text-xs text-muted">Students can also join themselves with the code <code>{k.join_code}</code>.</p>
     </Modal>
   );

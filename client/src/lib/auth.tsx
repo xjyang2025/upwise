@@ -20,7 +20,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle("night", !!night);
     document.documentElement.classList.toggle("reduce-motion", !!p.reduceMotion);
     document.documentElement.classList.toggle("large-text", !!p.largeText);
-  }, [user?.prefs]);
+    // Role class: students get the chunkier, more playful frame weight; staff get the calmer one.
+    for (const r of ["student", "teacher", "admin"]) document.documentElement.classList.toggle(`role-${r}`, user?.role === r);
+  }, [user?.prefs, user?.role]);
   const signOut = async () => { await api.post("/auth/logout").catch(() => {}); qc.clear(); qc.setQueryData(["me"], null); };
   return <Ctx.Provider value={{ user, loading: q.isLoading, refresh: () => q.refetch(), signOut }}>{children}</Ctx.Provider>;
 }

@@ -15,14 +15,14 @@ export default function Messages() {
   const [compose, setCompose] = useState(!!presetTo);
   return (
     <div>
-      <PageHeader title="Messages" actions={<button className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
+      <PageHeader icon="mail" tone="sky" title="Messages" actions={<button className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
       <div className="grid gap-4 md:grid-cols-[300px_1fr]">
         <div className={`${id ? "hidden md:block" : ""}`}>
           <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty title="No conversations" icon="bell">Start one with the New message button.</Empty> : (
             <ul className="card divide-y divide-edge/70 overflow-hidden">
               {ts.map((t) => (
                 <li key={t.id}><Link to={`/messages/${t.id}`} className={`block p-3 hover:bg-sunken ${t.id === id ? "bg-primary-soft" : ""}`}>
-                  <div className="flex items-center justify-between gap-2"><span className="font-extrabold truncate">{t.subject}</span>{t.unread > 0 && <span className="chip bg-primary text-white">{t.unread}</span>}</div>
+                  <div className="flex items-center justify-between gap-2"><span className="font-semibold truncate">{t.subject}</span>{t.unread > 0 && <span className="chip bg-primary text-white">{t.unread}</span>}</div>
                   <div className="text-xs text-muted truncate">{t.others}</div>
                   <div className="text-xs text-faint truncate">{t.last_body} · {relTime(t.updated_at)}</div>
                 </Link></li>
@@ -45,12 +45,12 @@ function Thread({ id, me }: { id: string; me: string }) {
   return (
     <Query q={q}>{(th: any) => (
       <div className="card flex h-[70vh] flex-col">
-        <div className="border-b border-edge p-3"><Link to="/messages" className="link text-xs md:hidden">← All messages</Link><div className="font-black">{th.subject}</div><div className="text-xs text-muted">{th.participants.map((p: any) => p.name).join(", ")}</div></div>
+        <div className="border-b border-edge p-3"><Link to="/messages" className="link inline-flex items-center gap-1 text-xs md:hidden"><Icon name="back" size={11} />All messages</Link><div className="font-semibold">{th.subject}</div><div className="text-xs text-muted">{th.participants.map((p: any) => p.name).join(", ")}</div></div>
         <div className="flex-1 space-y-2 overflow-y-auto p-3">
           {th.messages.map((m: any) => (
             <div key={m.id} className={`flex ${m.sender_id === me ? "justify-end" : ""}`}>
-              <div className={`max-w-[80%] rounded-[10px] px-3 py-2 text-sm border-2 border-plum/70 ${m.sender_id === me ? "bg-primary-soft" : "bg-sunken"}`}>
-                <div className="text-[11px] font-extrabold text-muted">{m.sender} · {fmtDateTime(m.created_at)}</div>
+              <div className={`max-w-[80%] pxc px-3 py-2 text-sm border-2 border-plum/70 ${m.sender_id === me ? "bg-primary-soft" : "bg-sunken"}`}>
+                <div className="text-[11px] font-semibold text-muted">{m.sender} · {fmtDateTime(m.created_at)}</div>
                 <div className="whitespace-pre-wrap">{m.body}</div>
               </div>
             </div>

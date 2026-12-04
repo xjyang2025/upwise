@@ -19,7 +19,7 @@ export default function TMaterials() {
   const remove = async () => { try { await api.del(`/materials/${del.id}`); setDel(null); qc.invalidateQueries({ queryKey: ["materials"] }); } catch (e) { t.err(e); } };
   return (
     <div>
-      <PageHeader title="Materials" sub="Upload notes, slides and worksheets. Each one can be turned into practice activities." actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> Upload</button>} />
+      <PageHeader icon="file" tone="sky" title="Materials" sub="Upload notes, slides and worksheets. Each one can be turned into practice activities." actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> Upload</button>} />
       <div className="mb-3 flex flex-wrap gap-1.5"><button className={`btn btn-sm ${!course ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse("")}>All courses</button>{(courses.data ?? []).map((c: any) => <button key={c.id} className={`btn btn-sm ${course === c.id ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse(c.id)}>{c.name}</button>)}</div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !course || m.course_id === course);
@@ -27,7 +27,7 @@ export default function TMaterials() {
           <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>Material</th><th>Course / topic</th><th>Added</th><th>Reading</th><th>Activities</th><th>Students</th><th /></tr></thead><tbody>
             {rows.map((m) => (
               <tr key={m.id}>
-                <td><Link className="link font-bold" to={`/materials/${m.id}`}>{m.title}</Link><div className="text-xs text-muted">{m.kind}{m.ext ? ` · ${m.ext.toUpperCase()}` : " · pasted text"}</div></td>
+                <td><Link className="link font-semibold" to={`/materials/${m.id}`}>{m.title}</Link><div className="text-xs text-muted">{m.kind}{m.ext ? ` · ${m.ext.toUpperCase()}` : " · pasted text"}</div></td>
                 <td className="text-sm">{m.course_name}<div className="text-xs text-muted">{m.topic_title ?? "—"}</div></td>
                 <td className="whitespace-nowrap text-sm">{fmtDate(m.created_at)}</td>
                 <td>{m.analysis_status === "done" ? <Chip tone="success">Ready</Chip> : m.analysis_status === "failed" ? <span title={m.analysis_error ?? ""}><Chip tone="danger">Couldn't read</Chip></span> : <StatusChip s="processing" />}</td>
@@ -70,10 +70,10 @@ function UploadMaterial({ open, onClose }: { open: boolean; onClose: () => void 
           <Field label="Type"><select className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{["notes", "slides", "worksheet", "reading", "vocabulary", "diagram", "guide", "other"].map((k) => <option key={k}>{k}</option>)}</select></Field>
         </div>
         <Tabs tabs={[["file", "Upload a file"], ["text", "Paste text"]]} value={mode} onChange={setMode} />
-        {mode === "file" ? <><FileDrop accept=".pdf,.docx,.doc,.pptx,.png,.jpg,.jpeg,.webp,.txt" onFile={(x) => { setFile(x); if (!f.title) setF({ ...f, title: x.name.replace(/\.[^.]+$/, "") }); }} hint="PDF, Word, PowerPoint, images (read with OCR) or text." />{file && <p className="text-sm font-bold">{file.name} · {(file.size / 1024).toFixed(0)} KB</p>}</>
+        {mode === "file" ? <><FileDrop accept=".pdf,.docx,.doc,.pptx,.png,.jpg,.jpeg,.webp,.txt" onFile={(x) => { setFile(x); if (!f.title) setF({ ...f, title: x.name.replace(/\.[^.]+$/, "") }); }} hint="PDF, Word, PowerPoint, images (read with OCR) or text." />{file && <p className="text-sm font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</p>}</>
           : <textarea className="input min-h-[180px] font-mono text-sm" placeholder="Paste your notes here…" value={f.body_text} onChange={(e) => setF({ ...f, body_text: e.target.value })} />}
         <Field label="Note for students (optional)"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-        <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={f.visible} onChange={(e) => setF({ ...f, visible: e.target.checked })} /> Visible to students now (they'll be notified)</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.visible} onChange={(e) => setF({ ...f, visible: e.target.checked })} /> Visible to students now (they'll be notified)</label>
       </div>
     </Modal>
   );

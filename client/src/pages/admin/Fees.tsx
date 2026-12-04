@@ -10,7 +10,7 @@ export default function Fees() {
   const [rec, setRec] = useState<any>(null); const [hist, setHist] = useState<any>(null); const [filter, setFilter] = useState("owing");
   return (
     <div className="space-y-4">
-      <PageHeader title="Fees" sub="Record payments received. Upwise doesn't process card payments." />
+      <PageHeader icon="coin" tone="butter" title="Fees" sub="Record payments received. Upwise doesn't process card payments." />
       <Query q={q}>{(d: any) => {
         const cur = d.currency; const owing = d.rows.filter((r: any) => r.outstanding_cents > 0);
         const rows = filter === "owing" ? owing : d.rows;
@@ -24,7 +24,7 @@ export default function Fees() {
           <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>Student</th><th>Class</th><th>Fee</th><th>Paid</th><th>Outstanding</th><th /></tr></thead><tbody>
             {rows.map((r: any) => (
               <tr key={r.class_id + r.student_id}>
-                <td className="font-bold"><button className="link" onClick={() => setHist(r)}>{r.student_name}</button></td><td>{r.class_name}</td><td>{money(r.fee_cents, cur)}</td><td>{money(r.paid_cents, cur)}</td>
+                <td className="font-semibold"><button className="link" onClick={() => setHist(r)}>{r.student_name}</button></td><td>{r.class_name}</td><td>{money(r.fee_cents, cur)}</td><td>{money(r.paid_cents, cur)}</td>
                 <td>{r.outstanding_cents ? <Chip tone="warn">{money(r.outstanding_cents, cur)}</Chip> : <Chip tone="success">Paid</Chip>}</td>
                 <td><button className="btn btn-soft btn-sm" onClick={() => setRec(r)}>Record payment</button></td>
               </tr>))}

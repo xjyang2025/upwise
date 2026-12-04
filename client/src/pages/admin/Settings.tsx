@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { Field, PageHeader, Query, Section, Tabs, useToast } from "../../components/ui";
+import { Field, Icon, PageHeader, Query, Section, Tabs, useToast } from "../../components/ui";
 
 const REWARD_LABEL: Record<string, string> = { homeworkSubmit: "Hand in homework", homeworkOnTime: "On time bonus", homeworkGreat: "Great result bonus", essaySubmit: "Submit an essay", activityComplete: "Finish an activity", activityPerfect: "Perfect activity bonus", mistakeMastered: "Master a mistake", plannerTask: "Complete a planner task" };
 
@@ -22,9 +22,9 @@ function SettingsForm({ d }: { d: any }) {
   const num = (v: string) => (v === "" ? 0 : Number(v));
   return (
     <div className="space-y-4">
-      <PageHeader title="Settings" actions={<><button className="btn btn-ghost" disabled={!dirty} onClick={() => setS(structuredClone(d.settings))}>Discard</button><button className="btn btn-primary" disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button></>} />
+      <PageHeader icon="gear" tone="muted" title="Settings" actions={<><button className="btn btn-ghost" disabled={!dirty} onClick={() => setS(structuredClone(d.settings))}>Discard</button><button className="btn btn-primary" disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button></>} />
       <Tabs tabs={[["centre", "Centre"], ["marking", "Marking"], ["rewards", "Rewards & missions"], ["shop", "Pets & shop"]]} value={tab} onChange={setTab} />
-      {tab === "centre" && <Section title="Centre">
+      {tab === "centre" && <Section title="Centre" icon="school" tone="primary">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><input className="input" value={s.centre.name} onChange={(e) => upd("centre", { name: e.target.value })} /></Field>
           <Field label="Tagline"><input className="input" value={s.centre.tagline} onChange={(e) => upd("centre", { tagline: e.target.value })} /></Field>
@@ -36,7 +36,7 @@ function SettingsForm({ d }: { d: any }) {
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.allowTeacherSignup} onChange={(e) => upd("centre", { allowTeacherSignup: e.target.checked })} /> Teachers can sign up with the centre code</label>
         </div>
       </Section>}
-      {tab === "marking" && <Section title="Marking safety">
+      {tab === "marking" && <Section title="Marking safety" icon="shield" tone="sage">
         <Field label={`Confidence needed to auto-accept a mark: ${Math.round(s.marking.defaultConfidenceThreshold * 100)}%`} hint="Below this, the answer goes to the teacher. Uncertain answers are never marked wrong automatically.">
           <input type="range" min={0.6} max={1} step={0.01} value={s.marking.defaultConfidenceThreshold} onChange={(e) => upd("marking", { defaultConfidenceThreshold: Number(e.target.value) })} className="w-full" /></Field>
         <div className="mt-3 space-y-2">
@@ -46,7 +46,7 @@ function SettingsForm({ d }: { d: any }) {
         </div>
       </Section>}
       {tab === "rewards" && <>
-        <Section title="Rewards" action={<span className="text-xs text-muted">Rewards are given once per piece of work.</span>}>
+        <Section title="Rewards" icon="coin" tone="butter" action={<span className="text-xs text-muted">Rewards are given once per piece of work.</span>}>
           <table className="tbl"><thead><tr><th>For</th><th className="w-28">XP</th><th className="w-28">Coins</th><th className="w-28">Threshold %</th></tr></thead><tbody>
             {Object.keys(REWARD_LABEL).map((k) => <tr key={k}><td>{REWARD_LABEL[k]}</td>
               <td><input className="input h-8" type="number" min={0} value={s.rewards[k].xp} onChange={(e) => upd("rewards", { [k]: { ...s.rewards[k], xp: num(e.target.value) } })} aria-label={`${REWARD_LABEL[k]} XP`} /></td>
@@ -58,24 +58,24 @@ function SettingsForm({ d }: { d: any }) {
             <Field label="Minimum seconds per activity" hint="Faster attempts earn nothing — no rewards for rushing."><input className="input" type="number" min={0} max={600} value={s.rewards.minActivitySeconds} onChange={(e) => upd("rewards", { minActivitySeconds: num(e.target.value) })} /></Field>
           </div>
         </Section>
-        <Section title="Daily missions">
+        <Section title="Daily missions" icon="flag" tone="pink">
           <table className="tbl"><thead><tr><th>Mission</th><th>Type</th><th className="w-20">Target</th><th className="w-20">XP</th><th className="w-20">Coins</th><th /></tr></thead><tbody>
             {s.missions.map((m: any, i: number) => {
               const set = (p: any) => setS({ ...s, missions: s.missions.map((x: any, j: number) => (j === i ? { ...x, ...p } : x)) });
               return <tr key={i}><td><input className="input h-8" value={m.label} onChange={(e) => set({ label: e.target.value })} aria-label="Label" /></td>
                 <td><select className="input h-8" value={m.code} onChange={(e) => set({ code: e.target.value })}>{["activity", "homework", "review", "care", "planner"].map((c) => <option key={c}>{c}</option>)}</select></td>
                 {(["target", "xp", "coins"] as const).map((k) => <td key={k}><input className="input h-8" type="number" min={k === "target" ? 1 : 0} value={m[k]} onChange={(e) => set({ [k]: num(e.target.value) })} aria-label={k} /></td>)}
-                <td><button className="btn btn-ghost btn-sm text-danger" onClick={() => setS({ ...s, missions: s.missions.filter((_: any, j: number) => j !== i) })} aria-label="Remove mission">✕</button></td></tr>;
+                <td><button className="btn btn-ghost btn-sm text-danger" onClick={() => setS({ ...s, missions: s.missions.filter((_: any, j: number) => j !== i) })} aria-label="Remove mission"><Icon name="close" size={12} /></button></td></tr>;
             })}
           </tbody></table>
           {s.missions.length < 6 && <button className="btn btn-soft btn-sm mt-2" onClick={() => setS({ ...s, missions: [...s.missions, { code: "planner", label: "Tick off a planner task", target: 1, xp: 5, coins: 5 }] })}>+ Mission</button>}
         </Section>
       </>}
       {tab === "shop" && <>
-        <Section title="Pets">
+        <Section title="Pets" icon="paw" tone="peach">
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.pets.allowBreedSwitch} onChange={(e) => upd("pets", { allowBreedSwitch: e.target.checked })} /> Students can change their pet's breed or colour (cat, dog or rabbit stays the same)</label>
         </Section>
-        <Section title="Shop items">
+        <Section title="Shop items" icon="bag" tone="butter">
           <table className="tbl"><thead><tr><th>Item</th><th>Category</th><th>Level</th><th className="w-28">Price</th><th>On sale</th></tr></thead><tbody>
             {d.catalog.filter((i: any) => i.price !== null).map((i: any) => {
               const off = s.shop.disabled.includes(i.code); const price = s.shop.priceOverrides[i.code] ?? i.price;

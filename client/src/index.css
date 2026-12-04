@@ -2,63 +2,159 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ───────── Upwise tokens (from the prototype). RGB triplets so Tailwind can apply alpha. */
+/* ═════════ Upwise "Cosy Study" design tokens ═════════
+   Warm cream paper, lavender ink, dusty pink, sage, sky, peach and butter accents, and a deep cocoa-plum
+   for outlines and text. RGB triplets so Tailwind can apply alpha. Every *-ink tone passes 4.5:1 on its *-soft tone. */
 :root {
-  --canvas: 246 245 251; --surface: 255 255 255; --sunken: 249 248 253; --ink: 35 33 64; --muted: 88 85 118; --faint: 140 136 170;
-  --line: 231 229 242; --edge: 212 208 232; --plum: 63 58 74;
-  --primary: 94 99 214; --primary-soft: 236 237 253; --primary-ink: 66 70 176;
-  --success: 52 150 98; --success-soft: 227 245 235; --warn: 214 150 20; --warn-soft: 253 243 214;
-  --danger: 214 76 76; --danger-soft: 252 232 232; --info: 64 136 210; --info-soft: 228 240 252;
-  --lilac: 150 112 214; --lilac-soft: 241 235 252; --coin: 244 196 64; --streak: 240 128 48;
-  --cream: 255 248 238; --pink: 247 195 204; --peach: 255 194 161; --butter: 255 224 138; --mint: 191 229 211;
+  --canvas: 250 243 230; --surface: 255 252 246; --sunken: 246 238 224; --line: 236 225 206; --edge: 224 209 186; --edge-strong: 204 185 160;
+  --ink: 52 40 58; --muted: 104 89 106; --faint: 148 134 144; --plum: 74 55 78; --cream: 255 248 236;
+  --primary: 118 94 196; --primary-soft: 238 232 251; --primary-ink: 86 64 158;
+  --lilac: 150 122 214; --lilac-soft: 242 237 252; --lilac-ink: 102 76 170;
+  --pink: 232 163 181; --pink-soft: 251 231 236; --pink-ink: 158 64 98;
+  --sage: 143 186 150; --sage-soft: 229 241 227; --sage-ink: 62 116 76;
+  --sky: 150 200 234; --sky-soft: 226 240 250; --sky-ink: 44 106 156;
+  --peach: 245 182 140; --peach-soft: 253 235 220; --peach-ink: 160 82 36;
+  --butter: 246 216 120; --butter-soft: 253 244 208; --butter-ink: 128 92 10;
+  --success: 72 136 88; --success-soft: 228 241 226; --success-ink: 52 108 66;
+  --warn: 178 110 24; --warn-soft: 253 238 210; --warn-ink: 136 80 10;
+  --danger: 192 72 86; --danger-soft: 251 227 228; --danger-ink: 156 44 60;
+  --info: 58 122 178; --info-soft: 226 239 250; --info-ink: 40 96 146;
+  --coin: 236 186 60; --streak: 230 118 58;
+  --card-frame: var(--edge-strong); --card-base: 3px; --frame-hl: 255 255 255;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2' fill='%23e9dcc4'/%3E%3Crect x='12' y='12' width='2' height='2' fill='%23efe4d0'/%3E%3C/svg%3E");
   color-scheme: light;
 }
+/* Students get the chunkier, more playful frame: darker outlines and a heavier base. */
+.role-student { --card-frame: 186 160 150; --card-base: 4px; }
 .night {
-  --canvas: 27 25 48; --surface: 39 36 66; --sunken: 33 31 58; --ink: 238 236 252; --muted: 184 180 214; --faint: 140 136 180;
-  --line: 58 54 92; --edge: 72 68 110; --plum: 14 12 30;
-  --primary: 140 146 240; --primary-soft: 52 52 96; --primary-ink: 186 190 252;
-  --success: 98 196 140; --success-soft: 30 60 50; --warn: 240 190 80; --warn-soft: 66 54 26;
-  --danger: 236 110 110; --danger-soft: 70 34 40; --info: 110 170 236; --info-soft: 30 48 76;
-  --lilac: 186 156 240; --lilac-soft: 52 42 84; --cream: 48 44 78;
+  --canvas: 30 24 40; --surface: 43 35 56; --sunken: 36 29 48; --line: 58 48 74; --edge: 72 60 90; --edge-strong: 94 80 116;
+  --ink: 246 237 226; --muted: 200 186 200; --faint: 152 138 160; --plum: 14 10 22; --cream: 52 42 64;
+  --primary: 172 150 242; --primary-soft: 60 49 94; --primary-ink: 206 192 255;
+  --lilac: 186 162 244; --lilac-soft: 56 46 86; --lilac-ink: 210 194 255;
+  --pink: 236 160 182; --pink-soft: 78 44 62; --pink-ink: 250 196 212;
+  --sage: 150 200 158; --sage-soft: 38 62 50; --sage-ink: 178 226 186;
+  --sky: 150 200 240; --sky-soft: 34 54 80; --sky-ink: 182 220 250;
+  --peach: 246 182 140; --peach-soft: 76 50 40; --peach-ink: 252 204 170;
+  --butter: 246 214 120; --butter-soft: 70 60 30; --butter-ink: 250 226 150;
+  --success: 120 200 140; --success-soft: 34 60 46; --success-ink: 164 226 178;
+  --warn: 240 186 90; --warn-soft: 72 54 26; --warn-ink: 250 210 140;
+  --danger: 240 120 130; --danger-soft: 76 34 44; --danger-ink: 252 176 182;
+  --info: 120 180 240; --info-soft: 30 48 76; --info-ink: 176 214 250;
+  --card-frame: 94 80 116; --frame-hl: 255 255 255;
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2' fill='%23362c46'/%3E%3Crect x='12' y='12' width='2' height='2' fill='%23302740'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
+.night.role-student { --card-frame: 110 94 132; }
+
 html { -webkit-text-size-adjust: 100%; }
-body { @apply bg-canvas text-ink font-sans antialiased; }
-.large-text { font-size: 112.5%; }
-:focus-visible { outline: 3px solid rgb(var(--primary)); outline-offset: 2px; border-radius: 4px; }
+body { @apply bg-canvas text-ink font-sans antialiased; background-image: var(--dots); font-size: 15px; line-height: 1.55; font-feature-settings: "ss01"; }
+.large-text body { font-size: 17px; }
+.large-text .text-sm { font-size: .95rem; }
+:focus-visible { outline: 3px solid rgb(var(--primary)); outline-offset: 2px; }
 ::selection { background: rgb(var(--lilac) / .3); }
+img, svg { max-width: 100%; }
+
+/* Pixel geometry. --notch1: one-step corners (small controls). --notch2: two-step corners (panels). */
+:root {
+  --notch1: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  --notch2: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+}
 
 @layer components {
-  .px-card { @apply bg-surface rounded-[10px]; border: 2px solid rgb(var(--plum)); box-shadow: 0 3px 0 rgb(var(--plum)); }
-  .card { @apply bg-surface rounded-card border border-edge/70 shadow-soft; }
-  .btn { @apply inline-flex items-center justify-center gap-2 min-h-[38px] px-3.5 rounded-[8px] font-extrabold text-sm select-none whitespace-nowrap transition;
-    border: 2px solid rgb(var(--plum)); box-shadow: 0 3px 0 rgb(var(--plum)); }
-  .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgb(var(--plum)); }
-  .btn:disabled { @apply opacity-50 cursor-not-allowed; }
-  .btn-primary { @apply bg-primary text-white hover:brightness-110; }
-  .btn-soft { @apply bg-primary-soft text-primary-ink hover:brightness-95; }
-  .btn-ghost { @apply bg-transparent text-ink hover:bg-sunken; border-color: transparent; box-shadow: none; }
-  .btn-ghost:active:not(:disabled) { transform: none; box-shadow: none; }
+  /* ── Panels. A frame is a 2px outline with stepped corners and a heavier base, like a cosy-game window. */
+  .frame { --bc: rgb(var(--card-frame)); border: 2px solid var(--bc); border-bottom-width: var(--card-base); clip-path: var(--notch2);
+    background-image: linear-gradient(var(--bc), var(--bc)), linear-gradient(var(--bc), var(--bc));
+    background-size: 2px 2px; background-repeat: no-repeat; background-origin: padding-box; background-position: top left, top right; }
+  .card { @apply frame bg-surface; }
+  .px-card { @apply frame bg-surface; --bc: rgb(var(--plum)); border-bottom-width: 4px; }
+  .card-flat { @apply bg-sunken pxc; border: 2px solid rgb(var(--line)); }
+  .pxc { clip-path: var(--notch1); }
+  .pxc2 { clip-path: var(--notch2); }
+
+  /* ── Buttons: bevelled pixel keys that press down. */
+  .btn { @apply inline-flex items-center justify-center gap-2 min-h-[40px] px-4 font-semibold text-sm select-none whitespace-nowrap;
+    clip-path: var(--notch1); border: 2px solid rgb(var(--plum)); line-height: 1.1;
+    box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18), inset 0 2px 0 rgb(255 255 255 / .35);
+    transition: transform .06s steps(1), filter .12s, box-shadow .06s steps(1); }
+  .btn:hover:not(:disabled) { filter: brightness(1.05) saturate(1.05); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgb(0 0 0 / .18), inset 0 2px 0 rgb(0 0 0 / .08); }
+  .btn:focus-visible { clip-path: none; }
+  .btn:disabled { @apply cursor-not-allowed; opacity: .5; filter: grayscale(.3); }
+  .btn-primary { @apply bg-primary text-white; }
+  .btn-soft { @apply bg-primary-soft text-primary-ink; border-color: rgb(var(--primary) / .55); box-shadow: inset 0 -3px 0 rgb(var(--primary) / .18); }
+  .btn-ghost { @apply bg-transparent text-ink; border-color: transparent; box-shadow: none; }
+  .btn-ghost:hover:not(:disabled) { @apply bg-sunken; transform: none; }
+  .btn-ghost:active:not(:disabled) { box-shadow: none; transform: none; }
   .btn-success { @apply bg-success text-white; }
   .btn-danger { @apply bg-danger text-white; }
-  .btn-sm { @apply min-h-[30px] px-2.5 text-xs; }
-  .input { @apply w-full rounded-[8px] border-2 border-edge bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-primary focus:outline-none; }
-  .label { @apply block text-xs font-extrabold uppercase tracking-wide text-muted mb-1; }
-  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap; }
-  .pixel { @apply font-pixel tracking-tight; }
-  .h1 { @apply text-2xl sm:text-3xl font-black tracking-tight; }
-  .h2 { @apply text-lg font-black; }
+  .btn-sm { @apply min-h-[32px] px-3 text-xs; box-shadow: inset 0 -2px 0 rgb(0 0 0 / .16), inset 0 2px 0 rgb(255 255 255 / .3); }
+  .btn-soft.btn-sm { box-shadow: inset 0 -2px 0 rgb(var(--primary) / .18); }
+  .btn-ghost.btn-sm { box-shadow: none; }
+  .btn-icon { @apply px-0 w-10; } .btn-icon.btn-sm { @apply w-8; }
+
+  /* ── Forms */
+  .input { @apply w-full bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint; clip-path: var(--notch1);
+    border: 2px solid rgb(var(--edge-strong)); box-shadow: inset 0 2px 0 rgb(var(--line)); min-height: 40px; transition: border-color .12s; }
+  .input:hover:not(:disabled) { border-color: rgb(var(--muted) / .6); }
+  .input:focus { outline: none; border-color: rgb(var(--primary)); box-shadow: inset 0 0 0 1px rgb(var(--primary)), inset 0 2px 0 rgb(var(--line)); }
+  .input:disabled { @apply bg-sunken text-muted; }
+  textarea.input { line-height: 1.6; }
+  select.input { appearance: none; padding-right: 2rem; background-repeat: no-repeat; background-position: right .6rem center; background-size: 10px 10px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23685a6a' d='M0 1h5v1H0zM1 2h3v1H1zM2 3h1v1H2z'/%3E%3C/svg%3E"); }
+  input[type=checkbox], input[type=radio] { accent-color: rgb(var(--primary)); width: 1rem; height: 1rem; }
+  .label { @apply block text-[13px] font-semibold text-ink mb-1.5; }
+
+  /* ── Small things */
+  .chip { @apply inline-flex items-center gap-1 px-2 py-[3px] text-[11.5px] font-semibold whitespace-nowrap leading-none; clip-path: var(--notch1); }
+  .pixel { @apply font-pixel; letter-spacing: .01em; }
+  .h1 { @apply font-pixel text-[28px] sm:text-[34px] font-semibold leading-[1.1] text-ink; letter-spacing: .005em; }
+  .h2 { @apply font-pixel text-[20px] font-medium leading-tight text-ink; }
+  .h3 { @apply font-semibold text-base text-ink; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[.14em] text-faint; }
   .muted { @apply text-muted; }
-  .link { @apply text-primary-ink font-bold underline-offset-2 hover:underline; }
-  .tbl { @apply w-full text-sm; }
-  .tbl th { @apply text-left text-[11px] uppercase tracking-wide text-muted font-extrabold px-3 py-2 border-b border-edge bg-sunken; }
-  .tbl td { @apply px-3 py-2 border-b border-edge/60 align-top; }
-  .bar { @apply h-2.5 rounded-full bg-sunken overflow-hidden border border-edge; }
-  .bar > span { @apply block h-full rounded-full; }
-  .prose-essay h1 { @apply text-2xl font-black mt-3 mb-2; } .prose-essay h2 { @apply text-xl font-black mt-3 mb-2; } .prose-essay h3 { @apply text-lg font-extrabold mt-2 mb-1; }
-  .prose-essay p { @apply my-2 leading-7; } .prose-essay ul { @apply list-disc pl-6 my-2; } .prose-essay ol { @apply list-decimal pl-6 my-2; }
-  .prose-essay blockquote { @apply border-l-4 border-lilac pl-3 italic text-muted; } .prose-essay mark { @apply bg-butter/70 rounded px-0.5; }
+  .link { @apply text-primary-ink font-semibold underline-offset-4 decoration-2 hover:underline; }
+  .kbd { @apply font-pixel text-xs px-1.5 py-0.5 bg-sunken border-2 border-edge pxc; }
+
+  /* ── Tables: ledger rows, pixel header */
+  .tbl { @apply w-full text-sm border-separate border-spacing-0; }
+  .tbl th { @apply text-left text-[11px] uppercase tracking-[.1em] text-muted font-semibold px-3 py-2.5 bg-sunken whitespace-nowrap; border-bottom: 2px solid rgb(var(--edge)); }
+  .tbl td { @apply px-3 py-2.5 align-top; border-bottom: 1px solid rgb(var(--line)); }
+  .tbl tbody tr { transition: background-color .1s; }
+  .tbl tbody tr:hover td { background: rgb(var(--primary-soft) / .4); }
+
+  /* ── Progress: segmented pixel bar */
+  .bar { @apply h-3 bg-sunken overflow-hidden; clip-path: var(--notch1); border: 2px solid rgb(var(--plum) / .75); }
+  .bar > span { @apply block h-full; transition: width .4s steps(8);
+    background-image: linear-gradient(to bottom, rgb(255 255 255 / .35) 0 2px, transparent 2px), repeating-linear-gradient(to right, transparent 0 10px, rgb(0 0 0 / .1) 10px 12px); }
+
+  /* ── List rows inside panels */
+  .row-item { @apply flex items-center gap-3 px-3 py-2.5 bg-surface pxc transition; border: 2px solid rgb(var(--line)); }
+  a.row-item:hover, button.row-item:hover { border-color: rgb(var(--primary) / .5); background: rgb(var(--primary-soft) / .45); transform: translateX(2px); }
+  .icon-tile { @apply inline-grid place-items-center shrink-0 pxc; width: 36px; height: 36px; }
+
+  /* ── Essay / reading content */
+  .prose-essay { @apply text-[16px] leading-[1.75]; font-family: "Lexend Variable", Lexend, system-ui, sans-serif; }
+  .prose-essay h1 { @apply text-2xl font-semibold mt-3 mb-2; } .prose-essay h2 { @apply text-xl font-semibold mt-3 mb-2; } .prose-essay h3 { @apply text-lg font-semibold mt-2 mb-1; }
+  .prose-essay p { @apply my-2; } .prose-essay ul { @apply list-disc pl-6 my-2; } .prose-essay ol { @apply list-decimal pl-6 my-2; }
+  .prose-essay blockquote { @apply border-l-4 border-lilac pl-3 italic text-muted; } .prose-essay mark { @apply bg-butter/70 px-0.5; }
 }
+
+/* Decorative pixel divider and nav */
+.px-divider { height: 4px; background-image: linear-gradient(to right, rgb(var(--edge)) 0 4px, transparent 4px); background-size: 8px 4px; }
+.nav-item { @apply flex items-center gap-2.5 px-2 py-1.5 text-sm font-medium text-muted pxc transition; border: 2px solid transparent; }
+.nav-item:hover { @apply text-ink; background: rgb(var(--sunken)); }
+.nav-item .nav-ico { @apply grid place-items-center pxc shrink-0; width: 28px; height: 28px; background: rgb(var(--sunken)); transition: transform .12s steps(2); }
+.nav-item:hover .nav-ico { transform: translateY(-1px) rotate(-4deg); }
+.nav-item.active { @apply text-ink font-semibold; background: rgb(var(--surface)); border-color: rgb(var(--plum)); box-shadow: inset 0 -3px 0 rgb(var(--primary) / .25); }
+.nav-item.active .nav-ico { background: rgb(var(--primary)); color: white; }
+.hud { @apply inline-flex shrink-0 items-center gap-1.5 px-2.5 h-9 whitespace-nowrap font-pixel text-[17px] text-ink pxc; border: 2px solid rgb(var(--plum) / .8); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .08); }
+.sticker { animation: sticker 3s steps(2) infinite; }
+@keyframes sticker { 50% { transform: translateY(-2px); } }
+.skeleton { @apply bg-sunken pxc; background-image: linear-gradient(90deg, transparent, rgb(var(--surface) / .7), transparent); background-size: 200% 100%; animation: shimmer 1.2s steps(12) infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.pop-in { animation: pop .18s steps(3) both; }
+.wiggle-hover:hover { animation: wiggle2 .35s steps(2) 1; }
+@keyframes wiggle2 { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
 
 /* ───────── pixel art */
 .lq-pet, .lq-room, .lq-icon { image-rendering: pixelated; }
@@ -129,3 +225,21 @@ body { @apply bg-canvas text-ink font-sans antialiased; }
 @layer base {
   .grid > * { min-width: 0; }
 }
+
+/* Icon two-tone: fill picks up --icon-fill (defaults to a soft tint of the text colour). */
+.lq-icon .f { fill: var(--icon-fill, currentColor); fill-opacity: var(--icon-fill-op, .28); }
+.lq-icon .h { fill: #fff; fill-opacity: var(--icon-hl-op, .85); }
+@keyframes pxdot { 50% { transform: translateY(-3px); opacity: .5; } }
+.hero-sky { background: linear-gradient(to bottom, #cfe6f5 0, #e3f1f9 60%, #eef6fa 100%); }
+.night .hero-sky { background: linear-gradient(to bottom, #241c38 0, #2f2647 60%, #3b2f57 100%); }
+.lift { transition: transform .12s steps(2), box-shadow .12s; }
+.lift:hover { transform: translateY(-2px); }
+.lift:active { transform: translateY(0); }
+
+/* Essay editor: faint ruled lines like an exercise book */
+.paper { background-color: rgb(var(--surface)); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(var(--sky) / .22) 31px, rgb(var(--sky) / .22) 32px); background-position: 0 14px; }
+
+/* Selected state that survives pixel clip-paths (outer rings get clipped). */
+.is-sel { --bc: rgb(var(--primary)); border-color: rgb(var(--primary)) !important; box-shadow: inset 0 0 0 2px rgb(var(--primary)); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

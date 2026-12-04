@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Empty, Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
+import { Chip, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Spinner, Tabs, useToast, Vignette } from "../../components/ui";
 
 export default function Mistakes() {
   const [filter, setFilter] = useState<"due" | "all" | "mastered">("due");
@@ -11,7 +11,7 @@ export default function Mistakes() {
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <PageHeader title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
+      <PageHeader icon="target" tone="pink" title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
         actions={<><button className="btn btn-soft" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add my own</button><button className="btn btn-primary" onClick={() => setReview(true)}><Icon name="replay" size={14} /> Review now</button></>} />
       <div className="mb-4"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>
       <Query q={q}>{(list: any[]) => list.length === 0 ? <Empty title={filter === "due" ? "Nothing to review right now" : "No mistakes here"} icon="check">{filter === "due" ? "Come back later — cards return when they're due." : ""}</Empty> : (
@@ -28,15 +28,17 @@ function MistakeCard({ m }: { m: any }) {
   const save = async () => { try { await api.patch(`/mistakes/${m.id}`, { note: note || null }); setEditing(false); qc.invalidateQueries({ queryKey: ["mistakes"] }); } catch (e) { t.err(e); } };
   const del = async () => { try { await api.del(`/mistakes/${m.id}`); qc.invalidateQueries({ queryKey: ["mistakes"] }); } catch (e) { t.err(e); } };
   return (
-    <li className="card p-3">
-      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs"><Chip tone="info">{m.course_name ?? "General"}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<Chip>{m.source_type}</Chip>{m.mastered ? <Chip tone="success">Mastered</Chip> : <span className="text-muted">Next review {relTime(m.due_at)}</span>}</div>
-      <p className="font-bold">{m.question}</p>
-      {m.my_answer && <p className="text-sm text-danger">You wrote: {m.my_answer}</p>}
-      {m.correct_answer && <p className="text-sm text-success">Answer: {m.correct_answer}</p>}
-      {m.explanation && <p className="text-sm text-muted">{m.explanation}</p>}
+    <li className="card p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Chip tone="sky">{m.course_name ?? "General"}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<Chip>{m.source_type}</Chip>{m.mastered ? <Chip tone="success"><Icon name="star" size={11} />Mastered</Chip> : <span className="inline-flex items-center gap-1 text-muted"><Icon name="clock" size={12} />Review {relTime(m.due_at)}</span>}</div>
+      <p className="font-semibold leading-snug">{m.question}</p>
+      <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+        {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-[11px] font-semibold uppercase tracking-wide text-danger-ink">You wrote</span>{m.my_answer}</p>}
+        {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-[11px] font-semibold uppercase tracking-wide text-success-ink">Answer</span>{m.correct_answer}</p>}
+      </div>
+      {m.explanation && <p className="mt-2 text-sm text-muted">{m.explanation}</p>}
       {m.teacher_feedback && <p className="text-sm"><b>Teacher:</b> {m.teacher_feedback}</p>}
       {editing ? <div className="mt-2 flex gap-2"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="My note: what to remember" /><button className="btn btn-primary btn-sm" onClick={save}>Save</button></div>
-        : <div className="mt-2 flex items-center gap-2">{m.note && <p className="flex-1 rounded bg-butter/40 p-1.5 text-sm">📝 {m.note}</p>}<button className="link text-xs" onClick={() => setEditing(true)}>{m.note ? "Edit note" : "Add a note"}</button><button className="link ml-auto text-xs text-danger" onClick={del}>Remove</button></div>}
+        : <div className="mt-3 flex flex-wrap items-center gap-2">{m.note && <p className="flex flex-1 items-start gap-1.5 pxc bg-butter-soft p-2 text-sm"><span className="mt-0.5 text-butter-ink"><Icon name="pencil" size={13} label="My note" /></span>{m.note}</p>}<button className="link text-xs" onClick={() => setEditing(true)}>{m.note ? "Edit note" : "Add a note"}</button><button className="link ml-auto text-xs !text-danger-ink" onClick={del}>Remove</button></div>}
     </li>
   );
 }
@@ -54,16 +56,16 @@ function Review({ onClose }: { onClose: () => void }) {
   const close = () => { qc.invalidateQueries({ queryKey: ["mistakes"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); onClose(); };
   return (
     <Modal open onClose={close} title="Review" wide>
-      {q.isLoading ? <p>Loading…</p> : !cur ? (
-        <div className="py-8 text-center"><p className="h2">{done ? `Reviewed ${done} card${done > 1 ? "s" : ""}!` : "Nothing due right now"}</p><p className="text-muted">Cards you found hard come back sooner.</p><button className="btn btn-primary mt-4" onClick={close}>Done</button></div>
+      {q.isLoading ? <Spinner /> : !cur ? (
+        <div className="py-6 text-center"><Vignette seed="review-done" pick={2} size={96} /><p className="h2 mt-2">{done ? `Reviewed ${done} card${done > 1 ? "s" : ""}!` : "Nothing due right now"}</p><p className="text-muted">Cards you found hard come back sooner.</p><button className="btn btn-primary mt-4" onClick={close}>Done</button></div>
       ) : (
         <div>
-          <p className="mb-1 text-xs font-bold text-muted">{i + 1} of {list.length} · {cur.course_name}</p>
-          <p className="text-lg font-black">{cur.question}</p>
+          <div className="mb-3 flex items-center gap-3"><span className="font-pixel text-sm text-muted whitespace-nowrap">{i + 1} / {list.length}</span><div className="flex-1"><ProgressBar value={i} max={list.length} tone="pink" label="Review progress" /></div><Chip tone="sky">{cur.course_name ?? "General"}</Chip></div>
+          <div className="card-flat p-5"><p className="text-lg font-medium leading-relaxed">{cur.question}</p></div>
           {!show ? <button className="btn btn-primary mt-4" onClick={() => setShow(true)}>Show answer</button> : (
             <div className="mt-3">
-              <div className="rounded-[8px] bg-success-soft p-3"><b>{cur.correct_answer ?? "No answer recorded — check with your teacher."}</b>{cur.explanation && <p className="text-sm">{cur.explanation}</p>}{cur.note && <p className="text-sm">📝 {cur.note}</p>}</div>
-              <p className="mt-3 text-sm font-bold">How well did you remember it?</p>
+              <div className="pxc bg-success-soft p-4 anim-rise"><b>{cur.correct_answer ?? "No answer recorded. Check with your teacher."}</b>{cur.explanation && <p className="text-sm">{cur.explanation}</p>}{cur.note && <p className="mt-1 flex items-center gap-1.5 text-sm"><Icon name="pencil" size={12} label="My note" />{cur.note}</p>}</div>
+              <p className="mt-4 text-sm font-semibold">How well did you remember it?</p>
               <div className="mt-2 grid grid-cols-4 gap-2">{[["again", "Forgot", "btn-danger"], ["hard", "Hard", "btn-soft"], ["good", "Good", "btn-soft"], ["easy", "Easy", "btn-success"]].map(([g, l, c]) => <button key={g} className={`btn ${c}`} onClick={() => grade(g)}>{l}</button>)}</div>
             </div>
           )}

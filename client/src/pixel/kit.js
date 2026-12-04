@@ -1,16 +1,16 @@
 // @ts-nocheck
 // Upwise pixel kit (owl mascot "Sage", logo, room v2, item icons) — ported from the Upwise prototype.
 // Extended with wallpapers, floorings and earned collectibles.
-const WALLPAPERS = { wall_lavender: ["#dfe1fb"], wall_mint: ["#d3efe2"], wall_peach: ["#ffe1d0"], wall_night: ["#3a3770"], wall_sakura: ["#fbdde6"] };
+const WALLPAPERS = { wall_lavender: ["#e9e1f6"], wall_mint: ["#d3efe2"], wall_peach: ["#ffe1d0"], wall_night: ["#3a3770"], wall_sakura: ["#fbdde6"] };
 const FLOORINGS = { floor_wood: ["#f1cfac", "#e3b48a"], floor_tiles: ["#eef0f6", "#cfd3e4"], floor_grass: ["#cfe8b8", "#a9d08f"], floor_cloud: ["#f4f1ff", "#d9d2f5"] };
 /* ===================== Upwise pixel kit =====================
    Small sprites drawn on a grid, outlined in ink and lit from the top left, in the
    cosy pastel pixel style of the references. Used by the pet room, shop, logo and sign-in. */
 const PX = {
-  ink: "#3f3a4a", inkS: "#6c6578", white: "#ffffff", cream: "#fff8ee", creamD: "#f1e2cf",
+  ink: "#3b2c40", inkS: "#6e5a70", white: "#ffffff", cream: "#fff8ee", creamD: "#f1e2cf",
   pink: "#f7c3cc", pinkD: "#e79aa8", pinkL: "#fde3e7", rose: "#ee8f9f",
   mint: "#bfe5d3", mintD: "#8fc9ae", sage: "#9fcca9", sageD: "#73a983", leaf: "#7dbb83", leafD: "#5a9867",
-  lilac: "#cbbcf3", lilacD: "#a996e3", peri: "#8f95ec", periD: "#6a70d4", periL: "#c3c7f7",
+  lilac: "#cbbcf3", lilacD: "#a996e3", peri: "#9c86dc", periD: "#7862bf", periL: "#cfc2f5",
   butter: "#ffe08a", butterD: "#f2bf4f", peach: "#ffc2a1", peachD: "#f39d79", sky: "#a9dcf3", skyD: "#7cc1e4",
   wood: "#e3b48a", woodD: "#c58e64", woodL: "#f1cfac", night: "#2f2d63", nightD: "#24224f", gold: "#f4c440",
 };
@@ -227,7 +227,7 @@ DECOR.seasonal_snowman = () => pxItem(126, 82, 24, 30, (s) => {
 const ROOM_DEFAULT = { window: "decor_window", wall: "decor_frame_heart", lamp: "decor_lamp_mobile", plant: "decor_plant", furniture: "decor_cabinet", rug: "decor_rug", floor: "decor_sign_meow" };
 /** Wall, wainscot and floorboards. The wall colour follows the theme. */
 function roomBase(night, wp, fl) {
-  let s = `<rect width="160" height="84" fill="${wp ? wp[0] : '#dfe1fb'}"/>` + Array.from({ length: 20 }, (_, i) => `<rect x="${i * 8 + 4}" y="0" width="3" height="66" fill="#ffffff" opacity="${night ? ".07" : ".28"}"/>`).join("");
+  let s = `<rect width="160" height="84" fill="${wp ? wp[0] : '#e9e1f6'}"/>` + Array.from({ length: 20 }, (_, i) => `<rect x="${i * 8 + 4}" y="0" width="3" height="66" fill="#ffffff" opacity="${night ? ".07" : ".28"}"/>`).join("");
   s += `<rect y="66" width="160" height="16" fill="${PX.cream}"/><rect y="66" width="160" height="1" fill="${PX.ink}"/><rect y="67" width="160" height="1" fill="${PX.white}"/>` + Array.from({ length: 10 }, (_, i) => `<rect x="${i * 16 + 2}" y="70" width="12" height="9" fill="none" stroke="${PX.creamD}" stroke-width="1"/>`).join("");
   s += `<rect y="82" width="160" height="2" fill="${PX.woodD}"/><rect y="84" width="160" height="1" fill="${PX.ink}"/>`;
   s += `<rect y="85" width="160" height="35" fill="${fl ? fl[0] : PX.woodL}"/>` + [85, 93, 101, 109, 117].map((y, r) => `<rect y="${y + 7}" width="160" height="1" fill="${fl ? fl[1] : PX.wood}"/>` + Array.from({ length: 5 }, (_, i) => `<rect x="${((i * 37 + r * 19) % 160)}" y="${y}" width="1" height="7" fill="${fl ? fl[1] : PX.wood}"/>`).join("")).join("");
@@ -240,7 +240,7 @@ function renderRoom(room, night = false) {
   const r = { ...ROOM_DEFAULT }; for (const k of Object.keys(ROOM_DEFAULT)) { const v = room?.[k]; if (typeof v === "string" && DECOR[v]) r[k] = v; }
   let s = roomBase(night, WALLPAPERS[room?.wallpaper], FLOORINGS[room?.flooring]);
   for (const k of ["window", "wall", "furniture", "plant", "rug", "floor", "lamp"]) s += DECOR[r[k]](night);
-  if (night) s += `<rect width="160" height="120" fill="#262250" opacity=".3"/>`;
+  if (night) s += `<rect width="160" height="120" fill="#231a33" opacity=".32"/>`;
   roomSeqPx++;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" class="lq-room${night ? " is-night" : ""}" aria-hidden="true">${s}</svg>`;
 }

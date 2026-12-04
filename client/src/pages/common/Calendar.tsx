@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fmtTime, isoLocalInput } from "../../lib/format";
-import { COLOUR_BG, COLOUR_SOFT, Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
+import { COLOUR_SOFT, Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
 
 type View = "day" | "week" | "month";
 const DAY = 864e5;
@@ -43,19 +43,19 @@ export default function Calendar() {
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <PageHeader title="Calendar" sub="Lessons, deadlines, events and your study plan in one place." actions={staff && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add event</button>} />
+      <PageHeader icon="calendar" tone="sky" title="Calendar" sub="Lessons, deadlines, events and your study plan in one place." actions={staff && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add event</button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button className="btn btn-soft btn-sm" onClick={() => move(-1)} aria-label="Previous">‹</button>
+        <button className="btn btn-soft btn-sm" onClick={() => move(-1)} aria-label="Previous"><Icon name="back" size={13} /></button>
         <button className="btn btn-soft btn-sm" onClick={() => setCursor(startOfDay(new Date()))}>Today</button>
-        <button className="btn btn-soft btn-sm" onClick={() => move(1)} aria-label="Next">›</button>
+        <button className="btn btn-soft btn-sm" onClick={() => move(1)} aria-label="Next"><Icon name="arrow" size={13} /></button>
         <h2 className="h2 mx-2">{title}</h2>
         <div className="ml-auto"><Tabs tabs={[["day", "Day"], ["week", "Week"], ["month", "Month"]]} value={view} onChange={setView} /></div>
       </div>
-      <div className="mb-3 flex flex-wrap gap-3 text-xs font-bold text-muted">
-        <span className="flex items-center gap-1"><i className="h-3 w-3 rounded-sm bg-info inline-block" /> Lesson (class colour)</span>
-        <span className="flex items-center gap-1"><i className="h-3 w-3 rounded-sm border-2 border-danger inline-block" /> Deadline</span>
-        <span className="flex items-center gap-1"><i className="h-3 w-3 rounded-sm bg-warn inline-block" /> Event</span>
-        <span className="flex items-center gap-1"><i className="h-3 w-3 rounded-sm bg-primary-soft border border-primary inline-block" /> Study plan</span>
+      <div className="mb-3 flex flex-wrap gap-3 text-xs font-medium text-muted">
+        <span className="flex items-center gap-1"><i className="h-3 w-3 pxc bg-info inline-block" /> Lesson (class colour)</span>
+        <span className="flex items-center gap-1"><i className="h-3 w-3 pxc border-2 border-danger inline-block" /> Deadline</span>
+        <span className="flex items-center gap-1"><i className="h-3 w-3 pxc bg-warn inline-block" /> Event</span>
+        <span className="flex items-center gap-1"><i className="h-3 w-3 pxc bg-primary-soft border border-primary inline-block" /> Study plan</span>
       </div>
       <Query q={q}>{() => view === "month" ? <Month start={range[0]} cursor={cursor} entries={entries} onDay={(d) => { setCursor(d); setView("day"); }} />
         : <Days days={view === "day" ? [cursor] : Array.from({ length: 7 }, (_, i) => new Date(range[0].getTime() + i * DAY))} entries={entries} />}</Query>
@@ -67,12 +67,12 @@ export default function Calendar() {
 function Chip({ e, compact }: { e: Entry; compact?: boolean }) {
   const cls = e.kind === "deadline" ? `border-2 border-danger bg-surface` : e.kind === "study" ? `border border-primary ${COLOUR_SOFT.primary}` : `${COLOUR_SOFT[e.colour] ?? "bg-sunken"} border-l-4 ${e.kind === "event" ? "border-warn" : "border-plum/60"}`;
   const body = (
-    <div className={`rounded-[6px] px-2 py-1 text-xs ${cls} ${e.cancelled ? "line-through opacity-60" : ""} ${e.done ? "opacity-70" : ""}`}>
-      <div className="font-extrabold truncate">{e.kind === "deadline" ? "⏰ " : ""}{e.done ? "✓ " : ""}{e.title}</div>
+    <div className={`w-full min-w-0 pxc px-2 py-1 text-xs ${cls} ${e.cancelled ? "line-through opacity-60" : ""} ${e.done ? "opacity-70" : ""}`}>
+      <div className="flex items-start gap-1 font-semibold leading-snug"><span className="shrink-0 pt-px empty:hidden">{e.kind === "deadline" ? <Icon name="clock" size={11} label="Deadline" /> : null}{e.done ? <Icon name="check" size={11} label="Done" /> : null}</span><span className={compact ? "truncate" : "line-clamp-2 break-words"}>{e.title}</span></div>
       {!compact && <div className="text-muted truncate">{fmtTime(e.at.toISOString())}{e.end ? `–${fmtTime(e.end.toISOString())}` : ""} · {e.cancelled ? "Cancelled" : e.sub}</div>}
     </div>
   );
-  return e.to ? <Link to={e.to} className="block hover:brightness-95">{body}</Link> : body;
+  return e.to ? <Link to={e.to} className="block w-full hover:brightness-95">{body}</Link> : body;
 }
 
 function Days({ days, entries }: { days: Date[]; entries: Entry[] }) {
@@ -82,8 +82,8 @@ function Days({ days, entries }: { days: Date[]; entries: Entry[] }) {
       {days.map((d) => {
         const list = entries.filter((e) => sameDay(e.at, d));
         return (
-          <div key={ymd(d)} className={`card min-h-[140px] p-2 ${sameDay(d, today) ? "ring-2 ring-primary" : ""}`}>
-            <div className="mb-2 text-xs font-extrabold uppercase text-muted">{d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>
+          <div key={ymd(d)} className={`card min-h-[140px] p-2 ${sameDay(d, today) ? "!bg-primary-soft/50 is-sel" : ""}`}>
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-muted">{d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}{sameDay(d, today) && <span className="chip bg-primary text-white !py-0 normal-case">Today</span>}</div>
             <div className="space-y-1.5">{list.length ? list.map((e) => <Chip key={e.kind + e.key} e={e} />) : <p className="text-xs text-faint">Nothing scheduled</p>}</div>
           </div>
         );
@@ -96,14 +96,14 @@ function Month({ start, cursor, entries, onDay }: { start: Date; cursor: Date; e
   const today = new Date();
   return (
     <div className="card overflow-hidden">
-      <div className="grid grid-cols-7 border-b border-edge bg-sunken text-center text-xs font-extrabold text-muted">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-1.5">{d}</div>)}</div>
+      <div className="grid grid-cols-7 border-b border-edge bg-sunken text-center text-xs font-semibold text-muted">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-1.5">{d}</div>)}</div>
       <div className="grid grid-cols-7">
         {Array.from({ length: 42 }, (_, i) => new Date(start.getTime() + i * DAY)).map((d) => {
           const list = entries.filter((e) => sameDay(e.at, d));
           return (
             <button key={ymd(d)} onClick={() => onDay(d)} className={`min-h-[92px] border-b border-r border-edge/60 p-1 text-left align-top hover:bg-sunken ${d.getMonth() !== cursor.getMonth() ? "opacity-45" : ""}`}>
-              <div className={`mb-1 inline-grid h-6 w-6 place-items-center rounded-full text-xs font-extrabold ${sameDay(d, today) ? "bg-primary text-white" : ""}`}>{d.getDate()}</div>
-              <div className="space-y-0.5">{list.slice(0, 3).map((e) => <div key={e.kind + e.key} className="pointer-events-none"><Chip e={e} compact /></div>)}{list.length > 3 && <div className="text-[11px] font-bold text-muted">+{list.length - 3} more</div>}</div>
+              <div className={`mb-1 inline-grid h-6 w-6 place-items-center text-xs font-semibold ${sameDay(d, today) ? "bg-primary text-white" : ""}`}>{d.getDate()}</div>
+              <div className="space-y-0.5">{list.slice(0, 3).map((e) => <div key={e.kind + e.key} className="pointer-events-none"><Chip e={e} compact /></div>)}{list.length > 3 && <div className="text-[11px] font-semibold text-muted">+{list.length - 3} more</div>}</div>
             </button>
           );
         })}

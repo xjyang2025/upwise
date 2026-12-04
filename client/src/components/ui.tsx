@@ -3,43 +3,104 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Link } from "react-router-dom";
 import { iconSvg } from "../pixel/icons.js";
 import { logoMarkSvg, owlSvgG, pxSvg, pxCoin } from "../pixel/kit.js";
+import { sceneSvg, propSvg } from "../pixel/scenes.js";
+import { renderPet } from "../pixel/pet.js";
 import { ApiError } from "../lib/api";
 
-export type IconName = "home" | "map" | "sword" | "calendar" | "bag" | "paw" | "medal" | "target" | "bell" | "book" | "chart" | "gear" | "users" | "star" | "coin" | "heart" | "bolt" | "flame" | "moon" | "sun" | "check" | "lock" | "chest" | "flag" | "clock" | "puzzle" | "fish" | "ball" | "sparkle" | "shield" | "swords" | "plus" | "close" | "arrow" | "back" | "play" | "replay" | "pin" | "file" | "note" | "hanger" | "sofa" | "coin_stack" | "logout" | "menu" | "upload" | "edit" | "trash" | "eye" | "rocket" | "globe" | "archive" | "search" | "image" | "video" | "link" | "screen" | "school";
+export type IconName = "home" | "map" | "sword" | "calendar" | "bag" | "paw" | "medal" | "target" | "bell" | "book" | "chart" | "gear" | "users" | "star" | "coin" | "heart" | "bolt" | "flame" | "moon" | "sun" | "check" | "lock" | "chest" | "flag" | "clock" | "puzzle" | "fish" | "ball" | "sparkle" | "shield" | "swords" | "plus" | "close" | "arrow" | "back" | "play" | "replay" | "pin" | "file" | "note" | "hanger" | "sofa" | "coin_stack" | "logout" | "menu" | "upload" | "edit" | "trash" | "eye" | "rocket" | "globe" | "archive" | "search" | "image" | "video" | "link" | "screen" | "school" | "alert" | "info" | "refresh" | "pencil" | "inbox" | "download" | "chevron" | "more" | "trophy" | "mail" | "send" | "clipboard" | "key" | "leaf" | "cards";
 
 /** Inline trusted SVG produced by our own pixel renderers (never user content). */
 export const Svg = ({ html, className, style, title }: { html: string; className?: string; style?: React.CSSProperties; title?: string }) =>
   <span className={className} style={style} title={title} dangerouslySetInnerHTML={{ __html: html }} />;
 export const Icon = ({ name, size = 18, className = "", label }: { name: IconName | string; size?: number; className?: string; label?: string }) =>
   <Svg html={iconSvg(name, size, label)} className={`inline-flex shrink-0 ${className}`} />;
+
+/** Coloured pixel tile holding an icon: the main way colour enters the interface. */
+export const TONE_TILE: Record<string, string> = {
+  primary: "bg-primary-soft text-primary-ink", lilac: "bg-lilac-soft text-lilac-ink", pink: "bg-pink-soft text-pink-ink", sage: "bg-sage-soft text-sage-ink",
+  sky: "bg-sky-soft text-sky-ink", peach: "bg-peach-soft text-peach-ink", butter: "bg-butter-soft text-butter-ink",
+  success: "bg-success-soft text-success-ink", warn: "bg-warn-soft text-warn-ink", danger: "bg-danger-soft text-danger-ink", info: "bg-info-soft text-info-ink", muted: "bg-sunken text-muted",
+};
+export const IconTile = ({ name, tone = "primary", size = 36, className = "" }: { name: string; tone?: string; size?: number; className?: string }) => (
+  <span className={`icon-tile ${TONE_TILE[tone] ?? TONE_TILE.primary} ${className}`} style={{ width: size, height: size, ["--icon-fill-op" as any]: 0.35 }}>
+    <Icon name={name} size={Math.round(size * 0.5)} />
+  </span>
+);
+
 export const Logo = ({ size = 36, withText = true, dark = false }: { size?: number; withText?: boolean; dark?: boolean }) => (
   <span className="inline-flex items-center gap-2">
     <Svg html={logoMarkSvg(size, true, dark)} className="inline-flex" />
-    {withText && <span className="pixel text-lg font-bold tracking-tight">Upwise</span>}
+    {withText && <span className="font-pixel text-[22px] font-semibold leading-none tracking-tight text-ink">Upwise</span>}
   </span>
 );
 export const Owl = ({ pose = "idle", size = 80, look = [0, 0], className = "" }: { pose?: string; size?: number; look?: number[]; className?: string }) =>
   <Svg html={pxSvg("-1 -1 22 24", owlSvgG(pose, look, 0, 0, ""), `width="${size}" height="${size * 24 / 22}" aria-hidden="true"`)} className={`inline-flex ${className}`} />;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;
 
+/** A wide pixel-art scene (garden, classroom, library, study) that follows night mode. */
+/** Tracks the `night` class on <html>, which the auth provider toggles from the user's prefs. */
+export function useNightMode() {
+  const read = () => typeof document !== "undefined" && document.documentElement.classList.contains("night");
+  const [night, setNight] = useState(read);
+  useEffect(() => {
+    const o = new MutationObserver(() => setNight(read()));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    setNight(read());
+    return () => o.disconnect();
+  }, []);
+  return night;
+}
+
+export function Scene({ kind, className = "", night }: { kind: "garden" | "classroom" | "library" | "study"; className?: string; night?: boolean }) {
+  const auto = useNightMode();
+  const isNight = night ?? auto;
+  return <Svg html={sceneSvg(kind, isNight)} className={`block overflow-hidden ${className}`} />;
+}
+
+const VIGNETTES: [string, string, string][] = [["cat_calico", "sleep", "cushion"], ["dog_beagle", "idle", "basket"], ["rabbit_snow", "idle", "books"], ["cat_grey", "idle", "books"], ["rabbit_cinnamon", "sleep", "cushion"], ["dog_shiba", "sleep", "basket"]];
+const hash = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** A little resting pet: the shared illustration for empty and success states. */
+export function Vignette({ seed = "", size = 84, pick }: { seed?: string; size?: number; pick?: number }) {
+  const [skin, action, prop] = VIGNETTES[(pick ?? hash(seed)) % VIGNETTES.length];
+  return (
+    <span className="relative inline-block" style={{ width: size, height: size * 0.95 }} aria-hidden="true">
+      <Svg html={propSvg(prop)} className="absolute inset-x-0 bottom-0 block" />
+      <Svg html={renderPet({ skin }, { action, size: Math.round(size * 0.78), animate: true })} className="absolute left-1/2 -translate-x-1/2 block" style={{ bottom: size * 0.12 }} />
+    </span>
+  );
+}
+
+/** Inline pixel loader: three hopping squares. */
+export const PxDots = ({ className = "bg-primary" }: { className?: string }) => (
+  <span className="inline-grid shrink-0 grid-cols-3 gap-[3px]" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className={`block h-[6px] w-[6px] ${className}`} style={{ animation: `pxdot .9s steps(2) ${i * 0.15}s infinite` }} />)}</span>
+);
+
 export function Spinner({ label = "Loading…" }: { label?: string }) {
-  return <div className="flex items-center gap-3 p-6 text-muted" role="status"><span className="h-4 w-4 animate-spin rounded-[3px] border-[3px] border-primary border-t-transparent" />{label}</div>;
+  return (
+    <div className="flex flex-col gap-3 p-2" role="status" aria-live="polite">
+      <div className="flex items-center gap-3 text-sm text-muted">
+        <span className="inline-grid grid-cols-3 gap-[3px]" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className="block h-[6px] w-[6px] bg-primary" style={{ animation: `pxdot .9s steps(2) ${i * 0.15}s infinite` }} />)}</span>
+        <span className="font-pixel">{label}</span>
+      </div>
+      <div className="skeleton h-4 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-16 w-full" />
+    </div>
+  );
 }
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : "Something went wrong.";
   return (
-    <div className="card p-5 flex items-start gap-4 border-danger/40" role="alert">
+    <div className="card p-5 flex flex-wrap items-center gap-4 bg-danger-soft/50" role="alert">
       <Owl pose="sad" size={48} />
-      <div className="flex-1"><p className="font-extrabold">That didn't load</p><p className="text-sm text-muted">{msg}</p></div>
-      {retry && <button className="btn btn-soft btn-sm" onClick={retry}>Try again</button>}
+      <div className="flex-1 min-w-[12rem]"><p className="font-pixel text-lg text-danger-ink">That didn't load</p><p className="text-sm text-muted">{msg}</p></div>
+      {retry && <button className="btn btn-soft btn-sm" onClick={retry}><Icon name="refresh" size={14} />Try again</button>}
     </div>
   );
 }
-export function Empty({ title, children, icon = "sparkle", action }: { title: string; children?: React.ReactNode; icon?: string; action?: React.ReactNode }) {
+export function Empty({ title, children, icon, action, compact }: { title: string; children?: React.ReactNode; icon?: string; action?: React.ReactNode; compact?: boolean }) {
   return (
-    <div className="card p-8 text-center flex flex-col items-center gap-2">
-      <Icon name={icon} size={32} />
-      <p className="font-extrabold text-lg">{title}</p>
+    <div className={`card-flat ${compact ? "p-5" : "p-8"} text-center flex flex-col items-center gap-2`}>
+      {icon && compact ? <IconTile name={icon} tone="lilac" size={40} /> : <Vignette seed={title} size={compact ? 64 : 88} />}
+      <p className="font-pixel text-lg text-ink">{title}</p>
       {children && <div className="text-sm text-muted max-w-md">{children}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -53,30 +114,43 @@ export function Query<T>({ q, children, label }: { q: { data?: T; isLoading: boo
   return <>{children(q.data)}</>;
 }
 
-export function PageHeader({ title, sub, actions, back }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string }) {
+export function PageHeader({ title, sub, actions, back, icon, tone = "primary", eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string; icon?: string; tone?: string; eyebrow?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        {back && <Link to={back} className="link text-sm inline-flex items-center gap-1 mb-1"><Icon name="back" size={12} /> Back</Link>}
-        <h1 className="h1">{title}</h1>
-        {sub && <p className="text-muted mt-1">{sub}</p>}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0 flex items-start gap-3.5">
+        {icon && <IconTile name={icon} tone={tone} size={48} className="mt-1 hidden sm:inline-grid" />}
+        <div className="min-w-0">
+          {back && <Link to={back} className="link text-sm inline-flex items-center gap-1.5 mb-1.5"><Icon name="back" size={12} /> Back</Link>}
+          {eyebrow && !back && <div className="eyebrow mb-1">{eyebrow}</div>}
+          <h1 className="h1 break-words">{title}</h1>
+          {sub && <p className="text-muted mt-1.5 max-w-2xl">{sub}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
-export function Section({ title, action, children, className = "" }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Section({ title, action, children, className = "", icon, tone = "primary", sub }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; icon?: string; tone?: string; sub?: React.ReactNode }) {
   return (
     <section className={`card min-w-0 p-4 sm:p-5 ${className}`}>
-      {(title || action) && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">{title && <h2 className="h2 min-w-0">{title}</h2>}{action}</div>}
+      {(title || action) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon && <IconTile name={icon} tone={tone} size={30} />}
+            <div className="min-w-0">{title && <h2 className="h2 min-w-0">{title}</h2>}{sub && <p className="text-xs text-muted mt-0.5">{sub}</p>}</div>
+          </div>
+          {action}
+        </div>
+      )}
       <div className="min-w-0 overflow-x-auto">{children}</div>
     </section>
   );
 }
 
 const TONES: Record<string, string> = {
-  primary: "bg-primary-soft text-primary-ink", success: "bg-success-soft text-success", warn: "bg-warn-soft text-warn", danger: "bg-danger-soft text-danger",
-  info: "bg-info-soft text-info", lilac: "bg-lilac-soft text-lilac", muted: "bg-sunken text-muted border border-edge",
+  primary: "bg-primary-soft text-primary-ink", success: "bg-success-soft text-success-ink", warn: "bg-warn-soft text-warn-ink", danger: "bg-danger-soft text-danger-ink",
+  info: "bg-info-soft text-info-ink", lilac: "bg-lilac-soft text-lilac-ink", pink: "bg-pink-soft text-pink-ink", sage: "bg-sage-soft text-sage-ink", sky: "bg-sky-soft text-sky-ink",
+  peach: "bg-peach-soft text-peach-ink", butter: "bg-butter-soft text-butter-ink", muted: "bg-sunken text-muted",
 };
 export const Chip = ({ tone = "muted", children, className = "" }: { tone?: string; children: React.ReactNode; className?: string }) => <span className={`chip ${TONES[tone] ?? TONES.muted} ${className}`}>{children}</span>;
 
@@ -87,15 +161,16 @@ export const STATUS: Record<string, [string, string]> = {
   confirmed: ["Confirmed", "success"], failed: ["Failed", "danger"], generating: ["Generating…", "lilac"], archived: ["Archived", "muted"], scheduled: ["Scheduled", "info"],
   completed: ["Completed", "success"], cancelled: ["Cancelled", "danger"], not_due: ["Not due", "muted"], present: ["Present", "success"], absent: ["Absent", "danger"], late: ["Late", "warn"], excused: ["Excused", "info"],
 };
-export const StatusChip = ({ s }: { s: string }) => { const [l, t] = STATUS[s] ?? [s, "muted"]; return <Chip tone={t}>{l}</Chip>; };
+const DOT: Record<string, string> = { info: "bg-info", muted: "bg-faint", lilac: "bg-lilac", primary: "bg-primary", warn: "bg-warn", success: "bg-success", danger: "bg-danger" };
+export const StatusChip = ({ s }: { s: string }) => { const [l, t] = STATUS[s] ?? [s, "muted"]; return <Chip tone={t}><i className={`inline-block h-[6px] w-[6px] ${DOT[t] ?? "bg-faint"}`} aria-hidden="true" />{l}</Chip>; };
 
 export const ProgressBar = ({ value, max = 100, tone = "primary", label }: { value: number; max?: number; tone?: string; label?: string }) => (
   <div className="bar" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max} aria-label={label}>
     <span className={`bg-${tone}`} style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }} />
   </div>
 );
-export const COLOUR_BG: Record<string, string> = { primary: "bg-primary", lilac: "bg-lilac", success: "bg-success", warn: "bg-warn", info: "bg-info", danger: "bg-danger" };
-export const COLOUR_SOFT: Record<string, string> = { primary: "bg-primary-soft", lilac: "bg-lilac-soft", success: "bg-success-soft", warn: "bg-warn-soft", info: "bg-info-soft", danger: "bg-danger-soft" };
+export const COLOUR_BG: Record<string, string> = { primary: "bg-primary", lilac: "bg-lilac", success: "bg-success", warn: "bg-warn", info: "bg-info", danger: "bg-danger", pink: "bg-pink", sage: "bg-sage", sky: "bg-sky", peach: "bg-peach", butter: "bg-butter" };
+export const COLOUR_SOFT: Record<string, string> = { primary: "bg-primary-soft", lilac: "bg-lilac-soft", success: "bg-success-soft", warn: "bg-warn-soft", info: "bg-info-soft", danger: "bg-danger-soft", pink: "bg-pink-soft", sage: "bg-sage-soft", sky: "bg-sky-soft", peach: "bg-peach-soft", butter: "bg-butter-soft" };
 
 export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: React.ReactNode; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -104,20 +179,20 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
     const prev = document.activeElement as HTMLElement | null;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", k);
-    setTimeout(() => ref.current?.querySelector<HTMLElement>("input,textarea,select,button")?.focus(), 30);
+    setTimeout(() => ref.current?.querySelector<HTMLElement>("input,textarea,select,button:not([data-close])")?.focus(), 30);
     return () => { window.removeEventListener("keydown", k); prev?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-plum/45 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}
-        className={`px-card anim-pop w-full ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-[10px]`}>
-        <div className="flex items-center justify-between gap-2 border-b-2 border-plum/80 px-4 py-3">
+        className={`px-card pop-in w-full ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"} max-h-[92vh] flex flex-col`}>
+        <div className="flex items-center justify-between gap-2 bg-sunken px-4 py-3" style={{ borderBottom: "2px solid rgb(var(--edge))" }}>
           <h2 className="h2">{title}</h2>
-          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><Icon name="close" size={14} /></button>
+          <button data-close className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={14} /></button>
         </div>
-        <div className="overflow-y-auto p-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-edge px-4 py-3">{footer}</div>}
+        <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60" style={{ borderTop: "2px solid rgb(var(--line))" }}>{footer}</div>}
       </div>
     </div>
   );
@@ -125,11 +200,35 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, React.ReactNode][]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" className="flex flex-wrap gap-1 rounded-[10px] bg-sunken p-1 border border-edge w-fit max-w-full overflow-x-auto">
+    <div role="tablist" className="inline-flex flex-nowrap gap-1 bg-sunken p-1 pxc max-w-full overflow-x-auto no-scrollbar" style={{ border: "2px solid rgb(var(--edge))" }}>
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`rounded-[7px] px-3 py-1.5 text-sm font-extrabold whitespace-nowrap ${value === k ? "bg-surface text-ink shadow-pxsm border-2 border-plum" : "text-muted hover:text-ink border-2 border-transparent"}`}>{l}</button>
+          className={`pxc px-3.5 py-1.5 text-sm whitespace-nowrap transition ${value === k ? "bg-surface text-ink font-semibold shadow-pxsm" : "text-muted hover:text-ink hover:bg-surface/60 font-medium"}`}
+          style={value === k ? { border: "2px solid rgb(var(--plum))" } : { border: "2px solid transparent" }}>{l}</button>
       ))}
+    </div>
+  );
+}
+
+/** A search input with a pixel magnifier. */
+export const SearchBox = ({ value, onChange, label = "Search", placeholder = "Search…", className = "" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; className?: string }) => (
+  <label className={`relative block w-full sm:w-64 ${className}`}>
+    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"><Icon name="search" size={15} /></span>
+    <input type="search" className="input pl-9" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} />
+  </label>
+);
+
+/** Course colour → icon tile tone. */
+export const TILE: Record<string, string> = { primary: "primary", lilac: "lilac", success: "sage", warn: "peach", info: "sky", danger: "pink" };
+
+/** An inline callout: info, success, warning or danger, with a pixel icon. */
+export function Notice({ tone = "info", icon, title, children, action, className = "" }: { tone?: "info" | "success" | "warn" | "danger" | "primary" | "lilac"; icon?: string; title?: React.ReactNode; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
+  const ic = icon ?? { info: "info", success: "check", warn: "alert", danger: "alert", primary: "sparkle", lilac: "sparkle" }[tone];
+  return (
+    <div className={`pxc flex flex-wrap items-start gap-3 p-3.5 ${TONES[tone]} ${className}`} style={{ border: `2px solid rgb(var(--${tone}) / .35)` }} role={tone === "danger" ? "alert" : undefined}>
+      <span className="mt-0.5"><Icon name={ic} size={18} /></span>
+      <div className="min-w-[12rem] flex-1 text-sm text-ink">{title && <p className="font-semibold">{title}</p>}{children}</div>
+      {action}
     </div>
   );
 }
@@ -139,7 +238,7 @@ export const Field = ({ label, hint, error, children }: { label: string; hint?: 
     <span className="label">{label}</span>
     {children}
     {hint && !error && <span className="mt-1 block text-xs text-muted">{hint}</span>}
-    {error && <span className="mt-1 block text-xs font-bold text-danger">{error}</span>}
+    {error && <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-danger-ink"><Icon name="alert" size={12} />{error}</span>}
   </label>
 );
 
@@ -158,8 +257,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="fixed bottom-20 sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={`px-card anim-rise px-4 py-3 text-sm font-bold flex items-start gap-2 ${t.kind === "err" ? "bg-danger-soft" : t.kind === "ok" ? "bg-success-soft" : ""}`}>
-            <Icon name={t.kind === "err" ? "close" : t.kind === "ok" ? "check" : "bell"} size={14} className="mt-0.5" />{t.text}
+          <div key={t.id} role={t.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium">
+            <IconTile name={t.kind === "err" ? "alert" : t.kind === "ok" ? "check" : "bell"} tone={t.kind === "err" ? "danger" : t.kind === "ok" ? "success" : "primary"} size={28} />
+            <span className="pt-1">{t.text}</span>
           </div>
         ))}
       </div>
@@ -181,9 +281,9 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 }
 
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => (
-  <div className="card p-4 flex items-center gap-3">
-    {icon && <span className={`grid h-10 w-10 place-items-center rounded-[8px] ${COLOUR_SOFT[tone] ?? "bg-sunken"}`}><Icon name={icon} size={20} /></span>}
-    <div className="min-w-0"><div className="text-xs font-extrabold uppercase tracking-wide text-muted">{label}</div><div className="text-xl font-black">{value}</div>{sub && <div className="text-xs text-muted">{sub}</div>}</div>
+  <div className="card p-4 flex items-center gap-3.5">
+    {icon && <IconTile name={icon} tone={tone} size={44} />}
+    <div className="min-w-0"><div className="text-xs font-medium text-muted">{label}</div><div className="font-pixel text-[26px] leading-tight text-ink">{value}</div>{sub && <div className="text-xs text-muted">{sub}</div>}</div>
   </div>
 );
 
@@ -193,9 +293,9 @@ export function FileDrop({ accept, onFile, label = "Choose a file or drop it her
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f && !disabled) onFile(f); }}
-      className={`rounded-[10px] border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge bg-sunken"}`}>
-      <Icon name="upload" size={28} />
-      <p className="mt-2 font-extrabold">{label}</p>
+      className={`pxc border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge-strong bg-sunken"}`}>
+      <IconTile name="upload" tone={over ? "primary" : "sky"} size={44} className={over ? "sticker" : ""} />
+      <p className="mt-2 font-semibold">{label}</p>
       {hint && <p className="text-xs text-muted mt-1">{hint}</p>}
       <button type="button" className="btn btn-soft btn-sm mt-3" disabled={disabled} onClick={() => input.current?.click()}>Browse…</button>
       <input ref={input} type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />

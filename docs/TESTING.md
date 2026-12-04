@@ -11,6 +11,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | End-to-end, per role | `npm run test:e2e` | **16 / 16 pass** (about 30 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
+| Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
 | File reading | PNG (OCR), PDF and DOCX answer keys uploaded through the API | All 4 answers extracted correctly from each file. All three keys waited for teacher review. |
 
 ## Unit tests (`server/tests`)

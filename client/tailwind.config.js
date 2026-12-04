@@ -1,22 +1,28 @@
-/** Upwise design tokens (from the prototype): colours are CSS variables so night mode can swap them. */
+/** Upwise design tokens ("Cosy Study" pixel identity). Colours are RGB CSS variables so night mode and alpha both work. */
 const c = (v) => `rgb(var(--${v}) / <alpha-value>)`;
+const tone = (v) => ({ DEFAULT: c(v), soft: c(`${v}-soft`), ink: c(`${v}-ink`) });
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx,js}"],
   darkMode: ["class", ".night"],
-  safelist: ["bg-primary", "bg-success", "bg-warn", "bg-danger", "bg-info", "bg-lilac", "bg-coin", "bg-streak", "bg-primary-soft", "bg-success-soft", "bg-warn-soft", "bg-danger-soft", "bg-info-soft", "bg-lilac-soft"],
+  safelist: [
+    { pattern: /^bg-(primary|success|warn|danger|info|lilac|coin|streak|pink|sage|sky|peach|butter)(-soft)?$/ },
+    { pattern: /^text-(primary|success|warn|danger|info|lilac|pink|sage|sky|peach|butter)-ink$/ },
+  ],
   theme: {
     extend: {
       colors: {
-        canvas: c("canvas"), surface: c("surface"), sunken: c("sunken"), edge: c("edge"), ink: c("ink"), muted: c("muted"), faint: c("faint"),
-        primary: { DEFAULT: c("primary"), soft: c("primary-soft"), ink: c("primary-ink") },
-        lilac: { DEFAULT: c("lilac"), soft: c("lilac-soft") }, success: { DEFAULT: c("success"), soft: c("success-soft") },
-        warn: { DEFAULT: c("warn"), soft: c("warn-soft") }, danger: { DEFAULT: c("danger"), soft: c("danger-soft") },
-        info: { DEFAULT: c("info"), soft: c("info-soft") }, coin: c("coin"), streak: c("streak"), plum: c("plum"),
-        cream: c("cream"), pink: c("pink"), peach: c("peach"), butter: c("butter"), mint: c("mint"),
+        canvas: c("canvas"), surface: c("surface"), sunken: c("sunken"), line: c("line"), edge: c("edge"), "edge-strong": c("edge-strong"),
+        ink: c("ink"), muted: c("muted"), faint: c("faint"), plum: c("plum"),
+        primary: tone("primary"), lilac: tone("lilac"), success: tone("success"), warn: tone("warn"), danger: tone("danger"), info: tone("info"),
+        pink: tone("pink"), sage: tone("sage"), sky: tone("sky"), peach: tone("peach"), butter: tone("butter"),
+        coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), cream: c("cream"), mint: c("sage"),
       },
-      fontFamily: { sans: ["Nunito", "ui-rounded", "system-ui", "sans-serif"], pixel: ["Silkscreen", "ui-monospace", "monospace"] },
-      borderRadius: { px: "4px", card: "14px" },
-      boxShadow: { px: "0 3px 0 0 rgb(var(--plum) / 0.9)", pxsm: "0 2px 0 0 rgb(var(--plum) / 0.9)", soft: "0 8px 24px -12px rgb(var(--ink) / 0.25)" },
+      fontFamily: {
+        sans: ['"Lexend Variable"', "Lexend", "ui-sans-serif", "system-ui", "sans-serif"],
+        pixel: ['"Pixelify Sans"', "ui-monospace", "monospace"],
+      },
+      borderRadius: { px: "2px", card: "2px" },
+      boxShadow: { px: "inset 0 -3px 0 rgb(var(--plum) / .25)", pxsm: "inset 0 -2px 0 rgb(var(--plum) / .2)", soft: "0 10px 30px -18px rgb(var(--plum) / .45)" },
     },
   },
 };

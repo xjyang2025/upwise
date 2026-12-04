@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
-import { COLOUR_BG, Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, COLOUR_BG, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
 
 const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
 
@@ -12,7 +12,7 @@ export function Assignments() {
   const q = useQuery({ queryKey: ["t-assignments"], queryFn: () => api.get("/assignments") });
   return (
     <div>
-      <PageHeader title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
+      <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
       <div className="mb-4"><Tabs tabs={[["active", "Published"], ["draft", "Drafts"], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((a) => status === "all" || (status === "active" ? a.status === "published" : a.status === status));
@@ -21,10 +21,10 @@ export function Assignments() {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
             return (
               <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card flex flex-wrap items-center gap-3 p-3 hover:bg-sunken">
-                <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
-                <div className="min-w-[200px] flex-1"><div className="font-black">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
+                <span className={`w-1.5 self-stretch ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
+                <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
-                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-extrabold"><span>Handed in</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
+                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>Handed in</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
                 {toReview > 0 && <Chip tone="warn">{toReview} to review</Chip>}{ready > 0 && <Chip tone="success">{ready} ready to release</Chip>}
               </Link>
             );
@@ -51,7 +51,7 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
   return (
     <Query q={q}>{(a: any) => (
       <div className="space-y-4">
-        <PageHeader back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>Due {fmtDateTime(a.due_at)}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
+        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>Due {fmtDateTime(a.due_at)}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
             <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> Edit</Link>
             <button className="btn btn-soft btn-sm" onClick={dup}>Duplicate</button>
@@ -60,7 +60,7 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
             {a.status === "published" && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm("close")}>Close</button>}
             {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>Delete</button>}
           </>} />
-        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-bold">The answer key “{a.key.title}” isn't confirmed yet. <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>Review it</Link> before publishing.</div>}
+        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">The answer key “{a.key.title}” isn't confirmed yet. <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>Review it</Link> before publishing.</div>}
         <div className="grid gap-3 sm:grid-cols-5">
           <Stat label="Students" value={a.counts.recipients} icon="users" />
           <Stat label="Handed in" value={a.counts.submitted} icon="check" tone="success" />
@@ -105,10 +105,10 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) {
           const s = r.submission;
           return (
             <tr key={r.student_id}>
-              <td className="font-bold"><Link to={`/teach/students/${r.student_id}`} className="link">{r.name}</Link></td>
+              <td className="font-semibold"><Link to={`/teach/students/${r.student_id}`} className="link">{r.name}</Link></td>
               <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">Writing now</Chip><span className="text-[11px] text-muted">{r.writing.word_count} words · saved {relTime(r.writing.last_saved_at)}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
               <td className="whitespace-nowrap text-sm">{s?.submitted_at ? <>{relTime(s.submitted_at)}{s.is_late ? <Chip tone="warn" className="ml-1">Late</Chip> : null}{s.auto_submitted ? <Chip tone="info" className="ml-1">Auto</Chip> : null}</> : "—"}</td>
-              <td className="font-bold">{s?.score !== null && s?.score !== undefined ? `${s.score}/${s.max_score}` : "—"}</td>
+              <td className="font-semibold">{s?.score !== null && s?.score !== undefined ? `${s.score}/${s.max_score}` : "—"}</td>
               <td>{a.kind === "essay" ? (s?.word_count ?? "—") : s?.pending ? <Chip tone="warn">{s.pending}</Chip> : s ? "—" : ""}</td>
               <td className="whitespace-nowrap text-right">
                 {r.writing && a.essay?.time_limit_min && <button className="btn btn-ghost btn-sm" onClick={() => setExtend(r)}>+ Time</button>}
@@ -145,7 +145,7 @@ function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) {
   return (
     <Section title={`Enter scores (out of ${a.max_marks})`} action={<button className="btn btn-success btn-sm" disabled={!a.counts.ready} onClick={bulk}>Release ready ({a.counts.ready})</button>}>
       <table className="tbl"><thead><tr><th>Student</th><th>Score</th><th>Status</th></tr></thead><tbody>
-        {a.students.map((r: any) => <tr key={r.student_id}><td className="font-bold">{r.name}</td><td><input className="input w-24" type="number" min={0} max={a.max_marks} step="0.5" value={scores[r.student_id] ?? ""} onChange={(e) => setScores({ ...scores, [r.student_id]: e.target.value })} aria-label={`Score for ${r.name}`} /></td><td>{r.submission ? <StatusChip s={r.submission.status} /> : "—"}</td></tr>)}
+        {a.students.map((r: any) => <tr key={r.student_id}><td className="font-semibold">{r.name}</td><td><input className="input w-24" type="number" min={0} max={a.max_marks} step="0.5" value={scores[r.student_id] ?? ""} onChange={(e) => setScores({ ...scores, [r.student_id]: e.target.value })} aria-label={`Score for ${r.name}`} /></td><td>{r.submission ? <StatusChip s={r.submission.status} /> : "—"}</td></tr>)}
       </tbody></table>
       <button className="btn btn-primary mt-3" onClick={save}>Save scores</button>
     </Section>
@@ -155,7 +155,7 @@ function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) {
 function Overview({ a }: { a: any }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Settings"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
+      <Section title="Settings" icon="gear" tone="lilac"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
         <dt className="text-muted">Category</dt><dd className="capitalize">{a.category}</dd>
         <dt className="text-muted">Opens</dt><dd>{a.available_from ? fmtDateTime(a.available_from) : "Straight away"}</dd>
         <dt className="text-muted">Due</dt><dd>{fmtDateTime(a.due_at)}</dd>
@@ -167,8 +167,8 @@ function Overview({ a }: { a: any }) {
         {a.activity && <><dt className="text-muted">Activity</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
         {a.essay && <><dt className="text-muted">Essay</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : "Untimed"}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? " · pausing allowed" : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
       </dl></Section>
-      <Section title="Instructions">{a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : <p className="text-sm text-muted">None.</p>}{a.essay?.prompt && <p className="mt-2 rounded bg-primary-soft p-2 text-sm font-bold">{a.essay.prompt}</p>}
-        {a.rubric && <><h3 className="mt-3 font-extrabold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
+      <Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : <p className="text-sm text-muted">None.</p>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
+        {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
         {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section>
     </div>
   );
@@ -180,11 +180,11 @@ function Analytics({ id }: { id: string }) {
     <Query q={q}>{(d: any) => (
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2"><Stat label="Average (released)" value={d.average !== null ? `${d.average}%` : "—"} icon="chart" /><Stat label="Released" value={d.released} icon="rocket" tone="info" /></div>
-        {d.released > 0 && <Section title="Score spread"><div className="flex h-32 items-end gap-3">{d.bands.map((b: any) => <div key={b.band} className="flex flex-1 flex-col items-center gap-1"><span className="text-xs font-bold">{b.n}</span><div className="w-full rounded-t-[6px] border-2 border-plum bg-primary" style={{ height: `${(b.n / Math.max(1, ...d.bands.map((x: any) => x.n))) * 90}px` }} /><span className="text-[11px] text-muted">{b.band}</span></div>)}</div></Section>}
+        {d.released > 0 && <Section title="Score spread" icon="chart" tone="sage"><div className="flex h-32 items-end gap-3">{d.bands.map((b: any) => <div key={b.band} className="flex flex-1 flex-col items-center gap-1"><span className="text-xs font-semibold">{b.n}</span><div className="w-full pxc border-2 border-plum bg-primary" style={{ height: `${(b.n / Math.max(1, ...d.bands.map((x: any) => x.n))) * 90}px` }} /><span className="text-[11px] text-muted">{b.band}</span></div>)}</div></Section>}
         {d.items.length > 0 && (
-          <Section title="Questions, hardest first">
+          <Section title="Questions, hardest first" icon="target" tone="pink">
             <table className="tbl"><thead><tr><th>Q</th><th>Question</th><th>Average</th><th>Common wrong answers</th></tr></thead><tbody>
-              {[...d.items].sort((x: any, y: any) => (x.avg ?? 101) - (y.avg ?? 101)).map((it: any) => <tr key={it.id}><td className="font-black">{it.label}</td><td className="text-sm">{it.prompt ?? "—"}</td><td className="w-40">{it.avg !== null ? <><ProgressBar value={it.avg} tone={it.avg < 50 ? "danger" : it.avg < 75 ? "warn" : "success"} /><span className="text-xs font-bold">{it.avg}% · {it.correct}/{it.answered} right</span></> : <span className="text-xs text-muted">No data</span>}{it.pending > 0 && <div className="text-xs text-warn">{it.pending} unchecked</div>}</td><td className="text-xs">{it.common_wrong.map((w: any) => <span key={w.a} className="mr-1 inline-block rounded bg-danger-soft px-1.5 font-mono">{w.a} ×{w.n}</span>)}</td></tr>)}
+              {[...d.items].sort((x: any, y: any) => (x.avg ?? 101) - (y.avg ?? 101)).map((it: any) => <tr key={it.id}><td className="font-semibold">{it.label}</td><td className="text-sm">{it.prompt ?? "—"}</td><td className="w-40">{it.avg !== null ? <><ProgressBar value={it.avg} tone={it.avg < 50 ? "danger" : it.avg < 75 ? "warn" : "success"} /><span className="text-xs font-semibold">{it.avg}% · {it.correct}/{it.answered} right</span></> : <span className="text-xs text-muted">No data</span>}{it.pending > 0 && <div className="text-xs text-warn">{it.pending} unchecked</div>}</td><td className="text-xs">{it.common_wrong.map((w: any) => <span key={w.a} className="mr-1 inline-block pxc bg-danger-soft px-1.5 font-mono">{w.a} ×{w.n}</span>)}</td></tr>)}
             </tbody></table>
           </Section>
         )}
