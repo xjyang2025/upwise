@@ -27,6 +27,9 @@ services:
         sync: false
       - key: INITIAL_ADMIN_NAME
         sync: false
+      # Optional: your own admin password instead of a printed temporary one. Keep it here (private), never in the code.
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
       # Optional AI (see README): set AI_PROVIDER=anthropic and ANTHROPIC_API_KEY in the dashboard.
       - key: AI_PROVIDER
         value: none

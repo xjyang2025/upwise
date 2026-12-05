@@ -66,7 +66,8 @@ function CourseModal({ c, onClose }: { c: any; onClose: () => void }) {
 
 function ClassModal({ k, onClose }: { k: any; onClose: () => void }) {
   const isNew = !k.id;
-  const teachers = useQuery({ queryKey: ["admin-users", "teacher", ""], queryFn: () => api.get("/admin/users?role=teacher") });
+  // Teachers and administrators can both be given a class (an administrator can teach).
+  const teachers = useQuery({ queryKey: ["admin-users", "teach-capable"], queryFn: async () => [...await api.get<any[]>("/admin/users?role=teacher"), ...await api.get<any[]>("/admin/users?role=admin")] });
   const [f, setF] = useState<any>({ name: k.name ?? "", teacher_id: k.teacher_id ?? "", room: k.room ?? "", day_of_week: k.day_of_week ?? "", start_time: k.start_time ?? "", duration_min: k.duration_min ?? 90, term_start: k.term_start ?? "", term_end: k.term_end ?? "", fee: k.fee_cents ? k.fee_cents / 100 : "", generate_lessons: isNew });
   const [warn, setWarn] = useState<string[] | null>(null); const [arch, setArch] = useState(false); const t = useToast(); const qc = useQueryClient();
   const set = (key: string) => (e: any) => setF({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
@@ -83,7 +84,7 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) {
     <Modal open onClose={onClose} title={isNew ? "New class" : `Edit ${k.name}`} footer={<>{!isNew && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setArch(true)}>Archive</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!f.name} onClick={save}>Save</button></>}>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Name"><input className="input" value={f.name} onChange={set("name")} /></Field>
-          <Field label="Teacher"><select className="input" value={f.teacher_id} onChange={set("teacher_id")}><option value="">Unassigned</option>{(teachers.data ?? []).filter((u: any) => u.status === "active").map((u: any) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field></div>
+          <Field label="Teacher"><select className="input" value={f.teacher_id} onChange={set("teacher_id")}><option value="">Unassigned</option>{(teachers.data ?? []).filter((u: any) => u.status === "active").map((u: any) => <option key={u.id} value={u.id}>{u.name}{u.role === "admin" ? " (admin)" : ""}</option>)}</select></Field></div>
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Day"><select className="input" value={f.day_of_week} onChange={set("day_of_week")}><option value="">—</option>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>
           <Field label="Start"><input className="input" type="time" value={f.start_time} onChange={set("start_time")} /></Field>
