@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
-import { Confirm, ErrorBox, Icon, Owl, PageHeader, ProgressBar, Scene, Spinner, useToast } from "../../components/ui";
+import { Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, Scene, Spinner, useToast } from "../../components/ui";
 
 type Ans = Record<string, any>;
 interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null } }
@@ -304,7 +304,7 @@ function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
         <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
-        <div className="relative"><Owl pose="happy" size={56} className="owl-bob mb-1" /></div>
+        <div className="relative mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
         <p className="relative font-pixel text-5xl">{s.type === "flashcards" ? "Done!" : `${p}%`}</p>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}

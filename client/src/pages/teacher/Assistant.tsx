@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { Field, Icon, Owl, PageHeader, Section, useToast } from "../../components/ui";
+import { Field, Icon, IconTile, PageHeader, Section, useToast } from "../../components/ui";
 
 const TASKS: [string, string, string][] = [
   ["summary", "Class summary", "How is the class doing and what should I focus on next?"],
@@ -28,7 +28,7 @@ export default function Assistant() {
     <div className="space-y-4">
       <PageHeader icon="sparkle" tone="lilac" title="Teaching assistant" sub="Drafts plans, feedback and updates from your class data. You review everything — nothing is sent to students or guardians automatically." />
       {ai && !ai.configured && (
-        <div className="card flex items-center gap-4 bg-lilac-soft p-4"><Owl pose="think" size={64} /><div><p className="font-semibold">The assistant isn't switched on</p><p className="text-sm">It needs an AI provider key, which your administrator adds in the server settings (see the README, “AI features”). Marking, activities and everything else work without it.</p></div></div>
+        <div className="card flex items-center gap-4 bg-lilac-soft p-4"><IconTile name="sparkle" tone="lilac" size={52} /><div><p className="font-semibold">The assistant isn't switched on</p><p className="text-sm">It needs an AI provider key, which your administrator adds in the server settings (see the README, “AI features”). Marking, activities and everything else work without it.</p></div></div>
       )}
       <Section>
         <div className="mb-3 flex flex-wrap gap-2">{TASKS.map(([k, l, p]) => <button key={k} className={`btn btn-sm ${task === k ? "btn-primary" : "btn-soft"}`} aria-pressed={task === k} onClick={() => { setTask(k); setQ(p); }}>{l}</button>)}</div>
