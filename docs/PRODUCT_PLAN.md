@@ -33,9 +33,9 @@ Teachers, students, courses (= classes, with weekly slot, room, fee, topics with
 |---|---|---|
 | Frontend | React 18 + TypeScript + Vite + Tailwind 3 + TanStack Query + React Router; TipTap editor | Typed, fast, component reuse; TipTap gives robust rich text/undo |
 | Backend | Node 22 + Express + TypeScript (tsx) | Same language as client, shares pet/pixel code |
-| Database | SQLite (better-sqlite3, WAL, foreign keys, CHECK constraints, versioned SQL migrations) | Zero-config single-centre deployment, transactional, one-file backups. Data access is isolated in SQL modules so a Postgres port is mechanical. |
+| Database | PostgreSQL (node-postgres, foreign keys, CHECK constraints, versioned SQL migrations) | Data lives outside the app server, so it survives restarts and redeploys (including on hosts with temporary disks) |
 | Auth | Email + bcrypt, server-side sessions (httpOnly, SameSite=Lax cookie, hashed token), role checks on every route, per-resource scoping (teacher ↔ own classes, student ↔ self) | No external dependency; revocable sessions |
-| Files | Content-addressed storage on disk (`data/files`), magic-byte validation, size limits, served only through authorised endpoint | Private by default |
+| Files | Content-addressed storage in the database (`file_blobs`), magic-byte validation, size limits, served only through authorised endpoint | Private by default; survives redeploys |
 | Extraction | `unpdf` (PDF text), `@napi-rs/canvas` render + **Tesseract.js** OCR (offline `eng` data) for scans & images, `mammoth` (DOCX), `word-extractor` (DOC), `jszip` (PPTX), plain text | Works with no API keys; confidence recorded per page |
 | AI | Provider interface (Anthropic, OpenAI-compatible, none) on the server only, with retries/backoff, rate-limit handling, JSON validation, outcome logging | Never hard-coded; integrations report "not configured" honestly |
 | Local intelligence | Deterministic engines that run without keys: answer-key parser, marking engine (normalisation, MCQ, numeric tolerance & units, algebraic equivalence via mathjs, fuzzy spelling), concept extractor, activity generator (incl. real crossword & word-search layout) | Core flows work offline; AI improves them when configured |

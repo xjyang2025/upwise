@@ -15,65 +15,66 @@ import crypto from "node:crypto";
 export const auth = Router();
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: process.env.NODE_ENV === "production" ? 30 : Number(process.env.AUTH_RATE_LIMIT) || 30, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } });
 
-export function publicUser(id: string) {
-  const u = one<any>("SELECT id, email, name, role, must_change_password, prefs_json, created_at, onboarded_at FROM users WHERE id = ?", [id]);
+export async function publicUser(id: string) {
+  const u = await one<any>("SELECT id, email, name, role, must_change_password, prefs_json, created_at, onboarded_at FROM users WHERE id = ?", [id]);
   if (!u) return null;
   const out: any = { ...u, prefs: JSON.parse(u.prefs_json || "{}"), onboarded: !!u.onboarded_at };
   delete out.prefs_json; delete out.onboarded_at;
-  if (u.role === "teacher") out.teacher_profile = one("SELECT subjects FROM teacher_profiles WHERE user_id = ?", [id]) ?? { subjects: null };
+  if (u.role === "teacher") out.teacher_profile = await one("SELECT subjects FROM teacher_profiles WHERE user_id = ?", [id]) ?? { subjects: null };
   if (u.role === "student") {
-    out.profile = one("SELECT year_level, onboarded FROM student_profiles WHERE user_id = ?", [id]);
-    out.has_pet = !!one("SELECT 1 FROM pets WHERE student_id = ?", [id]);
+    out.profile = await one("SELECT year_level, onboarded FROM student_profiles WHERE user_id = ?", [id]);
+    out.has_pet = !!await one("SELECT 1 FROM pets WHERE student_id = ?", [id]);
   }
   return out;
 }
 
-auth.get("/public", h(() => {
-  const s = getSettings();
-  const n = (sql: string) => one<{ n: number }>(sql)!.n;
+auth.get("/public", h(async () => {
+  const s = await getSettings();
+  const n = async (sql: string, p: unknown[] = []) => (await one<{ n: number }>(sql, p))!.n;
+  const now = nowIso(), weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   // Real centre numbers for the sign-in page (counts only, no personal data).
   return {
     centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup },
     insights: {
-      lessonsThisWeek: n("SELECT COUNT(*) n FROM lessons WHERE status != 'cancelled' AND starts_at >= strftime('%Y-%m-%dT%H:%M:%S','now','-7 days') AND starts_at <= strftime('%Y-%m-%dT%H:%M:%S','now')"),
-      submissionsThisWeek: n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= strftime('%Y-%m-%dT%H:%M:%S','now','-7 days')"),
-      activitiesCompleted: n("SELECT COUNT(*) n FROM activity_attempts WHERE finished_at >= strftime('%Y-%m-%dT%H:%M:%S','now','-7 days')"),
+      lessonsThisWeek: await n("SELECT COUNT(*) n FROM lessons WHERE status != 'cancelled' AND starts_at >= ? AND starts_at <= ?", [weekAgo, now]),
+      submissionsThisWeek: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),
+      activitiesCompleted: await n("SELECT COUNT(*) n FROM activity_attempts WHERE finished_at >= ?", [weekAgo]),
     },
   };
 }));
 
 auth.post("/login", limiter, h(async (req, res) => {
   const b = parse(z.object({ email: z.string().email("Enter a valid email address."), password: z.string().min(1, "Enter your password.") }), req.body);
-  const u = one<any>("SELECT * FROM users WHERE email = ?", [b.email.trim()]);
+  const u = await one<any>("SELECT * FROM users WHERE lower(email) = lower(?)", [b.email.trim()]);
   if (!u || !(await verifyPassword(b.password, u.password_hash))) {
-    audit(req, "auth.login_failed", "user", u?.id, { email: b.email });
+    await audit(req, "auth.login_failed", "user", u?.id, { email: b.email });
     throw new HttpError(401, "That email and password don't match.", "bad_credentials");
   }
   if (u.status !== "active") throw new HttpError(403, "This account has been disabled. Please contact the centre.", "disabled");
-  createSession(res, req, u.id);
+  await createSession(res, req, u.id);
   req.user = u;
-  audit(req, "auth.login", "user", u.id);
-  return { user: publicUser(u.id) };
+  await audit(req, "auth.login", "user", u.id);
+  return { user: await publicUser(u.id) };
 }));
 
-auth.post("/logout", h((req, res) => { destroySession(req, res); return { ok: true }; }));
+auth.post("/logout", h(async (req, res) => { await destroySession(req, res); return { ok: true }; }));
 
-auth.get("/me", requireAuth, h((req) => ({ user: publicUser(req.user!.id) })));
+auth.get("/me", requireAuth, h(async (req) => ({ user: await publicUser(req.user!.id) })));
 
 auth.post("/register", limiter, h(async (req, res) => {
   const b = parse(z.object({
     role: z.enum(["student", "teacher"]), name: z.string().trim().min(2, "Enter your name.").max(80), email: z.string().trim().email("Enter a valid email address."),
     password: z.string(), joinCode: z.string().trim().optional(), centreCode: z.string().trim().optional(), yearLevel: z.string().max(40).optional(),
   }), req.body);
-  const s = getSettings();
+  const s = await getSettings();
   const pw = passwordProblems(b.password);
   if (pw) throw badRequest(pw);
-  if (one("SELECT 1 FROM users WHERE email = ?", [b.email])) throw new HttpError(409, "An account with that email already exists. Try signing in.", "exists");
+  if (await one("SELECT 1 FROM users WHERE lower(email) = lower(?)", [b.email])) throw new HttpError(409, "An account with that email already exists. Try signing in.", "exists");
   let cls: any = null;
   if (b.role === "student") {
     if (!s.centre.allowStudentSignup) throw badRequest("Student sign-up is closed. Ask your centre for an account.");
     if (b.joinCode) {
-      cls = one("SELECT * FROM classes WHERE join_code = ? AND archived = 0", [b.joinCode.toUpperCase()]);
+      cls = await one("SELECT * FROM classes WHERE join_code = ? AND archived = 0", [b.joinCode.toUpperCase()]);
       if (!cls) throw badRequest("That class code wasn't recognised. Check it with your teacher.");
     }
   } else {
@@ -83,56 +84,56 @@ auth.post("/register", limiter, h(async (req, res) => {
   }
   const id = uid("u_"), now = nowIso();
   const hash = await hashPassword(b.password);
-  tx(() => {
-    insert("users", { id, email: b.email, password_hash: hash, name: b.name, role: b.role, created_at: now });
+  await tx(async () => {
+    await insert("users", { id, email: b.email, password_hash: hash, name: b.name, role: b.role, created_at: now });
     if (b.role === "student") {
-      insert("student_profiles", { user_id: id, year_level: b.yearLevel ?? null });
-      ensureStats(id);
-      if (cls) insert("enrolments", { id: uid("en_"), class_id: cls.id, student_id: id, start_date: now.slice(0, 10) });
-    } else insert("teacher_profiles", { user_id: id });
+      await insert("student_profiles", { user_id: id, year_level: b.yearLevel ?? null });
+      await ensureStats(id);
+      if (cls) await insert("enrolments", { id: uid("en_"), class_id: cls.id, student_id: id, start_date: now.slice(0, 10) });
+    } else await insert("teacher_profiles", { user_id: id });
   });
-  createSession(res, req, id);
+  await createSession(res, req, id);
   req.user = { id, role: b.role } as any;
-  audit(req, "auth.register", "user", id, { role: b.role, class: cls?.id });
-  return { user: publicUser(id), joined: cls ? { id: cls.id, name: cls.name } : null };
+  await audit(req, "auth.register", "user", id, { role: b.role, class: cls?.id });
+  return { user: await publicUser(id), joined: cls ? { id: cls.id, name: cls.name } : null };
 }));
 
 auth.post("/password", requireAuth, h(async (req) => {
   const b = parse(z.object({ current: z.string(), next: z.string() }), req.body);
-  const u = one<any>("SELECT * FROM users WHERE id = ?", [req.user!.id])!;
+  const u = (await one<any>("SELECT * FROM users WHERE id = ?", [req.user!.id]))!;
   if (!(await verifyPassword(b.current, u.password_hash))) throw badRequest("Your current password is incorrect.");
   const pw = passwordProblems(b.next);
   if (pw) throw badRequest(pw);
-  run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [await hashPassword(b.next), u.id]);
-  run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [u.id, sha256(String(req.cookies?.[COOKIE] ?? ""))]); // sign out other devices
-  audit(req, "auth.password_change", "user", u.id);
+  await run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [await hashPassword(b.next), u.id]);
+  await run("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", [u.id, sha256(String(req.cookies?.[COOKIE] ?? ""))]); // sign out other devices
+  await audit(req, "auth.password_change", "user", u.id);
   return { ok: true, signedOutOthers: true };
 }));
 
-auth.patch("/prefs", requireAuth, h((req) => {
+auth.patch("/prefs", requireAuth, h(async (req) => {
   const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional(), lang: z.enum(["en", "zh"]).optional() }), req.body);
-  const u = one<any>("SELECT prefs_json FROM users WHERE id = ?", [req.user!.id])!;
+  const u = (await one<any>("SELECT prefs_json FROM users WHERE id = ?", [req.user!.id]))!;
   const prefs = { ...JSON.parse(u.prefs_json || "{}"), ...b };
-  run("UPDATE users SET prefs_json = ? WHERE id = ?", [JSON.stringify(prefs), req.user!.id]);
+  await run("UPDATE users SET prefs_json = ? WHERE id = ?", [JSON.stringify(prefs), req.user!.id]);
   return { prefs };
 }));
 
 /** First-run setup for new students and teachers. Saves profile details; `done` marks onboarding complete. */
-auth.post("/onboarding", requireAuth, h((req) => {
+auth.post("/onboarding", requireAuth, h(async (req) => {
   const b = parse(z.object({
     yearLevel: z.string().trim().max(40).optional(),
     subjects: z.string().trim().max(200).optional(),
     done: z.boolean().optional(),
   }), req.body);
   const u = req.user!;
-  tx(() => {
-    if (u.role === "student" && b.yearLevel) run("UPDATE student_profiles SET year_level = ? WHERE user_id = ?", [b.yearLevel, u.id]);
+  await tx(async () => {
+    if (u.role === "student" && b.yearLevel) await run("UPDATE student_profiles SET year_level = ? WHERE user_id = ?", [b.yearLevel, u.id]);
     if (u.role === "teacher" && b.subjects !== undefined)
-      run("INSERT INTO teacher_profiles (user_id, subjects) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET subjects = excluded.subjects", [u.id, b.subjects || null]);
-    if (b.done) run("UPDATE users SET onboarded_at = COALESCE(onboarded_at, ?) WHERE id = ?", [nowIso(), u.id]);
+      await run("INSERT INTO teacher_profiles (user_id, subjects) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET subjects = excluded.subjects", [u.id, b.subjects || null]);
+    if (b.done) await run("UPDATE users SET onboarded_at = COALESCE(onboarded_at, ?) WHERE id = ?", [nowIso(), u.id]);
   });
-  if (b.done) audit(req, "user.onboarded", "user", u.id);
-  return { user: publicUser(u.id) };
+  if (b.done) await audit(req, "user.onboarded", "user", u.id);
+  return { user: await publicUser(u.id) };
 }));
 
 // ───────────────────────── forgotten password
@@ -143,58 +144,58 @@ const resetBase = (req: any) => config.publicUrl || (config.nodeEnv === "product
 
 auth.post("/forgot", resetLimiter, h(async (req) => {
   const b = parse(z.object({ email: z.string().trim().email("Enter a valid email address.") }), req.body);
-  const u = one<any>("SELECT id, email, name, status FROM users WHERE email = ?", [b.email.toLowerCase()]);
+  const u = await one<any>("SELECT id, email, name, status FROM users WHERE lower(email) = lower(?)", [b.email.toLowerCase()]);
   const done = { ok: true };
-  if (!u || u.status !== "active") { audit(req, "auth.reset_requested_unknown", "user", undefined, { email: b.email.toLowerCase() }); return done; }
+  if (!u || u.status !== "active") { await audit(req, "auth.reset_requested_unknown", "user", undefined, { email: b.email.toLowerCase() }); return done; }
   // At most 3 links per account per hour; quietly ignore extra requests.
-  const recent = one<{ n: number }>("SELECT COUNT(*) n FROM password_resets WHERE user_id = ? AND created_at > ?", [u.id, new Date(Date.now() - 3600e3).toISOString()])!.n;
+  const recent = (await one<{ n: number }>("SELECT COUNT(*) n FROM password_resets WHERE user_id = ? AND created_at > ?", [u.id, new Date(Date.now() - 3600e3).toISOString()]))!.n;
   if (recent >= 3) return done;
   const base = resetBase(req);
   const canEmail = emailConfigured() && !!base;
   if (canEmail) {
     const token = crypto.randomBytes(32).toString("base64url");
-    tx(() => {
-      run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [u.id]); // only the newest link works
-      insert("password_resets", { token_hash: sha256(token), user_id: u.id, created_at: nowIso(), expires_at: new Date(Date.now() + RESET_MINUTES * 60e3).toISOString(), ip: req.ip ?? null });
+    await tx(async () => {
+      await run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [u.id]); // only the newest link works
+      await insert("password_resets", { token_hash: sha256(token), user_id: u.id, created_at: nowIso(), expires_at: new Date(Date.now() + RESET_MINUTES * 60e3).toISOString(), ip: req.ip ?? null });
     });
     const link = `${base}/reset-password?token=${token}`;
     const text = (l: string) => `Hi ${u.name},\n\nSomeone (hopefully you) asked to reset your Upwise password. Open this link to choose a new one:\n\n${l}\n\nThe link works once and expires in ${RESET_MINUTES} minutes. If you didn't ask for this, you can ignore this email; your password hasn't changed.`;
     await sendEmail(u.email, "Reset your Upwise password", text(link), `password_reset:${u.id}`, u.id, text("[reset link removed from the log]"));
   } else {
     // No email on this server: ask the centre's admins to reset it (Admin › People › Reset password).
-    for (const a of all<{ id: string }>("SELECT id FROM users WHERE role = 'admin' AND status = 'active'"))
-      notify(a.id, "account", `${u.name} asked for a password reset`, `Email isn't set up on this server, so no link was sent. Reset their password under People and give them the temporary password.`, "/admin/users", `pwreset:${u.id}:${new Date().toISOString().slice(0, 13)}`);
+    for (const a of await all<{ id: string }>("SELECT id FROM users WHERE role = 'admin' AND status = 'active'"))
+      await notify(a.id, "account", `${u.name} asked for a password reset`, `Email isn't set up on this server, so no link was sent. Reset their password under People and give them the temporary password.`, "/admin/users", `pwreset:${u.id}:${new Date().toISOString().slice(0, 13)}`);
   }
-  audit(req, "auth.reset_requested", "user", u.id, { emailed: canEmail });
+  await audit(req, "auth.reset_requested", "user", u.id, { emailed: canEmail });
   return done;
 }));
 
-function findReset(token: string) {
-  const r = one<any>("SELECT pr.*, u.status FROM password_resets pr JOIN users u ON u.id = pr.user_id WHERE pr.token_hash = ?", [sha256(token)]);
+async function findReset(token: string) {
+  const r = await one<any>("SELECT pr.*, u.status FROM password_resets pr JOIN users u ON u.id = pr.user_id WHERE pr.token_hash = ?", [sha256(token)]);
   if (!r || r.used_at || r.expires_at < nowIso() || r.status !== "active") return null;
   return r;
 }
 
-auth.post("/reset/check", resetLimiter, h((req) => {
+auth.post("/reset/check", resetLimiter, h(async (req) => {
   const b = parse(z.object({ token: z.string().min(10).max(200) }), req.body);
-  return { valid: !!findReset(b.token) };
+  return { valid: !!await findReset(b.token) };
 }));
 
 auth.post("/reset", limiter, h(async (req, res) => {
   const b = parse(z.object({ token: z.string().min(10).max(200), password: z.string() }), req.body);
-  const r = findReset(b.token);
+  const r = await findReset(b.token);
   if (!r) throw badRequest("This reset link has expired or was already used. Ask for a new one.");
   const pw = passwordProblems(b.password);
   if (pw) throw badRequest(pw);
   const hash = await hashPassword(b.password);
-  tx(() => {
-    run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [hash, r.user_id]);
-    run("UPDATE password_resets SET used_at = ? WHERE token_hash = ?", [nowIso(), r.token_hash]);
-    run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [r.user_id]);
-    run("DELETE FROM sessions WHERE user_id = ?", [r.user_id]); // sign out everywhere
+  await tx(async () => {
+    await run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [hash, r.user_id]);
+    await run("UPDATE password_resets SET used_at = ? WHERE token_hash = ?", [nowIso(), r.token_hash]);
+    await run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [r.user_id]);
+    await run("DELETE FROM sessions WHERE user_id = ?", [r.user_id]); // sign out everywhere
   });
-  createSession(res, req, r.user_id);
-  req.user = one<any>("SELECT * FROM users WHERE id = ?", [r.user_id]);
-  audit(req, "auth.password_reset", "user", r.user_id);
-  return { user: publicUser(r.user_id) };
+  await createSession(res, req, r.user_id);
+  req.user = await one<any>("SELECT * FROM users WHERE id = ?", [r.user_id]);
+  await audit(req, "auth.password_reset", "user", r.user_id);
+  return { user: await publicUser(r.user_id) };
 }));

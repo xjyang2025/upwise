@@ -27,7 +27,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | A course also served as the class | Separate **Course** (syllabus and topics) and **Class** (teacher, schedule, roster, fees) |
 | 5 animals plus novelty skins | **Exactly cat, dog and rabbit**, with breeds, colours, outfits, hats, accessories and personalities. **17 animation states.** Species is locked; breed can be switched if the admin allows it. |
 | Dashboards with static KPIs | A **teacher work queue** sorted by urgency; student "due soon", missions and radar |
-| In-memory state that reset on reload | SQLite with migrations and a DB-backed job queue. Survives restarts. |
+| In-memory state that reset on reload | PostgreSQL with migrations and a DB-backed job queue. Survives restarts and redeploys. |
 
 ## New
 
@@ -101,7 +101,7 @@ These are known gaps. None of them is presented as working in the app.
 - **Interface translations are partial.** English and 简体中文 are available. The shell, sign-in, welcome steps, Settings, page titles, statuses and empty states are translated; some longer in-page text is still English. French is not done.
 - **Payments.** Fees are recorded manually; there is no card or PayNow processing.
 - **Live updates.** The app polls (messages every 30 s, processing jobs every 2–4 s) rather than using websockets.
-- **Scale.** SQLite with a single process is right for one centre. A multi-centre SaaS would need Postgres. Data access is in SQL modules, so the port is mechanical but not done.
+- **Scale.** One server process with PostgreSQL is right for one centre. Background jobs and timers run inside that process, so run one instance.
 - **Real handwriting.** Built-in OCR reads clean writing; messy handwriting depends on teacher review. AI vision is used for answer keys but not yet for student uploads.
 - **Not automated in E2E:** an accessibility audit (axe or a screen reader), playing every activity type in the browser, essay expiry, and offline essay mode. These are implemented but only partly tested.
 - **Licensed sprite packs.** ToffeeCraft-style art was used as inspiration only; no third-party assets are bundled. A centre that licenses a pack can add it with its licence.

@@ -17,8 +17,8 @@ export const FREE_DEFAULTS = Object.values(DEFAULT_ROOM);
 
 export function item(code: string): Item | undefined { return CATALOG.find((i) => i.code === code); }
 /** Effective catalogue with admin overrides (prices, disabled items). */
-export function catalog(): (Item & { available: boolean })[] {
-  const s = getSettings().shop;
+export async function catalog(): Promise<(Item & { available: boolean })[]> {
+  const s = (await getSettings()).shop;
   return CATALOG.map((i) => ({ ...i, price: i.price === null ? null : s.priceOverrides[i.code] ?? i.price, available: i.price !== null && !s.disabled.includes(i.code) }));
 }
 export const speciesOf = (breed: string) => breed.split("_")[0] as Species;

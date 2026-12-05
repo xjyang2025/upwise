@@ -20,24 +20,24 @@ export function passwordProblems(p: string): string | null {
   return null;
 }
 
-export function createSession(res: Response, req: Request, userId: string) {
+export async function createSession(res: Response, req: Request, userId: string) {
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + config.sessionDays * 864e5);
-  insert("sessions", { token_hash: sha256(token), user_id: userId, created_at: nowIso(), expires_at: expires.toISOString(), ip: req.ip, user_agent: String(req.headers["user-agent"] ?? "").slice(0, 200) });
-  run("UPDATE users SET last_login_at = ? WHERE id = ?", [nowIso(), userId]);
+  await insert("sessions", { token_hash: sha256(token), user_id: userId, created_at: nowIso(), expires_at: expires.toISOString(), ip: req.ip, user_agent: String(req.headers["user-agent"] ?? "").slice(0, 200) });
+  await run("UPDATE users SET last_login_at = ? WHERE id = ?", [nowIso(), userId]);
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: config.cookieSecure, expires, path: "/" });
 }
-export function destroySession(req: Request, res: Response) {
+export async function destroySession(req: Request, res: Response) {
   const t = req.cookies?.[COOKIE];
-  if (t) run("DELETE FROM sessions WHERE token_hash = ?", [sha256(t)]);
+  if (t) await run("DELETE FROM sessions WHERE token_hash = ?", [sha256(t)]);
   res.clearCookie(COOKIE, { path: "/" });
 }
 
 /** Attaches req.user when the session cookie is valid. Never throws. */
-export function loadUser(req: Request, _res: Response, next: NextFunction) {
+export async function loadUser(req: Request, _res: Response, next: NextFunction) {
   const t = req.cookies?.[COOKIE];
   if (t) {
-    const u = one<AuthUser & { expires_at: string; status: string }>(
+    const u = await one<AuthUser & { expires_at: string; status: string }>(
       `SELECT u.id, u.email, u.name, u.role, u.status, u.must_change_password, u.prefs_json, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [sha256(t)]);
     if (u && u.status === "active" && u.expires_at > nowIso()) req.user = u;

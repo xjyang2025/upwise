@@ -62,3 +62,11 @@ export function sanitizeHtml(html: string): string {
     });
 }
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+// Array helpers for callbacks that query the database.
+export const mapAsync = <T, R>(xs: readonly T[], fn: (x: T, i: number) => Promise<R>): Promise<R[]> => Promise.all(xs.map(fn));
+export const flatMapAsync = async <T, R>(xs: readonly T[], fn: (x: T, i: number) => Promise<R | R[]>): Promise<R[]> => (await Promise.all(xs.map(fn))).flat() as R[];
+export const filterAsync = async <T>(xs: readonly T[], fn: (x: T, i: number) => Promise<unknown>): Promise<T[]> => { const keep = await Promise.all(xs.map(fn)); return xs.filter((_, i) => keep[i]); };
+export const someAsync = async <T>(xs: readonly T[], fn: (x: T, i: number) => Promise<unknown>): Promise<boolean> => { for (let i = 0; i < xs.length; i++) if (await fn(xs[i], i)) return true; return false; };
+/** Runs one at a time, in order (for writes). */
+export const forEachAsync = async <T>(xs: readonly T[], fn: (x: T, i: number) => Promise<unknown>): Promise<void> => { for (let i = 0; i < xs.length; i++) await fn(xs[i], i); };

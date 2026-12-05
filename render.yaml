@@ -1,17 +1,14 @@
 # Render Blueprint: New › Blueprint, then pick this repository.
-# A persistent disk keeps the database and uploads across deploys (disks need a paid instance type).
+# All data (records and uploaded files) lives in an external PostgreSQL database named by DATABASE_URL,
+# so nothing is lost when Render restarts, sleeps or redeploys the service. Works on the free plan.
 services:
   - type: web
     name: upwise
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     healthCheckPath: /api/health
-    numInstances: 1          # one instance only: SQLite and the job worker expect a single process
-    disk:
-      name: upwise-data
-      mountPath: /var/data
-      sizeGB: 1
+    numInstances: 1          # one instance: the background job worker and timers run inside the process
     envVars:
       - key: NODE_ENV
         value: production
@@ -19,8 +16,9 @@ services:
         value: "true"
       - key: CENTRE_TIMEZONE
         value: Asia/Singapore
-      - key: UPWISE_DATA_DIR
-        value: /var/data
+      # Required: your PostgreSQL connection string (e.g. from Neon). Keep it only here, never in the code.
+      - key: DATABASE_URL
+        sync: false
       # First administrator, created on start only if the database has no admin yet.
       # The temporary password is printed once in the deploy logs; you must change it at first sign-in.
       - key: INITIAL_ADMIN_EMAIL
