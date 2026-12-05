@@ -29,7 +29,7 @@ function SettingsForm({ d }: { d: any }) {
           <Field label="Name"><input className="input" value={s.centre.name} onChange={(e) => upd("centre", { name: e.target.value })} /></Field>
           <Field label="Tagline"><input className="input" value={s.centre.tagline} onChange={(e) => upd("centre", { tagline: e.target.value })} /></Field>
           <Field label="Currency"><input className="input" maxLength={5} value={s.centre.currency} onChange={(e) => upd("centre", { currency: e.target.value.toUpperCase() })} /></Field>
-          <Field label="Teacher sign-up code" hint="Teachers enter this to create an account."><input className="input" value={s.centre.centreCode} onChange={(e) => upd("centre", { centreCode: e.target.value })} /></Field>
+          <Field label="Teacher sign-up code" hint="Teachers enter this to create an account. Leave empty to close teacher sign-up."><input className="input" value={s.centre.centreCode} onChange={(e) => upd("centre", { centreCode: e.target.value })} /></Field>
         </div>
         <div className="mt-3 space-y-2">
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.allowStudentSignup} onChange={(e) => upd("centre", { allowStudentSignup: e.target.checked })} /> Students can create their own accounts</label>

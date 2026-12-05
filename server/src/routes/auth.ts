@@ -2,12 +2,15 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { h, parse } from "../lib/http.js";
-import { one, insert, run, tx } from "../lib/db.js";
+import { all, one, insert, run, tx } from "../lib/db.js";
 import { COOKIE, createSession, destroySession, hashPassword, passwordProblems, requireAuth, verifyPassword } from "../lib/auth.js";
 import { badRequest, HttpError, nowIso, sha256, uid } from "../lib/util.js";
 import { audit } from "../lib/audit.js";
 import { getSettings } from "../lib/settings.js";
 import { ensureStats } from "../services/rewards.js";
+import { emailConfigured, notify, sendEmail } from "../services/notify.js";
+import { config } from "../lib/config.js";
+import crypto from "node:crypto";
 
 export const auth = Router();
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } });
@@ -75,6 +78,7 @@ auth.post("/register", limiter, h(async (req, res) => {
     }
   } else {
     if (!s.centre.allowTeacherSignup) throw badRequest("Teacher sign-up is closed. Ask the centre administrator for an account.");
+    if (!s.centre.centreCode || s.centre.centreCode.length < 4) throw badRequest("Teacher sign-up isn't open yet. Ask the centre administrator for an account.");
     if ((b.centreCode ?? "").toUpperCase() !== s.centre.centreCode.toUpperCase()) throw badRequest("The centre code is incorrect. Ask your administrator for it.");
   }
   const id = uid("u_"), now = nowIso();
@@ -129,4 +133,68 @@ auth.post("/onboarding", requireAuth, h((req) => {
   });
   if (b.done) audit(req, "user.onboarded", "user", u.id);
   return { user: publicUser(u.id) };
+}));
+
+// ───────────────────────── forgotten password
+// The answer is the same whether or not the email has an account, so the form can't be used to find accounts.
+const RESET_MINUTES = 60;
+const resetLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: "Too many requests. Please wait a while and try again." } });
+const resetBase = (req: any) => config.publicUrl || (config.nodeEnv === "production" ? "" : `${req.protocol}://${req.get("host")}`);
+
+auth.post("/forgot", resetLimiter, h(async (req) => {
+  const b = parse(z.object({ email: z.string().trim().email("Enter a valid email address.") }), req.body);
+  const u = one<any>("SELECT id, email, name, status FROM users WHERE email = ?", [b.email.toLowerCase()]);
+  const done = { ok: true };
+  if (!u || u.status !== "active") { audit(req, "auth.reset_requested_unknown", "user", undefined, { email: b.email.toLowerCase() }); return done; }
+  // At most 3 links per account per hour; quietly ignore extra requests.
+  const recent = one<{ n: number }>("SELECT COUNT(*) n FROM password_resets WHERE user_id = ? AND created_at > ?", [u.id, new Date(Date.now() - 3600e3).toISOString()])!.n;
+  if (recent >= 3) return done;
+  const base = resetBase(req);
+  const canEmail = emailConfigured() && !!base;
+  if (canEmail) {
+    const token = crypto.randomBytes(32).toString("base64url");
+    tx(() => {
+      run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [u.id]); // only the newest link works
+      insert("password_resets", { token_hash: sha256(token), user_id: u.id, created_at: nowIso(), expires_at: new Date(Date.now() + RESET_MINUTES * 60e3).toISOString(), ip: req.ip ?? null });
+    });
+    const link = `${base}/reset-password?token=${token}`;
+    const text = (l: string) => `Hi ${u.name},\n\nSomeone (hopefully you) asked to reset your Upwise password. Open this link to choose a new one:\n\n${l}\n\nThe link works once and expires in ${RESET_MINUTES} minutes. If you didn't ask for this, you can ignore this email; your password hasn't changed.`;
+    await sendEmail(u.email, "Reset your Upwise password", text(link), `password_reset:${u.id}`, u.id, text("[reset link removed from the log]"));
+  } else {
+    // No email on this server: ask the centre's admins to reset it (Admin › People › Reset password).
+    for (const a of all<{ id: string }>("SELECT id FROM users WHERE role = 'admin' AND status = 'active'"))
+      notify(a.id, "account", `${u.name} asked for a password reset`, `Email isn't set up on this server, so no link was sent. Reset their password under People and give them the temporary password.`, "/admin/users", `pwreset:${u.id}:${new Date().toISOString().slice(0, 13)}`);
+  }
+  audit(req, "auth.reset_requested", "user", u.id, { emailed: canEmail });
+  return done;
+}));
+
+function findReset(token: string) {
+  const r = one<any>("SELECT pr.*, u.status FROM password_resets pr JOIN users u ON u.id = pr.user_id WHERE pr.token_hash = ?", [sha256(token)]);
+  if (!r || r.used_at || r.expires_at < nowIso() || r.status !== "active") return null;
+  return r;
+}
+
+auth.post("/reset/check", resetLimiter, h((req) => {
+  const b = parse(z.object({ token: z.string().min(10).max(200) }), req.body);
+  return { valid: !!findReset(b.token) };
+}));
+
+auth.post("/reset", limiter, h(async (req, res) => {
+  const b = parse(z.object({ token: z.string().min(10).max(200), password: z.string() }), req.body);
+  const r = findReset(b.token);
+  if (!r) throw badRequest("This reset link has expired or was already used. Ask for a new one.");
+  const pw = passwordProblems(b.password);
+  if (pw) throw badRequest(pw);
+  const hash = await hashPassword(b.password);
+  tx(() => {
+    run("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?", [hash, r.user_id]);
+    run("UPDATE password_resets SET used_at = ? WHERE token_hash = ?", [nowIso(), r.token_hash]);
+    run("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL", [r.user_id]);
+    run("DELETE FROM sessions WHERE user_id = ?", [r.user_id]); // sign out everywhere
+  });
+  createSession(res, req, r.user_id);
+  req.user = one<any>("SELECT * FROM users WHERE id = ?", [r.user_id]);
+  audit(req, "auth.password_reset", "user", r.user_id);
+  return { user: publicUser(r.user_id) };
 }));

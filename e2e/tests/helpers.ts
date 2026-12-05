@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-export const PW = "Upwise2026!";
+export const PW = process.env.E2E_PASSWORD!; // generated per run in playwright.config.ts
+export const CENTRE_CODE = process.env.E2E_CENTRE_CODE!;
 export const USERS = { mei: "mei.chen@upwise.demo", sofia: "sofia.lim@upwise.demo", koh: "daniel.koh@upwise.demo", tan: "rachel.tan@upwise.demo", grace: "grace.ho@upwise.demo" };
 
 export async function login(page: Page, email: string) {

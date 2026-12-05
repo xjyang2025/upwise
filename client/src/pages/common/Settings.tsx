@@ -39,7 +39,7 @@ export default function Settings() {
       <Section title="App" icon="download" tone="primary"><InstallCard /></Section>
       {user.role === "student" && (
         <Section title="Join a class" icon="key" tone="butter">
-          <div className="flex gap-2"><input className="input uppercase" placeholder={tr("Class code, e.g. FR-0520")} value={code} onChange={(e) => setCode(e.target.value)} /><button className="btn btn-primary" disabled={code.length < 3} onClick={join}>{tr("Join")}</button></div>
+          <div className="flex gap-2"><input className="input uppercase" placeholder={tr("Class code, e.g. ABC-1234")} value={code} onChange={(e) => setCode(e.target.value)} /><button className="btn btn-primary" disabled={code.length < 3} onClick={join}>{tr("Join")}</button></div>
         </Section>
       )}
       <Section title="Change password" icon="lock" tone="pink">

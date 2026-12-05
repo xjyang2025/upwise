@@ -2,7 +2,8 @@ import { one, run } from "./db.js";
 import { nowIso } from "./util.js";
 
 export const DEFAULT_SETTINGS = {
-  centre: { name: "Brightside Learning Studio", tagline: "Learn it. Level up.", currency: "SGD", centreCode: "BRIGHT-26", allowStudentSignup: true, allowTeacherSignup: true },
+  // No teacher sign-up code until an administrator sets one, so a new site is never open to teacher sign-ups by default.
+  centre: { name: "Upwise", tagline: "Learn it. Level up.", currency: "SGD", centreCode: "", allowStudentSignup: true, allowTeacherSignup: true },
   rewards: {
     homeworkSubmit: { xp: 30, coins: 15 },
     homeworkOnTime: { xp: 10, coins: 5 },

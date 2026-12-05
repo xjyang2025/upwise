@@ -57,6 +57,7 @@ Then edit `server/.env`. For production, set at least:
 | `UPWISE_DATA_DIR` | A persistent path, e.g. `/var/lib/upwise` |
 | `COOKIE_SECURE` | `true` (you must serve over HTTPS) |
 | `CENTRE_TIMEZONE` | Your centre's IANA zone, e.g. `Asia/Singapore` |
+| `PUBLIC_URL` | The site's address, e.g. `https://learn.yourcentre.com`, used in password-reset emails (Render sets `RENDER_EXTERNAL_URL` itself) |
 
 Optional settings:
 
@@ -65,7 +66,7 @@ Optional settings:
 
 ## 2. Create the first administrator
 
-Do **not** run `npm run seed` in production. It replaces the database with demo data. Instead:
+Do **not** run `npm run seed` in production. It replaces the database with sample data, and it refuses to run when `NODE_ENV=production`. Instead:
 
 ```bash
 npm run create-admin -- --email you@yourcentre.com --name "Your Name"

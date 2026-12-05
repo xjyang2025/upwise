@@ -71,7 +71,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | Pixel sprites (original, written in code) | `client/src/pixel/` |
 | `.env.example` | `server/.env.example` |
 | Setup instructions and README | `README.md` |
-| Demo accounts and seed data | `npm run seed` (accounts are listed in the README; the sign-in page no longer shows them) |
+| Sample data for development | `npm run seed`: password and codes are generated per run and printed in the terminal; nothing is stored in the repository |
 | Testing report | `docs/TESTING.md` |
 | Unit tests (17) and per-role E2E tests (16) | `server/tests/`, `e2e/tests/` |
 | Deployment instructions | `docs/DEPLOYMENT.md` |

@@ -6,11 +6,11 @@ Upwise is a learning platform for tuition centres. It has three roles:
 - **Teachers** set and mark work. The marking engine suggests marks and is careful about what it is unsure of.
 - **Administrators** run the centre: people, classes, timetable, fees, reports and settings.
 
-It started as a single-file HTML prototype. This version keeps the prototype's look and ideas (the pixel pet, missions, streaks, the catch-up radar) and adds a real backend and database, logins, and working features. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
+Anyone can run their own copy. A new installation starts empty, with no built-in accounts or passwords. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
 
 ---
 
-## Quick start
+## Getting started
 
 You need **Node 22 or later**. No database server and no API keys are required.
 
@@ -19,30 +19,44 @@ npm run setup
 ```
 
 ```bash
-npm run seed
+npm run build
 ```
 
+Create the first administrator. This prints a temporary password, which must be changed at first sign-in:
+
 ```bash
-npm run build
+npm run create-admin -- --email you@example.com --name "Your Name"
 ```
 
 ```bash
 npm start
 ```
 
-Open http://localhost:4000. The sign-in page does not list any accounts. For local development, `npm run seed` creates these, all with the password `Upwise2026!`:
+Open http://localhost:4000 and sign in. Then, as the administrator:
 
-| Role | Email | What to look at |
-|---|---|---|
-| Student | `mei.chen@upwise.demo` | Mid-term student: homework, a timed essay, activities, pet, mistake notebook |
-| Student | `sofia.lim@upwise.demo` | New student: sees the welcome steps on first sign-in |
-| Teacher | `daniel.koh@upwise.demo` | Additional Maths: work queue, answer keys, marking, gradebook |
-| Teacher | `rachel.tan@upwise.demo` | English and French: essays, materials, activities |
-| Admin | `grace.ho@upwise.demo` | People, courses and classes, timetable, fees, reports, settings, audit |
+1. **Settings:** set the centre name and a **teacher sign-up code**. Teachers can't sign up until you set one.
+2. **Courses & classes:** create classes. Each class gets its own join code for students.
+3. **People:** add teachers and students, or let them sign up with the codes.
 
-Codes from the seed: class join codes are `FR-0520` (French), `EN-0500` (English) and `AM-0606` (Add Maths). The teacher sign-up code is `BRIGHT-26`.
+To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It includes a one-click setup for Render.
 
-`npm run seed` **deletes and recreates** the database in `server/data`. Use it only for demo data.
+### Sample data (local development only)
+
+```bash
+npm run seed
+```
+
+This **deletes the local database** and fills it with a sample centre. The sample accounts' password, the class join codes and the teacher sign-up code are generated on each run and printed in your terminal. None of them are stored in this repository.
+
+It refuses to run when `NODE_ENV=production`. Never run it on a live site.
+
+### Forgotten passwords
+
+The sign-in page has **Forgot password?**. It emails a one-time link that expires after an hour.
+
+- Sending email needs the `SMTP_*` settings and the site's public address. Set `PUBLIC_URL`; Render sets `RENDER_EXTERNAL_URL` automatically.
+- Without email, the request is passed to the centre's administrators as a notification. They reset the password under **People**.
+- The form never reveals whether an email address has an account.
 
 ### Development
 
@@ -135,7 +149,7 @@ docs/     product plan, tracker, testing report, deployment
 | Command | What it does |
 |---|---|
 | `npm run setup` | Installs server, client and e2e dependencies |
-| `npm run seed` | Recreates the demo database |
+| `npm run seed` | Replaces the local database with sample data (development only; prints its own sign-in details) |
 | `npm run build` | Builds the web client into `client/dist` |
 | `npm start` | Starts the API, which also serves the built client |
 | `npm run typecheck` | Type-checks the server and client |
@@ -144,7 +158,7 @@ docs/     product plan, tracker, testing report, deployment
 
 ## Security and privacy
 
-- **Passwords:** hashed with bcrypt. Accounts that admins create get a temporary password that must be changed on first sign-in.
+- **Passwords:** hashed with bcrypt. Accounts that admins create get a temporary password that must be changed on first sign-in. Reset links are single-use, expire after an hour, are stored only as a hash, and are kept out of the outgoing-email log.
 - **Sessions:** server-side, in an httpOnly SameSite cookie, and revoked when an account is disabled or its password is reset.
 - **Requests:** state-changing requests must carry an `x-upwise` header (CSRF protection). Sign-in is rate-limited.
 - **Access control:** every API route checks the user's role and what they are allowed to see.
