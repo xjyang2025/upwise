@@ -8,7 +8,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` | **24 / 24 pass** (about 50 s) |
+| End-to-end, per role | `npm run test:e2e` | **26 / 26 pass** (about 50 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -101,6 +101,12 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 - The timetable's month view shows the lessons and marks empty days "No class".
 - Changing the repeat to "never" removes the untouched later lessons.
 - A lesson starting in 20 minutes sends the teacher an in-app alert, and the lesson page shows the join link.
+- One week of a weekly class is cancelled and another is moved from Wednesday to Tuesday; re-applying the class schedule does not bring either back. The moved lesson says where it came from, and the cancelled one can be restored.
+- From the timetable's month view, clicking a lesson opens it and "Cancel this lesson" cancels only that date, with a reason.
+
+**Whole-app crawl (manual script, every role, desktop and phone)**
+
+- Every page reachable from the menus was opened as a student, a teacher and an administrator, on a 1360-px screen and an iPhone 13 (276 page visits). No script errors, failed API calls, error boxes, "undefined"/"NaN" text or sideways scrolling were found. CSV exports download correctly.
 
 **Forgotten password (`password-reset.spec.ts`)**
 
@@ -142,6 +148,12 @@ Result: student 19, teacher 21, admin 10, all clean.
 
 | Found by | Problem | Fix |
 |---|---|---|
+| Full E2E run (intermittent) | In any dialog, a background refresh of the page behind it moved the cursor back to the first field, so typing could land in the wrong box | The dialog focuses its first field once when it opens, and never again while open |
+| Code review of the class editor | Re-opening a class with a custom repeat (e.g. Mon + Wed) showed and saved it as plain weekly | Class lists now include the saved repeat rule |
+| Scheduling test | Re-applying a class schedule re-created a lesson that had been moved or cancelled for one week | Each lesson remembers which occurrence it belongs to; that occurrence is never re-created |
+| Visual check of the timetable | Month view left gaps, cut names short and showed "Online link" on two lines | New month grid: every day of the visible weeks, two-line entries, small link icon |
+| User report | The old logo stayed after an update (browser and home-screen icon caches) | Icon and manifest URLs are versioned; the page itself is never cached |
+| Visual check | Lesson change notices showed raw times like `2027-01-27T08:00:00.000Z` | Times are written as "Wed 27 Jan, 16:00" in the centre's time zone |
 | Visual check of the marking screen | "x between -1 and 4" for `-1 < x < 4` was **auto-marked wrong at 80% confidence** | Answers with the expected numbers written in words now go to review. Longer answers that don't match stay below the auto-final threshold. Regression test added. |
 | Earlier test pass | `-1<x<4` vs `-1 < x < 4` was marked wrong | Matching now ignores spacing and symbol forms. Rewritten inequalities go to review. |
 | Test review | Matching and ordering games leaked answers through item ids | Per-attempt opaque tokens, decoded on the server. Test added. |

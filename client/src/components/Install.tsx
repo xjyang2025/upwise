@@ -13,7 +13,7 @@ export function InstallCard({ className = "" }: { className?: string }) {
     : t("Use your browser's menu and look for “Install Upwise” or “Add to desktop”.");
   return (
     <div className={`flex flex-wrap items-center gap-4 ${className}`}>
-      <img src="/icons/icon-192.png" alt="" width={56} height={56} className="pxc" style={{ imageRendering: "pixelated", border: "2px solid rgb(var(--plum))" }} />
+      <img src="/icons/icon-192.png?v=5" alt="" width={56} height={56} className="pxc" style={{ border: "2px solid rgb(var(--plum))" }} />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{mode === "installed" ? t("Installed") : t("Install Upwise")}</p>
         <p className="text-sm text-muted">{mode === "installed" ? t("Upwise is installed on this device.") : mode === "prompt" ? t("Open Upwise from your desktop or home screen, like an app.") : steps}</p>

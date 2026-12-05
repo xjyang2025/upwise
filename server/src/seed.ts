@@ -97,7 +97,7 @@ const result = tx(() => {
     for (let i = 0; day <= termEnd && i < plan.length; day = addDays(day, 7), i++) {
       const start = zonedTime(day, c.time, tz), end = new Date(start.getTime() + 90 * 60_000);
       const l = { id: uid("l_"), class_id: classId, topic_id: plan[i].topic, title: plan[i].title, starts_at: start.toISOString(), ends_at: end.toISOString(), room: c.room, status: end < new Date() ? "completed" : "scheduled", objectives: null as string | null };
-      insert("lessons", l); lessons.push(l);
+      insert("lessons", { ...l, series_at: l.starts_at }); lessons.push(l);
     }
     C[c.key] = { courseId, classId, topicIds, lessons, teacher: c.teacher, students: c.students.map((s) => S[s].id), name: c.name };
   }

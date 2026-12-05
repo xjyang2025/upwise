@@ -48,8 +48,11 @@ export function createApp() {
   if (fs.existsSync(config.publicDir)) {
     // The service worker must be re-checked on every visit so app updates reach installed copies.
     app.get("/sw.js", (_req, res) => { res.set("Cache-Control", "no-cache"); res.set("Service-Worker-Allowed", "/"); res.sendFile(path.join(config.publicDir, "sw.js")); });
+    // Hashed build files never change; everything else (icons, manifest) is versioned by a ?v= query.
+    app.use("/assets", express.static(path.join(config.publicDir, "assets"), { maxAge: "365d", immutable: true }));
     app.use(express.static(config.publicDir, { index: false, maxAge: "1h" }));
-    app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(config.publicDir, "index.html")));
+    // The page itself is always re-checked so a new logo or release shows up on the next visit.
+    app.get(/^(?!\/api).*/, (_req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(config.publicDir, "index.html")); });
   }
   app.use(errorHandler);
   return app;

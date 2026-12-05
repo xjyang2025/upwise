@@ -71,6 +71,15 @@ img, svg { max-width: 100%; }
   .px-card { @apply frame bg-surface; --bc: rgb(var(--plum)); border-width: 3px; border-bottom-width: 6px; }
   .card-flat { @apply bg-sunken pxc; border: 2px solid rgb(var(--line)); }
   .pxc { clip-path: var(--notch1); }
+  /* ── Cozy planner paper: cream sheet with faint ruled lines (calendar, timetable). */
+  .paper { @apply frame; background-color: rgb(var(--cream)); --bc: rgb(var(--edge-strong));
+    background-image: radial-gradient(rgb(var(--peach) / .10) 1px, transparent 1.5px); background-size: 12px 12px; }
+  .paper-cell { background: transparent; border-right: 2px dashed rgb(var(--edge) / .8); border-bottom: 2px dashed rgb(var(--edge) / .8); }
+  .paper-cell:nth-child(7n) { border-right: 0; }
+  /* Washi-tape strip used as a header accent. */
+  .tape { display: inline-block; height: 14px; width: 64px; background: repeating-linear-gradient(45deg, rgb(var(--pink) / .55) 0 6px, rgb(var(--pink) / .35) 6px 12px); clip-path: var(--notch1); }
+  /* Rubber stamp (CANCELLED / MOVED) on agenda tickets. */
+  .stamp { @apply font-pixel text-[11px] uppercase tracking-wider px-1.5 py-0.5; border: 2px solid currentColor; transform: rotate(-6deg); display: inline-block; opacity: .85; }
   .pxc2 { clip-path: var(--notch2); }
 
   /* ── Buttons: chunky outlined pixel keys with a darker lip that press down. */
