@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CENTRE_CODE } from "./helpers";
 
 test.describe("first run", () => {
   test("sign-in page has no demo accounts, and the language switch works", async ({ page }) => {
@@ -17,7 +18,7 @@ test.describe("first run", () => {
     await inputs.nth(0).fill("Alex Rivera");
     await inputs.nth(1).fill(`alex.${Date.now()}@example.test`);
     await inputs.nth(2).fill("Teach2026ok");
-    await inputs.nth(3).fill("BRIGHT-26");
+    await inputs.nth(3).fill(CENTRE_CODE);
     await page.getByRole("button", { name: "Create account" }).click();
     await page.waitForURL(/\/welcome/);
     await page.locator("main").getByRole("radio", { name: /简体中文/ }).click();

@@ -20,6 +20,8 @@ export const config = {
   cookieSecure: env("COOKIE_SECURE", "false") === "true",
   maxUploadMb: Number(env("MAX_UPLOAD_MB", "25")),
   timezone: env("CENTRE_TIMEZONE", "Asia/Singapore"),
+  // The site's public address, used in links sent by email (password resets). Render sets RENDER_EXTERNAL_URL itself.
+  publicUrl: (env("PUBLIC_URL") || env("RENDER_EXTERNAL_URL") || "").replace(/\/+$/, ""),
   ai: {
     provider: env("AI_PROVIDER", "none") as "anthropic" | "openai" | "none",
     anthropicKey: env("ANTHROPIC_API_KEY"),

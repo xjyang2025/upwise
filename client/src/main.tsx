@@ -22,6 +22,8 @@ const L = (f: () => Promise<any>, name = "default"): React.ComponentType<any> =>
 // common
 const Login = L(() => import("./pages/common/Auth"), "Login");
 const Register = L(() => import("./pages/common/Auth"), "Register");
+const Forgot = L(() => import("./pages/common/Auth"), "Forgot");
+const ResetPassword = L(() => import("./pages/common/Auth"), "ResetPassword");
 const Onboarding = L(() => import("./pages/common/Onboarding"));
 const Settings = L(() => import("./pages/common/Settings"));
 const Messages = L(() => import("./pages/common/Messages"));
@@ -110,6 +112,8 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<Forgot />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/welcome" element={<Gate roles={["student", "teacher"]}><Onboarding /></Gate>} />
         <Route path="/adopt" element={<Gate roles={S}><Adopt /></Gate>} />
         {r("/", <HomeRedirect />)}

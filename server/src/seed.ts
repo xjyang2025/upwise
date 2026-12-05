@@ -1,8 +1,17 @@
-// Demo data for Upwise. Clearly labelled as demo: every account uses the @upwise.demo domain.
+// Sample data for local development. Every sample account uses the @upwise.demo domain.
 // Usage: npm run seed            (resets the database in ./data)
 //        npm run seed -- --keep  (only seeds if the database is empty)
+// No password or code is stored in the repository: they are generated on each run (or taken from SEED_PASSWORD /
+// SEED_CENTRE_CODE) and printed in the terminal. Refuses to run with NODE_ENV=production unless --force is given.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+
+if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
+  console.error("Refusing to seed sample data: NODE_ENV is production. This would replace the real database. Use --force only on a throwaway copy.");
+  process.exit(1);
+}
+const rcode = (n: number) => Array.from({ length: n }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[crypto.randomInt(31)]).join("");
 
 const dataDir = path.resolve(process.env.UPWISE_DATA_DIR ?? "./data");
 const dbPath = process.env.UPWISE_DB ?? path.join(dataDir, "upwise.db");
@@ -24,7 +33,9 @@ const { DEFAULT_ROOM, FREE_DEFAULTS } = await import("./services/catalog.js");
 migrate();
 if (keep && one<{ n: number }>("SELECT COUNT(*) n FROM users")!.n > 0) { console.log("Database already has data; --keep given, nothing to do."); process.exit(0); }
 
-export const DEMO_PASSWORD = "Upwise2026!";
+export const DEMO_PASSWORD = process.env.SEED_PASSWORD || `Up${rcode(4).toLowerCase()}${crypto.randomInt(1000, 9999)}!`;
+const CENTRE_CODE = process.env.SEED_CENTRE_CODE || `CTR-${rcode(5)}`;
+const JOIN = { fr: `FR-${rcode(4)}`, en: `EN-${rcode(4)}`, am: `AM-${rcode(4)}` };
 const tz = config.timezone;
 const today = new Date().toISOString().slice(0, 10);
 const hash = await hashPassword(DEMO_PASSWORD);
@@ -42,7 +53,7 @@ function user(name: string, role: "student" | "teacher" | "admin", extra: any = 
 }
 
 const result = tx(() => {
-  saveSetting("centre", { ...DEFAULT_SETTINGS.centre, demo: true } as any, "seed");
+  saveSetting("centre", { ...DEFAULT_SETTINGS.centre, name: "Brightside Learning Studio (sample)", centreCode: CENTRE_CODE, demo: true } as any, "seed");
 
   const grace = user("Grace Ho", "admin");
   const rachel = user("Rachel Tan", "teacher", { subjects: "French, English", bio: "Languages teacher who loves a good debate." });
@@ -59,13 +70,13 @@ const result = tx(() => {
 
   // ── courses, topics, classes, lessons
   const COURSES = [
-    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: "FR-0520", day: 1, time: "16:30", room: "Room 2", fee: 48000,
+    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: JOIN.fr, day: 1, time: "16:30", room: "Room 2", fee: 48000,
       students: ["mei", "aisha", "lucas", "sofia"],
       topics: [["La vie quotidienne", ["Ma routine : les verbes pronominaux", "Les repas et la nourriture", "L'heure et l'emploi du temps"]], ["Ma famille et mes amis", ["Décrire sa famille", "Les adjectifs et l'accord", "Oral : présenter un ami"]], ["Ma ville et ma région", ["En ville : les lieux", "Donner des directions", "Ville ou campagne ?"]], ["Les vacances", ["Le passé composé avec avoir", "Le passé composé avec être", "Écrire une carte postale"]], ["L'école et l'avenir", ["Le système scolaire", "Mes projets : le futur simple", "Lettre de candidature"]]] },
-    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: "EN-0500", day: 3, time: "17:00", room: "Room 1", fee: 45000,
+    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: JOIN.en, day: 3, time: "17:00", room: "Room 1", fee: 45000,
       students: ["mei", "arjun", "danielo", "priya"],
       topics: [["Reading for meaning", ["Explicit and implicit ideas", "Skimming and scanning", "Summary skills"]], ["Language analysis", ["Writer's effects: word choice", "Imagery and figurative language", "Paper 1 Question 2 practice"]], ["Directed writing", ["Writing a formal letter", "Writing a speech", "Using ideas from the reading text"]], ["Descriptive writing", ["Sensory detail", "Structure and pace", "Timed descriptive piece"]], ["Narrative writing", ["Planning a story", "Characters and dialogue", "Endings that work"]]] },
-    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: "AM-0606", day: 5, time: "10:00", room: "Room 3", fee: 52000,
+    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: JOIN.am, day: 5, time: "10:00", room: "Room 3", fee: 52000,
       students: ["mei", "aisha", "arjun", "danielo", "lucas", "priya"],
       topics: [["Functions", ["Domain, range and mappings", "Composite and inverse functions", "Modulus functions"]], ["Quadratic functions", ["Completing the square", "The discriminant", "Quadratic inequalities"]], ["Factors of polynomials", ["Factor and remainder theorems", "Solving cubic equations"]], ["Simultaneous equations", ["Linear and non-linear pairs", "Problem solving with simultaneous equations"]], ["Indices and surds", ["Laws of indices", "Rationalising surds"]], ["Logarithms and exponentials", ["Laws of logarithms", "Solving exponential equations"]]] },
   ] as const;
@@ -304,6 +315,6 @@ insert("messages", { id: uid("ms_"), thread_id: th, sender_id: daniel.id, body: 
 insert("fee_payments", { id: uid("fp_"), class_id: C.am.classId, student_id: S.mei.id, amount_cents: 52000, method: "paynow", paid_on: addDays(today, -40), recorded_by: grace.id, created_at: ago(40) });
 touchStreak(S.mei.id);
 
-console.log(`\nSeeded demo centre. All demo accounts use the password: ${DEMO_PASSWORD}\n`);
+console.log(`\nSeeded a sample centre for local development. Password for every sample account: ${DEMO_PASSWORD}\n`);
 for (const u of [grace, rachel, daniel, ...Object.values(S)]) console.log(`  ${(one<any>("SELECT role FROM users WHERE id=?", [u.id])!.role).padEnd(8)} ${u.email}`);
-console.log(`\nClass join codes: FR-0520 (French), EN-0500 (English), AM-0606 (Add Maths). Teacher centre code: ${DEFAULT_SETTINGS.centre.centreCode}`);
+console.log(`\nClass join codes: ${JOIN.fr} (French), ${JOIN.en} (English), ${JOIN.am} (Add Maths). Teacher sign-up code: ${CENTRE_CODE}`);

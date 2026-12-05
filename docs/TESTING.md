@@ -8,7 +8,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities) | `npm test` | **17 / 17 pass** |
-| End-to-end, per role | `npm run test:e2e` | **19 / 19 pass** (about 35 s) |
+| End-to-end, per role | `npm run test:e2e` | **22 / 22 pass** (about 35 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -40,7 +40,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 
 ## End-to-end tests (`e2e/tests`)
 
-Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300.
+Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300. The sample password and teacher code are generated per run, and a local SMTP sink (`e2e/mail-sink.ts`) receives emails so tests can read them.
 
 **Student (Mei)**
 
@@ -88,6 +88,18 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
   - Renaming the centre shows up on the public sign-in data.
 - Bulk import with one bad row creates **nothing**.
 
+**Forgotten password (`password-reset.spec.ts`)**
+
+- From the sign-in page, a student requests a link; the email arrives in the SMTP sink.
+- A weak password is refused. A strong one is saved and the student is signed in.
+- The link then reports it was used, the old password stops working, and the new one works.
+- The outgoing-email log never contains the reset link.
+- An unknown email gets the same answer, and no email is sent.
+- A made-up token is refused, by both the API and the page.
+- Checked by hand:
+  - On a fresh site, teacher sign-up is refused until an admin sets a code.
+  - `npm run seed` refuses to run with `NODE_ENV=production`.
+
 **First run (`onboarding.spec.ts`)**
 
 - The sign-in page shows no demo accounts, and switching to 简体中文 and back changes the button text.
@@ -98,7 +110,7 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 - Checked by hand in Chromium:
   - The service worker registers and controls the page.
   - Chrome reports **no installability errors**.
-  - Sofia (new student) goes language → year → join `AM-0606` → tour → `/adopt`.
+  - Sofia (new student) goes language → year → join a class with its code → tour → `/adopt`.
 
 ## Route crawl
 

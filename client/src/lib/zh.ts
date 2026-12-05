@@ -41,7 +41,7 @@ export const ZH: Record<string, string> = {
   "Display & accessibility": "显示与无障碍", "Join a class": "加入班级", "Change password": "修改密码",
   "Darker colours for evening study.": "适合晚间学习的深色界面。", "Reduce motion": "减少动画", "Turns off animations, including the pet's.": "关闭动画，包括宠物动画。",
   "Larger text": "更大文字", "Makes all text a little bigger.": "让所有文字稍微大一些。", "Current": "当前密码", "New": "新密码", "Confirm": "确认密码",
-  "Update password": "更新密码", "Class code, e.g. FR-0520": "班级代码，例如 FR-0520",
+  "Update password": "更新密码", "Class code, e.g. ABC-1234": "班级代码，例如 ABC-1234",
   "Please choose a new password — your account was set up with a temporary one.": "请设置新密码——你的账号目前使用的是临时密码。",
   "The new passwords don't match.": "两次输入的新密码不一致。", "Password changed. Other devices were signed out.": "密码已修改，其他设备已退出登录。",
   "Joined {name}!": "已加入 {name}！", "You're already in {name}.": "你已经在 {name} 中了。",
@@ -87,7 +87,7 @@ export const ZH: Record<string, string> = {
   "I'm a teacher": "我是老师", "Full name": "姓名", "8+ characters": "至少 8 个字符", "a number": "包含数字", "upper & lower case": "大小写字母",
   "Class code": "班级代码", "Optional — you can join later.": "可选——之后也可以加入。", "Year / grade": "年级", "Centre code": "中心代码",
   "Your administrator gives you this.": "由管理员提供。", "Create account": "创建账号", "Creating…": "正在创建…", "Already have an account?": "已有账号？",
-  "Couldn't create the account.": "无法创建账号。", "e.g. AM-0606": "例如 AM-0606", "Year 10": "十年级", "Password rules": "密码要求",
+  "Couldn't create the account.": "无法创建账号。", "e.g. ABC-1234": "例如 ABC-1234", "Year 10": "十年级", "Password rules": "密码要求",
 
   // ── onboarding
   "Welcome to Upwise": "欢迎来到 Upwise", "Step {n} of {total}": "第 {n} 步，共 {total} 步", "Choose your language": "选择你的语言",
@@ -117,6 +117,15 @@ export const ZH: Record<string, string> = {
   "Computing": "计算机", "Languages": "外语", "Art": "美术",
   "cat": "小猫", "dog": "小狗", "rabbit": "小兔",
   "Level": "等级", "That didn't load": "加载失败",
+  "Forgot password?": "忘记密码？", "Forgot your password?": "忘记密码了？", "Check your email": "请查收邮件",
+  "If {email} has an Upwise account, we've sent a link to reset the password. It works once and expires in 1 hour.": "如果 {email} 有 Upwise 账号，我们已发送重置密码的链接。链接只能使用一次，1 小时后失效。",
+  "No email after a few minutes? Check your spam folder, or ask your centre's admin to reset your password for you.": "几分钟后仍未收到？请检查垃圾邮件，或请中心管理员帮你重置密码。",
+  "Back to sign in": "返回登录", "Enter the email you sign in with and we'll send you a link to choose a new password.": "输入你登录用的邮箱，我们会发送一个设置新密码的链接。",
+  "Sending…": "正在发送…", "Send reset link": "发送重置链接", "Choose a new password": "设置新密码",
+  "This reset link has expired or was already used. Ask for a new one.": "此重置链接已过期或已被使用，请重新申请。", "Send a new link": "重新发送链接",
+  "You'll be signed in afterwards, and signed out on every other device.": "设置后你将自动登录，其他设备上的登录会被退出。",
+  "New password": "新密码", "Confirm new password": "确认新密码", "Save new password": "保存新密码",
+  "Teachers enter this to create an account. Leave empty to close teacher sign-up.": "老师创建账号时需输入此代码。留空则关闭老师注册。",
   // ── install
   "Install Upwise": "安装 Upwise", "Add to desktop": "添加到桌面", "Installing…": "正在安装…", "Installed": "已安装",
   "Open Upwise from your desktop or home screen, like an app.": "像应用一样从桌面或主屏幕打开 Upwise。",

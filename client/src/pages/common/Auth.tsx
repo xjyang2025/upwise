@@ -62,12 +62,13 @@ export function Login() {
       <p className="text-muted mb-6">{t("Sign in to continue your learning journey.")}</p>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label={t("Email")}><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-        <Field label={t("Password")}>
+        <div>
+          <div className="mb-1 flex items-baseline justify-between gap-2"><label htmlFor="login-pw" className="label !mb-0">{t("Password")}</label><Link to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="link text-xs font-semibold">{t("Forgot password?")}</Link></div>
           <div className="relative">
-            <input className="input pr-16" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input id="login-pw" className="input pr-16" type={show ? "text" : "password"} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary-ink" onClick={() => setShow(!show)}>{show ? t("Hide") : t("Show")}</button>
           </div>
-        </Field>
+        </div>
         {err && <p className="flex items-center gap-2 pxc border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink anim-shake" role="alert"><Icon name="alert" size={14} />{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy || !email || !password}>{busy ? t("Signing in…") : t("Sign in")}</button>
       </form>
@@ -107,7 +108,7 @@ export function Register() {
           <input className="input" type="password" value={f.password} onChange={set("password")} autoComplete="new-password" />
         </Field>
         {f.role === "student" ? (
-          <Field label={t("Class code")} hint={t("Optional — you can join later.")}><input className="input uppercase" value={f.joinCode} onChange={set("joinCode")} placeholder={t("e.g. AM-0606")} /></Field>
+          <Field label={t("Class code")} hint={t("Optional — you can join later.")}><input className="input uppercase" value={f.joinCode} onChange={set("joinCode")} placeholder={t("e.g. ABC-1234")} /></Field>
         ) : (
           <Field label={t("Centre code")} hint={t("Your administrator gives you this.")}><input className="input uppercase" value={f.centreCode} onChange={set("centreCode")} /></Field>
         )}
@@ -115,6 +116,102 @@ export function Register() {
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</button>
       </form>
       <p className="mt-5 text-sm text-muted">{t("Already have an account?")} <Link to="/login" className="link">{t("Sign in")}</Link></p>
+    </AuthLayout>
+  );
+}
+
+const PasswordRules = ({ pw }: { pw: string }) => {
+  const t = useT();
+  const rules = [[pw.length >= 8, "8+ characters"], [/\d/.test(pw), "a number"], [/[a-z]/.test(pw) && /[A-Z]/.test(pw), "upper & lower case"]] as const;
+  return <span className="flex flex-wrap gap-2" aria-label={t("Password rules")}>{rules.map(([ok, l]) => <span key={l} className={`inline-flex items-center gap-1 ${ok ? "text-success-ink font-semibold" : ""}`}><span className={`grid h-3.5 w-3.5 place-items-center border-2 ${ok ? "border-success bg-success text-white" : "border-edge"}`}>{ok && <Icon name="check" size={8} />}</span>{t(l)}</span>)}</span>;
+};
+const ErrLine = ({ err }: { err: string | null }) => err ? <p className="flex items-center gap-2 pxc border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p> : null;
+
+/** Ask for a reset link. The reply is the same whether or not the account exists. */
+export function Forgot() {
+  const t = useT();
+  const [sp] = useSearchParams();
+  const [email, setEmail] = useState(sp.get("email") ?? "");
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(null); setBusy(true);
+    try { await api.post("/auth/forgot", { email }); setSent(true); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : t("Something went wrong")); }
+    finally { setBusy(false); }
+  };
+  return (
+    <AuthLayout>
+      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Forgot your password?")}</h2>
+      {sent ? (
+        <div className="mt-4 space-y-4" role="status">
+          <div className="flex items-start gap-3 rounded-xl bg-sage-soft p-4 text-sm"><Icon name="mail" size={18} /><div><p className="font-semibold">{t("Check your email")}</p><p className="mt-1">{t("If {email} has an Upwise account, we've sent a link to reset the password. It works once and expires in 1 hour.", { email })}</p></div></div>
+          <p className="text-sm text-muted">{t("No email after a few minutes? Check your spam folder, or ask your centre's admin to reset your password for you.")}</p>
+          <Link to="/login" className="btn btn-primary w-full">{t("Back to sign in")}</Link>
+        </div>
+      ) : (
+        <>
+          <p className="text-muted mb-6">{t("Enter the email you sign in with and we'll send you a link to choose a new password.")}</p>
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <Field label={t("Email")}><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></Field>
+            <ErrLine err={err} />
+            <button className="btn btn-primary w-full" disabled={busy || !email.trim()}>{busy ? t("Sending…") : t("Send reset link")}</button>
+          </form>
+          <p className="mt-5 text-sm text-muted"><Link to="/login" className="link">{t("Back to sign in")}</Link></p>
+        </>
+      )}
+    </AuthLayout>
+  );
+}
+
+/** Opened from the emailed link: choose a new password, then you're signed in. */
+export function ResetPassword() {
+  const t = useT();
+  const [sp] = useSearchParams();
+  const token = sp.get("token") ?? "";
+  const nav = useNavigate(); const qc = useQueryClient();
+  const check = useQuery({ queryKey: ["reset-check", token], queryFn: () => api.post<{ valid: boolean }>("/auth/reset/check", { token }), enabled: token.length >= 10, retry: false });
+  const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [show, setShow] = useState(false);
+  const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(null);
+    if (pw !== pw2) return setErr(t("The new passwords don't match."));
+    setBusy(true);
+    try { const r = await api.post("/auth/reset", { token, password: pw }); qc.setQueryData(["me"], r.user); nav("/", { replace: true }); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : t("Something went wrong")); }
+    finally { setBusy(false); }
+  };
+  const invalid = token.length < 10 || check.data?.valid === false || !!check.error;
+  return (
+    <AuthLayout>
+      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Choose a new password")}</h2>
+      {check.isLoading ? <p className="mt-4 text-muted">{t("Loading…")}</p> : invalid ? (
+        <div className="mt-4 space-y-4">
+          <ErrLine err={t("This reset link has expired or was already used. Ask for a new one.")} />
+          <Link to="/forgot-password" className="btn btn-primary w-full">{t("Send a new link")}</Link>
+          <p className="text-sm text-muted"><Link to="/login" className="link">{t("Back to sign in")}</Link></p>
+        </div>
+      ) : (
+        <>
+          <p className="text-muted mb-6">{t("You'll be signed in afterwards, and signed out on every other device.")}</p>
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="rp-new" className="label">{t("New password")}</label>
+              <div className="relative">
+                <input id="rp-new" aria-describedby="rp-rules" className="input pr-16" type={show ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+                <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary-ink" onClick={() => setShow(!show)}>{show ? t("Hide") : t("Show")}</button>
+              </div>
+              <span id="rp-rules" className="mt-1 block text-xs text-muted"><PasswordRules pw={pw} /></span>
+            </div>
+            <div>
+              <label htmlFor="rp-confirm" className="label">{t("Confirm new password")}</label>
+              <input id="rp-confirm" className="input" type={show ? "text" : "password"} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            </div>
+            <ErrLine err={err} />
+            <button className="btn btn-primary w-full" disabled={busy || !pw || !pw2}>{busy ? t("Saving…") : t("Save new password")}</button>
+          </form>
+        </>
+      )}
     </AuthLayout>
   );
 }
