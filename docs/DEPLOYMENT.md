@@ -2,6 +2,34 @@
 
 Upwise runs as **one Node process** that serves both the API and the built web app. All data is kept in one SQLite database plus an uploads folder, both inside `UPWISE_DATA_DIR`. A small VM or container with Node 22 and about 1 GB of RAM is enough for a single centre. OCR and PDF rendering use most of that memory.
 
+## Option A: Render (recommended, no server to manage)
+
+The repository has a `Dockerfile` and a Render Blueprint (`render.yaml`). The blueprint creates one web service with a 1 GB persistent disk at `/var/data` for the database and uploads. A disk needs a paid instance type, about US$7 a month for Starter plus the disk.
+
+1. In Render, choose **New › Blueprint** and connect the GitHub repository. If the app is still on a branch, pick that branch.
+2. Render asks for the values marked `sync: false`:
+   - `INITIAL_ADMIN_EMAIL`: your email.
+   - `INITIAL_ADMIN_NAME`: your name.
+3. Apply. The first deploy takes a few minutes.
+4. Open the service's **Logs**. Look for lines starting with `[setup]`, which show your temporary password **once**.
+5. Open the `.onrender.com` URL, sign in with that email and password, and choose a new password.
+
+The first administrator is only created while the database has no admin, so later deploys never add another one. You can remove `INITIAL_ADMIN_EMAIL` afterwards.
+
+Optional settings, under **Environment** in the dashboard:
+
+- `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` to turn on the AI features.
+- The `SMTP_*` settings to send email.
+- `CENTRE_TIMEZONE` if you are not in Singapore.
+
+To use your own domain, add it under **Settings › Custom Domains**. Render provides HTTPS, which installing to the desktop needs.
+
+Keep `numInstances: 1`: SQLite and the background worker expect a single process. Back up the disk with Render's disk snapshots.
+
+The same `Dockerfile` works on Railway, Fly.io or any Docker host. Mount a persistent volume at `/var/data`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
+
+## Option B: your own server
+
 ## 1. Install and build
 
 ```bash

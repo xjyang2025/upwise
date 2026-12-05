@@ -2,7 +2,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { iconSvg } from "../pixel/icons.js";
-import { logoMarkSvg, owlSvgG, pxSvg, pxCoin } from "../pixel/kit.js";
+import { pxCoin } from "../pixel/kit.js";
+import { logoMarkSvg } from "../brand/logo.js";
 import { sceneSvg, propSvg } from "../pixel/scenes.js";
 import { renderPet } from "../pixel/pet.js";
 import { ApiError } from "../lib/api";
@@ -31,10 +32,11 @@ export const IconTile = ({ name, tone = "primary", size = 36, className = "", st
   </span>
 );
 
-export const Logo = ({ size = 36, withText = true, dark = false, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => (
-  <span className="inline-flex items-center gap-2">
-    <Svg html={logoMarkSvg(size, true, dark)} className="inline-flex" />
-    {withText && <span className={`font-pixel text-[22px] font-semibold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`}>Upwise</span>}
+/** The Upwise sticker mark and wordmark. `light` sets the word in white for dark backgrounds. */
+export const Logo = ({ size = 36, withText = true, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => (
+  <span className="inline-flex items-center gap-2.5">
+    <Svg html={logoMarkSvg(size, !withText)} className="inline-flex drop-shadow-sm" />
+    {withText && <span className={`font-sans font-extrabold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>Upwise</span>}
   </span>
 );
 /** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
@@ -45,8 +47,6 @@ export function WordChips({ words, className = "", size = "text-2xl" }: { words:
 export const Sign = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={`sign ${className}`}><span className="sign-text">{children}</span></div>;
 /** Glowing circular stage for a mascot. */
 export const Orb = ({ size = 140, children, className = "" }: { size?: number; children: React.ReactNode; className?: string }) => <div className={`orb ${className}`} style={{ width: size, height: size }}>{children}</div>;
-export const Owl = ({ pose = "idle", size = 80, look = [0, 0], className = "" }: { pose?: string; size?: number; look?: number[]; className?: string }) =>
-  <Svg html={pxSvg("-1 -1 22 24", owlSvgG(pose, look, 0, 0, ""), `width="${size}" height="${size * 24 / 22}" aria-hidden="true"`)} className={`inline-flex ${className}`} />;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;
 
 /** A wide pixel-art scene (garden, classroom, library, study) that follows night mode. */
@@ -106,7 +106,7 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
   const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : t("Something went wrong");
   return (
     <div className="card p-5 flex flex-wrap items-center gap-4 bg-danger-soft/50" role="alert">
-      <Owl pose="sad" size={48} />
+      <IconTile name="alert" tone="danger" size={44} />
       <div className="flex-1 min-w-[12rem]"><p className="font-pixel text-lg text-danger-ink">{t("That didn't load")}</p><p className="text-sm text-muted">{msg}</p></div>
       {retry && <button className="btn btn-soft btn-sm" onClick={retry}><Icon name="refresh" size={14} />{t("Try again")}</button>}
     </div>

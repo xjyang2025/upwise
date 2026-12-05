@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "./lib/config.js";
 import { migrate } from "./lib/db.js";
+import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { loadUser, requireAuth, csrfGuard } from "./lib/auth.js";
 import { errorHandler } from "./lib/http.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
@@ -56,6 +57,7 @@ export function createApp() {
 const isMain = process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join("src", "index.ts"));
 if (isMain) {
   migrate();
+  await bootstrapAdmin();
   const app = createApp();
   startJobs();
   const sweep = setInterval(() => { try { sweepExpired(); } catch (e) { console.error("[sweep]", e); } }, 15_000);

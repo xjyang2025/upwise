@@ -166,7 +166,7 @@ img, svg { max-width: 100%; }
 .note:hover { transform: rotate(0) translateY(-2px); }
 .note::before { content: ""; position: absolute; top: 0; left: 50%; width: 64px; height: 10px; transform: translateX(-50%); background: rgb(var(--lilac) / .45); }
 
-/* Mascot orb: a soft glowing circle with rings, for pets and the owl. */
+/* Mascot orb: a soft glowing circle with rings, for pets and the logo. */
 .orb { position: relative; display: grid; place-items: center; border-radius: 9999px;
   background: radial-gradient(circle, rgb(255 255 255 / .95) 0%, rgb(var(--lilac-soft)) 52%, rgb(var(--lilac) / .25) 70%, transparent 71%);
   box-shadow: 0 0 0 10px rgb(var(--lilac) / .1), 0 0 0 22px rgb(var(--lilac) / .06); }
@@ -261,12 +261,10 @@ img, svg { max-width: 100%; }
 @keyframes floatup { 0% { transform: translateY(0); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
 @keyframes rise { 0% { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-@keyframes owlbob { 50% { transform: translateY(-1px); } }
 .anim-rise { animation: rise .25s ease-out both; }
 .anim-pop { animation: pop .2s ease-out both; }
 .anim-shake { animation: shake .3s steps(3) 1; }
 .anim-float { animation: floatup 1.2s ease-out both; }
-.owl-bob { animation: owlbob 1.4s steps(2) infinite; }
 
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
@@ -296,9 +294,8 @@ img, svg { max-width: 100%; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Sign-in garden */
-.login-star { animation: twinkleStar 2.8s steps(2) infinite; }
-.shooting-star { left: 105%; animation: shoot 2.6s linear both; transform: rotate(-14deg); }
-@keyframes shoot { from { left: 105%; margin-top: 0; } to { left: -30%; margin-top: 90px; } }
-.login-hop { animation: loginHop .7s steps(4) 1; }
-@keyframes loginHop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-22px); } 70% { transform: translateY(-6px); } }
+/* Sign-in: soft background and a rounded card */
+.auth-bg { background-color: rgb(var(--canvas, 241 238 250));
+  background-image: radial-gradient(rgb(var(--primary) / .10) 1.2px, transparent 1.4px), radial-gradient(60rem 30rem at 50% -10%, rgb(255 156 199 / .18), transparent 70%);
+  background-size: 22px 22px, 100% 100%; }
+.auth-card { border-radius: 22px; border: 1px solid rgb(var(--line, 220 214 240)); box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 18px 40px -18px rgb(43 35 80 / .28), 0 2px 6px rgb(43 35 80 / .06); }

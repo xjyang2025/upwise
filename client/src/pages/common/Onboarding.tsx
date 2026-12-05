@@ -6,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useT } from "../../lib/i18n";
-import { Icon, IconTile, Logo, Orb, Owl, Scene, Svg } from "../../components/ui";
+import { Icon, IconTile, Logo, Orb, Scene, Svg } from "../../components/ui";
+import { logoMarkSvg } from "../../brand/logo.js";
 import { LangCards, LangPicker } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
 import { renderPet } from "../../pixel/pet.js";
@@ -78,7 +79,7 @@ export default function Onboarding() {
     ["Marking you stay in charge of", "The engine marks clear answers and shows its reasons. Uncertain ones wait for you, and nothing is released until you say so.", "shield", "sage"],
     ["Practice made from your materials", "Turn notes and slides into games and quizzes. They're always drafts until you review and publish them.", "puzzle", "lilac"],
   ];
-  const owlLine = step === "lang" ? t("Hi {name}! I'm Sage, the study owl. Let's get you set up — it takes about a minute.", { name: first })
+  const greeting = step === "lang" ? t("Hi {name}! Let's get you set up — it takes about a minute.", { name: first })
     : step === "tour" ? t("How Upwise works") : step === "start" ? t("You're all set") : t("You've got this.");
   const last = i === steps.length - 1;
 
@@ -92,9 +93,9 @@ export default function Onboarding() {
         </header>
 
         <div className="mt-6 flex items-end gap-3 sm:gap-5">
-          <Orb size={104} className="shrink-0"><Owl pose={step === "start" || (step === "join" && joined.length) ? "happy" : "idle"} size={70} className="owl-bob" /></Orb>
+          <Orb size={104} className="shrink-0"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
           <div key={step} className="anim-pop relative mb-4 flex-1 bg-surface px-4 py-3 text-[15px] text-ink pxc2" style={{ border: "3px solid rgb(14 10 34)" }} aria-live="polite">
-            {owlLine}
+            {greeting}
           </div>
         </div>
 

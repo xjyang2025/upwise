@@ -7,7 +7,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | Item | Where |
 |---|---|
 | Visual identity, **redesigned** as "Starlit Study": lavender-mist pages, a dusk-indigo night-sky sidebar, pink active states, chunky outlined pixel buttons, word-pill headlines, a wooden signboard, sticky notes and a mascot orb, with pastel tones and darker ink shades; Pixelify Sans headings with Lexend body text (self-hosted, OFL); notched pixel frames; original 12×12 icon set (no emoji); garden, classroom, library and study scenes; night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/pixel/` |
-| **Sage the owl**: covers its eyes on the password field, peeks when it is shown, looks sad on errors | `pages/common/Auth.tsx` |
+| **Sign-in page**: clean centred card with the sticker logo, language switch and the three pets | `pages/common/Auth.tsx` |
 | Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
 | Forgiving pet needs: needs never drop below a floor, and the pet never gets ill or leaves | `server/src/services/pets.ts` |
 | Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |

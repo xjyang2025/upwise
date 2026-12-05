@@ -82,7 +82,7 @@ export const ZH: Record<string, string> = {
   "Tap a pet to say hi": "点点小动物，跟它打个招呼", "Make a wish!": "许个愿吧！", "Wish made. Good luck with your studies!": "愿望已许下，祝你学习顺利！",
   "Little and often beats one big cram.": "少量多次，胜过临时抱佛脚。", "Mistakes are just practice in disguise.": "错误只是换了装扮的练习。",
   "Explain it to a friend — that's how you know you've got it.": "讲给朋友听——这样你就知道自己真的懂了。", "Take a break. I'll keep your seat warm.": "休息一下，我帮你把座位捂热。",
-  "Ten minutes of practice? Let's go!": "练习十分钟？出发！", "You've got this.": "你可以的。", "Hoot! The stars are out — perfect for revision.": "咕咕！星星出来了——正适合复习。",
+  "Ten minutes of practice? Let's go!": "练习十分钟？出发！", "You've got this.": "你可以的。", "The stars are out — perfect for revision.": "星星出来了——正适合复习。",
   "Create your account": "创建你的账号", "Join your class with the code your teacher gave you.": "使用老师提供的班级代码加入班级。", "I'm a student": "我是学生",
   "I'm a teacher": "我是老师", "Full name": "姓名", "8+ characters": "至少 8 个字符", "a number": "包含数字", "upper & lower case": "大小写字母",
   "Class code": "班级代码", "Optional — you can join later.": "可选——之后也可以加入。", "Year / grade": "年级", "Centre code": "中心代码",
@@ -92,7 +92,7 @@ export const ZH: Record<string, string> = {
   // ── onboarding
   "Welcome to Upwise": "欢迎来到 Upwise", "Step {n} of {total}": "第 {n} 步，共 {total} 步", "Choose your language": "选择你的语言",
   "You can change this any time in Settings.": "之后可以随时在设置中更改。",
-  "Hi {name}! I'm Sage, the study owl. Let's get you set up — it takes about a minute.": "嗨，{name}！我是学习猫头鹰 Sage。我们花一分钟把一切准备好。",
+  "Hi {name}! Let's get you set up — it takes about a minute.": "嗨，{name}！我们花一分钟把一切准备好。",
   "About you": "关于你", "Which year are you in?": "你在几年级？", "This helps your teachers set the right work.": "这能帮助老师布置合适的作业。",
   "Join your class": "加入你的班级", "Enter the code your teacher gave you.": "输入老师给你的班级代码。", "You're in:": "你已加入：", "I'll do this later": "稍后再说",
   "How Upwise works": "Upwise 如何运作",
@@ -115,7 +115,7 @@ export const ZH: Record<string, string> = {
 
   "Maths": "数学", "English": "英语", "Physics": "物理", "Chemistry": "化学", "Biology": "生物", "History": "历史", "Geography": "地理",
   "Computing": "计算机", "Languages": "外语", "Art": "美术",
-  "cat": "小猫", "dog": "小狗", "rabbit": "小兔", "Sage the owl": "猫头鹰 Sage",
+  "cat": "小猫", "dog": "小狗", "rabbit": "小兔",
   "Level": "等级", "That didn't load": "加载失败",
   // ── install
   "Install Upwise": "安装 Upwise", "Add to desktop": "添加到桌面", "Installing…": "正在安装…", "Installed": "已安装",

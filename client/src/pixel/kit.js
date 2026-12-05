@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Upwise pixel kit (owl mascot "Sage", logo, room v2, item icons) — ported from the Upwise prototype.
+// Upwise pixel kit (room, shop scene, item icons) — ported from the Upwise prototype.
 // Extended with wallpapers, floorings and earned collectibles.
 const WALLPAPERS = { wall_lavender: ["#e9e1f6"], wall_mint: ["#d3efe2"], wall_peach: ["#ffe1d0"], wall_night: ["#3a3770"], wall_sakura: ["#fbdde6"] };
 const FLOORINGS = { floor_wood: ["#f1cfac", "#e3b48a"], floor_tiles: ["#eef0f6", "#cfd3e4"], floor_grass: ["#cfe8b8", "#a9d08f"], floor_cloud: ["#f4f1ff", "#d9d2f5"] };
@@ -48,52 +48,6 @@ const FONT3 = { A: "010101111101101", B: "110101110101110", C: "011100100100011"
 function sText(s, x, y, txt, c) { let cx = x; for (const ch of String(txt).toUpperCase()) { const f = FONT3[ch] || FONT3[" "]; for (let k = 0; k < 15; k++) if (f[k] === "1") sP(s, cx + (k % 3), y + Math.floor(k / 3), c); cx += 4; } }
 const textW = (t) => String(t).length * 4 - 1;
 
-// ---------- Sage, the Upwise owl (mascot and logo). 20 × 22: big head, white face mask, slim body.
-const OWL_W = 20, OWL_H = 22, OWL_EYE = [[2, 1], [14, 1]], OWL_EY = 6; // eye ring x, pupil offset inside it; eye row
-const OWL_HALF = [
-  "oo........", "obo.......", "obbooooooo", "obbbbbbbbb", "obwwwwbbbb", "owwwwwwbbb", "owwwwwwwbb", "owwwwwwwwb",
-  "owwwwwwwwb", "owwwwwwwba", "obwwwwwwba", "obbwwwwbbb", ".obbbbbbbb", ".obdcccccc", ".obddccccc", ".obddcmmcc",
-  ".obddccccc", "..obdccmmc", "..obdccccc", "...obbcccc", "....oooooo", ".....aa...",
-];
-const OWL_PAL = { o: PX.ink, b: PX.peri, d: PX.periD, w: "#ffffff", c: PX.cream, m: PX.lilac, a: PX.peachD };
-function owlBase() {
-  const s = spr(OWL_W, OWL_H);
-  OWL_HALF.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") { const c = OWL_PAL[ch]; s.g[y][x] = c; s.g[y][OWL_W - 1 - x] = c; } }));
-  sP(s, 6, 3, PX.periL); sP(s, 7, 3, PX.periL); sP(s, 13, 3, PX.periL); // shine on the head
-  for (const x of [2, 16]) { sP(s, x, 10, PX.pink); sP(s, x + 1, 10, PX.pink); } // blush
-  return s;
-}
-function owlRings(s, oy) { const y0 = OWL_EY + (oy || 0); for (const [x0] of OWL_EYE) { sR(s, x0 + 1, y0, 2, 1, PX.gold); sR(s, x0, y0 + 1, 4, 2, PX.gold); sR(s, x0 + 1, y0 + 3, 2, 1, PX.gold); } }
-function owlEyes(s, pose, look, oy) {
-  const dx = Math.max(-1, Math.min(1, look?.[0] || 0)), dy = Math.max(-1, Math.min(1, look?.[1] || 0)), y0 = OWL_EY + (oy || 0);
-  for (const [x0, base] of OWL_EYE) {
-    if (pose === "blink" || pose === "sleep") { sR(s, x0, y0 + 2, 4, 1, PX.ink); continue; }
-    if (pose === "happy") { sP(s, x0, y0 + 2, PX.ink); sR(s, x0 + 1, y0 + 1, 2, 1, PX.ink); sP(s, x0 + 3, y0 + 2, PX.ink); continue; }
-    sR(s, x0 + 1, y0, 2, 1, PX.gold); sR(s, x0, y0 + 1, 4, 2, PX.gold); sR(s, x0 + 1, y0 + 3, 2, 1, PX.gold);
-    const px0 = x0 + base + dx, py0 = y0 + 1 + Math.max(0, dy);
-    sR(s, px0, py0, 2, 2, PX.ink); sP(s, px0, py0, "#ffffff");
-    if (pose === "sad") { sR(s, x0, y0 - 1, 4, 1, PX.periD); sP(s, x0 < 10 ? x0 + 3 : x0, y0, PX.periD); }
-  }
-}
-function owlSprite(pose, look) {
-  const s = owlBase(); owlEyes(s, pose, look);
-  if (pose === "cover" || pose === "peek") {
-    const rows = [[2, 4], [1, 6], [1, 7], [1, 7], [2, 5]];
-    const wing = (right, from) => rows.forEach(([x, w], j) => { if (j < from) return; for (let i = 0; i < w; i++) { const xx = right ? OWL_W - 1 - (x + i) : x + i, edge = i === 0 || i === w - 1 || j === from || j === rows.length - 1; sP(s, xx, OWL_EY - 1 + j, edge ? PX.ink : j === from + 1 && i < 3 ? PX.peri : PX.periD); } });
-    wing(false, 0); wing(true, pose === "peek" ? 3 : 0);
-  }
-  return s;
-}
-const owlSvgG = (pose, look, ox, oy, cls) => sSvg(owlSprite(pose, look), ox || 0, oy || 0, cls);
-
-/** The logo mark: Sage with a gold idea-star by one ear, outlined like a sticker. */
-function logoMarkSvg(size, label, dark) {
-  const s = spr(26, 25), o = owlSprite("idle", [0, -1]);
-  for (let y = 0; y < OWL_H; y++) for (let x = 0; x < OWL_W; x++) if (o.g[y][x]) s.g[y + 3][x + 1] = o.g[y][x];
-  sA(s, 19, 0, ["...o...", "..ogo..", ".ogggo.", "oggwggo", ".ogggo.", "..ogo..", "...o..."], { o: PX.ink, g: PX.gold, w: "#fff6c8" });
-  const out = sOut(s, dark ? "#2a2850" : "#ffffff");
-  return pxSvg("0 0 28 27", sSvg(out), `width="${size}" height="${size}" class="shrink-0" ${label ? `role="img" aria-label="Upwise"` : 'aria-hidden="true"'}`);
-}
 /** A pixel star (used for the i-dot of the wordmark and as an accent). */
 const pxStar = (size) => pxSvg("0 0 7 7", sSvg((() => { const s = spr(7, 7); sA(s, 0, 0, ["...o...", "..ogo..", ".ogggo.", "oggwggo", ".ogggo.", "..ogo..", "...o..."], { o: PX.ink, g: PX.gold, w: "#fff6c8" }); return s; })()), `width="${size}" height="${size}" aria-hidden="true"`);
 
@@ -274,9 +228,7 @@ function shopBanner(night) {
     [14, 35, (q) => { sB(q, 0, 0, 9, 9, PX.peach, PX.peachD, "#fff"); sR(q, 0, 3, 9, 2, PX.rose); sR(q, 4, 0, 2, 9, PX.rose); }, 9, 9], [28, 37, (q) => { sE(q, 4, 3, 4, 3, PX.pink); sP(q, 2, 2, "#fff"); }, 8, 7], [41, 36, (q) => { sB(q, 0, 0, 12, 8, PX.cream, PX.creamD, "#fff"); sR(q, 2, 2, 8, 1, PX.rose); sR(q, 2, 4, 6, 1, PX.sky); }, 12, 8]];
   for (const off of [-166, 0, 166, 332]) for (const [x, y, f, w, h] of goods) s += pxItem(x + off, y, w, h, f);
   // sign
-  s += pxItem(82, 15, 76, 15, (q) => { sB(q, 0, 0, 76, 15, PX.cream, PX.creamD, "#fff"); sText(q, 38 - Math.floor(textW("SAGE'S SHOP") / 2), 5, "SAGE'S SHOP", PX.ink); sP(q, 8, -3, PX.inkS); sP(q, 67, -3, PX.inkS); sP(q, 8, -2, PX.inkS); sP(q, 67, -2, PX.inkS); sP(q, 8, -1, PX.inkS); sP(q, 67, -1, PX.inkS); for (const x of [3, 72]) sP(q, x, 7, PX.rose); });
-  // Sage behind the counter
-  s += `<g class="sc-owl">${owlSvgG("happy", null, 110, 32)}</g>`;
+  s += pxItem(82, 15, 76, 15, (q) => { sB(q, 0, 0, 76, 15, PX.cream, PX.creamD, "#fff"); sText(q, 38 - Math.floor(textW("PET SHOP") / 2), 5, "PET SHOP", PX.ink); sP(q, 8, -3, PX.inkS); sP(q, 67, -3, PX.inkS); sP(q, 8, -2, PX.inkS); sP(q, 67, -2, PX.inkS); sP(q, 8, -1, PX.inkS); sP(q, 67, -1, PX.inkS); for (const x of [3, 72]) sP(q, x, 7, PX.rose); });
   s += pxItem(84, 52, 72, 14, (q) => { sB(q, 0, 0, 72, 4, PX.wood, PX.woodD, PX.woodL); sB(q, 2, 4, 68, 10, PX.woodL, PX.wood, "#fff"); for (let x = 8; x < 66; x += 12) sR(q, x, 6, 6, 6, PX.wood); });
   s += pxItem(140, 45, 10, 7, (q) => { sE(q, 5, 4, 5, 3, PX.butter); sE(q, 5, 3, 3, 2, "#fff1bf"); }) + pxItem(91, 46, 7, 6, (q) => { sB(q, 0, 0, 7, 6, PX.pinkL, PX.pinkD); sR(q, 3, 0, 1, 6, PX.rose); });
   if (night) s += `<rect x="-200" y="-40" width="640" height="160" fill="#1d1b45" opacity=".3"/>`;
@@ -323,4 +275,4 @@ DECOR.collect_globe = () => pxItem(8, 82, 22, 30, (s) => { sE(s, 10, 9, 9, 9, PX
 const decorSlot2 = (code) => code.startsWith("collect_") ? ({ collect_trophy: "floor", collect_medal: "wall", collect_star_lamp: "lamp", collect_globe: "plant" })[code] : decorSlot(code);
 function wallpaperSwatch(code, size = 48) { const c = (WALLPAPERS[code] ?? ["#dfe1fb"])[0]; return pxSvg("0 0 10 10", `<rect width="10" height="10" fill="${c}"/>` + [1, 4, 7].map((x) => `<rect x="${x}" y="0" width="1" height="10" fill="#fff" opacity=".35"/>`).join("") + `<rect x="0" y="0" width="10" height="10" fill="none" stroke="${PX.ink}" stroke-width=".6"/>`, `width="${size}" height="${size}" aria-hidden="true"`); }
 function flooringSwatch(code, size = 48) { const c = FLOORINGS[code] ?? ["#f1cfac", "#e3b48a"]; return pxSvg("0 0 10 10", `<rect width="10" height="10" fill="${c[0]}"/>` + [2, 5, 8].map((y) => `<rect x="0" y="${y}" width="10" height="1" fill="${c[1]}"/>`).join("") + `<rect x="0" y="0" width="10" height="10" fill="none" stroke="${PX.ink}" stroke-width=".6"/>`, `width="${size}" height="${size}" aria-hidden="true"`); }
-export { PX, renderRoom, renderDecorThumb, renderItemIcon, logoMarkSvg, owlSvgG, owlSprite, sSvg, pxSvg, pxStar, pxCoin, pxHeart, pxGem, pxLock, pxBolt, pxFish, RARITY_C, shopBanner, pxFit, DECOR, decorSlot2 as decorSlot, wallpaperSwatch, flooringSwatch, WALLPAPERS, FLOORINGS, ROOM_DEFAULT };
+export { PX, renderRoom, renderDecorThumb, renderItemIcon, sSvg, pxSvg, pxStar, pxCoin, pxHeart, pxGem, pxLock, pxBolt, pxFish, RARITY_C, shopBanner, pxFit, DECOR, decorSlot2 as decorSlot, wallpaperSwatch, flooringSwatch, WALLPAPERS, FLOORINGS, ROOM_DEFAULT };

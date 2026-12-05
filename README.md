@@ -6,7 +6,7 @@ Upwise is a learning platform for tuition centres. It has three roles:
 - **Teachers** set and mark work. The marking engine suggests marks and is careful about what it is unsure of.
 - **Administrators** run the centre: people, classes, timetable, fees, reports and settings.
 
-It started as a single-file HTML prototype. This version keeps the prototype's look and ideas (Sage the owl, the pixel pet, missions, streaks, the catch-up radar) and adds a real backend and database, logins, and working features. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
+It started as a single-file HTML prototype. This version keeps the prototype's look and ideas (the pixel pet, missions, streaks, the catch-up radar) and adds a real backend and database, logins, and working features. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
 
 ---
 
@@ -168,7 +168,8 @@ docs/     product plan, tracker, testing report, deployment
 All pixel art is drawn in code and was written for this project. It lives in `client/src/pixel/`:
 
 - `pet.js`: the pets (cat, dog and rabbit only), with breeds, outfits and animations.
-- `kit.js`: the room, shop items, the owl and the logo.
+- `kit.js`: the room, shop items and shop scene.
+- `client/src/brand/logo.js`: the sticker logo, also used to render the app icons.
 - `icons.js`: a 12×12 two-tone icon set used across the app. The interface uses no emoji.
 - `scenes.js`: a dusk valley with stepped hills, a cosy night room, and garden, classroom, library and study banners (day and night), plus the props the pets rest on in empty states.
 

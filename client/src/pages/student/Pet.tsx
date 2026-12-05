@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Empty, Field, Icon, IconTile, Logo, Modal, Owl, PageHeader, ProgressBar, Query, Scene, Section, Svg, Tabs, useToast } from "../../components/ui";
+import { Chip, Coin, Empty, Field, Icon, IconTile, Logo, Modal, PageHeader, ProgressBar, Query, Scene, Section, Svg, Tabs, useToast } from "../../components/ui";
 import { EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, Room, type PetAnim } from "../../components/Pet";
 import { shopBanner } from "../../pixel/kit.js";
 
@@ -222,8 +222,8 @@ export function Adopt() {
       <div className="relative mx-auto max-w-3xl">
         <div className="mb-6 flex items-center justify-between"><Logo size={34} /><span className="flex items-center gap-1.5" aria-label={`Step ${step + 1} of 3`}>{[0, 1, 2].map((i) => <i key={i} className={`h-3 w-8 pxc ${i <= step ? "bg-primary" : "bg-surface"}`} style={{ border: "2px solid rgb(var(--plum))" }} />)}</span></div>
         <div className="px-card p-5 sm:p-8">
-          <div className="mb-6 flex items-start gap-3"><Owl pose={step === 2 ? "happy" : "idle"} size={64} className="owl-bob" /><div className="speech pxc border-2 border-plum bg-surface p-3 text-sm font-medium">
-            {step === 0 && <>Hi {user?.name.split(" ")[0]}! I'm Sage. Every learner here has a pixel pet who grows with them. Which friend would you like?</>}
+          <div className="mb-6 flex items-start gap-3"><IconTile name={step === 2 ? "heart" : "paw"} tone="pink" size={52} className="shrink-0" /><div className="speech pxc border-2 border-plum bg-surface p-3 text-sm font-medium">
+            {step === 0 && <>Hi {user?.name.split(" ")[0]}! Every learner here has a pixel pet who grows with them. Which friend would you like?</>}
             {step === 1 && <>Lovely choice! What will you call them, and what are they like?</>}
             {step === 2 && <>Ready? Learning earns coins for food, toys and outfits. Your pet never gets sick — it's just happy to see you.</>}
           </div></div>

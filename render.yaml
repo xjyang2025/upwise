@@ -1,0 +1,32 @@
+# Render Blueprint: New › Blueprint, then pick this repository.
+# A persistent disk keeps the database and uploads across deploys (disks need a paid instance type).
+services:
+  - type: web
+    name: upwise
+    runtime: docker
+    plan: starter
+    region: singapore
+    healthCheckPath: /api/health
+    numInstances: 1          # one instance only: SQLite and the job worker expect a single process
+    disk:
+      name: upwise-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CENTRE_TIMEZONE
+        value: Asia/Singapore
+      - key: UPWISE_DATA_DIR
+        value: /var/data
+      # First administrator, created on start only if the database has no admin yet.
+      # The temporary password is printed once in the deploy logs; you must change it at first sign-in.
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_NAME
+        sync: false
+      # Optional AI (see README): set AI_PROVIDER=anthropic and ANTHROPIC_API_KEY in the dashboard.
+      - key: AI_PROVIDER
+        value: none
