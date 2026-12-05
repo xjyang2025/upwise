@@ -4,9 +4,18 @@ export class ApiError extends Error {
 }
 let serverOffset = 0; // server clock − client clock (ms), refreshed from every response
 export const serverNow = () => Date.now() + serverOffset;
+// Who this window believes is signed in (undefined until known). Sent with every request so the server can
+// tell when another window has signed in as someone else: all windows share one sign-in cookie.
+let knownUser: string | null | undefined;
+export const setKnownUser = (id: string | null | undefined) => { knownUser = id; };
+/** Set when this window itself signs in or out, so it carries on instead of reloading like other windows do. */
+let ownAuthChange = false;
+export const takeOwnAuthChange = () => { const v = ownAuthChange; ownAuthChange = false; return v; };
 
 async function req<T>(method: string, url: string, body?: unknown, opts: { form?: FormData; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string, string> = { "x-upwise": "1" };
+  if (knownUser !== undefined && !url.startsWith("/auth/")) headers["x-upwise-user"] = knownUser ?? "";
+  if (method !== "GET" && url.startsWith("/auth/")) ownAuthChange = true;
   let payload: BodyInit | undefined;
   if (opts.form) payload = opts.form;
   else if (body !== undefined) { headers["content-type"] = "application/json"; payload = JSON.stringify(body); }
@@ -23,6 +32,7 @@ async function req<T>(method: string, url: string, body?: unknown, opts: { form?
   const data = ct.includes("application/json") ? await res.json().catch(() => null) : null;
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith("/auth/")) window.dispatchEvent(new Event("upwise:signed-out"));
+    if (res.status === 409 && data?.code === "session_changed") window.dispatchEvent(new Event("upwise:session-changed"));
     throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.code, data?.details);
   }
   return data as T;

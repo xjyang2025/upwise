@@ -8,7 +8,7 @@ Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playw
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **28 / 28 pass** (about 50 s), twice in a row on the same database |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **30 / 30 pass** (about 50 s), twice in a row on the same database |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
@@ -175,6 +175,7 @@ Result: student 19, teacher 21, admin 10, all clean.
 | Admin E2E | A temporary password was not enforced | Server blocks changes until the password is changed. The client redirects to Settings. |
 | Admin E2E | A new student with a temporary password looped between Settings and Adopt | The gates are now checked in order |
 | Phone check | Long titles and wide tables pushed three pages wider than the screen | Grid children can now shrink. Section content scrolls horizontally when needed. |
+| User report | After creating a student and trying their sign-in, the admin window showed "That didn't load / Not found." One sign-in is shared by every window of a browser, so signing in as the student replaced the admin everywhere. | Other open windows now notice the change and switch to the signed-in person's own pages (student or teacher). The server refuses requests from a window still showing someone else. New E2E tests cover a teacher and a student. Tip: to stay signed in as admin while trying another account, use a private/incognito window. |
 
 ## Not covered by automated tests
 
