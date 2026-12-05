@@ -27,8 +27,10 @@ test.describe("admin", () => {
     await p2.getByLabel("New", { exact: true }).fill("NewPassw0rd!");
     await p2.getByLabel("Confirm").fill("NewPassw0rd!");
     await p2.getByRole("button", { name: "Update password" }).click();
-    await p2.goto("/");
-    await p2.waitForURL(/\/adopt/); // new students choose a cat, dog or rabbit next
+    await p2.waitForURL(/\/welcome/); // first sign-in: the welcome steps, then a cat, dog or rabbit
+    for (let i = 0; i < 3; i++) await p2.getByRole("button", { name: /Continue|Skip|I'll do this later/ }).first().click();
+    await p2.getByRole("button", { name: "Choose my pet" }).click();
+    await p2.waitForURL(/\/adopt/);
     await ctx.close();
     const audit = (await api(page, "GET", "/admin/audit?action=user")).body as any[];
     expect(audit.some((a) => a.action === "user.create")).toBeTruthy();

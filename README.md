@@ -30,12 +30,12 @@ npm run build
 npm start
 ```
 
-Open http://localhost:4000. The sign-in page has a **Demo accounts** panel, and every demo account uses the password `Upwise2026!`:
+Open http://localhost:4000. The sign-in page does not list any accounts. For local development, `npm run seed` creates these, all with the password `Upwise2026!`:
 
 | Role | Email | What to look at |
 |---|---|---|
 | Student | `mei.chen@upwise.demo` | Mid-term student: homework, a timed essay, activities, pet, mistake notebook |
-| Student | `sofia.lim@upwise.demo` | Newer student, few results yet |
+| Student | `sofia.lim@upwise.demo` | New student: sees the welcome steps on first sign-in |
 | Teacher | `daniel.koh@upwise.demo` | Additional Maths: work queue, answer keys, marking, gradebook |
 | Teacher | `rachel.tan@upwise.demo` | English and French: essays, materials, activities |
 | Admin | `grace.ho@upwise.demo` | People, courses and classes, timetable, fees, reports, settings, audit |
@@ -59,6 +59,19 @@ npm run dev:client
 Vite serves the client on http://localhost:5173 and forwards `/api` to the server on port 4000.
 
 ---
+
+## Language, first-run welcome and installing
+
+- **Language.** English and 简体中文. Pick it on the sign-in page, in the first welcome step, or in Settings. Once you are signed in, the choice is saved to your account (`prefs.lang`); before that it is remembered on the device only. Translations cover the navigation, sign-in and sign-up, the welcome steps, Settings, page titles, statuses, empty states and dialogs. Some longer page text is still English: untranslated strings fall back to English, never to a key.
+- **Welcome steps.** A new student or teacher sees `/welcome` once, on first sign-in:
+  - Students: language, year, join a class (optional, uses the real join code), a short tour, then adopt a pet.
+  - Teachers: language, subjects (saved to the teacher profile), a tour, and first steps.
+  - The server records `users.onboarded_at`. Accounts created before this change are treated as already onboarded (migration `004_onboarding.sql`).
+- **Install to desktop / home screen.** Upwise is an installable website (PWA): `client/public/manifest.webmanifest`, icons in `client/public/icons/` and a service worker (`client/public/sw.js`).
+  - Chrome and Edge show an **Add to desktop** button (sign-in page, welcome steps, Settings › App).
+  - Safari and iOS get the right manual steps.
+  - The service worker caches only the app shell (built JS/CSS, icons). It **never caches `/api/` responses or uploaded files**, so no student data is stored offline.
+  - Installing needs HTTPS in production (localhost works for testing).
 
 ## What works without any API key
 

@@ -8,7 +8,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities) | `npm test` | **17 / 17 pass** |
-| End-to-end, per role | `npm run test:e2e` | **16 / 16 pass** (about 30 s) |
+| End-to-end, per role | `npm run test:e2e` | **19 / 19 pass** (about 35 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -82,11 +82,23 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 - Creating a student:
   - A temporary password is shown, and the new student can sign in with it.
   - They are **forced to choose a new password**: the API refuses changes until they do.
-  - Afterwards they are sent to the adopt-a-pet step. The action is in the audit log.
+  - Afterwards they get the welcome steps, then the adopt-a-pet step. The action is in the audit log.
 - Settings:
   - A reckless auto-mark threshold (0.1) is rejected.
   - Renaming the centre shows up on the public sign-in data.
 - Bulk import with one bad row creates **nothing**.
+
+**First run (`onboarding.spec.ts`)**
+
+- The sign-in page shows no demo accounts, and switching to 简体中文 and back changes the button text.
+- A new teacher registers and goes through the welcome steps in Chinese, then lands on `/teach`:
+  - The server has `onboarded: true`, `prefs.lang = "zh"` and the chosen subjects.
+  - `/welcome` is not shown a second time.
+- Installable site: the manifest is `standalone`, every icon is served, and the service worker is served and skips `/api/`.
+- Checked by hand in Chromium:
+  - The service worker registers and controls the page.
+  - Chrome reports **no installability errors**.
+  - Sofia (new student) goes language → year → join `AM-0606` → tour → `/adopt`.
 
 ## Route crawl
 

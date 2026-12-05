@@ -26,7 +26,7 @@ export function createApp() {
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(helmet({
-    contentSecurityPolicy: { directives: { "default-src": ["'self'"], "img-src": ["'self'", "data:", "blob:"], "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"], "font-src": ["'self'", "https://fonts.gstatic.com", "data:"], "frame-src": ["'self'", "blob:"], "object-src": ["'self'", "blob:"] } },
+    contentSecurityPolicy: { directives: { "default-src": ["'self'"], "img-src": ["'self'", "data:", "blob:"], "style-src": ["'self'", "'unsafe-inline'"], "font-src": ["'self'", "data:"], "worker-src": ["'self'"], "manifest-src": ["'self'"], "frame-src": ["'self'", "blob:"], "object-src": ["'self'", "blob:"] } },
     crossOriginEmbedderPolicy: false,
   }));
   app.use(cookieParser());
@@ -44,6 +44,8 @@ export function createApp() {
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "admin" ? admin(req, res, next) : next()));
   app.use("/api", (_req, res) => res.status(404).json({ error: "Not found.", code: "not_found" }));
   if (fs.existsSync(config.publicDir)) {
+    // The service worker must be re-checked on every visit so app updates reach installed copies.
+    app.get("/sw.js", (_req, res) => { res.set("Cache-Control", "no-cache"); res.set("Service-Worker-Allowed", "/"); res.sendFile(path.join(config.publicDir, "sw.js")); });
     app.use(express.static(config.publicDir, { index: false, maxAge: "1h" }));
     app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(config.publicDir, "index.html")));
   }

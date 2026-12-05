@@ -35,7 +35,7 @@ let rnd = 20260520; const rand = () => { rnd = (rnd * 1103515245 + 12345) % 2147
 function user(name: string, role: "student" | "teacher" | "admin", extra: any = {}) {
   const id = uid("u_");
   const email = `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@upwise.demo`;
-  insert("users", { id, email, name, role, password_hash: hash, status: "active", created_at: ago(70) });
+  insert("users", { id, email, name, role, password_hash: hash, status: "active", created_at: ago(70), onboarded_at: role === "student" && !extra.onboarded ? null : ago(70) });
   if (role === "student") { insert("student_profiles", { user_id: id, year_level: extra.year ?? "Year 10", guardian_name: extra.guardian ?? null, guardian_email: extra.guardianEmail ?? null, onboarded: extra.onboarded ? 1 : 0 }); ensureStats(id); }
   if (role === "teacher") insert("teacher_profiles", { user_id: id, subjects: extra.subjects ?? null, bio: extra.bio ?? null });
   return { id, email, name };

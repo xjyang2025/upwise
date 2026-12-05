@@ -71,7 +71,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | Pixel sprites (original, written in code) | `client/src/pixel/` |
 | `.env.example` | `server/.env.example` |
 | Setup instructions and README | `README.md` |
-| Demo accounts and seed data | `npm run seed` (accounts are listed in the README) |
+| Demo accounts and seed data | `npm run seed` (accounts are listed in the README; the sign-in page no longer shows them) |
 | Testing report | `docs/TESTING.md` |
 | Unit tests (17) and per-role E2E tests (16) | `server/tests/`, `e2e/tests/` |
 | Deployment instructions | `docs/DEPLOYMENT.md` |
@@ -96,7 +96,7 @@ These are known gaps. None of them is presented as working in the app.
 
 - **Live AI and SMTP calls are untested.** No keys were available in the build environment. See TESTING.md › "Not covered".
 - **Guardian accounts.** Guardians are contacts that receive email; there is no guardian login portal.
-- **Interface translations.** The prototype hinted at zh and fr; the interface is English only.
+- **Interface translations are partial.** English and 简体中文 are available. The shell, sign-in, welcome steps, Settings, page titles, statuses and empty states are translated; some longer in-page text is still English. French is not done.
 - **Payments.** Fees are recorded manually; there is no card or PayNow processing.
 - **Live updates.** The app polls (messages every 30 s, processing jobs every 2–4 s) rather than using websockets.
 - **Scale.** SQLite with a single process is right for one centre. A multi-centre SaaS would need Postgres. Data access is in SQL modules, so the port is mechanical but not done.

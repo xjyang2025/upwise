@@ -8,6 +8,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { LangProvider, currentLang } from "./lib/i18n";
+import { api } from "./lib/api";
+import { registerServiceWorker } from "./lib/install";
 import { Shell } from "./components/Shell";
 import { Spinner, ToastProvider } from "./components/ui";
 import { ApiError } from "./lib/api";
@@ -19,6 +22,7 @@ const L = (f: () => Promise<any>, name = "default"): React.ComponentType<any> =>
 // common
 const Login = L(() => import("./pages/common/Auth"), "Login");
 const Register = L(() => import("./pages/common/Auth"), "Register");
+const Onboarding = L(() => import("./pages/common/Onboarding"));
 const Settings = L(() => import("./pages/common/Settings"));
 const Messages = L(() => import("./pages/common/Messages"));
 const Announcements = L(() => import("./pages/common/Announcements"));
@@ -74,10 +78,23 @@ function Gate({ roles, children }: { roles?: string[]; children: React.ReactNode
   if (loading) return <Spinner />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   if (user.must_change_password && loc.pathname !== "/settings") return <Navigate to="/settings" replace />;
+  const needsWelcome = user.role !== "admin" && !user.onboarded && !user.must_change_password;
+  if (needsWelcome && loc.pathname !== "/welcome") return <Navigate to="/welcome" replace />;
+  if (!needsWelcome && loc.pathname === "/welcome") return <Navigate to="/" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
-  if (user.role === "student" && !user.must_change_password && !user.has_pet && loc.pathname !== "/adopt") return <Navigate to="/adopt" replace />;
+  if (user.role === "student" && user.onboarded && !user.must_change_password && !user.has_pet && loc.pathname !== "/adopt") return <Navigate to="/adopt" replace />;
   return <>{children}</>;
 }
+/** Applies the signed-in user's saved language and saves changes back to their prefs. */
+function LangBridge({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const persist = React.useCallback((l: string) => { if (user) api.patch("/auth/prefs", { lang: l }).then(() => qc.invalidateQueries({ queryKey: ["me"] })).catch(() => {}); }, [user]);
+  // The language picked before signing in (or on this device) becomes the account's choice if it has none yet.
+  React.useEffect(() => { if (user && !user.prefs?.lang) persist(currentLang()); }, [user?.id, user?.prefs?.lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <LangProvider serverLang={user?.prefs?.lang} onPersist={persist}>{children}</LangProvider>;
+}
+registerServiceWorker();
+
 function HomeRedirect() {
   const { user } = useAuth();
   if (user?.role === "teacher") return <Navigate to="/teach" replace />;
@@ -93,6 +110,7 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/welcome" element={<Gate roles={["student", "teacher"]}><Onboarding /></Gate>} />
         <Route path="/adopt" element={<Gate roles={S}><Adopt /></Gate>} />
         {r("/", <HomeRedirect />)}
         {r("/settings", <Settings />)}
@@ -155,7 +173,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider>
+        <ToastProvider><AuthProvider><LangBridge><App /></LangBridge></AuthProvider></ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

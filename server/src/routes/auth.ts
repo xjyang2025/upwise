@@ -13,10 +13,11 @@ export const auth = Router();
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } });
 
 export function publicUser(id: string) {
-  const u = one<any>("SELECT id, email, name, role, must_change_password, prefs_json, created_at FROM users WHERE id = ?", [id]);
+  const u = one<any>("SELECT id, email, name, role, must_change_password, prefs_json, created_at, onboarded_at FROM users WHERE id = ?", [id]);
   if (!u) return null;
-  const out: any = { ...u, prefs: JSON.parse(u.prefs_json || "{}") };
-  delete out.prefs_json;
+  const out: any = { ...u, prefs: JSON.parse(u.prefs_json || "{}"), onboarded: !!u.onboarded_at };
+  delete out.prefs_json; delete out.onboarded_at;
+  if (u.role === "teacher") out.teacher_profile = one("SELECT subjects FROM teacher_profiles WHERE user_id = ?", [id]) ?? { subjects: null };
   if (u.role === "student") {
     out.profile = one("SELECT year_level, onboarded FROM student_profiles WHERE user_id = ?", [id]);
     out.has_pet = !!one("SELECT 1 FROM pets WHERE student_id = ?", [id]);
@@ -105,9 +106,27 @@ auth.post("/password", requireAuth, h(async (req) => {
 }));
 
 auth.patch("/prefs", requireAuth, h((req) => {
-  const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional() }), req.body);
+  const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional(), lang: z.enum(["en", "zh"]).optional() }), req.body);
   const u = one<any>("SELECT prefs_json FROM users WHERE id = ?", [req.user!.id])!;
   const prefs = { ...JSON.parse(u.prefs_json || "{}"), ...b };
   run("UPDATE users SET prefs_json = ? WHERE id = ?", [JSON.stringify(prefs), req.user!.id]);
   return { prefs };
+}));
+
+/** First-run setup for new students and teachers. Saves profile details; `done` marks onboarding complete. */
+auth.post("/onboarding", requireAuth, h((req) => {
+  const b = parse(z.object({
+    yearLevel: z.string().trim().max(40).optional(),
+    subjects: z.string().trim().max(200).optional(),
+    done: z.boolean().optional(),
+  }), req.body);
+  const u = req.user!;
+  tx(() => {
+    if (u.role === "student" && b.yearLevel) run("UPDATE student_profiles SET year_level = ? WHERE user_id = ?", [b.yearLevel, u.id]);
+    if (u.role === "teacher" && b.subjects !== undefined)
+      run("INSERT INTO teacher_profiles (user_id, subjects) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET subjects = excluded.subjects", [u.id, b.subjects || null]);
+    if (b.done) run("UPDATE users SET onboarded_at = COALESCE(onboarded_at, ?) WHERE id = ?", [nowIso(), u.id]);
+  });
+  if (b.done) audit(req, "user.onboarded", "user", u.id);
+  return { user: publicUser(u.id) };
 }));

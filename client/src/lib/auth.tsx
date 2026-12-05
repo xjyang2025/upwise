@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 
-export interface User { id: string; email: string; name: string; role: "student" | "teacher" | "admin"; must_change_password: number; prefs: { night?: boolean; reduceMotion?: boolean; largeText?: boolean }; profile?: { year_level: string | null; onboarded: number }; has_pet?: boolean }
+export interface User { id: string; email: string; name: string; role: "student" | "teacher" | "admin"; must_change_password: number; prefs: { night?: boolean; reduceMotion?: boolean; largeText?: boolean; lang?: "en" | "zh" }; profile?: { year_level: string | null; onboarded: number }; has_pet?: boolean; onboarded?: boolean; teacher_profile?: { subjects: string | null } }
 const Ctx = createContext<{ user: User | null; loading: boolean; refresh: () => Promise<unknown>; signOut: () => Promise<void> }>({ user: null, loading: true, refresh: async () => {}, signOut: async () => {} });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
