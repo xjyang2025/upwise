@@ -10,11 +10,16 @@ The repository has a `Dockerfile` and a Render Blueprint (`render.yaml`). The bl
 2. Render asks for the values marked `sync: false`:
    - `INITIAL_ADMIN_EMAIL`: your email.
    - `INITIAL_ADMIN_NAME`: your name.
+   - `INITIAL_ADMIN_PASSWORD` (optional): the password you want. If you set it, no temporary password is printed and none needs changing. It must have 8+ characters, a number, and upper and lower case. Keep it only in Render, never in the code. Use a strong one, and change it later from Settings.
 3. Apply. The first deploy takes a few minutes.
 4. Open the service's **Logs**. Look for lines starting with `[setup]`, which show your temporary password **once**.
 5. Open the `.onrender.com` URL, sign in with that email and password, and choose a new password.
 
-The first administrator is only created while the database has no admin, so later deploys never add another one. You can remove `INITIAL_ADMIN_EMAIL` afterwards.
+The first administrator is only created while the database has no admin, so later deploys never add another one.
+
+If an admin was already created but you never managed to sign in (for example, you lost the temporary password), set `INITIAL_ADMIN_PASSWORD` and redeploy. It is applied to that account only while the account has never been used, so it can't overwrite a password you've changed later.
+
+An administrator can also teach. In **Courses & classes**, admins appear in the teacher list with "(admin)", so one account and one email can run the centre and teach classes. You can remove `INITIAL_ADMIN_EMAIL` afterwards.
 
 Optional settings, under **Environment** in the dashboard:
 

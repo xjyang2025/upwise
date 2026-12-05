@@ -142,7 +142,7 @@ academics.post("/classes", admin, h((req) => {
   const b = parse(ClassBody, req.body);
   const c = one<any>("SELECT * FROM courses WHERE id=?", [b.course_id]);
   if (!c) throw badRequest("Course not found.");
-  if (b.teacher_id && !one("SELECT 1 FROM users WHERE id=? AND role='teacher'", [b.teacher_id])) throw badRequest("Choose a teacher account.");
+  if (b.teacher_id && !one("SELECT 1 FROM users WHERE id=? AND role IN ('teacher','admin') AND status='active'", [b.teacher_id])) throw badRequest("Choose a teacher or administrator account."); // administrators can teach too
   const id = uid("k_");
   let code = joinCode(c.code); while (one("SELECT 1 FROM classes WHERE join_code=?", [code])) code = joinCode(c.code);
   const { generate_lessons, ...rest } = b;
