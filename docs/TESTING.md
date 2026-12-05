@@ -1,6 +1,6 @@
 # Testing report
 
-Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+Last full run: 5 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
 
 | Suite | Command | Result |
 |---|---|---|
@@ -8,7 +8,7 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` | **26 / 26 pass** (about 50 s) |
+| End-to-end, per role | `npm run test:e2e` | **28 / 28 pass** (about 50 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -148,6 +148,10 @@ Result: student 19, teacher 21, admin 10, all clean.
 
 | Found by | Problem | Fix |
 |---|---|---|
+| User report | On a laptop the calendar pages scrolled, and the lesson dialog was cut off inside the calendar card | Calendar pages now fit the window on laptops (long lists scroll inside their panel); dialogs open above the whole page. Test checks there is no page scroll at 1360 × 900. |
+| User report | Archived classes could not be found again | Courses & classes has an "Archived" section with Restore. Test archives and restores a class. |
+| Code review | The Courses page showed a blank "When" column and could save a custom repeat as plain weekly | The course list now includes each class's schedule and repeat rule |
+| Full E2E run | The suite hit the sign-in limit (30 per 15 min) | Test servers may raise it with `AUTH_RATE_LIMIT`; production always keeps 30 |
 | Full E2E run (intermittent) | In any dialog, a background refresh of the page behind it moved the cursor back to the first field, so typing could land in the wrong box | The dialog focuses its first field once when it opens, and never again while open |
 | Code review of the class editor | Re-opening a class with a custom repeat (e.g. Mon + Wed) showed and saved it as plain weekly | Class lists now include the saved repeat rule |
 | Scheduling test | Re-applying a class schedule re-created a lesson that had been moved or cancelled for one week | Each lesson remembers which occurrence it belongs to; that occurrence is never re-created |

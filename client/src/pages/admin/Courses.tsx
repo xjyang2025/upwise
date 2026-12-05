@@ -42,6 +42,7 @@ export default function AdminCourses() {
                   </tr>))}
               </tbody></table>)}
           </Section>))}</div>)}</Query>
+      <Archived />
       {course && <CourseModal c={course} onClose={() => setCourse(null)} />}
       {klass && <ClassModal k={klass} onClose={() => setKlass(null)} />}
       {topics && <TopicsModal c={topics} onClose={() => setTopics(null)} />}
@@ -56,8 +57,8 @@ function CourseModal({ c, onClose }: { c: any; onClose: () => void }) {
   const [arch, setArch] = useState(false); const t = useToast(); const qc = useQueryClient();
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const total = Object.values(f.grading).reduce((a: number, b: any) => a + Number(b), 0);
-  const save = async () => { try { if (isNew) await api.post("/courses", f); else { const { code, ...rest } = f; await api.patch(`/courses/${c.id}`, code !== c.code ? f : rest); } qc.invalidateQueries({ queryKey: ["courses"] }); onClose(); } catch (e) { t.err(e); } };
-  const archive = async () => { try { await api.patch(`/courses/${c.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); onClose(); } catch (e) { t.err(e); } };
+  const save = async () => { try { if (isNew) await api.post("/courses", f); else { const { code, ...rest } = f; await api.patch(`/courses/${c.id}`, code !== c.code ? f : rest); } qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { t.err(e); } };
+  const archive = async () => { try { await api.patch(`/courses/${c.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { t.err(e); } };
   return (
     <Modal open onClose={onClose} title={isNew ? "New course" : `Edit ${c.name}`} footer={<>{!isNew && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setArch(true)}>Archive</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!f.code || !f.name || !f.subject || total !== 100} onClick={save}>Save</button></>}>
       <div className="space-y-3">
@@ -67,7 +68,7 @@ function CourseModal({ c, onClose }: { c: any; onClose: () => void }) {
         <Field label="Description"><textarea className="input" value={f.description} onChange={set("description")} /></Field>
         <Field label={`Grade weights (must total 100 — now ${total})`}><div className="grid grid-cols-4 gap-2">{Object.keys(f.grading).map((k) => <label key={k} className="text-xs font-semibold capitalize">{k}<input className="input mt-1" type="number" min={0} max={100} value={f.grading[k]} onChange={(e) => setF({ ...f, grading: { ...f.grading, [k]: Number(e.target.value) } })} /></label>)}</div></Field>
       </div>
-      <Confirm open={arch} danger title="Archive this course?" onClose={() => setArch(false)} onConfirm={archive}>It's hidden from menus. Classes, marks and materials are kept.</Confirm>
+      <Confirm open={arch} danger title="Archive this course?" onClose={() => setArch(false)} onConfirm={archive}>It's hidden from menus. Classes, marks and materials are kept, and you can restore it from "Archived" at the bottom of this page.</Confirm>
     </Modal>
   );
 }
@@ -98,8 +99,43 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) {
         <Field label="Term fee"><input className="input sm:w-1/3" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.generate_lessons} onChange={set("generate_lessons")} /> {isNew ? "Create the lessons now (flags clashes)" : "Update lessons to match (adds missing ones, removes untouched upcoming ones that no longer fit, flags clashes)"}</label>
       </div>
-      <Confirm open={arch} danger title="Archive this class?" onClose={() => setArch(false)} onConfirm={async () => { try { await api.patch(`/classes/${k.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); onClose(); } catch (e) { t.err(e); } }}>Students lose access to new work. Marks and history are kept.</Confirm>
+      <Confirm open={arch} danger title="Archive this class?" onClose={() => setArch(false)} onConfirm={async () => { try { await api.patch(`/classes/${k.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { t.err(e); } }}>It's hidden from the timetable and students can't join it. Marks and history are kept, and you can restore it from "Archived" at the bottom of this page.</Confirm>
     </Modal>
+  );
+}
+
+/** Archived courses and classes: hidden from menus, timetable and joining, but kept — and restorable. */
+function Archived() {
+  const q = useQuery({ queryKey: ["archived"], queryFn: () => api.get<any>("/archived") });
+  const [open, setOpen] = useState(false); const t = useToast(); const qc = useQueryClient();
+  const restore = async (kind: "courses" | "classes", id: string, name: string) => {
+    try {
+      await api.patch(`/${kind}/${id}`, { archived: false });
+      t.ok(`${name} restored.`);
+      for (const key of ["archived", "courses", "classes", "timetable", "calendar"]) qc.invalidateQueries({ queryKey: [key] });
+    } catch (e) { t.err(e); }
+  };
+  const d = q.data; const n = (d?.courses.length ?? 0) + (d?.classes.length ?? 0);
+  if (!d || !n) return null;
+  return (
+    <Section title={<button type="button" className="flex items-center gap-2" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="archive" size={16} /> Archived ({n}) <span className={`inline-flex transition-transform ${open ? "rotate-90" : ""}`}><Icon name="chevron" size={12} /></span></button>}>
+      {!open ? <p className="text-sm text-muted">Archived courses and classes are kept with all their marks and history. Open this to see or restore them.</p> : (
+        <div className="space-y-4">
+          {d.courses.length > 0 && <div><h3 className="mb-1 text-sm font-semibold text-muted">Courses</h3>
+            <ul className="space-y-1">{d.courses.map((c: any) => (
+              <li key={c.id} className="flex items-center gap-2 pxc bg-sunken px-2 py-1.5"><span className={`grid h-7 w-7 place-items-center pxc ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={14} /></span>
+                <span className="flex-1"><b>{c.name}</b> <span className="text-xs text-muted">{c.code} · {c.classes} class{c.classes === 1 ? "" : "es"}</span></span>
+                <button className="btn btn-soft btn-sm" onClick={() => restore("courses", c.id, c.name)}><Icon name="replay" size={13} /> Restore</button></li>))}</ul></div>}
+          {d.classes.length > 0 && <div><h3 className="mb-1 text-sm font-semibold text-muted">Classes</h3>
+            <table className="tbl"><thead><tr><th>Class</th><th>Course</th><th>Teacher</th><th>Students</th><th>Last lesson</th><th /></tr></thead><tbody>
+              {d.classes.map((k: any) => (
+                <tr key={k.id}><td className="font-semibold">{k.name}</td><td className="text-sm">{k.course_name}{k.course_archived ? <Chip tone="muted" className="ml-1">course archived</Chip> : null}</td>
+                  <td className="text-sm">{k.teacher_name ?? "—"}</td><td>{k.students}</td><td className="text-sm">{k.last_lesson ? new Date(k.last_lesson).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>
+                  <td><button className="btn btn-soft btn-sm" onClick={() => restore("classes", k.id, k.name)}><Icon name="replay" size={13} /> Restore</button></td></tr>))}
+            </tbody></table>
+            {d.classes.some((k: any) => k.course_archived) && <p className="mt-1 text-xs text-muted">A class in an archived course shows up again once its course is restored.</p>}</div>}
+        </div>)}
+    </Section>
   );
 }
 

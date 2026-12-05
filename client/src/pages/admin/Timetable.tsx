@@ -21,12 +21,12 @@ export default function Timetable() {
   const title = view === "month" ? cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })
     : `${start.toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${addDays(end, -1).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
   return (
-    <div className="space-y-4">
+    <div className="cal-fit space-y-4">
       <PageHeader icon="calendar" tone="sky" title="Timetable" sub="Every class in the centre. Click a lesson to move or cancel just that date." />
       <Toolbar title={title} onPrev={() => shift(-1)} onNext={() => shift(1)} onToday={() => { setSelected(null); setCursor(startOfDay(new Date())); }}
         prevLabel={t(view === "week" ? "Previous week" : "Previous month")} nextLabel={t(view === "week" ? "Next week" : "Next month")} todayLabel={t(view === "week" ? "This week" : "This month")}
         tabs={<Tabs tabs={[["month", "Month"], ["week", "Week"]]} value={view} onChange={pick} />} />
-      <Query q={q}>{(d: any) => <Body d={d} view={view} cursor={cursor} start={start} selected={selected} onSelect={(x) => setSelected(selected && sameDay(selected, x) ? null : x)} />}</Query>
+      <div className="cal-body"><Query q={q}>{(d: any) => <Body d={d} view={view} cursor={cursor} start={start} selected={selected} onSelect={(x) => setSelected(selected && sameDay(selected, x) ? null : x)} />}</Query></div>
     </div>
   );
 }
@@ -56,12 +56,12 @@ function Body({ d, view, cursor, start, selected, onSelect }: { d: any; view: Vi
   const agenda = selected ? items.filter((e) => sameDay(e.at, selected)) : items.filter((e) => e.at >= now || (e.end && e.end > now)).slice(0, 6);
   const reasons = [...new Set<string>(d.conflicts.map((c: any) => c.reason))];
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="min-w-0">
+    <div className="cal-fill !grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="cal-fill min-w-0">
         {view === "month" ? <MonthGrid cursor={cursor} items={items} selected={selected} onSelect={onSelect} emptyLabel="No class" />
           : <WeekColumns days={Array.from({ length: 7 }, (_, i) => addDays(start, i))} items={items} />}
       </div>
-      <aside className="space-y-4">
+      <aside className="cal-aside space-y-4">
         {reasons.length > 0 && (
           <div className="card bg-danger-soft p-3 text-sm" role="status">
             <p className="flex items-center gap-1.5 font-semibold text-danger-ink"><Icon name="alert" size={14} />{reasons.length} {t(reasons.length > 1 ? "clashes" : "clash")}</p>

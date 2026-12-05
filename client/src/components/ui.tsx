@@ -1,5 +1,6 @@
 // Shared UI primitives in the Upwise pixel style.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { iconSvg } from "../pixel/icons.js";
 import { pxCoin } from "../pixel/kit.js";
@@ -205,8 +206,11 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
     return () => { clearTimeout(timer); window.removeEventListener("keydown", k); prev?.focus?.(); };
   }, [open]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-plum/45 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  // Rendered at the end of <body> so no parent (e.g. a clipped calendar card) can cut it off.
+  // Clicks and keys inside stay inside, so they don't also trigger the element that opened it.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-plum/45 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}
         className={`px-card pop-in w-full ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"} max-h-[92vh] flex flex-col`}>
         <div className="flex items-center justify-between gap-2 bg-sunken px-4 py-3" style={{ borderBottom: "2px solid rgb(var(--edge))" }}>
@@ -216,7 +220,8 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
         <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60" style={{ borderTop: "2px solid rgb(var(--line))" }}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -13,7 +13,7 @@ import { config } from "../lib/config.js";
 import crypto from "node:crypto";
 
 export const auth = Router();
-const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } });
+const limiter = rateLimit({ windowMs: 15 * 60_000, limit: process.env.NODE_ENV === "production" ? 30 : Number(process.env.AUTH_RATE_LIMIT) || 30, standardHeaders: true, legacyHeaders: false, message: { error: "Too many attempts. Please wait a few minutes and try again." } });
 
 export function publicUser(id: string) {
   const u = one<any>("SELECT id, email, name, role, must_change_password, prefs_json, created_at, onboarded_at FROM users WHERE id = ?", [id]);
