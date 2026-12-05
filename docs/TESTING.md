@@ -7,8 +7,8 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities) | `npm test` | **17 / 17 pass** |
-| End-to-end, per role | `npm run test:e2e` | **22 / 22 pass** (about 35 s) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` | **29 / 29 pass** |
+| End-to-end, per role | `npm run test:e2e` | **24 / 24 pass** (about 50 s) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -37,6 +37,12 @@ Last full run: 4 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Ev
 - All 11 activity types generate and score. Perfect answers score full marks and empty answers score zero.
 - Matching and ordering games do not reveal answers through item ids. Answers use per-attempt opaque tokens.
 - When the material is too thin, generation gives a clear error instead of inventing content.
+
+**Class schedules and alerts**
+
+- Repeat rules: does not repeat, every N days, weekly on chosen weekdays, every 2 weeks, monthly (months without that date are skipped).
+- End repeat on a date, after N classes, or never (planned a year ahead, capped at 500 lessons).
+- Alerts go to the teacher and actively enrolled students once each, only inside the alert window; withdrawn students, cancelled and past lessons, and classes with alerts off get nothing.
 
 ## End-to-end tests (`e2e/tests`)
 
@@ -87,6 +93,14 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
   - A reckless auto-mark threshold (0.1) is rejected.
   - Renaming the centre shows up on the public sign-in data.
 - Bulk import with one bad row creates **nothing**.
+
+**Class scheduling (`schedule.spec.ts`)**
+
+- An admin creates a class with a custom repeat (weekly on Mon and Wed, ending after 4), a location, a meeting link and the default 30-minute alert. The preview shows 4 classes and exactly those 4 lessons are created with the location and link.
+- A link that isn't http(s) is refused in the form and by the API.
+- The timetable's month view shows the lessons and marks empty days "No class".
+- Changing the repeat to "never" removes the untouched later lessons.
+- A lesson starting in 20 minutes sends the teacher an in-app alert, and the lesson page shows the join link.
 
 **Forgotten password (`password-reset.spec.ts`)**
 

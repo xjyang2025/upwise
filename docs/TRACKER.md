@@ -31,6 +31,8 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 
 ## New
 
+- **Scheduling like a calendar app:** classes repeat daily, on chosen weekdays, every N weeks, monthly or not at all, ending on a date, after N classes or never. A location replaces "room", and each class or lesson can carry a meeting link. Teachers and students get an alert before class (30 minutes by default, adjustable or off). The admin timetable has week and month views.
+
 - **Security:** real authentication with bcrypt and server-side sessions. Role and resource access checks on every route (verified). CSRF header, rate-limited sign-in, audit log.
 - **Answer keys:**
   - Upload PNG, JPG, PDF, DOC, DOCX or TXT, or paste or type the key.

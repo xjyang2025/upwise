@@ -37,7 +37,7 @@ student.get("/me/dashboard", h((req) => {
   const id = req.user!.id;
   const cls = studentClassIds(id);
   const inCls = cls.map(() => "?").join(",") || "''";
-  const nextLessons = all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.room, l.status, k.name class_name, c.name course_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id
+  const nextLessons = all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.room, l.link_url, l.status, k.name class_name, c.name course_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id
     WHERE l.class_id IN (${inCls}) AND l.ends_at > ? AND l.status!='cancelled' ORDER BY l.starts_at LIMIT 3`, [...cls, nowIso()]);
   const grades = all<any>(`SELECT s.id, s.score, s.max_score, s.released_at, a.id assignment_id, a.title, c.name course_name, c.colour FROM submissions s JOIN assignments a ON a.id=s.assignment_id JOIN courses c ON c.id=a.course_id
     WHERE s.student_id=? AND s.status='released' ORDER BY s.released_at DESC LIMIT 4`, [id]);

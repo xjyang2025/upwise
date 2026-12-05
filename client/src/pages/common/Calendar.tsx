@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { useT } from "../../lib/i18n";
 import { fmtTime, isoLocalInput } from "../../lib/format";
 import { COLOUR_SOFT, Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
 
@@ -13,7 +14,7 @@ const startOfWeek = (d: Date) => { const s = startOfDay(d); const dow = (s.getDa
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const sameDay = (a: Date, b: Date) => ymd(a) === ymd(b);
 
-interface Entry { key: string; at: Date; end?: Date; title: string; sub?: string; colour: string; kind: "lesson" | "deadline" | "event" | "study"; to?: string; done?: boolean; cancelled?: boolean }
+interface Entry { key: string; at: Date; end?: Date; title: string; sub?: string; colour: string; kind: "lesson" | "deadline" | "event" | "study"; to?: string; done?: boolean; cancelled?: boolean; link?: string }
 
 export default function Calendar() {
   const { user } = useAuth();
@@ -30,7 +31,7 @@ export default function Calendar() {
   const entries: Entry[] = useMemo(() => {
     const d = q.data; if (!d) return [];
     const out: Entry[] = [];
-    for (const l of d.lessons ?? []) out.push({ key: l.id, at: new Date(l.starts_at), end: new Date(l.ends_at), title: l.title || l.class_name, sub: `${l.class_name}${l.room ? " · " + l.room : ""}`, colour: l.colour, kind: "lesson", to: staff ? `/teach/lessons/${l.id}` : undefined, cancelled: l.status === "cancelled" });
+    for (const l of d.lessons ?? []) out.push({ key: l.id, at: new Date(l.starts_at), end: new Date(l.ends_at), title: l.title || l.class_name, sub: `${l.class_name}${l.room ? " · " + l.room : ""}`, colour: l.colour, kind: "lesson", to: staff ? `/teach/lessons/${l.id}` : undefined, cancelled: l.status === "cancelled", link: l.link_url || undefined });
     for (const a of d.deadlines ?? []) out.push({ key: a.id, at: new Date(a.due_at), title: a.title, sub: "Due", colour: a.colour, kind: "deadline", to: staff ? `/teach/assignments/${a.id}` : `/homework/${a.id}`, done: a.submitted });
     for (const e of d.events ?? []) out.push({ key: e.id, at: new Date(e.starts_at), end: e.ends_at ? new Date(e.ends_at) : undefined, title: e.title, sub: e.type ?? "Event", colour: "warn", kind: "event" });
     for (const s of d.study ?? []) if (s.scheduled_at) out.push({ key: s.id, at: new Date(s.scheduled_at), end: new Date(new Date(s.scheduled_at).getTime() + (s.duration_min ?? 30) * 60000), title: s.title, sub: "Study plan", colour: "primary", kind: "study", to: "/planner", done: s.status === "done" });
@@ -65,14 +66,17 @@ export default function Calendar() {
 }
 
 function Chip({ e, compact }: { e: Entry; compact?: boolean }) {
+  const t = useT();
   const cls = e.kind === "deadline" ? `border-2 border-danger bg-surface` : e.kind === "study" ? `border border-primary ${COLOUR_SOFT.primary}` : `${COLOUR_SOFT[e.colour] ?? "bg-sunken"} border-l-4 ${e.kind === "event" ? "border-warn" : "border-plum/60"}`;
   const body = (
     <div className={`w-full min-w-0 pxc px-2 py-1 text-xs ${cls} ${e.cancelled ? "line-through opacity-60" : ""} ${e.done ? "opacity-70" : ""}`}>
-      <div className="flex items-start gap-1 font-semibold leading-snug"><span className="shrink-0 pt-px empty:hidden">{e.kind === "deadline" ? <Icon name="clock" size={11} label="Deadline" /> : null}{e.done ? <Icon name="check" size={11} label="Done" /> : null}</span><span className={compact ? "truncate" : "line-clamp-2 break-words"}>{e.title}</span></div>
+      <div className="flex items-start gap-1 font-semibold leading-snug"><span className="shrink-0 pt-px empty:hidden">{e.kind === "deadline" ? <Icon name="clock" size={11} label="Deadline" /> : null}{e.done ? <Icon name="check" size={11} label="Done" /> : null}</span><span className={compact ? "truncate" : "line-clamp-2 break-words"}>{compact && e.kind !== "deadline" ? `${fmtTime(e.at.toISOString())} ` : ""}{e.title}</span></div>
       {!compact && <div className="text-muted truncate">{fmtTime(e.at.toISOString())}{e.end ? `–${fmtTime(e.end.toISOString())}` : ""} · {e.cancelled ? "Cancelled" : e.sub}</div>}
     </div>
   );
-  return e.to ? <Link to={e.to} className="block w-full hover:brightness-95">{body}</Link> : body;
+  const main = e.to ? <Link to={e.to} className="block w-full hover:brightness-95">{body}</Link> : body;
+  if (compact || !e.link || e.cancelled) return main;
+  return <div>{main}<a href={e.link} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-1 pxc px-2 py-0.5 text-[11px] font-semibold text-primary-ink hover:bg-sunken"><Icon name="link" size={11} />{t("Join link")}</a></div>;
 }
 
 function Days({ days, entries }: { days: Date[]; entries: Entry[] }) {

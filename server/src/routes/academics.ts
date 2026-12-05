@@ -11,6 +11,7 @@ import { audit } from "../lib/audit.js";
 import { config } from "../lib/config.js";
 import { classTopics, studentTopics, attendanceSummary } from "../services/progress.js";
 import { notify } from "../services/notify.js";
+import { RepeatRule, describe as describeRepeat, expand } from "../lib/recurrence.js";
 
 export const academics = Router();
 const staff = requireRole("teacher", "admin");
@@ -65,7 +66,7 @@ academics.get("/courses/:id", h((req) => {
   const topics = all<any>("SELECT * FROM topics WHERE course_id=? ORDER BY position", [c.id]);
   const classes = all<any>(`SELECT k.*, u.name teacher_name FROM classes k LEFT JOIN users u ON u.id=k.teacher_id WHERE k.course_id=? AND k.archived=0`, [c.id])
     .filter((k) => u.role === "admin" || (u.role === "teacher" ? k.teacher_id === u.id : studentClassIds(u.id).includes(k.id)))
-    .map((k) => ({ ...k, join_code: u.role === "student" ? undefined : k.join_code }));
+    .map((k) => ({ ...k, schedule: scheduleText(k), join_code: u.role === "student" ? undefined : k.join_code }));
   const myClass = u.role === "student" ? classes[0] : null;
   return {
     ...c, grading: JSON.parse(c.grading_json), topics, classes,
@@ -113,7 +114,7 @@ academics.get("/classes", h((req) => {
   if (!ids.length) return [];
   return all<any>(`SELECT k.*, c.name course_name, c.colour, c.icon, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students
     FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.id IN (${ids.map(() => "?").join(",")}) ORDER BY c.name, k.name`, ids)
-    .map((k) => ({ ...k, join_code: u.role === "student" ? undefined : k.join_code }));
+    .map((k) => ({ ...k, schedule: scheduleText(k), join_code: u.role === "student" ? undefined : k.join_code }));
 }));
 
 academics.get("/classes/:id", staff, h((req) => {
@@ -129,11 +130,17 @@ academics.get("/classes/:id", staff, h((req) => {
     const flags = [...(att.rate !== null && att.rate < 85 ? [`Attendance ${att.rate}%`] : []), ...(missing ? [`${missing} homework missing`] : []), ...(avg !== null && avg !== undefined && avg < 55 ? [`Average ${Math.round(avg)}%`] : []), ...topics.filter((t) => t.student?.state === "catchup").map((t) => `Catch up: ${t.title}`)];
     return { ...s, attendance: att, average: avg === null || avg === undefined ? null : Math.round(avg), flags, topics };
   });
-  return { ...k, roster, topics: classTopics(k.id) };
+  return { ...k, schedule: scheduleText(k), repeat: ruleOf(k), roster, topics: classTopics(k.id) };
 }));
 
+/** "Location" (stored in the room column): a room, an address or "Online". */
+const zLocation = z.string().trim().max(120).nullable().optional().transform((v) => v || null);
+/** Meeting or info link: http(s) only, so a link can never run script. */
+const zLink = z.string().trim().max(500).nullable().optional().transform((v) => v || null)
+  .refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), "Links must start with http:// or https://");
 const ClassBody = z.object({
-  course_id: z.string(), name: z.string().trim().min(1).max(80), teacher_id: z.string().nullable().optional(), room: z.string().max(40).nullable().optional(),
+  course_id: z.string(), name: z.string().trim().min(1).max(80), teacher_id: z.string().nullable().optional(), room: zLocation, link_url: zLink,
+  repeat: RepeatRule.nullable().optional(), alert_min: z.number().int().min(0).max(10080).nullable().optional(),
   day_of_week: z.number().int().min(0).max(6).nullable().optional(), start_time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), duration_min: z.number().int().min(15).max(480).optional(),
   term_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), term_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), fee_cents: z.number().int().min(0).optional(),
   generate_lessons: z.boolean().optional(),
@@ -145,8 +152,8 @@ academics.post("/classes", admin, h((req) => {
   if (b.teacher_id && !one("SELECT 1 FROM users WHERE id=? AND role IN ('teacher','admin') AND status='active'", [b.teacher_id])) throw badRequest("Choose a teacher or administrator account."); // administrators can teach too
   const id = uid("k_");
   let code = joinCode(c.code); while (one("SELECT 1 FROM classes WHERE join_code=?", [code])) code = joinCode(c.code);
-  const { generate_lessons, ...rest } = b;
-  insert("classes", { id, ...rest, duration_min: b.duration_min ?? 90, fee_cents: b.fee_cents ?? 0, join_code: code, created_at: nowIso() });
+  const { generate_lessons, repeat, ...rest } = b;
+  insert("classes", { id, ...rest, ...repeatCols(repeat, b.term_start), duration_min: b.duration_min ?? 90, fee_cents: b.fee_cents ?? 0, join_code: code, created_at: nowIso() });
   const warnings = generate_lessons ? generateLessons(id) : [];
   audit(req, "class.create", "class", id, b);
   return { id, join_code: code, warnings };
@@ -157,11 +164,16 @@ academics.patch("/classes/:id", staff, h((req) => {
   if (!teachesClass(req.user!, k.id)) throw forbidden();
   const b = parse(ClassBody.partial().extend({ archived: z.boolean().optional() }), req.body);
   if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || b.fee_cents !== undefined || b.archived !== undefined)) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
-  const { generate_lessons, ...rest } = b;
-  update("classes", k.id, rest);
+  const { generate_lessons, repeat, ...rest } = b;
+  const before = { room: k.room, link_url: k.link_url };
+  update("classes", k.id, { ...rest, ...(repeat !== undefined ? repeatCols(repeat, b.term_start ?? k.term_start) : {}) });
+  // Upcoming lessons that still use the class's old location/link follow the new one; lessons edited one by one keep theirs.
+  const now = nowIso();
+  if (b.room !== undefined && b.room !== before.room) run("UPDATE lessons SET room=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(room,'')=COALESCE(?,'')", [b.room, k.id, now, before.room]);
+  if (b.link_url !== undefined && b.link_url !== before.link_url) run("UPDATE lessons SET link_url=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(link_url,'')=COALESCE(?,'')", [b.link_url, k.id, now, before.link_url]);
   if (b.teacher_id && b.teacher_id !== k.teacher_id) notify(b.teacher_id, "class", `You've been assigned to ${k.name}`, null, `/teach/classes/${k.id}`);
   audit(req, "class.update", "class", k.id, b);
-  return { ok: true, warnings: generate_lessons ? generateLessons(k.id) : [] };
+  return { ok: true, warnings: generate_lessons ? generateLessons(k.id, true) : [] };
 }));
 academics.post("/classes/:id/join-code", staff, h((req) => {
   const k = one<any>("SELECT k.*, c.code FROM classes k JOIN courses c ON c.id=k.course_id WHERE k.id=?", [req.params.id]);
@@ -171,23 +183,63 @@ academics.post("/classes/:id/join-code", staff, h((req) => {
   return { join_code: code };
 }));
 
-/** Weekly lessons between term dates, skipping existing ones; returns conflict warnings. */
-function generateLessons(classId: string): string[] {
+function repeatCols(repeat: RepeatRule | null | undefined, start: string | null | undefined) {
+  if (!repeat) return { repeat_json: null };
+  const weekday = repeat.freq === "weekly" ? (repeat.days.length ? Math.min(...repeat.days) : start ? dowOf(start) : null) : null;
+  return { repeat_json: JSON.stringify(repeat), day_of_week: weekday };
+}
+/** The class's repeat rule. Classes made before repeats existed were weekly on day_of_week. */
+function ruleOf(k: any): RepeatRule | null {
+  if (k.repeat_json) { try { return RepeatRule.parse(JSON.parse(k.repeat_json)); } catch { return null; } }
+  return k.day_of_week === null || k.day_of_week === undefined ? null : RepeatRule.parse({ freq: "weekly", days: [k.day_of_week], ends: "on" });
+}
+function scheduleText(k: any): string | null {
+  const r = ruleOf(k);
+  if (!r || !k.term_start) return null;
+  const ends = r.freq === "none" ? "" : r.ends === "after" ? ` · ${r.count} times` : r.ends === "on" && k.term_end ? ` · until ${k.term_end}` : "";
+  return `${describeRepeat(r, k.term_start)}${k.start_time ? ` at ${k.start_time}` : ""}${ends}`;
+}
+
+/** Dates a repeat rule produces, for the class editor's preview. */
+academics.post("/schedule/preview", staff, h((req) => {
+  const b = parse(z.object({ repeat: RepeatRule, start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }), req.body);
+  const days = expand(b.repeat, b.start, b.end);
+  return { count: days.length, first: days.slice(0, 6), last: days.at(-1) ?? null, text: describeRepeat(b.repeat, b.start) };
+}));
+
+/**
+ * Creates the lessons the class's repeat rule asks for, skipping ones that already exist; returns clash warnings.
+ * With `replace`, upcoming lessons that no longer fit the schedule are removed — but only untouched ones
+ * (no register, notes, materials or homework); anything with work attached is kept and reported.
+ */
+function generateLessons(classId: string, replace = false): string[] {
   const k = one<any>("SELECT * FROM classes WHERE id=?", [classId])!;
-  if (k.day_of_week === null || !k.start_time || !k.term_start || !k.term_end) return ["Lessons weren't generated: set the weekly day, time and term dates first."];
+  const rule = ruleOf(k);
+  if (!rule || !k.start_time || !k.term_start) return ["Lessons weren't created: set the start date, time and repeat first."];
+  if (rule.freq !== "none" && rule.ends === "on" && !k.term_end) return ["Lessons weren't created: choose when the repeat ends."];
   const topics = all<any>("SELECT id, title FROM topics WHERE course_id=? ORDER BY position", [k.course_id]);
   const warnings: string[] = [];
-  let day = k.term_start; while (dowOf(day) !== k.day_of_week) day = addDays(day, 1);
+  const days = expand(rule, k.term_start, k.term_end);
+  const wanted = new Set<string>();
   let i = one<{ n: number }>("SELECT COUNT(*) n FROM lessons WHERE class_id=?", [classId])!.n;
   tx(() => {
-    for (; day <= k.term_end; day = addDays(day, 7)) {
+    for (const day of days) {
       const start = zonedTime(day, k.start_time, config.timezone), end = new Date(start.getTime() + k.duration_min * 60_000);
+      wanted.add(start.toISOString());
       if (one("SELECT 1 FROM lessons WHERE class_id=? AND starts_at=?", [classId, start.toISOString()])) continue;
       const cs = findConflicts(k.teacher_id, k.room, start.toISOString(), end.toISOString(), null, classId);
       if (cs.length) warnings.push(`${day}: ${cs[0]}`);
       const t = topics.length ? topics[Math.min(topics.length - 1, Math.floor(i / 2))] : null;
-      insert("lessons", { id: uid("l_"), class_id: classId, topic_id: t?.id ?? null, title: t ? t.title : `Lesson ${i + 1}`, starts_at: start.toISOString(), ends_at: end.toISOString(), room: k.room, status: "scheduled" });
+      insert("lessons", { id: uid("l_"), class_id: classId, topic_id: t?.id ?? null, title: t ? t.title : `Lesson ${i + 1}`, starts_at: start.toISOString(), ends_at: end.toISOString(), room: k.room, link_url: k.link_url ?? null, status: "scheduled" });
       i++;
+    }
+    if (replace) {
+      for (const l of all<any>("SELECT * FROM lessons WHERE class_id=? AND status='scheduled' AND starts_at>?", [classId, nowIso()])) {
+        if (wanted.has(l.starts_at)) continue;
+        const used = l.attendance_recorded_at || l.notes || one("SELECT 1 FROM materials WHERE lesson_id=?", [l.id]) || one("SELECT 1 FROM assignments WHERE lesson_id=?", [l.id]);
+        if (used) warnings.push(`${l.starts_at.slice(0, 10)}: “${l.title}” no longer fits the schedule but has work attached, so it was kept.`);
+        else run("DELETE FROM lessons WHERE id=?", [l.id]);
+      }
     }
   });
   return warnings;
@@ -199,7 +251,7 @@ export function findConflicts(teacherId: string | null, room: string | null, sta
   const out: string[] = [];
   for (const r of rows) {
     if (teacherId && r.teacher_id === teacherId) out.push(`${r.teacher_name} is already teaching ${r.class_name} at that time.`);
-    else if (room && r.room && r.room.toLowerCase() === room.toLowerCase()) out.push(`Room ${r.room} is booked by ${r.class_name}.`);
+    else if (room && r.room && r.room.toLowerCase() === room.toLowerCase()) out.push(`${r.room} is booked by ${r.class_name}.`);
   }
   return out;
 }
@@ -270,7 +322,7 @@ academics.get("/lessons/:id", h((req) => {
 
 const LessonBody = z.object({
   title: z.string().trim().min(1).max(120), topic_id: z.string().nullable().optional(), starts_at: zDate, duration_min: z.number().int().min(10).max(600).optional(),
-  room: z.string().max(40).nullable().optional(), objectives: z.string().max(2000).nullable().optional(), notes: z.string().max(5000).nullable().optional(), force: z.boolean().optional(),
+  room: zLocation, link_url: zLink, objectives: z.string().max(2000).nullable().optional(), notes: z.string().max(5000).nullable().optional(), force: z.boolean().optional(),
 });
 academics.post("/classes/:id/lessons", staff, h((req) => {
   const k = one<any>("SELECT * FROM classes WHERE id=?", [req.params.id]);
@@ -280,7 +332,7 @@ academics.post("/classes/:id/lessons", staff, h((req) => {
   const cs = findConflicts(k.teacher_id, b.room ?? k.room, start.toISOString(), end.toISOString(), null);
   if (cs.length && !b.force) throw conflict("This lesson clashes with another booking.", { conflicts: cs });
   const id = uid("l_");
-  insert("lessons", { id, class_id: k.id, topic_id: b.topic_id ?? null, title: b.title, starts_at: start.toISOString(), ends_at: end.toISOString(), room: b.room ?? k.room, objectives: b.objectives, notes: b.notes, status: "scheduled" });
+  insert("lessons", { id, class_id: k.id, topic_id: b.topic_id ?? null, title: b.title, starts_at: start.toISOString(), ends_at: end.toISOString(), room: b.room ?? k.room, link_url: b.link_url ?? k.link_url ?? null, objectives: b.objectives, notes: b.notes, status: "scheduled" });
   audit(req, "lesson.create", "lesson", id, { conflicts: cs });
   return { id, conflicts: cs };
 }));
@@ -295,6 +347,7 @@ academics.patch("/lessons/:id", staff, h((req) => {
     const cs = findConflicts(l.teacher_id, b.room ?? l.room, start.toISOString(), end.toISOString(), l.id);
     if (cs.length && !b.force) throw conflict("The new time clashes with another booking.", { conflicts: cs });
     patch.starts_at = start.toISOString(); patch.ends_at = end.toISOString();
+    if (patch.starts_at !== l.starts_at) patch.reminded_at = null; // a moved lesson gets a fresh alert
   }
   update("lessons", l.id, patch);
   if (b.status === "cancelled" || (b.starts_at && b.starts_at !== l.starts_at)) {
@@ -339,7 +392,7 @@ academics.get("/calendar", h((req) => {
   let ids = scopeClassIds(req);
   if (q.class_id) ids = ids.filter((i) => i === q.class_id);
   const inIds = ids.map(() => "?").join(",") || "''";
-  const lessons = ids.length ? all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.status, l.room, l.class_id, l.attendance_recorded_at, k.name class_name, c.name course_name, c.colour FROM lessons l
+  const lessons = ids.length ? all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.status, l.room, l.link_url, l.class_id, l.attendance_recorded_at, k.name class_name, c.name course_name, c.colour FROM lessons l
     JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id WHERE l.class_id IN (${inIds}) AND l.starts_at < ? AND l.ends_at > ? ORDER BY l.starts_at`, [...ids, q.to, q.from]) : [];
   const events = all<any>(`SELECT e.*, k.name class_name FROM events e LEFT JOIN classes k ON k.id=e.class_id WHERE (e.class_id IS NULL OR e.class_id IN (${inIds})) AND e.starts_at < ? AND COALESCE(e.ends_at, e.starts_at) >= ?`, [...ids, q.to, q.from]);
   const deadlines = ids.length ? all<any>(`SELECT DISTINCT a.id, a.title, a.due_at, a.kind, a.category, c.colour FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN courses c ON c.id=a.course_id
@@ -366,14 +419,14 @@ academics.delete("/events/:id", staff, h((req) => {
 // Timetable view for admins: all lessons in a week with conflicts highlighted.
 academics.get("/timetable", admin, h((req) => {
   const q = parse(z.object({ from: zDate, to: zDate }), req.query);
-  const lessons = all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.status, l.room, k.id class_id, k.name class_name, k.teacher_id, u.name teacher_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id
+  const lessons = all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.status, l.room, l.link_url, k.id class_id, k.name class_name, k.teacher_id, u.name teacher_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id
     JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE l.starts_at >= ? AND l.starts_at < ? AND l.status != 'cancelled' ORDER BY l.starts_at`, [q.from, q.to]);
   const conflicts: { a: string; b: string; reason: string }[] = [];
   for (let i = 0; i < lessons.length; i++) for (let j = i + 1; j < lessons.length; j++) {
     const A = lessons[i], B = lessons[j];
     if (B.starts_at >= A.ends_at) continue;
     if (A.teacher_id && A.teacher_id === B.teacher_id) conflicts.push({ a: A.id, b: B.id, reason: `${A.teacher_name} is double-booked` });
-    else if (A.room && B.room && A.room.toLowerCase() === B.room.toLowerCase()) conflicts.push({ a: A.id, b: B.id, reason: `Room ${A.room} is double-booked` });
+    else if (A.room && B.room && A.room.toLowerCase() === B.room.toLowerCase()) conflicts.push({ a: A.id, b: B.id, reason: `${A.room} is double-booked` });
   }
   return { lessons, conflicts };
 }));

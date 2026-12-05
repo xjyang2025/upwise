@@ -16,7 +16,7 @@ export default function LessonDetail() {
   return (
     <Query q={q}>{(l: any) => (
       <div className="space-y-4">
-        <PageHeader icon="calendar" tone="sky" back={`/teach/classes/${l.class_id}`} title={l.title} sub={<span className="flex flex-wrap items-center gap-2">{fmtDateTime(l.starts_at)}–{fmtTime(l.ends_at)} · {l.class_name}{l.room ? ` · ${l.room}` : ""} <StatusChip s={l.status} />{l.topic_title && <Chip>{l.topic_title}</Chip>}</span>}
+        <PageHeader icon="calendar" tone="sky" back={`/teach/classes/${l.class_id}`} title={l.title} sub={<span className="flex flex-wrap items-center gap-2">{fmtDateTime(l.starts_at)}–{fmtTime(l.ends_at)} · {l.class_name}{l.room ? ` · ${l.room}` : ""} <StatusChip s={l.status} />{l.link_url && <a className="btn btn-soft btn-sm" href={l.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} /> Join link</a>}{l.topic_title && <Chip>{l.topic_title}</Chip>}</span>}
           actions={l.can_manage && l.status !== "cancelled" && <><button className="btn btn-soft" onClick={() => setEdit(true)}><Icon name="edit" size={14} /> Edit / move</button><button className="btn btn-ghost text-danger" onClick={() => setCancel(true)}>Cancel lesson</button></>} />
         {l.status === "cancelled" && <div className="card bg-danger-soft p-3 font-semibold">Cancelled{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</div>}
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">

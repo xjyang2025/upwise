@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { money } from "../../lib/format";
+import { linkProblem, schedBody, schedFrom, ScheduleFields, type Sched } from "../../components/Schedule";
 import { Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, Query, Section, useToast } from "../../components/ui";
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function AdminCourses() {
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
@@ -25,7 +25,7 @@ export default function AdminCourses() {
                   <tr key={k.id}>
                     <td className="font-semibold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
                     <td>{k.teacher_name ?? <Chip tone="warn">Unassigned</Chip>}</td>
-                    <td className="text-sm">{k.day_of_week !== null ? `${DAYS[k.day_of_week]} ${k.start_time ?? ""}` : "—"}</td>
+                    <td className="text-sm">{k.schedule ?? "—"}</td>
                     <td className="text-sm">{k.room ?? "—"}</td>
                     <td>{k.students}</td>
                     <td className="text-sm">{k.fee_cents ? money(k.fee_cents) : "—"}</td>
@@ -68,31 +68,27 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) {
   const isNew = !k.id;
   // Teachers and administrators can both be given a class (an administrator can teach).
   const teachers = useQuery({ queryKey: ["admin-users", "teach-capable"], queryFn: async () => [...await api.get<any[]>("/admin/users?role=teacher"), ...await api.get<any[]>("/admin/users?role=admin")] });
-  const [f, setF] = useState<any>({ name: k.name ?? "", teacher_id: k.teacher_id ?? "", room: k.room ?? "", day_of_week: k.day_of_week ?? "", start_time: k.start_time ?? "", duration_min: k.duration_min ?? 90, term_start: k.term_start ?? "", term_end: k.term_end ?? "", fee: k.fee_cents ? k.fee_cents / 100 : "", generate_lessons: isNew });
+  const [f, setF] = useState<any>({ name: k.name ?? "", teacher_id: k.teacher_id ?? "", fee: k.fee_cents ? k.fee_cents / 100 : "", generate_lessons: isNew });
+  const [sched, setSched] = useState<Sched>(() => schedFrom(k));
   const [warn, setWarn] = useState<string[] | null>(null); const [arch, setArch] = useState(false); const t = useToast(); const qc = useQueryClient();
   const set = (key: string) => (e: any) => setF({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async () => {
-    const body: any = { name: f.name, teacher_id: f.teacher_id || null, room: f.room || null, day_of_week: f.day_of_week === "" ? null : Number(f.day_of_week), start_time: f.start_time || null, duration_min: Number(f.duration_min), term_start: f.term_start || null, term_end: f.term_end || null, fee_cents: f.fee === "" ? 0 : Math.round(Number(f.fee) * 100), generate_lessons: f.generate_lessons };
+    const body: any = { name: f.name, teacher_id: f.teacher_id || null, ...schedBody(sched), fee_cents: f.fee === "" ? 0 : Math.round(Number(f.fee) * 100), generate_lessons: f.generate_lessons };
     try {
       const r = isNew ? await api.post("/classes", { course_id: k.course_id, ...body }) : await api.patch(`/classes/${k.id}`, body);
       qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["classes"] });
       if (r.warnings?.length) setWarn(r.warnings); else { t.ok(isNew ? `Class created. Join code ${r.join_code}.` : "Saved."); onClose(); }
     } catch (e) { t.err(e); }
   };
-  if (warn) return <Modal open onClose={onClose} title="Saved, with clashes" footer={<button className="btn btn-primary" onClick={onClose}>OK</button>}><p className="text-sm">Some generated lessons clash with other bookings. Review them in the timetable:</p><ul className="mt-2 list-disc pl-5 text-sm">{warn.slice(0, 15).map((w, i) => <li key={i}>{w}</li>)}</ul></Modal>;
+  if (warn) return <Modal open onClose={onClose} title="Saved, with clashes" footer={<button className="btn btn-primary" onClick={onClose}>OK</button>}><p className="text-sm">Some lessons need a look. Review them in the timetable:</p><ul className="mt-2 list-disc pl-5 text-sm">{warn.slice(0, 15).map((w, i) => <li key={i}>{w}</li>)}</ul></Modal>;
   return (
-    <Modal open onClose={onClose} title={isNew ? "New class" : `Edit ${k.name}`} footer={<>{!isNew && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setArch(true)}>Archive</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!f.name} onClick={save}>Save</button></>}>
+    <Modal open onClose={onClose} title={isNew ? "New class" : `Edit ${k.name}`} footer={<>{!isNew && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setArch(true)}>Archive</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!f.name || !!linkProblem(sched.link_url)} onClick={save}>Save</button></>}>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Name"><input className="input" value={f.name} onChange={set("name")} /></Field>
           <Field label="Teacher"><select className="input" value={f.teacher_id} onChange={set("teacher_id")}><option value="">Unassigned</option>{(teachers.data ?? []).filter((u: any) => u.status === "active").map((u: any) => <option key={u.id} value={u.id}>{u.name}{u.role === "admin" ? " (admin)" : ""}</option>)}</select></Field></div>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Day"><select className="input" value={f.day_of_week} onChange={set("day_of_week")}><option value="">—</option>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></Field>
-          <Field label="Start"><input className="input" type="time" value={f.start_time} onChange={set("start_time")} /></Field>
-          <Field label="Minutes"><input className="input" type="number" min={15} max={480} value={f.duration_min} onChange={set("duration_min")} /></Field>
-          <Field label="Room"><input className="input" value={f.room} onChange={set("room")} /></Field>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3"><Field label="Term starts"><input className="input" type="date" value={f.term_start} onChange={set("term_start")} /></Field><Field label="Term ends"><input className="input" type="date" value={f.term_end} onChange={set("term_end")} /></Field><Field label="Term fee"><input className="input" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.generate_lessons} onChange={set("generate_lessons")} /> Create weekly lessons for the term (skips existing lessons and flags clashes)</label>
+        <ScheduleFields s={sched} onChange={setSched} />
+        <Field label="Term fee"><input className="input sm:w-1/3" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.generate_lessons} onChange={set("generate_lessons")} /> {isNew ? "Create the lessons now (flags clashes)" : "Update lessons to match (adds missing ones, removes untouched upcoming ones that no longer fit, flags clashes)"}</label>
       </div>
       <Confirm open={arch} danger title="Archive this class?" onClose={() => setArch(false)} onConfirm={async () => { try { await api.patch(`/classes/${k.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); onClose(); } catch (e) { t.err(e); } }}>Students lose access to new work. Marks and history are kept.</Confirm>
     </Modal>
