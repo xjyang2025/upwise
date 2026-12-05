@@ -36,6 +36,14 @@ export function createApp() {
   app.use((req, res, next) => { res.setHeader("X-Server-Time", new Date().toISOString()); next(); });
   app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use("/api", loadUser, csrfGuard);
+  // Every tab and window shares one sign-in. If this window still shows someone else (another window signed in
+  // as a different person, or signed out), say so instead of answering as if it were that other person.
+  app.use("/api", (req, res, next) => {
+    const shown = req.headers["x-upwise-user"];
+    if (typeof shown === "string" && !req.path.startsWith("/auth/") && shown !== (req.user?.id ?? ""))
+      return res.status(409).json({ error: "You've signed in as someone else in another window. Switching to their pages…", code: "session_changed" });
+    next();
+  });
   app.use("/api/auth", auth);
   // Accounts created with a temporary password must choose their own before changing anything else.
   app.use("/api", (req, res, next) => (req.user?.must_change_password && !["GET", "HEAD"].includes(req.method)
