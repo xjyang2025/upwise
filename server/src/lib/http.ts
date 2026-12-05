@@ -27,7 +27,8 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   }
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, code: err.code, details: err.details });
   if (err?.type === "entity.too.large") return res.status(413).json({ error: "That request is too large.", code: "too_large" });
-  if (String(err?.code ?? "").startsWith("SQLITE_CONSTRAINT")) {
+  // PostgreSQL integrity violations (23505 unique, 23503 foreign key, 23514 check…): the request conflicts with stored data.
+  if (/^23\d{3}$/.test(String(err?.code ?? "")) || String(err?.code ?? "").startsWith("SQLITE_CONSTRAINT")) {
     console.warn("[constraint]", req.method, req.path, err.message);
     return res.status(409).json({ error: "That conflicts with existing data (it may already exist).", code: "constraint" });
   }

@@ -9,19 +9,23 @@ if (fs.existsSync(envFile)) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
   }
 }
-const env = (k: string, d = "") => process.env[k] ?? d;
+const env = (k: string, d = "") => process.env[k] || d;
+/** True inside a serverless function (Netlify Functions run on AWS Lambda): no long-running process, read-only disk except /tmp. */
+export const serverless = !!process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.UPWISE_SERVERLESS === "true";
 
 export const config = {
   port: Number(env("PORT", "4000")),
   nodeEnv: env("NODE_ENV", "development"),
-  dataDir: path.resolve(env("UPWISE_DATA_DIR", "./data")),
+  dataDir: path.resolve(env("UPWISE_DATA_DIR", serverless ? "/tmp/upwise" : "./data")),
   publicDir: path.resolve(env("UPWISE_PUBLIC_DIR", "../client/dist")),
   sessionDays: Number(env("SESSION_DAYS", "14")),
-  cookieSecure: env("COOKIE_SECURE", "false") === "true",
-  maxUploadMb: Number(env("MAX_UPLOAD_MB", "25")),
+  cookieSecure: env("COOKIE_SECURE", serverless ? "true" : "false") === "true",
+  // Netlify Functions accept request bodies up to about 6 MB (sent base64-encoded), so uploads there are capped at 4 MB.
+  maxUploadMb: Math.min(Number(env("MAX_UPLOAD_MB", serverless ? "4" : "25")), serverless ? 4 : Infinity),
   timezone: env("CENTRE_TIMEZONE", "Asia/Singapore"),
-  // The site's public address, used in links sent by email (password resets). Render sets RENDER_EXTERNAL_URL itself.
-  publicUrl: (env("PUBLIC_URL") || env("RENDER_EXTERNAL_URL") || "").replace(/\/+$/, ""),
+  // The site's public address, used in links sent by email (password resets).
+  // Render sets RENDER_EXTERNAL_URL and Netlify sets URL (the site's main address) themselves.
+  publicUrl: (env("PUBLIC_URL") || env("RENDER_EXTERNAL_URL") || env("URL") || "").replace(/\/+$/, ""),
   ai: {
     provider: env("AI_PROVIDER", "none") as "anthropic" | "openai" | "none",
     anthropicKey: env("ANTHROPIC_API_KEY"),

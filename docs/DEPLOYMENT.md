@@ -1,24 +1,77 @@
 # Deploying Upwise
 
-Upwise runs as **one Node process** that serves both the API and the built web app. **All data, including uploaded files, is stored in a PostgreSQL database** named by `DATABASE_URL`. Nothing important is kept on the server's own disk, so restarts, sleeps and redeploys never lose anything. A small container with Node 22 and about 1 GB of RAM is enough for a single centre. OCR and PDF rendering use most of that memory.
+**All data, including uploaded files, is stored in a PostgreSQL database** named by `DATABASE_URL`. Nothing important is kept on the web host, so restarts, sleeps and redeploys never lose anything. Whichever host you use, the database is what keeps your centre's data: create it once and keep using the same connection string.
 
 The server refuses to start without `DATABASE_URL`, so it can never quietly fall back to temporary storage.
 
-## Option A: Render + a free Neon database (recommended, no server to manage)
+Pick one host:
+
+- **Option A: Netlify + Neon.** Free to start, nothing to manage. Uploads are limited to 4 MB each.
+- **Option B: Render + Neon.** One Docker service. Uploads up to 25 MB; the free plan sleeps when idle.
+- **Option C: your own server.**
+
+## Step 0: create the database (free, all options)
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the region nearest your users, e.g. **AWS Asia Pacific (Singapore)**.
+2. On the project dashboard, click **Connect** and copy the connection string. It looks like `postgresql://user:password@ep-....aws.neon.tech/neondb?sslmode=require`.
+   - For **Netlify**, turn **Connection pooling on** (the host name then contains `-pooler`). Netlify starts many short-lived copies of the API, and pooling keeps the number of database connections low.
+   - For **Render** or your own server, either works.
+3. Keep this string private: it is the key to all your centre's data. Store it only in your host's settings, never in the code or in a chat.
+
+Neon's free plan has about 0.5 GB of storage, which holds a lot of records. Uploaded files count towards it too. Don't use Render's free PostgreSQL: Render deletes free databases after 30 days.
+
+Other PostgreSQL hosts work too (Supabase, Railway, your own server). If the host uses its own certificate authority, such as Supabase's connection pooler, also set `DATABASE_SSL=no-verify`.
+
+## Option A: Netlify + Neon
+
+The repository's `netlify.toml` sets everything up. The web app is served as static files, and the API runs as three Netlify Functions in `server/netlify/functions/`:
+
+| Function | What it does |
+|---|---|
+| `api` | Every `/api/...` request. Same code as the Docker server. |
+| `jobs-background` | Reads uploaded files (including OCR of scans), builds activities and AI suggestions. Started straight after an upload; runs for up to 15 minutes. |
+| `scheduler` | Every minute: submits timed essays whose time ran out, sends lesson alerts, and restarts stuck work. |
+
+### Steps
+
+1. Create the database (Step 0) with **connection pooling on**.
+2. In Netlify: **Add new site › Import an existing project**, connect GitHub and pick this repository and the `main` branch.
+3. On the build settings screen, leave **Base directory**, **Build command**, **Publish directory** and **Functions directory** **empty**. `netlify.toml` provides them. If you fill in a base directory, Netlify won't find `netlify.toml` and the deploy fails.
+4. Before the first deploy (or afterwards under **Site configuration › Environment variables**), add:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | The pooled connection string from Step 0 (required) |
+   | `INITIAL_ADMIN_EMAIL` | Your email (first administrator) |
+   | `INITIAL_ADMIN_NAME` | Your name |
+   | `INITIAL_ADMIN_PASSWORD` | Recommended on Netlify: the password you want (8+ characters, a number, upper and lower case). Without it, a temporary password is written once to **Logs › Functions › api**. |
+   | `CENTRE_TIMEZONE` | Optional, default `Asia/Singapore` |
+
+   Leave each variable's scope as **All scopes** (the functions need them). Don't set `PORT`, `UPWISE_DATA_DIR` or `COOKIE_SECURE`: Upwise sets the right values on Netlify itself.
+5. Deploy. Open the site and sign in with that email and password.
+
+From then on, every deploy keeps all your data, because it lives in Neon, not on Netlify. The first administrator is only created while the database has no admin, so later deploys never add or reset one.
+
+### If a deploy fails
+
+- **"Initializing" failed:** this happens before the build starts, so it is a site settings problem, not the code. Open **Site configuration › Build & deploy › Build settings** and make sure **Base directory** is empty and **Package directory** is empty or `/`, then **Deploys › Trigger deploy › Clear cache and deploy site**. Also check that the site is linked to this repository and branch.
+- **The site opens but says the database isn't reachable:** check `DATABASE_URL` (no spaces or quotes around it), then **Trigger deploy** so the functions pick it up.
+- **Logs:** **Logs › Functions** shows each function's output, including `[setup]` and `[jobs]` lines.
+
+### Netlify limits to know
+
+- **Uploads are limited to 4 MB per file** (Netlify Functions accept about 6 MB per request). Larger scans: lower the resolution, or use Option B.
+- **Lesson alerts and essay time-outs** are checked once a minute, so they can arrive up to a minute later than on a normal server. A timed essay is also submitted the moment the student opens it after time runs out.
+- **Background work:** if your Netlify plan can't run background functions, the `scheduler` function processes queued uploads instead, about once a minute. Long scans (many OCR pages) may then not finish; use typed PDFs or Word files, or Option B.
+- To use your own domain, add it under **Domain management**; Netlify provides HTTPS. If emails should link to it, set `PUBLIC_URL` (e.g. `https://learn.yourcentre.com`). Otherwise Netlify's site address is used.
+
+## Option B: Render + a free Neon database
 
 Render's own disk is wiped on every deploy unless you pay for a persistent disk, so the data goes in a separate database.
 
-### Step 1: create the database (free)
+### Step 1: create the database
 
-1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the region nearest your Render service, e.g. **AWS Asia Pacific (Singapore)**.
-2. On the project dashboard, click **Connect**. Turn **Connection pooling** off and copy the connection string. It looks like `postgresql://user:password@ep-....aws.neon.tech/neondb?sslmode=require`.
-3. Keep this string private: it is the key to all your centre's data. Store it only in Render's settings, never in the code or in a chat.
-
-Neon's free plan has about 0.5 GB of storage, which holds a lot of records. Uploaded files count towards it too, so large scans fill it faster.
-
-Don't use Render's free PostgreSQL for this: Render deletes free databases after 30 days.
-
-Other PostgreSQL hosts work too (Supabase, Railway, your own server). If the host uses its own certificate authority, such as Supabase's connection pooler, also set `DATABASE_SSL=no-verify`.
+See Step 0 above.
 
 ### Step 2a: you already have an Upwise service on Render
 
@@ -62,7 +115,7 @@ Keep `numInstances: 1`: the background job worker and timers run inside the proc
 
 The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
-## Option B: your own server
+## Option C: your own server
 
 ## 1. Install and build
 

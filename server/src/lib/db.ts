@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { fileURLToPath } from "node:url";
-import "./config.js"; // loads server/.env before DATABASE_URL is read
+import { serverless } from "./config.js"; // also loads server/.env before DATABASE_URL is read
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -34,7 +34,7 @@ let _pool: pg.Pool | null = null;
 export function pool(): pg.Pool {
   if (_pool) return _pool;
   if (!databaseUrl) throw new Error("DATABASE_URL is not set. Upwise stores everything in PostgreSQL: set DATABASE_URL to your database's connection string (see docs/DEPLOYMENT.md).");
-  _pool = new pg.Pool({ connectionString: cleanUrl(databaseUrl), ssl: sslFor(databaseUrl), max: Number(process.env.DATABASE_POOL_MAX ?? 8), options: dbSchema ? `-c search_path=${dbSchema}` : undefined, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 15_000 });
+  _pool = new pg.Pool({ connectionString: cleanUrl(databaseUrl), ssl: sslFor(databaseUrl), max: Number(process.env.DATABASE_POOL_MAX || (serverless ? 3 : 8)), options: dbSchema ? `-c search_path=${dbSchema}` : undefined, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 15_000 });
   _pool.on("error", (e) => console.error("[db] idle client error:", e.message));
   return _pool;
 }
@@ -107,17 +107,24 @@ export async function tx<T>(fn: () => Promise<T>): Promise<T> {
   } finally { client.release(); }
 }
 
+/** Set by scripts/build-netlify.mjs: the migrations embedded in the Netlify bundle as { file name: SQL }. */
+declare const __UPWISE_MIGRATIONS__: Record<string, string> | undefined;
+function migrations(): [string, string][] {
+  if (typeof __UPWISE_MIGRATIONS__ !== "undefined") return Object.entries(__UPWISE_MIGRATIONS__).sort(([a], [b]) => a.localeCompare(b));
+  const dir = path.join(here, "..", "db", "migrations");
+  return fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort().map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8")]);
+}
+
 export async function migrate() {
   await tx(async () => {
     // One server at a time applies migrations.
     await exec("SELECT pg_advisory_xact_lock(4242001)");
     if (dbSchema) await exec(`CREATE SCHEMA IF NOT EXISTS ${dbSchema}`);
     await exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
-    const dir = path.join(here, "..", "db", "migrations");
     const done = new Set((await all("SELECT name FROM schema_migrations")).map((r: any) => r.name));
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+    for (const [f, sql] of migrations()) {
       if (done.has(f)) continue;
-      await exec(fs.readFileSync(path.join(dir, f), "utf8"));
+      await exec(sql);
       await run("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)", [f, new Date().toISOString()]);
       console.log(`[db] applied ${f}`);
     }

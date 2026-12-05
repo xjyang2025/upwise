@@ -7,3 +7,7 @@ e2e/test-results/
 e2e/playwright-report/
 .DS_Store
 e2e/.mail/
+
+# Netlify build output (local builds and the compiled functions bundle)
+.netlify/
+server/dist/
