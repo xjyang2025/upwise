@@ -22,16 +22,16 @@ export default function StudentHome() {
       const s = d.stats; const lvlPct = Math.round(((s.xp - s.level_xp) / Math.max(1, s.next_level_xp - s.level_xp)) * 100);
       return (
         <div className="space-y-5">
-          <section className="frame hero-sky relative overflow-hidden" style={{ ["--bc" as any]: "rgb(var(--plum))", borderBottomWidth: 4 }}>
-            <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-[92px] w-full" />
-            <div className="relative z-10 flex min-h-[300px] flex-col gap-4 p-5 pb-[104px] sm:p-7 sm:pb-[104px] md:pr-[300px]">
+          <section className="frame hero-dusk relative overflow-hidden" style={{ ["--bc" as any]: "rgb(14 10 34)", borderWidth: 3, borderBottomWidth: 6 }}>
+            <Scene kind="hills" className="absolute inset-x-0 bottom-0 h-[150px] w-full" />
+            <div className="relative z-10 flex min-h-[340px] flex-col gap-4 p-5 pb-[150px] sm:p-7 sm:pb-[150px] md:pr-[300px]">
               <div className="max-w-lg">
-                <p className="eyebrow !text-muted">{greeting()}</p>
-                <h1 className="h1 mt-1">Hi, {user?.name.split(" ")[0]}!</h1>
-                <p className="mt-2 text-ink/80">{d.due.length ? `You have ${d.due.length} thing${d.due.length > 1 ? "s" : ""} due soon.` : "Nothing due right now. A good moment for some practice."}{s.streak > 1 ? ` Day ${s.streak} of your streak.` : ""}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-white/70 flex items-center gap-1.5"><Icon name="sparkle" size={12} />{greeting()}</p>
+                <h1 className="title-outline mt-2 text-[40px] leading-none sm:text-[48px]">Hi, {user?.name.split(" ")[0]}!</h1>
+                <p className="mt-3 text-white/85">{d.due.length ? `You have ${d.due.length} thing${d.due.length > 1 ? "s" : ""} due soon.` : "Nothing due right now. A good moment for some practice."}{s.streak > 1 ? ` Day ${s.streak} of your streak.` : ""}</p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="w-full max-w-xs bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum) / .8)" }}>
+                <div className="w-full max-w-xs bg-surface p-3 pxc text-ink" style={{ border: "2px solid rgb(14 10 34)", boxShadow: "inset 0 -4px 0 rgb(var(--plum) / .12)" }}>
                   <div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-pixel text-base text-ink">Level {s.level}</span><span className="text-muted">{s.xp - s.level_xp} / {s.next_level_xp - s.level_xp} XP</span></div>
                   <ProgressBar value={lvlPct} tone="butter" label="Progress to next level" />
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -44,19 +44,19 @@ export default function StudentHome() {
             </div>
             {d.pet && (
               <Link to="/pet" className="group absolute bottom-2 right-6 z-10 hidden flex-col items-center md:flex" aria-label={`Visit ${d.pet.name}, feeling ${d.pet.mood}`}>
-                <span className="mb-1 bg-surface px-2.5 py-1 text-xs pxc shadow-pxsm" style={{ border: "2px solid rgb(var(--plum))" }}><b className="font-pixel text-sm">{d.pet.name}</b> <span className="text-muted">is {d.pet.mood}</span></span>
+                <span className="mb-1 bg-surface px-2.5 py-1 text-xs text-ink pxc" style={{ border: "2px solid rgb(14 10 34)" }}><b className="font-pixel text-sm">{d.pet.name}</b> <span className="text-muted">is {d.pet.mood}</span></span>
                 <span className="transition-transform group-hover:-translate-y-1"><PetSprite look={d.pet} anim={MOOD_ANIM[d.pet.mood] ?? "idle"} size={150} label={d.pet.name} /></span>
                 <span className="mt-1 flex gap-1">{[["Food", d.pet.hunger, "peach"], ["Fun", d.pet.happiness, "pink"], ["Energy", d.pet.energy, "sky"]].map(([l, v, tone]) => (
-                  <span key={l as string} className="w-16 bg-surface/90 px-1.5 py-1 pxc text-[10px] font-semibold" title={`${l} ${v}%`}>{l}<ProgressBar value={v as number} tone={tone as string} label={`${l} ${v}%`} /></span>))}</span>
+                  <span key={l as string} className="w-16 bg-surface px-1.5 py-1 pxc text-[10px] font-semibold text-ink" title={`${l} ${v}%`}>{l}<ProgressBar value={v as number} tone={tone as string} label={`${l} ${v}%`} /></span>))}</span>
               </Link>
             )}
           </section>
           {d.pet && (
-            <Link to="/pet" className="card flex items-center gap-3 p-3 md:hidden">
-              <PetSprite look={d.pet} anim={MOOD_ANIM[d.pet.mood] ?? "idle"} size={72} label={d.pet.name} />
-              <div className="min-w-0 flex-1"><div className="font-pixel text-lg">{d.pet.name}</div><div className="text-xs text-muted mb-1">Feeling {d.pet.mood}</div>
+            <Link to="/pet" className="px-card relative block overflow-hidden !p-0 md:hidden">
+              <div className="relative h-40"><Scene kind="room" className="absolute inset-0 h-full w-full" /><span className="absolute bottom-6 left-1/2 -translate-x-1/2"><PetSprite look={d.pet} anim={MOOD_ANIM[d.pet.mood] ?? "idle"} size={84} label={d.pet.name} /></span></div>
+              <div className="flex items-center gap-3 p-3"><div className="min-w-0 flex-1"><div className="font-pixel text-lg">{d.pet.name}'s room</div><div className="text-xs text-muted mb-1">Feeling {d.pet.mood}</div>
                 <div className="grid grid-cols-3 gap-1.5">{[["Food", d.pet.hunger, "peach"], ["Fun", d.pet.happiness, "pink"], ["Energy", d.pet.energy, "sky"]].map(([l, v, tone]) => <div key={l as string} className="text-[10px] font-semibold">{l}<ProgressBar value={v as number} tone={tone as string} label={`${l} ${v}%`} /></div>)}</div></div>
-            </Link>
+            </div></Link>
           )}
 
           <div className="grid gap-4 lg:grid-cols-3">

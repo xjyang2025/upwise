@@ -26,8 +26,8 @@ export default function Announcements() {
       <Query q={q}>{(items: any[]) => items.length === 0 ? <Empty title="No announcements yet" icon="pin" /> : (
         <div className="space-y-3">
           {items.map((a) => (
-            <article key={a.id} className={`card p-4 ${a.pinned ? "border-2 border-warn" : ""}`}>
-              <div className="flex flex-wrap items-center gap-2 mb-1">{a.pinned ? <Chip tone="warn">Pinned</Chip> : null}<Chip tone={a.class_name ? "info" : "lilac"}>{a.class_name ?? "Whole centre"}</Chip><span className="text-xs text-muted">{a.author} · {relTime(a.created_at)}</span>
+            <article key={a.id} className={a.pinned ? "note bg-butter-soft text-ink" : "card p-4"}>
+              <div className="flex flex-wrap items-center gap-2 mb-1">{a.pinned ? <Chip tone="pink"><Icon name="pin" size={11} />Pinned</Chip> : null}<Chip tone={a.class_name ? "info" : "lilac"}>{a.class_name ?? "Whole centre"}</Chip><span className="text-xs text-muted">{a.author} · {relTime(a.created_at)}</span>
                 {(user?.role === "admin" || a.author_id === user?.id) && <button className="ml-auto link text-xs" onClick={() => del(a.id)}>Delete</button>}</div>
               <h3 className="font-semibold text-lg">{a.title}</h3>
               <p className="whitespace-pre-wrap text-sm mt-1">{a.body}</p>

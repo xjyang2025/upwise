@@ -131,7 +131,93 @@ function study(n, w = 240, h = 72) {
   return s;
 }
 
-const SCENES = { garden, classroom, library, study };
+/** Stepped (staircase) hill silhouette: a run of flat-topped blocks rising and falling in whole-pixel steps. */
+function steps(w, base, heights, stepW, c) {
+  let s = "", x = 0, i = 0;
+  while (x < w) { const hh = heights[i % heights.length]; s += R(x, base - hh, stepW, hh, c); x += stepW; i++; }
+  return s;
+}
+const tree = (x, y, leaf, leafD, leafL) => R(x - 2, y + 10, 4, 12, "#6b4a3a") + R(x - 2, y + 10, 1, 12, "#4e3428") + blob(x, y + 4, 11, 10, leafD) + blob(x - 1, y + 2, 10, 9, leaf) + blob(x - 4, y - 1, 4, 3, leafL);
+function cottage(x, y, n) {
+  const wall = n ? "#8a6a8a" : "#c9a27a", wallD = n ? "#6e5470" : "#a9825c", roof = n ? "#a0456a" : "#d4576f", roofD = n ? "#7c3352" : "#a93f56", lit = "#ffd77a";
+  let s = R(x, y + 10, 40, 20, wall) + R(x, y + 10, 40, 1, INK) + R(x - 1, y + 10, 1, 20, INK) + R(x + 40, y + 10, 1, 20, INK);
+  for (let yy = y + 13; yy < y + 30; yy += 4) s += R(x, yy, 40, 1, wallD);
+  for (let i = 0; i < 12; i++) s += R(x - 4 + i, y + 10 - i, 48 - i * 2, 1, i % 3 ? roof : roofD);
+  s += R(x - 5, y + 10, 50, 2, roofD) + R(x - 5, y + 12, 50, 1, INK) + R(x + 30, y - 4, 5, 9, "#7d6f86") + R(x + 30, y - 5, 5, 1, INK);
+  s += R(x + 6, y + 17, 9, 8, INK) + R(x + 7, y + 18, 7, 6, lit) + R(x + 10, y + 18, 1, 6, INK) + R(x + 7, y + 20, 7, 1, INK);
+  s += R(x + 24, y + 16, 9, 14, INK) + R(x + 25, y + 17, 7, 13, n ? "#5b3a58" : "#7a4f3a") + R(x + 30, y + 23, 1, 1, lit);
+  if (n) s += `<rect x="${x + 4}" y="${y + 15}" width="13" height="12" fill="${lit}" opacity=".18"/>`;
+  return s;
+}
+/** Dusk valley: banded sky, stars and moon, stepped purple hills, a cottage, a round tree, fence and flowers. */
+function dusk(n, w = 240, h = 80, noSky = false) {
+  const r = rng(11);
+  const sky = n ? ["#120f2e", "#18143a", "#1e1946", "#251e53", "#2c2360", "#34296b", "#3c2e73"] : ["#262260", "#2f2a72", "#3b3282", "#4c3b8e", "#62469a", "#7d52a2", "#9c5ea8", "#bc6dab", "#d784b0"];
+  const band = Math.ceil((h - 20) / sky.length);
+  let s = noSky ? "" : sky.map((c, i) => R(0, i * band, w, band, c)).join("") + R(0, sky.length * band, w, h, sky[sky.length - 1]);
+  if (!noSky) for (let i = 0; i < 34; i++) { const x = Math.floor(r() * w), y = 2 + Math.floor(r() * (h * 0.45)); s += i % 4 === 0 ? star(x, y, i % 8 ? "#f6ecff" : "#ffe7a6") : R(x, y, 1, 1, i % 3 ? "#e8dcff" : "#ffffff"); }
+  if (!noSky) s += blob(w - 40, 14, 7, 7, "#fff3c8") + blob(w - 37, 12, 6, 6, sky[1]);
+  const backC = n ? "#2a2459" : "#8a5ea6", midC = n ? "#221f4c" : "#5d4a98", frontC = n ? "#2b3d4a" : "#4f7a6a";
+  s += steps(w, h - 20, [10, 14, 18, 22, 18, 14, 10, 8, 12, 16, 20, 16, 12], 10, backC);
+  s += steps(w, h - 18, [4, 8, 12, 8, 6, 10, 14, 10, 6, 4], 12, midC);
+  s += cottage(28, h - 44, n);
+  s += tree(w - 70, h - 46, n ? "#3f6a5c" : "#6aa26e", n ? "#2f5248" : "#4f875a", n ? "#4f7d6c" : "#8cc48a");
+  s += tree(96, h - 40, n ? "#3a6156" : "#5f9967", n ? "#2a4a40" : "#477c51", n ? "#477565" : "#82bb80");
+  s += R(0, h - 18, w, 18, frontC) + R(0, h - 18, w, 2, n ? "#355162" : "#6b9c78");
+  const fence = n ? "#8b82b0" : "#f7efe0", fenceD = n ? "#6c6494" : "#d9c8ae";
+  for (let x = 2; x < w; x += 12) s += R(x, h - 24, 3, 10, fence) + R(x, h - 24, 3, 1, INK) + R(x - 1, h - 23, 1, 9, INK) + R(x + 3, h - 23, 1, 9, INK);
+  s += R(0, h - 20, w, 2, fence) + R(0, h - 21, w, 1, INK) + R(0, h - 18, w, 1, fenceD);
+  s += R(0, h - 10, w, 10, n ? "#2e4a3e" : "#5e9a64") + R(0, h - 10, w, 1, n ? "#3b5d4c" : "#79b67a");
+  for (let i = 0; i < 46; i++) s += R(Math.floor(r() * w), h - 9 + Math.floor(r() * 8), 2, 1, n ? "#264034" : "#4c8653");
+  const petals = ["#f3a6c0", "#c9b2ff", "#ffd77a", "#9fd0ff"];
+  for (let i = 0; i < 18; i++) s += flower(4 + Math.floor(r() * (w - 8)), h - 3 - Math.floor(r() * 4), petals[i % 4]);
+  return s;
+}
+/** Cosy night room: wallpaper, a big window on a starry sky, curtains, fairy lights, sofa, lamp glow, plant and rug. */
+function room(n, w = 160, h = 100) {
+  const r = rng(5);
+  const wall = n ? "#3d3478" : "#b9aceb", wallD = n ? "#352d6a" : "#a99ade", trim = n ? "#2a2356" : "#7c6cc4", floor = n ? "#4a3a6a" : "#c79a7c", floorD = n ? "#3e3060" : "#b0846a";
+  let s = R(0, 0, w, h, wall);
+  for (let x = 4; x < w; x += 10) s += R(x, 0, 2, h - 24, wallD);
+  s += R(0, h - 24, w, 24, floor) + R(0, h - 24, w, 1, INK) + R(0, h - 26, w, 2, trim);
+  for (let x = 0; x < w; x += 20) s += R(x, h - 23, 1, 23, floorD);
+  // window
+  const wx = 42, wy = 10, ww = 76, wh = 48;
+  s += R(wx - 3, wy - 3, ww + 6, wh + 6, INK) + R(wx - 2, wy - 2, ww + 4, wh + 4, n ? "#5b4d9a" : "#f4eefc");
+  const skyC = ["#1a1748", "#211d58", "#2b2468", "#352b74", "#41317e"];
+  skyC.forEach((c, i) => (s += R(wx, wy + i * (wh / 5), ww, wh / 5, c)));
+  for (let i = 0; i < 16; i++) s += R(wx + 2 + Math.floor(r() * (ww - 4)), wy + 2 + Math.floor(r() * (wh - 16)), 1, 1, i % 3 ? "#efe6ff" : "#ffe7a6");
+  s += star(wx + 14, wy + 9, "#fff6d6") + star(wx + 58, wy + 22, "#efe6ff");
+  s += blob(wx + 52, wy + 12, 6, 6, "#fff3c8") + blob(wx + 55, wy + 10, 5, 5, skyC[0]);
+  s += steps(ww, wy + wh, [6, 9, 12, 9, 7, 10, 13, 10, 7], 9, "#2c2760").replace(/x="(\d+)"/g, (m, x) => `x="${+x + wx}"`);
+  s += R(wx + ww / 2 - 1, wy, 2, wh, n ? "#5b4d9a" : "#f4eefc") + R(wx, wy + wh / 2 - 1, ww, 2, n ? "#5b4d9a" : "#f4eefc");
+  s += R(wx - 6, wy + wh + 2, ww + 12, 4, trim) + R(wx - 6, wy + wh + 2, ww + 12, 1, INK);
+  // curtains
+  const cur = n ? "#8f6fc4" : "#e6a3c3", curD = n ? "#7458aa" : "#cc86aa";
+  for (const cx of [wx - 12, wx + ww + 2]) { s += R(cx, 4, 10, wh + 6, cur); for (let y = 6; y < wh + 8; y += 6) s += R(cx + 2, y, 2, 4, curD) + R(cx + 6, y + 2, 2, 4, curD); s += R(cx, 4, 10, 1, INK); }
+  s += R(wx - 16, 3, ww + 32, 2, INK);
+  // fairy lights
+  for (let i = 0; i < 14; i++) { const lx = 6 + i * 11, ly = 2 + (i % 2) * 2; s += R(lx, ly + 2, 2, 2, ["#ffd77a", "#f3a6c0", "#9fd0ff", "#c9b2ff"][i % 4]); }
+  // plant on sill
+  s += R(wx + 4, wy + wh - 4, 8, 6, "#e7a27a") + R(wx + 4, wy + wh - 4, 8, 1, INK) + blob(wx + 8, wy + wh - 8, 6, 5, "#6aa26e") + blob(wx + 6, wy + wh - 10, 3, 3, "#8cc48a");
+  // lamp + glow
+  s += `<g opacity="${n ? 0.16 : 0.12}">${blob(20, h - 50, 18, 18, "#ffd77a")}</g>` + R(19, h - 46, 2, 20, INK) + R(12, h - 56, 16, 9, "#ffe7a6") + R(12, h - 56, 16, 1, INK) + R(12, h - 48, 16, 1, "#e8c26a") + R(14, h - 27, 12, 2, INK);
+  // sofa
+  const sofa = n ? "#6e5cc0" : "#8a78d8", sofaD = n ? "#5747a3" : "#6f5ec0", sofaL = n ? "#8676d6" : "#a797ea";
+  const sx = 34, sy = h - 40;
+  s += R(sx, sy, 92, 18, sofa) + R(sx, sy, 92, 1, INK) + R(sx + 2, sy + 2, 88, 2, sofaL) + R(sx - 6, sy + 8, 10, 18, sofaD) + R(sx + 88, sy + 8, 10, 18, sofaD) + R(sx - 6, sy + 8, 10, 1, INK) + R(sx + 88, sy + 8, 10, 1, INK);
+  s += R(sx + 2, sy + 16, 88, 10, sofaD) + R(sx + 2, sy + 16, 88, 1, INK) + R(sx + 2, sy + 26, 88, 1, INK) + R(sx + 4, sy + 27, 3, 3, INK) + R(sx + 85, sy + 27, 3, 3, INK);
+  s += R(sx + 8, sy + 6, 14, 11, "#f3a6c0") + R(sx + 8, sy + 6, 14, 1, INK) + R(sx + 70, sy + 6, 14, 11, "#ffd77a") + R(sx + 70, sy + 6, 14, 1, INK);
+  // rug
+  s += R(30, h - 8, 100, 5, n ? "#8a5a8f" : "#f0c4d6") + R(34, h - 7, 92, 1, n ? "#a274a6" : "#fbe0ea") + R(34, h - 5, 92, 1, n ? "#a274a6" : "#fbe0ea");
+  // shelf with books
+  s += R(130, 30, 26, 2, trim) + R(132, 22, 4, 8, "#9fd0ff") + R(136, 20, 4, 10, "#f3a6c0") + R(140, 23, 4, 7, "#ffd77a") + R(146, 24, 6, 6, "#e7a27a");
+  return s;
+}
+
+/** The dusk landscape without its sky, for laying over a CSS dusk gradient. */
+const hills = (n, w, h) => dusk(n, w, h, true);
+const SCENES = { garden, classroom, library, study, dusk, room, hills };
 /** A full-width banner. `fit="slice"` crops to fill the box. */
 function sceneSvg(kind, night = false, w = 240, h = 72) {
   const f = SCENES[kind] || garden;

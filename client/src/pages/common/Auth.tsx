@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
-import { Field, Icon, IconName, IconTile, Logo, Owl, Scene, Svg } from "../../components/ui";
+import { Field, Icon, IconName, IconTile, Logo, Owl, Scene, Sign, Svg, WordChips } from "../../components/ui";
 import { renderPet } from "../../pixel/pet.js";
 
 function AuthLayout({ owlPose, children }: { owlPose: string; children: React.ReactNode }) {
@@ -15,31 +15,31 @@ function AuthLayout({ owlPose, children }: { owlPose: string; children: React.Re
   ];
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden lg:flex flex-col overflow-hidden hero-sky border-r-4 border-plum p-10">
-        <Logo size={40} />
-        <div className="relative mt-14 max-w-md">
-          <p className="eyebrow mb-2">Your cosy study corner</p>
-          <h1 className="font-pixel text-5xl leading-[1.05] text-plum">Learn it.<br />Level up.</h1>
-          <p className="mt-4 text-lg text-ink/80">Homework that marks itself (carefully), practice games made from your lessons, and a pixel pet who cheers you on.</p>
-        </div>
-        <div className="relative mt-8 grid max-w-lg grid-cols-3 gap-3">
-          {stats.map(([l, v, ic, t]) => (
-            <div key={l} className="frame bg-surface/90 p-3"><IconTile name={ic} tone={t as any} size={30} /><div className="mt-2 font-pixel text-2xl leading-none">{v ?? "–"}</div><div className="mt-1 text-xs text-muted">{l}</div></div>
-          ))}
+      <div className="hero-dusk relative hidden min-h-screen flex-col overflow-hidden p-10 lg:flex" style={{ borderRight: "3px solid rgb(14 10 34)" }}>
+        <div className="relative flex items-center justify-between"><Logo size={36} dark light /><span className="chip bg-white/10 text-white/85" style={{ border: "2px solid rgb(255 255 255 / .2)" }}><Icon name="moon" size={11} />Your cosy study corner</span></div>
+        <div className="relative mt-12 flex flex-col items-start">
+          <Sign className="-rotate-1"><span className="text-[44px] leading-none">Upwise</span></Sign>
+          <WordChips className="mt-6" size="text-[30px]" words={["Learn", "it.", ["Level", "pk"], "up."]} />
+          <p className="mt-5 max-w-md text-[17px] leading-relaxed text-white/85">Homework that marks itself (carefully), practice games made from your lessons, and a pixel pet who cheers you on.</p>
+          <div className="mt-7 grid w-full max-w-lg grid-cols-3 gap-3">
+            {stats.map(([l, v, ic, t]) => (
+              <div key={l} className="pxc2 bg-white/10 p-3 backdrop-blur-sm" style={{ border: "2px solid rgb(255 255 255 / .22)" }}><IconTile name={ic} tone={t as any} size={30} /><div className="mt-2 font-pixel text-2xl leading-none text-white">{v ?? "–"}</div><div className="mt-1 text-xs text-white/70">{l}</div></div>
+            ))}
+          </div>
         </div>
         <div className="flex-1" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[170px]"><Scene kind="garden" className="h-full w-full" /></div>
-        <div className="relative flex items-end gap-2 pl-2" aria-hidden="true">
-          <Owl pose={owlPose} size={116} className="owl-bob" />
-          <Svg html={renderPet({ skin: "cat_tabby", hat: "hat_beret" }, { size: 92, action: "wave" })} />
-          <Svg html={renderPet({ skin: "dog_shiba", outfit: "outfit_scarf" }, { size: 92, action: "idle" })} />
-          <Svg html={renderPet({ skin: "rabbit_lilac", accessory: "acc_flower" }, { size: 92, action: "idle" })} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[170px]"><Scene kind="hills" className="h-full w-full" /></div>
+        <div className="relative flex items-end gap-2 pl-[38%]" aria-hidden="true">
+          <Owl pose={owlPose} size={96} className="owl-bob" />
+          <Svg html={renderPet({ skin: "cat_tabby", hat: "hat_beret" }, { size: 84, action: "wave" })} />
+          <Svg html={renderPet({ skin: "dog_shiba", outfit: "outfit_scarf" }, { size: 84, action: "idle" })} />
+          <Svg html={renderPet({ skin: "rabbit_lilac", accessory: "acc_flower" }, { size: 84, action: "idle" })} />
         </div>
       </div>
       <div className="flex flex-col">
-        <div className="relative h-28 overflow-hidden hero-sky border-b-4 border-plum lg:hidden">
-          <Scene kind="garden" className="absolute inset-0 h-full w-full" />
-          <div className="relative flex items-start justify-between p-4"><Logo size={30} /><Owl pose={owlPose} size={60} className="owl-bob" /></div>
+        <div className="hero-dusk relative h-36 overflow-hidden lg:hidden" style={{ borderBottom: "3px solid rgb(14 10 34)" }}>
+          <Scene kind="hills" className="absolute inset-0 h-full w-full" />
+          <div className="relative flex items-start justify-between p-4"><Logo size={30} dark light /><Owl pose={owlPose} size={60} className="owl-bob" /></div>
         </div>
         <div className="flex flex-1 items-center justify-center p-5 sm:p-10">
           <div className="w-full max-w-md px-card p-6 sm:p-8 pop-in">

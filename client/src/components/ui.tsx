@@ -21,18 +21,26 @@ export const TONE_TILE: Record<string, string> = {
   sky: "bg-sky-soft text-sky-ink", peach: "bg-peach-soft text-peach-ink", butter: "bg-butter-soft text-butter-ink",
   success: "bg-success-soft text-success-ink", warn: "bg-warn-soft text-warn-ink", danger: "bg-danger-soft text-danger-ink", info: "bg-info-soft text-info-ink", muted: "bg-sunken text-muted",
 };
-export const IconTile = ({ name, tone = "primary", size = 36, className = "" }: { name: string; tone?: string; size?: number; className?: string }) => (
-  <span className={`icon-tile ${TONE_TILE[tone] ?? TONE_TILE.primary} ${className}`} style={{ width: size, height: size, ["--icon-fill-op" as any]: 0.35 }}>
+export const IconTile = ({ name, tone = "primary", size = 36, className = "", style }: { name: string; tone?: string; size?: number; className?: string; style?: React.CSSProperties }) => (
+  <span className={`icon-tile ${TONE_TILE[tone] ?? TONE_TILE.primary} ${className}`} style={{ width: size, height: size, ["--icon-fill-op" as any]: 0.35, ...style }}>
     <Icon name={name} size={Math.round(size * 0.5)} />
   </span>
 );
 
-export const Logo = ({ size = 36, withText = true, dark = false }: { size?: number; withText?: boolean; dark?: boolean }) => (
+export const Logo = ({ size = 36, withText = true, dark = false, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => (
   <span className="inline-flex items-center gap-2">
     <Svg html={logoMarkSvg(size, true, dark)} className="inline-flex" />
-    {withText && <span className="font-pixel text-[22px] font-semibold leading-none tracking-tight text-ink">Upwise</span>}
+    {withText && <span className={`font-pixel text-[22px] font-semibold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`}>Upwise</span>}
   </span>
 );
+/** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
+export function WordChips({ words, className = "", size = "text-2xl" }: { words: (string | [string, string])[]; className?: string; size?: string }) {
+  return <div className={`wchips ${className}`}>{words.map((w, i) => { const [t, tone] = Array.isArray(w) ? w : [w, ""]; return <span key={i} className={`wchip ${tone} ${size}`}>{t}</span>; })}</div>;
+}
+/** Wooden signboard with pixel lettering. */
+export const Sign = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={`sign ${className}`}><span className="sign-text">{children}</span></div>;
+/** Glowing circular stage for a mascot. */
+export const Orb = ({ size = 140, children, className = "" }: { size?: number; children: React.ReactNode; className?: string }) => <div className={`orb ${className}`} style={{ width: size, height: size }}>{children}</div>;
 export const Owl = ({ pose = "idle", size = 80, look = [0, 0], className = "" }: { pose?: string; size?: number; look?: number[]; className?: string }) =>
   <Svg html={pxSvg("-1 -1 22 24", owlSvgG(pose, look, 0, 0, ""), `width="${size}" height="${size * 24 / 22}" aria-hidden="true"`)} className={`inline-flex ${className}`} />;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;
@@ -51,10 +59,12 @@ export function useNightMode() {
   return night;
 }
 
-export function Scene({ kind, className = "", night }: { kind: "garden" | "classroom" | "library" | "study"; className?: string; night?: boolean }) {
+const SCENE_SIZE: Record<string, [number, number]> = { dusk: [240, 80], room: [160, 100], hills: [360, 80] };
+export function Scene({ kind, className = "", night }: { kind: "garden" | "classroom" | "library" | "study" | "dusk" | "room" | "hills"; className?: string; night?: boolean }) {
   const auto = useNightMode();
   const isNight = night ?? auto;
-  return <Svg html={sceneSvg(kind, isNight)} className={`block overflow-hidden ${className}`} />;
+  const [w, h] = SCENE_SIZE[kind] ?? [240, 72];
+  return <Svg html={sceneSvg(kind, isNight, w, h)} className={`block overflow-hidden ${className}`} />;
 }
 
 const VIGNETTES: [string, string, string][] = [["cat_calico", "sleep", "cushion"], ["dog_beagle", "idle", "basket"], ["rabbit_snow", "idle", "books"], ["cat_grey", "idle", "books"], ["rabbit_cinnamon", "sleep", "cushion"], ["dog_shiba", "sleep", "basket"]];
@@ -99,7 +109,7 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
 export function Empty({ title, children, icon, action, compact }: { title: string; children?: React.ReactNode; icon?: string; action?: React.ReactNode; compact?: boolean }) {
   return (
     <div className={`card-flat ${compact ? "p-5" : "p-8"} text-center flex flex-col items-center gap-2`}>
-      {icon && compact ? <IconTile name={icon} tone="lilac" size={40} /> : <Vignette seed={title} size={compact ? 64 : 88} />}
+      {icon && compact ? <IconTile name={icon} tone="lilac" size={40} /> : <Orb size={compact ? 92 : 124} className="mb-3 mt-1"><Vignette seed={title} size={compact ? 60 : 82} /></Orb>}
       <p className="font-pixel text-lg text-ink">{title}</p>
       {children && <div className="text-sm text-muted max-w-md">{children}</div>}
       {action && <div className="mt-2">{action}</div>}
@@ -118,7 +128,7 @@ export function PageHeader({ title, sub, actions, back, icon, tone = "primary", 
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0 flex items-start gap-3.5">
-        {icon && <IconTile name={icon} tone={tone} size={48} className="mt-1 hidden sm:inline-grid" />}
+        {icon && <IconTile name={icon} tone={tone} size={50} className="mt-1 hidden sm:inline-grid" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "inset 0 -4px 0 rgb(0 0 0 / .12)" }} />}
         <div className="min-w-0">
           {back && <Link to={back} className="link text-sm inline-flex items-center gap-1.5 mb-1.5"><Icon name="back" size={12} /> Back</Link>}
           {eyebrow && !back && <div className="eyebrow mb-1">{eyebrow}</div>}
@@ -200,11 +210,11 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, React.ReactNode][]; value: T; onChange: (t: T) => void }) {
   return (
-    <div role="tablist" className="inline-flex flex-nowrap gap-1 bg-sunken p-1 pxc max-w-full overflow-x-auto no-scrollbar" style={{ border: "2px solid rgb(var(--edge))" }}>
+    <div role="tablist" className="inline-flex flex-nowrap gap-2 max-w-full overflow-x-auto no-scrollbar pb-1">
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`pxc px-3.5 py-1.5 text-sm whitespace-nowrap transition ${value === k ? "bg-surface text-ink font-semibold shadow-pxsm" : "text-muted hover:text-ink hover:bg-surface/60 font-medium"}`}
-          style={value === k ? { border: "2px solid rgb(var(--plum))" } : { border: "2px solid transparent" }}>{l}</button>
+          className={`pxc min-h-[38px] px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform active:translate-y-[2px] ${value === k ? "bg-pink text-white" : "bg-surface text-ink hover:-translate-y-px"}`}
+          style={{ border: `2px solid rgb(var(--plum) / ${value === k ? 1 : 0.55})`, boxShadow: value === k ? "inset 0 -4px 0 rgb(0 0 0 / .2), inset 0 2px 0 rgb(255 255 255 / .3)" : "inset 0 -3px 0 rgb(var(--plum) / .1)" }}>{l}</button>
       ))}
     </div>
   );
