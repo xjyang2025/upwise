@@ -52,7 +52,7 @@ Open http://localhost:4000 and sign in. Then, as the administrator:
 2. **Courses & classes:** create classes. Each class gets its own join code for students.
 3. **People:** add teachers and students, or let them sign up with the codes.
 
-To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers Render with a free Neon database, so your data is kept across every deploy.
+To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers **Netlify** (`netlify.toml` is included) and Render, each with a free Neon database, so your data is kept across every deploy.
 
 ### Sample data (local development only)
 
@@ -155,6 +155,8 @@ client/   React 18 + Vite + Tailwind web app (TanStack Query, React Router, TipT
   src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room, icons
   src/pages/        student/, teacher/, admin/, common/
 server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-postgres
+  src/app.ts        the Express app; src/index.ts runs it as a server, src/netlify.ts as Netlify Functions
+  netlify/functions Netlify entry points (api, jobs-background, scheduler), wired up by netlify.toml
   src/db/migrations versioned SQL schema
   src/routes/       auth, academics, content, assignments, activities, comms, student, teacher, admin
   src/services/     marking engine, extraction/OCR, activity generation, writing sessions, jobs, AI, rewards, pets

@@ -1,0 +1,61 @@
+# Netlify: the web app is served as static files; the API runs as Netlify Functions (server/netlify/functions).
+# All data lives in PostgreSQL (set DATABASE_URL in Site configuration › Environment variables), so it is
+# kept across every deploy. Leave "Base directory" empty in Netlify's build settings so this file is used.
+
+[build]
+  # --include=dev: the build tools are needed even if NODE_ENV=production is set in Netlify's environment variables.
+  command = "npm --prefix server ci --include=dev --no-audit --no-fund && npm --prefix client ci --include=dev --no-audit --no-fund && npm --prefix client run build && npm --prefix server run build:netlify"
+  publish = "client/dist"
+  functions = "server/netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  # The server is compiled into server/dist/netlify.mjs by the build command; npm packages are traced as files.
+  included_files = [
+    # OCR engine and its English data are loaded by file name at run time.
+    # The engine picks the build that suits the processor; Upwise uses the compact "best_int" English model only.
+    "server/node_modules/tesseract.js-core/*.wasm",
+    "server/node_modules/@tesseract.js-data/eng/package.json",
+    "server/node_modules/@tesseract.js-data/eng/4.0.0_best_int/**",
+    # Netlify runs functions on Linux with glibc; the musl build of the PDF renderer is never used.
+    "!server/node_modules/@napi-rs/canvas-linux-x64-musl/**",
+  ]
+
+# The API is served by server/netlify/functions/api.mts at /api/* (its config.path), ahead of the rule below.
+
+# Single-page app: every other address loads the app, which shows the right page.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; script-src 'self'; script-src-attr 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "no-referrer"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
+
+# Hashed build files never change.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# The page and the service worker are always re-checked so updates reach everyone (including installed copies).
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
