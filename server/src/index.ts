@@ -11,6 +11,7 @@ import { loadUser, requireAuth, csrfGuard } from "./lib/auth.js";
 import { errorHandler } from "./lib/http.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
+import { sendLessonReminders } from "./services/reminders.js";
 import { auth } from "./routes/auth.js";
 import { academics } from "./routes/academics.js";
 import { content } from "./routes/content.js";
@@ -60,7 +61,8 @@ if (isMain) {
   await bootstrapAdmin();
   const app = createApp();
   startJobs();
-  const sweep = setInterval(() => { try { sweepExpired(); } catch (e) { console.error("[sweep]", e); } }, 15_000);
+  const sweep = setInterval(() => { try { sweepExpired(); } catch (e) { console.error("[sweep]", e); }
+    try { sendLessonReminders(); } catch (e) { console.error("[reminders]", e); } }, 15_000);
   const server = app.listen(config.port, () => console.log(`Upwise API on http://localhost:${config.port}`));
   const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => process.exit(0)); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);

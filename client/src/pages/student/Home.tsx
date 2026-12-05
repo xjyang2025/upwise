@@ -96,7 +96,7 @@ export default function StudentHome() {
           <div className="grid gap-4 lg:grid-cols-3">
             <Section title="Next lessons" icon="calendar" tone="sky" action={<Link to="/calendar" className="link text-sm">Calendar</Link>}>
               {d.next_lessons.length === 0 ? <p className="text-sm text-muted">No upcoming lessons.</p> : <ul className="space-y-2">{d.next_lessons.map((l: any) => (
-                <li key={l.id} className="flex gap-3"><span className={`w-1.5 shrink-0 ${COLOUR_BG[l.colour] ?? "bg-primary"}`} /><span><span className="block font-semibold text-sm">{l.title}</span><span className="text-xs text-muted">{fmtDateTime(l.starts_at)} · {l.room ?? l.class_name}</span></span></li>))}</ul>}
+                <li key={l.id} className="flex gap-3"><span className={`w-1.5 shrink-0 ${COLOUR_BG[l.colour] ?? "bg-primary"}`} /><span><span className="block font-semibold text-sm">{l.title}</span><span className="text-xs text-muted">{fmtDateTime(l.starts_at)} · {l.room ?? l.class_name}</span>{l.link_url && <a className="link flex items-center gap-1 text-xs font-semibold" href={l.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={11} />Join link</a>}</span></li>))}</ul>}
             </Section>
             <Section title="New practice" icon="puzzle" tone="lilac" action={<Link to="/activities" className="link text-sm">All activities</Link>}>
               {d.new_activities.length === 0 ? <p className="text-sm text-muted">No new activities. Your teachers will add more soon.</p> : <ul className="space-y-2">{d.new_activities.map((a: any) => (
