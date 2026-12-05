@@ -105,6 +105,7 @@ Everything below runs on built-in engines that work offline.
   - Drafts autosave with version checks. If the device goes offline, a backup is kept on the device, and a newer draft is never overwritten.
 - **Activities:** 11 types generated from the material's own sentences, and every item links back to its source. Generated activities are always drafts until a teacher publishes them.
 - **Scheduling:** classes repeat like calendar events (every day, weekdays, every week or N weeks on chosen days, monthly, or once), ending on a date, after N classes or never. Each class has a location and an optional meeting link. The admin timetable has week and month views.
+- **Changing one date:** click any lesson in the timetable or calendar to move it (e.g. Wednesday → Tuesday), cancel just that week (students are told, with your reason) or restore it. Other weeks are untouched, and re-applying the class schedule never brings back a lesson you moved or cancelled.
 - **Lesson alerts:** the teacher and enrolled students get an in-app alert before each class (30 minutes by default; set per class, or off). If email (SMTP) is configured, the alert is emailed too. No API key needed.
 - **The full LMS:** courses, classes, calendar, attendance, gradebook, messaging, announcements, planner, mistake notebook, journey, pet, shop and rewards.
 

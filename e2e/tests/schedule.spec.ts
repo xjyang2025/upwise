@@ -7,6 +7,7 @@ function nextMonthMonday() {
   while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
   return d;
 }
+const addD = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 test.describe("class scheduling", () => {
@@ -47,9 +48,8 @@ test.describe("class scheduling", () => {
 
     // Month view shows the class with its time range and marks empty days.
     await page.goto("/admin/timetable");
-    await page.getByRole("tab", { name: "Month" }).click();
     await page.getByRole("button", { name: "Next month" }).click();
-    await expect(page.getByRole("link", { name: /Sched Test/ })).toHaveCount(4);
+    await expect(page.getByRole("gridcell").getByRole("button", { name: /Sched Test/ })).toHaveCount(4);
     await expect(page.getByText("No class").first()).toBeVisible();
     await noErrors(page);
 
@@ -58,6 +58,55 @@ test.describe("class scheduling", () => {
     expect(r.status).toBe(200);
     expect(((await api(page, "GET", `/lessons?class_id=${k.id}`)).body as any[]).length).toBe(1);
     expect((await api(page, "PATCH", `/classes/${k.id}`, { link_url: "javascript:alert(1)" })).status).toBe(400);
+  });
+
+  test("one week can be cancelled or moved without the series bringing it back", async ({ page }) => {
+    const start = nextMonthMonday();
+    const make = await api(page, "POST", "/classes", { course_id: ((await api(page, "GET", "/courses")).body as any[])[0].id, name: "Wed Club", start_time: "15:00", duration_min: 60,
+      term_start: ymd(addD(start, 2)), term_end: ymd(addD(start, 30)), repeat: { freq: "weekly", interval: 1, days: [2], ends: "on" }, generate_lessons: true });
+    expect(make.status).toBe(200);
+    const id = make.body.id;
+    const list = async () => ((await api(page, "GET", `/lessons?class_id=${id}`)).body as any[]);
+    const before = await list();
+    expect(before.length).toBe(5);
+    // Teacher away on the 2nd Wednesday; the 3rd Wednesday is swapped to Tuesday.
+    await page.goto("/admin/timetable");
+    await page.getByRole("tab", { name: "Week" }).click();
+    for (let i = 0; i < 6 && !(await page.getByRole("button", { name: /Wed Club/ }).count()); i++) await page.getByRole("button", { name: "Next week" }).click();
+    expect((await api(page, "PATCH", `/lessons/${before[1].id}`, { status: "cancelled", cancel_reason: "Teacher away" })).status).toBe(200);
+    const tue = new Date(new Date(before[2].starts_at).getTime() - 864e5).toISOString();
+    expect((await api(page, "PATCH", `/lessons/${before[2].id}`, { starts_at: tue, force: true })).status).toBe(200);
+    // Re-applying the class schedule must not re-create either date.
+    expect((await api(page, "PATCH", `/classes/${id}`, { name: "Wed Club", generate_lessons: true })).status).toBe(200);
+    const after = await list();
+    expect(after.length).toBe(5);
+    expect(after.find((l) => l.id === before[1].id).status).toBe("cancelled");
+    expect(after.find((l) => l.id === before[2].id).starts_at).toBe(tue);
+    // The sheet shows the move and offers a restore for the cancelled week.
+    await page.goto(`/teach/lessons/${before[2].id}`);
+    await expect(page.getByText(/Moved from its usual time/)).toBeVisible();
+    await page.goto(`/teach/lessons/${before[1].id}`);
+    await page.getByRole("button", { name: "Restore lesson" }).click();
+    await expect.poll(async () => (await list()).find((l) => l.id === before[1].id).status).toBe("scheduled");
+  });
+
+  test("lesson sheet: cancel one date from the timetable", async ({ page }) => {
+    const k = ((await api(page, "GET", "/classes")).body as any[]).find((x) => x.name === "Wed Club");
+    const l = ((await api(page, "GET", `/lessons?class_id=${k.id}`)).body as any[])[3];
+    await page.goto("/admin/timetable");
+    const target = new Date(l.starts_at), now = new Date();
+    await expect(page.getByRole("grid")).toBeVisible();
+    for (let i = 0; i < (target.getFullYear() - now.getFullYear()) * 12 + target.getMonth() - now.getMonth(); i++) {
+      await page.getByRole("button", { name: "Next month" }).click();
+      await expect(page.getByRole("grid")).toBeVisible();
+    }
+    await page.getByRole("gridcell").getByRole("button", { name: /^\d\d:\d\d Wed Club$/ }).last().click();
+    const d = page.getByRole("dialog");
+    await expect(d.getByText("Change this lesson only")).toBeVisible();
+    await d.getByRole("button", { name: "Cancel this lesson" }).click();
+    await d.getByLabel(/Reason/).fill("Public holiday");
+    await d.getByRole("button", { name: "Cancel this lesson" }).click();
+    await expect(d.getByText(/Cancelled: Public holiday/)).toBeVisible();
   });
 
   test("teacher gets an alert before a lesson starts", async ({ page }) => {

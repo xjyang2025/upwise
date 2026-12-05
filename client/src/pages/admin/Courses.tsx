@@ -1,6 +1,6 @@
 // Courses (with topics and grading weights) and their classes (teacher, schedule, fees, lessons, enrolment).
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { money } from "../../lib/format";
@@ -11,6 +11,14 @@ import { Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, Quer
 export default function AdminCourses() {
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
   const [course, setCourse] = useState<any>(null); const [klass, setKlass] = useState<any>(null); const [topics, setTopics] = useState<any>(null); const [enrol, setEnrol] = useState<any>(null);
+  // Deep link from a lesson ("Edit every lesson in this class"): /admin/courses?class=<id>
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const id = params.get("class"); if (!id || !q.data) return;
+    const k = (q.data as any[]).flatMap((c) => c.classes).find((x: any) => x.id === id);
+    if (k) setKlass(k);
+    params.delete("class"); setParams(params, { replace: true });
+  }, [q.data, params, setParams]);
   return (
     <div className="space-y-4">
       <PageHeader icon="book" tone="sage" title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> New course</button>} />
@@ -20,7 +28,7 @@ export default function AdminCourses() {
             action={<div className="flex gap-1"><button className="btn btn-ghost btn-sm" onClick={() => setTopics(c)}>Topics ({c.topics.length})</button><button className="btn btn-ghost btn-sm" onClick={() => setCourse(c)}>Edit</button><button className="btn btn-soft btn-sm" onClick={() => setKlass({ course_id: c.id })}>+ Class</button></div>}>
             <p className="mb-2 text-sm text-muted">{c.subject}{c.level ? ` · ${c.level}` : ""} · weights: {Object.entries(c.grading).map(([k, v]) => `${k} ${v}%`).join(", ")}</p>
             {!c.classes.length ? <p className="text-sm text-muted">No classes yet.</p> : (
-              <table className="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Room</th><th>Students</th><th>Fee</th><th>Code</th><th /></tr></thead><tbody>
+              <table className="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Location</th><th>Students</th><th>Fee</th><th>Code</th><th /></tr></thead><tbody>
                 {c.classes.map((k: any) => (
                   <tr key={k.id}>
                     <td className="font-semibold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
