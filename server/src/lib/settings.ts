@@ -1,0 +1,44 @@
+import { one, run } from "./db.js";
+import { nowIso } from "./util.js";
+
+export const DEFAULT_SETTINGS = {
+  centre: { name: "Brightside Learning Studio", tagline: "Learn it. Level up.", currency: "SGD", centreCode: "BRIGHT-26", allowStudentSignup: true, allowTeacherSignup: true },
+  rewards: {
+    homeworkSubmit: { xp: 30, coins: 15 },
+    homeworkOnTime: { xp: 10, coins: 5 },
+    homeworkGreat: { xp: 20, coins: 10, threshold: 80 },
+    essaySubmit: { xp: 40, coins: 20 },
+    activityComplete: { xp: 15, coins: 8 },
+    activityPerfect: { xp: 10, coins: 5 },
+    mistakeMastered: { xp: 5, coins: 2 },
+    plannerTask: { xp: 5, coins: 2 },
+    dailyActivityCap: 6, // max activity rewards per day — avoid rewarding rushing
+    minActivitySeconds: 20, // an attempt faster than this earns no reward
+  },
+  missions: [
+    { code: "activity", label: "Finish 1 practice activity", target: 1, xp: 15, coins: 10 },
+    { code: "homework", label: "Work on your homework", target: 1, xp: 15, coins: 10 },
+    { code: "review", label: "Review 3 cards in your mistake notebook", target: 3, xp: 10, coins: 8 },
+    { code: "care", label: "Feed and play with your pet", target: 1, xp: 5, coins: 5 },
+  ],
+  pets: { allowBreedSwitch: true, lockSpecies: true },
+  shop: { disabled: [] as string[], priceOverrides: {} as Record<string, number> },
+  marking: { autoReleaseWhenNoReview: false, fuzzySpelling: true, defaultConfidenceThreshold: 0.8 },
+};
+export type Settings = typeof DEFAULT_SETTINGS;
+
+export function getSettings(): Settings {
+  const s: any = structuredClone(DEFAULT_SETTINGS);
+  for (const k of Object.keys(s)) {
+    const r = one<{ value_json: string }>("SELECT value_json FROM settings WHERE key = ?", [k]);
+    if (r) {
+      const v = JSON.parse(r.value_json);
+      s[k] = Array.isArray(v) ? v : { ...s[k], ...v };
+    }
+  }
+  return s;
+}
+export function saveSetting(key: keyof Settings, value: unknown, by: string) {
+  run("INSERT INTO settings (key, value_json, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by",
+    [key, JSON.stringify(value), nowIso(), by]);
+}

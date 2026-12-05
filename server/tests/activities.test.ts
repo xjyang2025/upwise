@@ -1,0 +1,82 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { analyse } from "../src/services/activities/concepts.js";
+import { generateLocal, ACTIVITY_TYPES, GenerationError } from "../src/services/activities/generate.js";
+import { scoreAttempt, studentView, decodeAnswers } from "../src/services/activities/play.js";
+
+const text = fs.readFileSync(new URL("./fixtures/photosynthesis.txt", import.meta.url), "utf8");
+
+test("analysis finds definitions, sequence and categories from the material", () => {
+  const a = analyse(text);
+  const terms = a.definitions.map((d) => d.term.toLowerCase());
+  for (const t of ["chlorophyll", "chloroplast", "stomata", "xylem", "phloem", "photosynthesis"]) assert.ok(terms.includes(t), `missing ${t}: ${terms}`);
+  assert.equal(a.sequences[0].steps.length, 5);
+  assert.deepEqual(a.categories.map((c) => c.name), ["Inputs", "Outputs"]);
+  for (const d of a.definitions) assert.ok(text.includes(d.source.slice(0, 20)), "source must come from the text");
+});
+
+test("every activity type generates and scores", () => {
+  const a = analyse(text);
+  for (const type of ACTIVITY_TYPES) {
+    const g = generateLocal(a, { type, count: 6, difficulty: "medium", engine: "local" });
+    assert.ok(g.content.items.length > 0, type);
+    const view = studentView(type, g.content, "s1");
+    assert.ok(!JSON.stringify(view).includes('"correct"'), `${type} view leaks answers`);
+  }
+});
+
+test("perfect answers score full marks; empty scores zero", () => {
+  const a = analyse(text);
+  const mcq = generateLocal(a, { type: "mcq", count: 5, difficulty: "medium", engine: "local" }).content;
+  const perfect = Object.fromEntries(mcq.items.map((i: any) => [i.id, i.correct]));
+  assert.equal(scoreAttempt("mcq", mcq, perfect).score, mcq.items.length);
+  assert.equal(scoreAttempt("mcq", mcq, {}).score, 0);
+  const cw = generateLocal(a, { type: "crossword", count: 8, difficulty: "medium", engine: "local" }).content;
+  assert.ok(cw.items.length >= 3);
+  const cwAns = Object.fromEntries(cw.items.map((e: any) => [e.id, e.answer.toLowerCase()]));
+  assert.equal(scoreAttempt("crossword", cw, cwAns).score, cw.items.length);
+  // crossword grid consistency: crossing cells agree
+  const cells = new Map<string, string>();
+  for (const e of cw.items) for (let k = 0; k < e.answer.length; k++) {
+    const key = e.dir === "across" ? `${e.row},${e.col + k}` : `${e.row + k},${e.col}`;
+    const ch = e.answer.toUpperCase().replace(/[^A-Z]/g, "")[k];
+    if (cells.has(key)) assert.equal(cells.get(key), ch); else cells.set(key, ch);
+  }
+  const ws = generateLocal(a, { type: "wordsearch", count: 8, difficulty: "hard", engine: "local" }).content;
+  const found = Object.fromEntries(ws.items.map((w: any) => [w.word, Array.from({ length: w.word.length }, (_, k) => [w.row + w.dr * k, w.col + w.dc * k])]));
+  assert.equal(scoreAttempt("wordsearch", ws, { found }).score, ws.items.length);
+  const ord = generateLocal(a, { type: "ordering", count: 1, difficulty: "medium", engine: "local" }).content;
+  const it = ord.items[0];
+  assert.equal(scoreAttempt("ordering", ord, { [it.id]: it.steps.map((_: any, k: number) => `${it.id}_${k}`) }).score, 1);
+});
+
+test("matching and ordering views don't reveal answers through ids; tokens decode for scoring", () => {
+  const a = analyse(text);
+  const m = generateLocal(a, { type: "matching", count: 5, difficulty: "medium", engine: "local" }).content;
+  const mv = studentView("matching", m, "att1");
+  const leftIds = new Set(mv.left.map((l: any) => l.id));
+  assert.ok(mv.right.every((r: any) => !leftIds.has(r.id)), "right ids must not equal left ids");
+  // the student picks the right card whose text matches
+  const pairs = Object.fromEntries(m.items.map((i: any) => [i.id, mv.right.find((r: any) => r.text === i.right).id]));
+  assert.equal(scoreAttempt("matching", m, decodeAnswers("matching", m, { pairs }, "att1")).score, m.items.length);
+  assert.equal(scoreAttempt("matching", m, decodeAnswers("matching", m, { pairs }, "other-attempt")).score, 0, "tokens are per attempt");
+  const o = generateLocal(a, { type: "ordering", count: 1, difficulty: "medium", engine: "local" }).content;
+  const ov = studentView("ordering", o, "att2");
+  const it = o.items[0];
+  assert.ok(ov.items[0].steps.every((s: any) => !s.id.startsWith(it.id)), "step ids must not encode position");
+  const order = it.steps.map((t: string) => ov.items[0].steps.find((s: any) => s.text === t).id);
+  assert.equal(scoreAttempt("ordering", o, decodeAnswers("ordering", o, { [it.id]: order }, "att2")).score, 1);
+});
+
+test("insufficient material produces a clear error, not invented content", () => {
+  const a = analyse("Plants are green. They grow.");
+  assert.throws(() => generateLocal(a, { type: "crossword", count: 5, difficulty: "medium", engine: "local" }), GenerationError);
+});
+
+test("a document title line is not treated as a definition", () => {
+  const a = analyse("Vocabulaire — La routine quotidienne\n\nse réveiller: to wake up in the morning\nse lever: to get out of bed\nse doucher: to have a shower\n");
+  const terms = a.definitions.map((d) => d.term.toLowerCase());
+  assert.ok(!terms.includes("vocabulaire"));
+  assert.ok(terms.includes("se réveiller") && terms.includes("se lever"));
+});

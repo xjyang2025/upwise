@@ -1,0 +1,20 @@
+{
+  "name": "upwise",
+  "private": true,
+  "description": "Upwise \u2014 learning management for tuition centres, with hybrid marking, timed writing, practice games from your materials and a pixel pet.",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install && npm --prefix e2e install",
+    "seed": "npm --prefix server run seed",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "test": "npm --prefix server test",
+    "test:e2e": "npm --prefix e2e test",
+    "create-admin": "npm --prefix server run create-admin --"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

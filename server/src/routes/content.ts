@@ -1,0 +1,316 @@
+// Files (authorised download/preview), materials (+ concept analysis), answer keys (upload → review → confirm), rubrics.
+import { Router } from "express";
+import { z } from "zod";
+import mammoth from "mammoth";
+import { h, parse, upload } from "../lib/http.js";
+import { all, insert, one, run, tx, update } from "../lib/db.js";
+import { requireRole, type AuthUser } from "../lib/auth.js";
+import { badRequest, forbidden, notFound, nowIso, parseJson, sanitizeHtml, uid } from "../lib/util.js";
+import { canViewCourse, isStaff, studentClassIds, teachesCourse, canViewStudent } from "../lib/access.js";
+import { audit } from "../lib/audit.js";
+import { fileRow, readFileBytes, storeFile, KIND_LABEL, type Kind } from "../services/storage.js";
+import { extractFile } from "../services/extract/cached.js";
+import { analyse } from "../services/activities/concepts.js";
+import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
+import { keyItems, startAnswerKeyProcessing } from "../services/marking/service.js";
+import { notify } from "../services/notify.js";
+import { aiStatus } from "../services/ai/index.js";
+
+export const content = Router();
+const staff = requireRole("teacher", "admin");
+const MIME: Record<Kind, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", webp: "image/webp", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", txt: "text/plain; charset=utf-8" };
+
+/** Who may read a stored file: its owner, staff for anything linked to their courses, students for visible materials / their own submissions. */
+function canReadFile(u: AuthUser, fileId: string): boolean {
+  const f = fileRow(fileId);
+  if (!f) return false;
+  if (u.role === "admin" || f.owner_id === u.id) return true;
+  const mat = all<any>("SELECT course_id, visible FROM materials WHERE file_id=?", [fileId]);
+  if (mat.some((m) => (u.role === "teacher" ? teachesCourse(u, m.course_id) : m.visible && canViewCourse(u, m.course_id)))) return true;
+  if (u.role === "teacher") {
+    const subs = all<any>("SELECT student_id FROM submissions WHERE file_id=?", [fileId]);
+    if (subs.some((s) => canViewStudent(u, s.student_id))) return true;
+    const keys = all<any>("SELECT course_id, owner_id FROM answer_keys WHERE source_file_id=?", [fileId]);
+    if (keys.some((k) => k.owner_id === u.id || (k.course_id && teachesCourse(u, k.course_id)))) return true;
+  }
+  return false;
+}
+
+content.get("/files/:id", h(async (req, res) => {
+  const f = fileRow(req.params.id);
+  if (!f || !canReadFile(req.user!, f.id)) throw notFound("File not found.");
+  res.setHeader("Content-Type", MIME[f.ext]);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Disposition", `${req.query.download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(f.original_name)}`);
+  res.setHeader("Cache-Control", "private, max-age=300");
+  res.send(readFileBytes(f));
+}));
+content.get("/files/:id/preview", h(async (req) => {
+  const f = fileRow(req.params.id);
+  if (!f || !canReadFile(req.user!, f.id)) throw notFound("File not found.");
+  if (f.ext === "docx") {
+    const r = await mammoth.convertToHtml({ buffer: readFileBytes(f) });
+    return { kind: "html", html: sanitizeHtml(r.value), name: f.original_name };
+  }
+  if (["doc", "pptx", "txt"].includes(f.ext)) {
+    const ex = await extractFile(f.id);
+    return { kind: "text", text: ex.text, pages: ex.pages.map((p) => ({ page: p.page, text: p.text })), name: f.original_name };
+  }
+  return { kind: f.ext === "pdf" ? "pdf" : "image", url: `/api/files/${f.id}`, name: f.original_name };
+}));
+content.get("/files/:id/text", staff, h(async (req) => {
+  const f = fileRow(req.params.id);
+  if (!f || !canReadFile(req.user!, f.id)) throw notFound("File not found.");
+  const ex = await extractFile(f.id);
+  return { text: ex.text, pages: ex.pages.map(({ lines, ...p }) => p), method: ex.method, confidence: ex.confidence, warnings: ex.warnings };
+}));
+
+// ───────────────────────── materials
+content.get("/materials", h((req) => {
+  const u = req.user!;
+  const q = parse(z.object({ course_id: z.string().optional(), topic_id: z.string().optional(), lesson_id: z.string().optional(), q: z.string().optional() }), req.query);
+  let courses: string[];
+  if (u.role === "admin") courses = all<any>("SELECT id FROM courses").map((c) => c.id);
+  else if (u.role === "teacher") courses = all<any>("SELECT DISTINCT course_id id FROM classes WHERE teacher_id=? AND archived=0", [u.id]).map((c) => c.id);
+  else courses = [...new Set(studentClassIds(u.id).map((k) => one<any>("SELECT course_id FROM classes WHERE id=?", [k])!.course_id))];
+  if (q.course_id) courses = courses.filter((c) => c === q.course_id);
+  if (!courses.length) return [];
+  const rows = all<any>(`SELECT m.id, m.course_id, m.topic_id, m.lesson_id, m.title, m.description, m.kind, m.file_id, m.visible, m.created_at, m.analysis_status, m.analysis_error,
+    c.name course_name, c.colour, t.title topic_title, l.title lesson_title, f.original_name, f.ext, f.size, u.name uploaded_by_name,
+    (SELECT COUNT(*) FROM activities a WHERE a.material_id=m.id) activities
+    FROM materials m JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id LEFT JOIN lessons l ON l.id=m.lesson_id LEFT JOIN files f ON f.id=m.file_id JOIN users u ON u.id=m.uploaded_by
+    WHERE m.course_id IN (${courses.map(() => "?").join(",")}) ${u.role === "student" ? "AND m.visible=1" : ""} ${q.topic_id ? "AND m.topic_id=?" : ""} ${q.lesson_id ? "AND m.lesson_id=?" : ""}
+    ${q.q ? "AND (m.title LIKE ? OR m.description LIKE ?)" : ""} ORDER BY m.created_at DESC`,
+    [...courses, ...(q.topic_id ? [q.topic_id] : []), ...(q.lesson_id ? [q.lesson_id] : []), ...(q.q ? [`%${q.q}%`, `%${q.q}%`] : [])]);
+  if (u.role === "student") return rows.map((r) => ({ ...r, viewed: !!one("SELECT 1 FROM material_views WHERE material_id=? AND student_id=?", [r.id, u.id]) }));
+  return rows;
+}));
+
+const MaterialMeta = z.object({
+  course_id: z.string(), topic_id: z.string().nullable().optional(), lesson_id: z.string().nullable().optional(), title: z.string().trim().min(1).max(160),
+  description: z.string().max(2000).nullable().optional(), kind: z.enum(["notes", "slides", "worksheet", "reading", "vocabulary", "diagram", "guide", "other"]).default("notes"),
+  visible: z.coerce.boolean().optional(), body_text: z.string().max(200_000).nullable().optional(),
+});
+content.post("/materials", staff, upload.single("file"), h(async (req) => {
+  const raw = { ...req.body, visible: req.body.visible === undefined ? undefined : req.body.visible === "true" || req.body.visible === true };
+  const b = parse(MaterialMeta, raw);
+  if (!teachesCourse(req.user!, b.course_id)) throw forbidden("You can only add materials to courses you teach.");
+  if (!req.file && !b.body_text?.trim()) throw badRequest("Attach a file or paste the material text.");
+  if (b.topic_id && !one("SELECT 1 FROM topics WHERE id=? AND course_id=?", [b.topic_id, b.course_id])) throw badRequest("That topic belongs to another course.");
+  const f = req.file ? await storeFile(req.file.buffer, req.file.originalname, req.user!.id, "material", ["pdf", "docx", "doc", "pptx", "png", "jpg", "webp", "txt"]) : null;
+  const id = uid("m_");
+  insert("materials", { id, ...b, visible: b.visible ?? true, file_id: f?.id ?? null, uploaded_by: req.user!.id, created_at: nowIso(), analysis_status: "queued" });
+  enqueue("material.analyse", { materialId: id }, { dedupeKey: `mat:${id}` });
+  if (b.visible !== false) notifyMaterial(id);
+  audit(req, "material.create", "material", id, { title: b.title, file: f?.original_name });
+  return { id };
+}));
+content.patch("/materials/:id", staff, h((req) => {
+  const m = one<any>("SELECT * FROM materials WHERE id=?", [req.params.id]);
+  if (!m || !teachesCourse(req.user!, m.course_id)) throw notFound();
+  const b = parse(MaterialMeta.partial().omit({ course_id: true }), req.body);
+  update("materials", m.id, b);
+  if (b.visible && !m.visible) notifyMaterial(m.id);
+  if (b.body_text !== undefined) { run("UPDATE materials SET analysis_status='queued' WHERE id=?", [m.id]); enqueue("material.analyse", { materialId: m.id }, { dedupeKey: `mat:${m.id}`, force: true }); }
+  return { ok: true };
+}));
+content.delete("/materials/:id", staff, h((req) => {
+  const m = one<any>("SELECT * FROM materials WHERE id=?", [req.params.id]);
+  if (!m || !teachesCourse(req.user!, m.course_id)) throw notFound();
+  run("DELETE FROM materials WHERE id=?", [m.id]);
+  audit(req, "material.delete", "material", m.id, { title: m.title });
+  return { ok: true };
+}));
+content.get("/materials/:id", h((req) => {
+  const u = req.user!;
+  const m = one<any>(`SELECT m.*, c.name course_name, t.title topic_title, f.original_name, f.ext, f.size FROM materials m JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id LEFT JOIN files f ON f.id=m.file_id WHERE m.id=?`, [req.params.id]);
+  if (!m || !canViewCourse(u, m.course_id) || (u.role === "student" && !m.visible)) throw notFound("Material not found.");
+  if (u.role === "student") {
+    run(`INSERT INTO material_views (material_id, student_id, first_at, last_at, count) VALUES (?,?,?,?,1) ON CONFLICT(material_id, student_id) DO UPDATE SET last_at=excluded.last_at, count=count+1`, [m.id, u.id, nowIso(), nowIso()]);
+    const { analysis_json, analysis_error, ...rest } = m;
+    return { ...rest, activities: all<any>(`SELECT a.id, a.title, a.type FROM activities a JOIN activity_classes ac ON ac.activity_id=a.id WHERE a.material_id=? AND a.status='published' AND ac.class_id IN (${studentClassIds(u.id).map(() => "?").join(",") || "''"})`, [m.id, ...studentClassIds(u.id)]) };
+  }
+  const views = all<any>(`SELECT u.name, v.count, v.last_at FROM material_views v JOIN users u ON u.id=v.student_id WHERE v.material_id=? ORDER BY v.last_at DESC`, [m.id]);
+  return { ...m, analysis: parseJson(m.analysis_json, null), activities: all<any>("SELECT id, title, type, status FROM activities WHERE material_id=? ORDER BY created_at DESC", [m.id]), views };
+}));
+content.post("/materials/:id/analyse", staff, h((req) => {
+  const m = one<any>("SELECT * FROM materials WHERE id=?", [req.params.id]);
+  if (!m || !teachesCourse(req.user!, m.course_id)) throw notFound();
+  run("UPDATE materials SET analysis_status='queued', analysis_error=NULL WHERE id=?", [m.id]);
+  enqueue("material.analyse", { materialId: m.id }, { dedupeKey: `mat:${m.id}`, force: true });
+  return { ok: true };
+}));
+
+function notifyMaterial(materialId: string) {
+  const m = one<any>("SELECT * FROM materials WHERE id=?", [materialId])!;
+  for (const s of all<any>(`SELECT DISTINCT e.student_id FROM enrolments e JOIN classes k ON k.id=e.class_id WHERE k.course_id=? AND e.status='active'`, [m.course_id]))
+    notify(s.student_id, "material", `New material: ${m.title}`, null, `/materials/${m.id}`, `mat:${m.id}`);
+}
+
+/** Text of a material (file extraction or pasted body). */
+export async function materialText(materialId: string): Promise<string> {
+  const m = one<any>("SELECT * FROM materials WHERE id=?", [materialId]);
+  if (!m) throw new PermanentJobError("Material not found.");
+  const parts: string[] = [];
+  if (m.body_text) parts.push(m.body_text);
+  if (m.file_id) parts.push((await extractFile(m.file_id)).text);
+  return parts.join("\n\n").trim();
+}
+
+registerJob("material.analyse", async ({ materialId }) => {
+  run("UPDATE materials SET analysis_status='processing' WHERE id=?", [materialId]);
+  try {
+    const text = await materialText(materialId);
+    const a = analyse(text);
+    run("UPDATE materials SET analysis_status='done', analysis_json=?, analysis_error=NULL WHERE id=?", [JSON.stringify(a), materialId]);
+    return { words: a.wordCount };
+  } catch (e: any) {
+    run("UPDATE materials SET analysis_status='failed', analysis_error=? WHERE id=?", [e.message ?? "Couldn't read this material.", materialId]);
+    throw new PermanentJobError(e.message);
+  }
+});
+
+// ───────────────────────── answer keys
+content.get("/answer-keys", staff, h((req) => {
+  const u = req.user!;
+  const q = parse(z.object({ course_id: z.string().optional(), status: z.string().optional() }), req.query);
+  return all<any>(`SELECT k.*, c.name course_name, f.original_name, f.ext, u.name owner_name, (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id) items,
+    (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id AND i.review_status='needs_review') flagged, (SELECT COALESCE(SUM(marks),0) FROM key_items i WHERE i.answer_key_id=k.id) total_marks,
+    (SELECT COUNT(*) FROM assignments a WHERE a.answer_key_id=k.id) used_by
+    FROM answer_keys k LEFT JOIN courses c ON c.id=k.course_id LEFT JOIN files f ON f.id=k.source_file_id JOIN users u ON u.id=k.owner_id
+    WHERE (? = 'admin' OR k.owner_id = ? OR k.course_id IN (SELECT course_id FROM classes WHERE teacher_id=?)) ${q.course_id ? "AND k.course_id=?" : ""} ${q.status ? "AND k.status=?" : ""}
+    ORDER BY k.updated_at DESC`, [u.role, u.id, u.id, ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : [])])
+    .map((k) => ({ ...k, notes: parseJson(k.error, []) }));
+}));
+function keyFor(req: any) {
+  const k = one<any>("SELECT * FROM answer_keys WHERE id=?", [req.params.id]);
+  if (!k) throw notFound("Answer key not found.");
+  const u = req.user;
+  if (!(u.role === "admin" || k.owner_id === u.id || (k.course_id && teachesCourse(u, k.course_id)))) throw notFound("Answer key not found.");
+  return k;
+}
+content.post("/answer-keys", staff, upload.single("file"), h(async (req) => {
+  const b = parse(z.object({ title: z.string().trim().min(1).max(160), course_id: z.string().optional().nullable(), text: z.string().max(100_000).optional() }), req.body);
+  if (b.course_id && !teachesCourse(req.user!, b.course_id)) throw forbidden();
+  let fileId: string;
+  if (req.file) fileId = (await storeFile(req.file.buffer, req.file.originalname, req.user!.id, "answer_key", ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"])).id;
+  else if (b.text?.trim()) fileId = (await storeFile(Buffer.from(b.text, "utf8"), `${b.title}.txt`, req.user!.id, "answer_key", ["txt"])).id;
+  else throw badRequest("Upload the answer key file, or paste the answers.");
+  const id = uid("ak_");
+  insert("answer_keys", { id, title: b.title, course_id: b.course_id ?? null, owner_id: req.user!.id, source_file_id: fileId, status: "processing", created_at: nowIso(), updated_at: nowIso() });
+  startAnswerKeyProcessing(id, req.user!.id);
+  audit(req, "answer_key.upload", "answer_key", id, { title: b.title });
+  return { id, ai: aiStatus().configured };
+}));
+// A blank key teachers fill in by hand (e.g. for an online quiz).
+content.post("/answer-keys/manual", staff, h((req) => {
+  const b = parse(z.object({ title: z.string().trim().min(1).max(160), course_id: z.string().nullable().optional() }), req.body);
+  if (b.course_id && !teachesCourse(req.user!, b.course_id)) throw forbidden();
+  const id = uid("ak_");
+  insert("answer_keys", { id, title: b.title, course_id: b.course_id ?? null, owner_id: req.user!.id, status: "review", extraction_method: "manual", created_at: nowIso(), updated_at: nowIso() });
+  return { id };
+}));
+content.get("/answer-keys/:id", staff, h((req) => {
+  const k = keyFor(req);
+  const f = k.source_file_id ? fileRow(k.source_file_id) : null;
+  return { ...k, notes: parseJson(k.error, []), file: f ? { id: f.id, name: f.original_name, ext: f.ext, kind: KIND_LABEL[f.ext] } : null, items: keyItems(k.id), used_by: all("SELECT id, title, status FROM assignments WHERE answer_key_id=?", [k.id]) };
+}));
+content.post("/answer-keys/:id/reprocess", staff, h((req) => {
+  const k = keyFor(req);
+  if (k.status === "confirmed" && one("SELECT 1 FROM assignments WHERE answer_key_id=? AND status!='draft'", [k.id])) throw badRequest("This key is used by published homework. Duplicate it to make changes.");
+  startAnswerKeyProcessing(k.id, req.user!.id, true);
+  return { ok: true };
+}));
+
+const ItemBody = z.object({
+  label: z.string().trim().min(1).max(20), prompt: z.string().max(2000).nullable().optional(), qtype: z.enum(["mcq", "truefalse", "short", "numeric", "math", "subjective"]),
+  options: z.array(z.object({ id: z.string(), text: z.string() })).nullable().optional(), answer: z.string().max(4000).nullable().optional(), alternatives: z.array(z.string().max(500)).max(30).optional(),
+  marks: z.number().min(0).max(100), unit: z.string().max(20).nullable().optional(), unit_required: z.boolean().optional(), tolerance: z.number().min(0).nullable().optional(),
+  tolerance_pct: z.number().min(0).max(100).nullable().optional(), case_sensitive: z.boolean().optional(), accept_spelling: z.boolean().optional(), manual_only: z.boolean().optional(),
+  rubric: z.string().max(4000).nullable().optional(), explanation: z.string().max(4000).nullable().optional(), instructions: z.string().max(2000).nullable().optional(),
+  review_status: z.enum(["ready", "needs_review"]).optional(),
+});
+function editableKey(req: any) {
+  const k = keyFor(req);
+  if (k.status === "confirmed" && one("SELECT 1 FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.answer_key_id=?", [k.id]))
+    throw badRequest("Students have already submitted against this key. Duplicate it to make a new version.");
+  return k;
+}
+const itemRow = (b: Partial<z.infer<typeof ItemBody>>) => {
+  const { options, alternatives, ...rest } = b;
+  return { ...rest, ...(options !== undefined ? { options_json: options ? JSON.stringify(options) : null } : {}), ...(alternatives !== undefined ? { alternatives_json: JSON.stringify(alternatives) } : {}) };
+};
+content.post("/answer-keys/:id/items", staff, h((req) => {
+  const k = editableKey(req);
+  const b = parse(ItemBody, req.body);
+  if (one("SELECT 1 FROM key_items WHERE answer_key_id=? AND label=?", [k.id, b.label])) throw badRequest(`Question ${b.label} already exists.`);
+  const pos = one<{ p: number }>("SELECT COALESCE(MAX(position),-1)+1 p FROM key_items WHERE answer_key_id=?", [k.id])!.p;
+  const id = uid("ki_");
+  insert("key_items", { id, answer_key_id: k.id, position: pos, review_status: "ready", ...itemRow(b) });
+  run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
+  return { id };
+}));
+content.patch("/answer-keys/:id/items/:itemId", staff, h((req) => {
+  const k = editableKey(req);
+  const it = one<any>("SELECT * FROM key_items WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
+  if (!it) throw notFound();
+  const b = parse(ItemBody.partial(), req.body);
+  if (b.label && b.label !== it.label && one("SELECT 1 FROM key_items WHERE answer_key_id=? AND label=?", [k.id, b.label])) throw badRequest(`Question ${b.label} already exists.`);
+  // Editing an item counts as the teacher reviewing it unless they explicitly leave it flagged.
+  update("key_items", it.id, { ...itemRow(b), review_status: b.review_status ?? "ready", review_reason: b.review_status === "needs_review" ? it.review_reason : null });
+  run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
+  return { ok: true };
+}));
+content.delete("/answer-keys/:id/items/:itemId", staff, h((req) => {
+  const k = editableKey(req);
+  run("DELETE FROM key_items WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
+  run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
+  return { ok: true };
+}));
+content.post("/answer-keys/:id/confirm", staff, h((req) => {
+  const k = keyFor(req);
+  const items = keyItems(k.id);
+  if (!items.length) throw badRequest("Add at least one answer before confirming.");
+  const flagged = items.filter((i) => i.review_status === "needs_review");
+  if (flagged.length) throw badRequest(`Check the flagged answers first: question ${flagged.map((i) => i.label).join(", ")}.`, { flagged: flagged.map((i) => i.id) });
+  const missing = items.filter((i) => !i.manual_only && i.qtype !== "subjective" && !String(i.answer ?? "").trim());
+  if (missing.length) throw badRequest(`Question ${missing.map((i) => i.label).join(", ")} has no answer. Add one or mark it "teacher marks by hand".`);
+  run("UPDATE answer_keys SET status='confirmed', confirmed_at=?, confirmed_by=?, updated_at=? WHERE id=?", [nowIso(), req.user!.id, nowIso(), k.id]);
+  audit(req, "answer_key.confirm", "answer_key", k.id, { items: items.length });
+  return { ok: true };
+}));
+content.post("/answer-keys/:id/duplicate", staff, h((req) => {
+  const k = keyFor(req);
+  const id = uid("ak_");
+  tx(() => {
+    insert("answer_keys", { id, title: `${k.title} (copy)`, course_id: k.course_id, owner_id: req.user!.id, source_file_id: k.source_file_id, status: "review", extraction_method: k.extraction_method, created_at: nowIso(), updated_at: nowIso() });
+    for (const it of all<any>("SELECT * FROM key_items WHERE answer_key_id=?", [k.id])) insert("key_items", { ...it, id: uid("ki_"), answer_key_id: id });
+  });
+  return { id };
+}));
+content.delete("/answer-keys/:id", staff, h((req) => {
+  const k = keyFor(req);
+  if (one("SELECT 1 FROM assignments WHERE answer_key_id=?", [k.id])) throw badRequest("This key is attached to homework and can't be deleted.");
+  run("DELETE FROM answer_keys WHERE id=?", [k.id]);
+  audit(req, "answer_key.delete", "answer_key", k.id);
+  return { ok: true };
+}));
+
+// ───────────────────────── rubrics
+const Criterion = z.object({ id: z.string().min(1).max(30), label: z.string().trim().min(1).max(80), description: z.string().max(1000).optional().default(""), max: z.number().min(0.5).max(100) });
+content.get("/rubrics", staff, h((req) => all<any>("SELECT * FROM rubrics WHERE owner_id=? OR ?='admin' ORDER BY created_at DESC", [req.user!.id, req.user!.role]).map((r) => ({ ...r, criteria: JSON.parse(r.criteria_json) }))));
+content.post("/rubrics", staff, h((req) => {
+  const b = parse(z.object({ title: z.string().trim().min(1).max(120), criteria: z.array(Criterion).min(1).max(12) }), req.body);
+  const id = uid("rb_");
+  insert("rubrics", { id, title: b.title, owner_id: req.user!.id, criteria_json: JSON.stringify(b.criteria), created_at: nowIso() });
+  return { id };
+}));
+content.patch("/rubrics/:id", staff, h((req) => {
+  const r = one<any>("SELECT * FROM rubrics WHERE id=?", [req.params.id]);
+  if (!r || (r.owner_id !== req.user!.id && req.user!.role !== "admin")) throw notFound();
+  if (one("SELECT 1 FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE a.rubric_id=? AND s.rubric_scores_json IS NOT NULL", [r.id])) throw badRequest("This rubric has been used for marking. Create a new rubric instead.");
+  const b = parse(z.object({ title: z.string().trim().min(1).max(120).optional(), criteria: z.array(Criterion).min(1).max(12).optional() }), req.body);
+  update("rubrics", r.id, { ...(b.title ? { title: b.title } : {}), ...(b.criteria ? { criteria_json: JSON.stringify(b.criteria) } : {}) });
+  return { ok: true };
+}));
+export { isStaff };

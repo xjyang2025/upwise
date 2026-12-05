@@ -1,0 +1,192 @@
+// Centre administration: users (CRUD, bulk import, roles, resets, disable), settings, reports, fees, audit log, AI status, jobs.
+import { Router } from "express";
+import { z } from "zod";
+import crypto from "node:crypto";
+import { h, parse } from "../lib/http.js";
+import { all, insert, one, run, tx, update } from "../lib/db.js";
+import { requireRole, hashPassword, passwordProblems } from "../lib/auth.js";
+import { badRequest, conflict, notFound, nowIso, parseJson, uid } from "../lib/util.js";
+import { audit } from "../lib/audit.js";
+import { getSettings, saveSetting, DEFAULT_SETTINGS } from "../lib/settings.js";
+import { aiStatus } from "../services/ai/index.js";
+import { emailConfigured } from "../services/notify.js";
+import { ensureStats } from "../services/rewards.js";
+import { CATALOG } from "../services/catalog.js";
+import { attendanceSummary } from "../services/progress.js";
+
+export const admin = Router();
+admin.use(requireRole("admin"));
+
+const tempPassword = () => `Up${crypto.randomInt(100000, 999999)}${"abcdefghjkmnpqrstuvwxyz"[crypto.randomInt(0, 23)]}!`;
+
+admin.get("/admin/overview", h(() => {
+  const n = (sql: string, p: unknown[] = []) => one<{ n: number }>(sql, p)!.n;
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  return {
+    users: all<any>("SELECT role, status, COUNT(*) n FROM users GROUP BY role, status"),
+    classes: n("SELECT COUNT(*) n FROM classes WHERE archived=0"), courses: n("SELECT COUNT(*) n FROM courses WHERE archived=0"),
+    lessons_week: n("SELECT COUNT(*) n FROM lessons WHERE starts_at >= ? AND starts_at < ? AND status!='cancelled'", [weekAgo, nowIso()]),
+    submissions_week: n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),
+    awaiting_review: n("SELECT COUNT(*) n FROM submissions WHERE status='needs_review'"),
+    attendance_rate: (() => { const r = one<any>("SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) p, COUNT(*) t FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.starts_at >= ?", [new Date(Date.now() - 30 * 864e5).toISOString()]); return r.t ? Math.round((r.p / r.t) * 100) : null; })(),
+    unrecorded_attendance: n("SELECT COUNT(*) n FROM lessons WHERE ends_at < ? AND status!='cancelled' AND attendance_recorded_at IS NULL AND starts_at > ?", [nowIso(), new Date(Date.now() - 14 * 864e5).toISOString()]),
+    jobs: all<any>("SELECT status, COUNT(*) n FROM jobs GROUP BY status"),
+    ai: aiStatus(), email: emailConfigured(),
+    recent_audit: all<any>("SELECT a.action, a.entity_type, a.created_at, u.name actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 10"),
+  };
+}));
+
+// ───────────────────────── users
+admin.get("/admin/users", h((req) => {
+  const q = parse(z.object({ role: z.enum(["student", "teacher", "admin"]).optional(), q: z.string().optional(), status: z.string().optional() }), req.query);
+  return all<any>(`SELECT u.id, u.email, u.name, u.role, u.status, u.created_at, u.must_change_password, sp.year_level, sp.guardian_name, sp.guardian_email, sp.guardian_phone,
+    (SELECT MAX(created_at) FROM sessions s WHERE s.user_id=u.id) last_login,
+    (SELECT GROUP_CONCAT(k.name, ', ') FROM enrolments e JOIN classes k ON k.id=e.class_id WHERE e.student_id=u.id AND e.status='active') classes,
+    (SELECT GROUP_CONCAT(k.name, ', ') FROM classes k WHERE k.teacher_id=u.id AND k.archived=0) teaching
+    FROM users u LEFT JOIN student_profiles sp ON sp.user_id=u.id WHERE 1=1 ${q.role ? "AND u.role=?" : ""} ${q.status ? "AND u.status=?" : ""} ${q.q ? "AND (u.name LIKE ? OR u.email LIKE ?)" : ""} ORDER BY u.role, u.name`,
+    [...(q.role ? [q.role] : []), ...(q.status ? [q.status] : []), ...(q.q ? [`%${q.q}%`, `%${q.q}%`] : [])]);
+}));
+const UserBody = z.object({
+  name: z.string().trim().min(1).max(80), email: z.string().trim().toLowerCase().email(), role: z.enum(["student", "teacher", "admin"]), password: z.string().optional(),
+  year_level: z.string().max(40).nullable().optional(), guardian_name: z.string().max(80).nullable().optional(), guardian_email: z.string().email().nullable().optional().or(z.literal("")), guardian_phone: z.string().max(40).nullable().optional(),
+  class_ids: z.array(z.string()).optional(), subjects: z.string().max(200).nullable().optional(),
+});
+async function createUser(b: z.infer<typeof UserBody>, by: string) {
+  if (one("SELECT 1 FROM users WHERE email=?", [b.email])) throw conflict(`${b.email} already has an account.`);
+  const pw = b.password || tempPassword();
+  if (b.password) { const p = passwordProblems(b.password); if (p) throw badRequest(p); }
+  const id = uid("u_");
+  const hash = await hashPassword(pw);
+  tx(() => {
+    insert("users", { id, email: b.email, name: b.name, role: b.role, password_hash: hash, status: "active", must_change_password: !b.password, created_at: nowIso() });
+    if (b.role === "student") {
+      insert("student_profiles", { user_id: id, year_level: b.year_level ?? null, guardian_name: b.guardian_name ?? null, guardian_email: b.guardian_email || null, guardian_phone: b.guardian_phone ?? null });
+      ensureStats(id);
+      for (const k of b.class_ids ?? []) if (one("SELECT 1 FROM classes WHERE id=?", [k])) insert("enrolments", { id: uid("en_"), class_id: k, student_id: id, start_date: nowIso().slice(0, 10) });
+    }
+    if (b.role === "teacher") insert("teacher_profiles", { user_id: id, subjects: b.subjects ?? null });
+  });
+  return { id, temp_password: b.password ? null : pw };
+}
+admin.post("/admin/users", h(async (req) => {
+  const b = parse(UserBody, req.body);
+  const r = await createUser(b, req.user!.id);
+  audit(req, "user.create", "user", r.id, { email: b.email, role: b.role });
+  return r;
+}));
+// CSV-style bulk import: rows of {name,email,role,...}. Validates all rows first; nothing is created if any row fails.
+admin.post("/admin/users/import", h(async (req) => {
+  const b = parse(z.object({ rows: z.array(z.record(z.string(), z.any())).min(1).max(500), dry_run: z.boolean().optional() }), req.body);
+  const errors: { row: number; error: string }[] = [], valid: z.infer<typeof UserBody>[] = [];
+  const seen = new Set<string>();
+  b.rows.forEach((raw, i) => {
+    const classes = raw.classes ? String(raw.classes).split(/[;|]/).map((s: string) => s.trim()).filter(Boolean) : [];
+    const classIds = classes.map((c: string) => one<any>("SELECT id FROM classes WHERE name=? OR join_code=?", [c, c.toUpperCase()])?.id);
+    const r = UserBody.safeParse({ ...raw, role: String(raw.role ?? "student").toLowerCase().trim(), class_ids: classIds.filter(Boolean), password: undefined, guardian_email: raw.guardian_email || null });
+    if (!r.success) errors.push({ row: i + 1, error: `${r.error.issues[0].path.join(".")}: ${r.error.issues[0].message}` });
+    else if (one("SELECT 1 FROM users WHERE email=?", [r.data.email]) || seen.has(r.data.email)) errors.push({ row: i + 1, error: `${r.data.email} already exists` });
+    else if (classIds.some((x: any) => !x)) errors.push({ row: i + 1, error: `Unknown class in "${raw.classes}"` });
+    else { valid.push(r.data); seen.add(r.data.email); }
+  });
+  if (errors.length || b.dry_run) return { ok: !errors.length, errors, valid: valid.length, created: [] };
+  const created = [];
+  for (const v of valid) created.push({ email: v.email, ...(await createUser(v, req.user!.id)) });
+  audit(req, "user.bulk_import", "user", undefined, { count: created.length });
+  return { ok: true, errors: [], valid: valid.length, created };
+}));
+admin.patch("/admin/users/:id", h((req) => {
+  const u = one<any>("SELECT * FROM users WHERE id=?", [req.params.id]);
+  if (!u) throw notFound();
+  const b = parse(UserBody.partial().omit({ password: true, class_ids: true }).extend({ status: z.enum(["active", "disabled"]).optional() }), req.body);
+  if (u.id === req.user!.id && (b.status === "disabled" || (b.role && b.role !== "admin"))) throw badRequest("You can't disable your own account or remove your own admin role.");
+  if (b.role && b.role !== u.role && one("SELECT 1 FROM classes WHERE teacher_id=? AND archived=0", [u.id]) && b.role === "student") throw badRequest("Reassign this teacher's classes first.");
+  if (b.email && b.email !== u.email && one("SELECT 1 FROM users WHERE email=?", [b.email])) throw conflict("That email is already in use.");
+  const { year_level, guardian_name, guardian_email, guardian_phone, subjects, ...userPatch } = b;
+  tx(() => {
+    update("users", u.id, userPatch);
+    if ((b.role ?? u.role) === "student") {
+      run("INSERT OR IGNORE INTO student_profiles (user_id) VALUES (?)", [u.id]); ensureStats(u.id);
+      const p: any = {}; if (year_level !== undefined) p.year_level = year_level; if (guardian_name !== undefined) p.guardian_name = guardian_name; if (guardian_email !== undefined) p.guardian_email = guardian_email || null; if (guardian_phone !== undefined) p.guardian_phone = guardian_phone;
+      if (Object.keys(p).length) update("student_profiles", u.id, p, "user_id");
+    }
+    if ((b.role ?? u.role) === "teacher") { run("INSERT OR IGNORE INTO teacher_profiles (user_id) VALUES (?)", [u.id]); if (subjects !== undefined) update("teacher_profiles", u.id, { subjects }, "user_id"); }
+    if (b.status === "disabled") run("DELETE FROM sessions WHERE user_id=?", [u.id]);
+  });
+  audit(req, b.role && b.role !== u.role ? "user.role_change" : b.status ? `user.${b.status}` : "user.update", "user", u.id, { ...b, old_role: u.role });
+  return { ok: true };
+}));
+admin.post("/admin/users/:id/reset-password", h(async (req) => {
+  const u = one<any>("SELECT * FROM users WHERE id=?", [req.params.id]);
+  if (!u) throw notFound();
+  const pw = tempPassword();
+  run("UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?", [await hashPassword(pw), u.id]);
+  run("DELETE FROM sessions WHERE user_id=?", [u.id]);
+  audit(req, "user.reset_password", "user", u.id);
+  return { temp_password: pw };
+}));
+
+// ───────────────────────── settings
+admin.get("/admin/settings", h(() => ({ settings: getSettings(), defaults: DEFAULT_SETTINGS, catalog: CATALOG.map((i) => ({ code: i.code, name: i.name, category: i.category, price: i.price, level: i.level })), ai: aiStatus(), email: emailConfigured() })));
+const SettingsBody = z.object({
+  centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.string().trim().min(4).max(20), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean() }).partial().optional(),
+  rewards: z.record(z.string(), z.any()).optional(),
+  missions: z.array(z.object({ code: z.enum(["activity", "homework", "review", "care", "planner"]), label: z.string().max(80), target: z.number().int().min(1).max(50), xp: z.number().int().min(0).max(500), coins: z.number().int().min(0).max(500) })).max(6).optional(),
+  pets: z.object({ allowBreedSwitch: z.boolean(), lockSpecies: z.boolean() }).partial().optional(),
+  shop: z.object({ disabled: z.array(z.string()), priceOverrides: z.record(z.string(), z.number().int().min(0).max(100000)) }).partial().optional(),
+  marking: z.object({ autoReleaseWhenNoReview: z.boolean(), fuzzySpelling: z.boolean(), defaultConfidenceThreshold: z.number().min(0.6).max(1) }).partial().optional(),
+});
+admin.put("/admin/settings", h((req) => {
+  const b = parse(SettingsBody, req.body);
+  if (b.rewards) for (const [k, v] of Object.entries(b.rewards)) {
+    if (typeof v === "number" ? v < 0 || v > 10000 : typeof v !== "object" || Object.values(v as any).some((x: any) => typeof x !== "number" || x < 0 || x > 10000)) throw badRequest(`Invalid reward value for ${k}.`);
+  }
+  if (b.shop?.priceOverrides) for (const code of Object.keys(b.shop.priceOverrides)) if (!CATALOG.some((i) => i.code === code && i.price !== null)) throw badRequest(`Unknown shop item: ${code}`);
+  const cur = getSettings();
+  for (const [k, v] of Object.entries(b)) saveSetting(k as any, Array.isArray(v) ? v : { ...(cur as any)[k], ...(v as any) }, req.user!.id);
+  audit(req, "settings.update", "settings", undefined, b);
+  return { settings: getSettings() };
+}));
+
+// ───────────────────────── fees
+admin.get("/admin/fees", h(() => {
+  const rows = all<any>(`SELECT k.id class_id, k.name class_name, k.fee_cents, u.id student_id, u.name student_name, e.start_date,
+    (SELECT COALESCE(SUM(amount_cents),0) FROM fee_payments f WHERE f.class_id=k.id AND f.student_id=u.id) paid_cents
+    FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN users u ON u.id=e.student_id WHERE e.status='active' AND k.fee_cents > 0 ORDER BY k.name, u.name`);
+  return { rows: rows.map((r) => ({ ...r, outstanding_cents: Math.max(0, r.fee_cents - r.paid_cents) })), currency: getSettings().centre.currency };
+}));
+admin.post("/admin/fees", h((req) => {
+  const b = parse(z.object({ class_id: z.string(), student_id: z.string(), amount_cents: z.number().int().min(1), method: z.enum(["cash", "card", "transfer", "paynow", "other"]), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(200).nullable().optional() }), req.body);
+  if (!one("SELECT 1 FROM enrolments WHERE class_id=? AND student_id=?", [b.class_id, b.student_id])) throw badRequest("That student isn't enrolled in the class.");
+  const id = uid("fp_");
+  insert("fee_payments", { id, ...b, recorded_by: req.user!.id, created_at: nowIso() });
+  audit(req, "fee.record", "fee_payment", id, b);
+  return { id };
+}));
+admin.get("/admin/fees/:studentId", h((req) => all<any>("SELECT f.*, k.name class_name, u.name recorded_by_name FROM fee_payments f JOIN classes k ON k.id=f.class_id JOIN users u ON u.id=f.recorded_by WHERE f.student_id=? ORDER BY f.paid_on DESC", [req.params.studentId])));
+
+// ───────────────────────── reports
+admin.get("/admin/reports", h(() => {
+  const classes = all<any>(`SELECT k.id, k.name, c.name course_name, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.archived=0 ORDER BY k.name`)
+    .map((k) => {
+      const att = one<any>("SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) p, COUNT(*) t FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.class_id=?", [k.id]);
+      const avg = one<any>("SELECT AVG(s.score*100.0/NULLIF(s.max_score,0)) a FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id WHERE ac.class_id=? AND s.status='released'", [k.id])?.a;
+      const sub = one<any>(`SELECT COUNT(DISTINCT s.id) n FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id WHERE ac.class_id=? AND s.submitted_at IS NOT NULL`, [k.id])!.n;
+      const pendingMark = one<any>(`SELECT COUNT(DISTINCT s.id) n FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id WHERE ac.class_id=? AND s.status IN ('needs_review','ready')`, [k.id])!.n;
+      return { ...k, attendance_rate: att.t ? Math.round((att.p / att.t) * 100) : null, average: avg === null || avg === undefined ? null : Math.round(avg), submissions: sub, awaiting_release: pendingMark };
+    });
+  const atRisk = all<any>("SELECT u.id, u.name FROM users u WHERE u.role='student' AND u.status='active'").map((s) => ({ ...s, att: attendanceSummary(s.id) })).filter((s) => s.att.total >= 3 && (s.att.rate ?? 100) < 80);
+  return { classes, at_risk: atRisk };
+}));
+
+// ───────────────────────── audit log, jobs, AI usage
+admin.get("/admin/audit", h((req) => {
+  const q = parse(z.object({ action: z.string().optional(), entity: z.string().optional(), before: z.string().optional() }), req.query);
+  return all<any>(`SELECT a.*, u.name actor_name FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE 1=1 ${q.action ? "AND a.action LIKE ?" : ""} ${q.entity ? "AND a.entity_id=?" : ""} ${q.before ? "AND a.created_at < ?" : ""} ORDER BY a.created_at DESC LIMIT 200`,
+    [...(q.action ? [`${q.action}%`] : []), ...(q.entity ? [q.entity] : []), ...(q.before ? [q.before] : [])]).map((r) => ({ ...r, details: parseJson(r.details_json, null), details_json: undefined }));
+}));
+admin.get("/admin/system", h(() => ({
+  ai: aiStatus(), email: emailConfigured(),
+  ai_calls: all<any>("SELECT purpose, provider, status, COUNT(*) n, SUM(input_tokens) input_tokens, SUM(output_tokens) output_tokens FROM ai_calls WHERE created_at >= ? GROUP BY purpose, provider, status", [new Date(Date.now() - 30 * 864e5).toISOString()]),
+  jobs: all<any>("SELECT id, type, status, attempts, last_error, updated_at FROM jobs ORDER BY updated_at DESC LIMIT 50"),
+  emails: all<any>("SELECT id, to_email, subject, status, error, created_at FROM outbound_emails ORDER BY created_at DESC LIMIT 30"),
+})));
