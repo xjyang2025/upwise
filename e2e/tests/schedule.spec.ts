@@ -109,6 +109,41 @@ test.describe("class scheduling", () => {
     await expect(d.getByText(/Cancelled: Public holiday/)).toBeVisible();
   });
 
+  test("editing keeps a custom repeat; archived classes can be found and restored", async ({ page }) => {
+    const course = ((await api(page, "GET", "/courses")).body as any[])[0];
+    const r = await api(page, "POST", "/classes", { course_id: course.id, name: "Fortnightly Club", start_time: "10:00", term_start: ymd(nextMonthMonday()), term_end: ymd(addD(nextMonthMonday(), 60)),
+      repeat: { freq: "weekly", interval: 2, days: [0, 2], ends: "on" } });
+    expect(r.status).toBe(200);
+    await page.goto("/admin/courses");
+    const row = page.getByRole("row").filter({ hasText: "Fortnightly Club" });
+    await expect(row).toContainText("Every 2 weeks on Mon, Wed at 10:00");
+    await row.getByRole("button", { name: "Edit" }).click();
+    const d = page.getByRole("dialog");
+    await expect(d.getByLabel(/^Repeat(Never|Every)/)).toHaveValue("custom");
+    await expect(d.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
+    await expect(d.getByRole("button", { name: "Wed" })).toHaveAttribute("aria-pressed", "true");
+    // Archive it, then find it under "Archived" and restore it.
+    await d.getByRole("button", { name: "Archive" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "Fortnightly Club" })).toHaveCount(0);
+    await page.getByRole("button", { name: /Archived \(/ }).click();
+    await page.getByRole("row").filter({ hasText: "Fortnightly Club" }).getByRole("button", { name: "Restore" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "Fortnightly Club" }).getByRole("button", { name: "Enrol" })).toBeVisible();
+    const after = ((await api(page, "GET", "/classes")).body as any[]).find((k) => k.name === "Fortnightly Club");
+    expect(after.repeat).toMatchObject({ freq: "weekly", interval: 2, days: [0, 2] });
+  });
+
+  test("calendar fits a desktop screen without page scrolling", async ({ page }) => {
+    for (const path of ["/admin/timetable", "/calendar"]) {
+      await page.goto(path);
+      await expect(page.getByRole("grid")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+    }
+    await page.getByRole("gridcell").getByRole("button").first().click();
+    const box = await page.getByRole("dialog").boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= 900).toBeTruthy(); // the lesson window is fully on screen
+  });
+
   test("teacher gets an alert before a lesson starts", async ({ page }) => {
     test.setTimeout(90_000);
     const k = ((await api(page, "GET", "/classes")).body as any[]).find((x) => x.name === "Sched Test");

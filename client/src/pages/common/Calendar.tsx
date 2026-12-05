@@ -41,29 +41,31 @@ export default function Calendar() {
   const now = new Date();
   const agenda = selected ? items.filter((e) => sameDay(e.at, selected)) : items.filter((e) => e.at >= now || (e.end && e.end > now)).slice(0, 6);
   return (
-    <div className="space-y-4">
+    <div className="cal-fit space-y-4">
       <PageHeader icon="calendar" tone="sky" title="Calendar" sub="Lessons, deadlines, events and your study plan in one place." actions={staff && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {t("Add event")}</button>} />
       <Toolbar title={title} onPrev={() => move(-1)} onNext={() => move(1)} onToday={() => { setSelected(null); setCursor(startOfDay(new Date())); }}
         prevLabel={t("Previous")} nextLabel={t("Next")} todayLabel={t("Today")} tabs={<Tabs tabs={[["day", "Day"], ["week", "Week"], ["month", "Month"]]} value={view} onChange={pick} />} />
-      <Query q={q}>{() => (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-2">
+      <div className="cal-body"><Query q={q}>{() => (
+        <div className="cal-fill !grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
+          <div className="cal-fill min-w-0 gap-2">
+            <div className="cal-grow">
             {view === "month" ? <MonthGrid cursor={cursor} items={items} selected={selected} onSelect={(d) => setSelected(selected && sameDay(selected, d) ? null : d)} />
               : <WeekColumns days={view === "day" ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(range[0], i))} items={items} emptyLabel="Nothing scheduled" />}
-            <div className="flex flex-wrap gap-3 text-xs font-medium text-muted">
+            </div>
+            <div className="mt-2 flex shrink-0 flex-wrap gap-3 text-xs font-medium text-muted">
               <span className="flex items-center gap-1"><i className="inline-block h-3 w-3 pxc bg-info" /> {t("Lesson (class colour)")}</span>
               <span className="flex items-center gap-1"><i className="inline-block h-3 w-3 pxc border-2 border-danger" /> {t("Deadline")}</span>
               <span className="flex items-center gap-1"><i className="inline-block h-3 w-3 pxc bg-warn" /> {t("Event")}</span>
               {!staff && <span className="flex items-center gap-1"><i className="inline-block h-3 w-3 pxc border border-primary bg-primary-soft" /> {t("Study plan")}</span>}
             </div>
           </div>
-          <aside className="space-y-4">
+          <aside className="cal-aside space-y-4">
             <Agenda title={selected ? selected.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
               empty={selected ? "Nothing on this day." : "Nothing else in this view."}
               action={selected && <button className="link text-xs" onClick={() => setSelected(null)}>{t("Show coming up")}</button>} />
             <CozyCorner caption="Learn it. Level up." />
           </aside>
-        </div>)}</Query>
+        </div>)}</Query></div>
       {staff && <AddEvent open={adding} onClose={() => setAdding(false)} />}
     </div>
   );

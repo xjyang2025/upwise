@@ -29,7 +29,7 @@ academics.get("/courses", h((req) => {
     const classes = all<any>(`SELECT k.*, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students FROM classes k LEFT JOIN users u ON u.id = k.teacher_id
       WHERE k.course_id = ? AND k.archived = 0 ${u.role === "admin" ? "" : `AND k.id IN (${classIds.map(() => "?").join(",") || "''"})`}`, u.role === "admin" ? [c.id] : [c.id, ...classIds]);
     const topics = all<any>("SELECT id, title, position FROM topics WHERE course_id=? ORDER BY position", [c.id]);
-    const withProgress = classes.map((k) => ({ ...k, join_code: u.role === "student" ? undefined : k.join_code, topics: u.role === "student" ? studentTopics(k.id, u.id) : classTopics(k.id) }));
+    const withProgress = classes.map((k) => ({ ...k, schedule: scheduleText(k), repeat: ruleOf(k), join_code: u.role === "student" ? undefined : k.join_code, topics: u.role === "student" ? studentTopics(k.id, u.id) : classTopics(k.id) }));
     const next = one<any>(`SELECT id, title, starts_at FROM lessons WHERE class_id IN (${withProgress.map(() => "?").join(",") || "''"}) AND status='scheduled' AND starts_at > ? ORDER BY starts_at LIMIT 1`, [...withProgress.map((k) => k.id), nowIso()]);
     return { ...c, grading: JSON.parse(c.grading_json), topics, classes: withProgress, next_lesson: next ?? null };
   });
@@ -175,6 +175,15 @@ academics.patch("/classes/:id", staff, h((req) => {
   audit(req, "class.update", "class", k.id, b);
   return { ok: true, warnings: generate_lessons ? generateLessons(k.id, true) : [] };
 }));
+/** Archived courses and classes, so administrators can find and restore them. */
+academics.get("/archived", admin, h(() => ({
+  courses: all<any>(`SELECT c.id, c.name, c.code, c.colour, c.icon, (SELECT COUNT(*) FROM classes k WHERE k.course_id=c.id) classes FROM courses c WHERE c.archived=1 ORDER BY c.name`),
+  classes: all<any>(`SELECT k.id, k.name, k.course_id, c.name course_name, c.colour, c.archived course_archived, u.name teacher_name,
+      (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students,
+      (SELECT MAX(starts_at) FROM lessons l WHERE l.class_id=k.id) last_lesson
+    FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.archived=1 ORDER BY c.name, k.name`),
+})));
+
 academics.post("/classes/:id/join-code", staff, h((req) => {
   const k = one<any>("SELECT k.*, c.code FROM classes k JOIN courses c ON c.id=k.course_id WHERE k.id=?", [req.params.id]);
   if (!k || !teachesClass(req.user!, k.id)) throw forbidden();
@@ -436,7 +445,7 @@ academics.delete("/events/:id", staff, h((req) => {
 academics.get("/timetable", admin, h((req) => {
   const q = parse(z.object({ from: zDate, to: zDate }), req.query);
   const lessons = all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.status, l.room, l.link_url, l.series_at, l.cancel_reason, k.id class_id, k.name class_name, k.teacher_id, u.name teacher_name, c.colour, c.name course_name FROM lessons l JOIN classes k ON k.id=l.class_id
-    JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE l.starts_at >= ? AND l.starts_at < ? ORDER BY l.starts_at`, [q.from, q.to]);
+    JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE l.starts_at >= ? AND l.starts_at < ? AND k.archived=0 ORDER BY l.starts_at`, [q.from, q.to]);
   const conflicts: { a: string; b: string; reason: string }[] = [];
   for (let i = 0; i < lessons.length; i++) for (let j = i + 1; j < lessons.length; j++) {
     const A = lessons[i], B = lessons[j];

@@ -76,6 +76,20 @@ img, svg { max-width: 100%; }
     background-image: radial-gradient(rgb(var(--peach) / .10) 1px, transparent 1.5px); background-size: 12px 12px; }
   .paper-cell { background: transparent; border-right: 2px dashed rgb(var(--edge) / .8); border-bottom: 2px dashed rgb(var(--edge) / .8); }
   .paper-cell:nth-child(7n) { border-right: 0; }
+  /* Desktop calendar pages fit the window: no page scrolling; long lists scroll inside their panel. */
+  @media (min-width: 1024px) {
+    .cal-fit { height: calc(100dvh - 8.5rem); display: flex; flex-direction: column; overflow: hidden; }
+    .cal-fit .cal-body { flex: 1 1 0; min-height: 0; }
+    .cal-fit .cal-fill { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+    .cal-fit .cal-grow { flex: 1 1 0; min-height: 0; }
+    .cal-fit .cal-cell { min-height: 0 !important; overflow: hidden; }
+    .cal-fit .cal-col { min-height: 0 !important; overflow-y: auto; }
+    .cal-fit .cal-week { grid-template-rows: minmax(0, 1fr); }
+    .cal-fit .cal-aside { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+    .cal-fit .cal-agenda { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+    .cal-fit .cal-agenda > ul { min-height: 0; overflow-y: auto; padding-right: 2px; }
+    .cal-fit .cozy { flex-shrink: 0; }
+  }
   /* Washi-tape strip used as a header accent. */
   .tape { display: inline-block; height: 14px; width: 64px; background: repeating-linear-gradient(45deg, rgb(var(--pink) / .55) 0 6px, rgb(var(--pink) / .35) 6px 12px); clip-path: var(--notch1); }
   /* Rubber stamp (CANCELLED / MOVED) on agenda tickets. */

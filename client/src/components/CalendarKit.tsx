@@ -1,6 +1,6 @@
 // Cozy planner calendar pieces shared by the Calendar and the admin Timetable:
 // a month grid, week columns, an agenda of "tickets", and a sheet for changing one lesson.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -67,23 +67,32 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
   const days = useMemo(() => { const out: Date[] = []; for (let d = start; d < end; d = addDays(d, 1)) out.push(d); return out; }, [start.getTime(), end.getTime()]);
   const byDay = useMemo(() => { const m = new Map<string, CalItem[]>(); for (const e of items) { const k = ymd(e.at); (m.get(k) ?? m.set(k, []).get(k)!).push(e); } return m; }, [items]);
   const today = new Date();
+  // How many entries fit in a day cell at the current size; the rest become "+N more".
+  const gridRef = useRef<HTMLDivElement>(null); const [fit, setFit] = useState(3);
+  const rows = days.length / 7;
+  useEffect(() => {
+    const el = gridRef.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((el.clientHeight / rows - 34) / 33))));
+    ro.observe(el); return () => ro.disconnect();
+  }, [rows]);
   return (
-    <div className="paper p-2 sm:p-3">
+    <div className="paper cal-fill p-2 sm:p-3">
       <div className="grid grid-cols-7 pb-1 text-center font-pixel text-[13px] uppercase tracking-wider">
         {WD.map((d, i) => <div key={d} className={i >= 5 ? "text-pink-ink" : "text-muted"}>{t(d)}</div>)}
       </div>
-      <div role="grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} className="grid grid-cols-7 border-t-2 border-dashed border-edge/80">
+      <div role="grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
         {days.map((d) => {
           const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (
             <div role="gridcell" key={ymd(d)} aria-selected={isSel} tabIndex={0} onClick={() => onSelect(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(d); } }}
-              className={`paper-cell relative flex min-h-[64px] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[112px] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
+              className={`paper-cell cal-cell relative flex min-h-[64px] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[112px] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
               <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 font-pixel text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
-                {list.slice(0, 3).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
-                {list.length > 3 && <span className="block text-[11px] font-semibold text-muted">+{list.length - 3} {t("more")}</span>}
+                {(() => { const shown = list.length > fit ? Math.max(1, fit - 1) : list.length; return <>
+                  {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
+                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">+{list.length - shown} {t("more")}</span>}</>; })()}
                 {!list.length && inMonth && emptyLabel && <span className="block text-[11px] text-faint">{t(emptyLabel)}</span>}
               </div>
             </div>);
@@ -98,11 +107,11 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
 export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Date[]; items: CalItem[]; emptyLabel?: string }) {
   const t = useT(); const { open, sheet } = useOpen(); const today = new Date();
   return (
-    <div className={`paper grid gap-2 p-2 sm:p-3 ${days.length > 1 ? "md:grid-cols-7" : ""}`}>
+    <div className={`paper cal-fill cal-week !grid gap-2 p-2 sm:p-3 ${days.length > 1 ? "md:grid-cols-7" : ""}`}>
       {days.map((d) => {
         const list = items.filter((e) => sameDay(e.at, d)), isToday = sameDay(d, today);
         return (
-          <section key={ymd(d)} aria-label={d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} className={`pxc min-h-[84px] bg-surface/60 p-1.5 md:min-h-[260px] ${isToday ? "!bg-pink-soft/60" : ""}`}>
+          <section key={ymd(d)} aria-label={d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[84px] bg-surface/60 p-1.5 md:min-h-[260px] ${isToday ? "!bg-pink-soft/60" : ""}`}>
             <header className="mb-1.5 flex items-baseline gap-1.5 border-b-2 border-dashed border-edge pb-1">
               <span className={`font-pixel text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
@@ -131,8 +140,8 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
 export function Agenda({ title, items, empty, action }: { title: string; items: CalItem[]; empty: string; action?: React.ReactNode }) {
   const t = useT(); const { open, sheet } = useOpen();
   return (
-    <section className="card p-3">
-      <div className="mb-2 flex items-center gap-2"><span className="tape" aria-hidden="true" /><h2 className="h2 flex-1">{t(title)}</h2>{action}</div>
+    <section className="card cal-agenda p-3">
+      <div className="mb-2 flex shrink-0 items-center gap-2"><span className="tape" aria-hidden="true" /><h2 className="h2 flex-1">{t(title)}</h2>{action}</div>
       {items.length ? <ul className="space-y-2">{items.map((e) => (
         <li key={e.kind + e.key}>
           <button type="button" onClick={() => open(e)} className="flex w-full items-stretch overflow-hidden pxc bg-cream text-left hover:brightness-[.98]" style={{ backgroundColor: "rgb(var(--cream))" }}>
@@ -159,8 +168,8 @@ export function Agenda({ title, items, empty, action }: { title: string; items: 
 export function CozyCorner({ caption }: { caption: string }) {
   const t = useT();
   return (
-    <figure className="card hidden overflow-hidden p-0 lg:block" aria-hidden="true">
-      <div className="relative h-36"><Scene kind="library" className="absolute inset-0 h-full w-full" /></div>
+    <figure className="card cozy hidden overflow-hidden p-0 lg:block" aria-hidden="true">
+      <div className="relative h-32"><Scene kind="library" className="absolute inset-0 h-full w-full" /></div>
       <figcaption className="px-3 py-2 text-center font-pixel text-sm text-muted">{t(caption)}</figcaption>
     </figure>
   );
