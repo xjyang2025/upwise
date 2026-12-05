@@ -28,10 +28,10 @@ export const DEFAULT_SETTINGS = {
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 
-export function getSettings(): Settings {
+export async function getSettings(): Promise<Settings> {
   const s: any = structuredClone(DEFAULT_SETTINGS);
   for (const k of Object.keys(s)) {
-    const r = one<{ value_json: string }>("SELECT value_json FROM settings WHERE key = ?", [k]);
+    const r = await one<{ value_json: string }>("SELECT value_json FROM settings WHERE key = ?", [k]);
     if (r) {
       const v = JSON.parse(r.value_json);
       s[k] = Array.isArray(v) ? v : { ...s[k], ...v };
@@ -39,7 +39,7 @@ export function getSettings(): Settings {
   }
   return s;
 }
-export function saveSetting(key: keyof Settings, value: unknown, by: string) {
-  run("INSERT INTO settings (key, value_json, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by",
+export async function saveSetting(key: keyof Settings, value: unknown, by: string) {
+  await run("INSERT INTO settings (key, value_json, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by",
     [key, JSON.stringify(value), nowIso(), by]);
 }

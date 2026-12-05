@@ -12,7 +12,21 @@ Anyone can run their own copy. A new installation starts empty, with no built-in
 
 ## Getting started
 
-You need **Node 22 or later**. No database server and no API keys are required.
+You need **Node 22 or later** and a **PostgreSQL** database (version 14 or later). No API keys are required.
+
+Everything (accounts, classes, work, marks, pets and uploaded files) is saved in that database, so nothing is lost when the server restarts or is redeployed. For a quick local database, run this if you have Docker:
+
+```bash
+docker run -d --name upwise-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=upwise -p 5432:5432 postgres:16
+```
+
+Then point Upwise at it:
+
+```bash
+cp server/.env.example server/.env
+```
+
+In `server/.env`, set `DATABASE_URL=postgres://postgres:postgres@localhost:5432/upwise`. For a free hosted database, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ```bash
 npm run setup
@@ -38,7 +52,7 @@ Open http://localhost:4000 and sign in. Then, as the administrator:
 2. **Courses & classes:** create classes. Each class gets its own join code for students.
 3. **People:** add teachers and students, or let them sign up with the codes.
 
-To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It includes a one-click setup for Render.
+To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers Render with a free Neon database, so your data is kept across every deploy.
 
 ### Sample data (local development only)
 
@@ -46,9 +60,9 @@ To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It include
 npm run seed
 ```
 
-This **deletes the local database** and fills it with a sample centre. The sample accounts' password, the class join codes and the teacher sign-up code are generated on each run and printed in your terminal. None of them are stored in this repository.
+This **replaces the database named by `DATABASE_URL`** with a sample centre. The sample accounts' password, the class join codes and the teacher sign-up code are generated on each run and printed in your terminal. None of them are stored in this repository.
 
-It refuses to run when `NODE_ENV=production`. Never run it on a live site.
+It refuses to run when `NODE_ENV=production`, and it refuses to touch any database that holds a real (non-sample) account. Never run it on a live site.
 
 ### Forgotten passwords
 
@@ -140,12 +154,12 @@ Student file uploads (photos of handwritten homework) are read with the built-in
 client/   React 18 + Vite + Tailwind web app (TanStack Query, React Router, TipTap)
   src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room, icons
   src/pages/        student/, teacher/, admin/, common/
-server/   Node 22 + Express 5 + TypeScript (run with tsx), SQLite via better-sqlite3
+server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-postgres
   src/db/migrations versioned SQL schema
   src/routes/       auth, academics, content, assignments, activities, comms, student, teacher, admin
   src/services/     marking engine, extraction/OCR, activity generation, writing sessions, jobs, AI, rewards, pets
   tests/            unit tests (node:test)
-e2e/      Playwright end-to-end tests per role (fresh, isolated database)
+e2e/      Playwright end-to-end tests per role (fresh, isolated database schema)
 docs/     product plan, tracker, testing report, deployment
 ```
 
@@ -154,12 +168,12 @@ docs/     product plan, tracker, testing report, deployment
 | Command | What it does |
 |---|---|
 | `npm run setup` | Installs server, client and e2e dependencies |
-| `npm run seed` | Replaces the local database with sample data (development only; prints its own sign-in details) |
+| `npm run seed` | Replaces the development database with sample data (development only; prints its own sign-in details) |
 | `npm run build` | Builds the web client into `client/dist` |
 | `npm start` | Starts the API, which also serves the built client |
 | `npm run typecheck` | Type-checks the server and client |
 | `npm test` | Runs the server unit tests: marking engine, answer-key parser, activities |
-| `npm run test:e2e` | Runs the Playwright tests for student, teacher and admin against a throwaway database on port 4300 |
+| `npm run test:e2e` | Runs the Playwright tests for student, teacher and admin on port 4300, in a throwaway `upwise_e2e` schema of the database in `E2E_DATABASE_URL` |
 
 ## Security and privacy
 
@@ -173,7 +187,7 @@ docs/     product plan, tracker, testing report, deployment
 - **Uploads:** checked by size and file signature, kept outside the web root, and served only through permission-checked endpoints.
 - **Activity games:** answer data is hidden from students using opaque per-attempt tokens.
 - **Audit log:** grade changes, role changes, exports and settings changes are recorded with who made them and why.
-- **Data storage:** all data lives in SQLite. The browser's localStorage is only a temporary safety copy of unsaved drafts and is never the main store.
+- **Data storage:** all data, including uploaded files, lives in PostgreSQL, so it survives restarts and redeploys. The server refuses to start without a database. The browser's localStorage is only a temporary safety copy of unsaved drafts and is never the main store.
 
 ## More documentation
 

@@ -10,9 +10,9 @@ export const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 export async function createAdmin(emailRaw: string, nameRaw: string, chosen?: string): Promise<string> {
   const email = emailRaw.trim().toLowerCase(), name = nameRaw.trim();
   if (!validEmail(email) || !name) throw new Error("A valid email and a name are required.");
-  if (one("SELECT 1 FROM users WHERE email=?", [email])) throw new Error(`${email} already has an account.`);
+  if (await one("SELECT 1 FROM users WHERE lower(email) = lower(?)", [email])) throw new Error(`${email} already has an account.`);
   const pw = chosen ?? `Up${crypto.randomInt(100000, 999999)}${"abcdefghjkmnpqrstuvwxyz"[crypto.randomInt(0, 23)]}!`;
-  insert("users", { id: uid("u_"), email, name, role: "admin", password_hash: await hashPassword(pw), status: "active", must_change_password: !chosen, created_at: nowIso(), onboarded_at: nowIso() });
+  await insert("users", { id: uid("u_"), email, name, role: "admin", password_hash: await hashPassword(pw), status: "active", must_change_password: !chosen, created_at: nowIso(), onboarded_at: nowIso() });
   return pw;
 }
 
@@ -28,16 +28,16 @@ export async function bootstrapAdmin() {
   if (!email) return;
   const chosen = process.env.INITIAL_ADMIN_PASSWORD || undefined;
   if (chosen) { const p = passwordProblems(chosen); if (p) { console.error(`[setup] INITIAL_ADMIN_PASSWORD was not used: ${p}`); return; } }
-  const existing = one<any>("SELECT id, role, last_login_at FROM users WHERE email = ?", [email]);
+  const existing = await one<any>("SELECT id, role, last_login_at FROM users WHERE lower(email) = lower(?)", [email]);
   try {
     if (existing) {
       if (chosen && !existing.last_login_at) {
-        run("UPDATE users SET password_hash = ?, must_change_password = 0, role = 'admin', status = 'active' WHERE id = ?", [await hashPassword(chosen), existing.id]);
+        await run("UPDATE users SET password_hash = ?, must_change_password = 0, role = 'admin', status = 'active' WHERE id = ?", [await hashPassword(chosen), existing.id]);
         console.log(`[setup] Password from INITIAL_ADMIN_PASSWORD applied to ${email} (administrator, not yet signed in).`);
       }
       return;
     }
-    if (one("SELECT 1 FROM users WHERE role='admin'")) return;
+    if (await one("SELECT 1 FROM users WHERE role='admin'")) return;
     const pw = await createAdmin(email, process.env.INITIAL_ADMIN_NAME?.trim() || "Administrator", chosen);
     if (chosen) console.log(`[setup] First administrator created: ${email} (password from INITIAL_ADMIN_PASSWORD).`);
     else console.log(`[setup] First administrator created: ${email}\n[setup] Temporary password: ${pw}\n[setup] Sign in and choose a new password. This is shown only once.`);

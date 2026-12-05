@@ -1,13 +1,40 @@
 # Deploying Upwise
 
-Upwise runs as **one Node process** that serves both the API and the built web app. All data is kept in one SQLite database plus an uploads folder, both inside `UPWISE_DATA_DIR`. A small VM or container with Node 22 and about 1 GB of RAM is enough for a single centre. OCR and PDF rendering use most of that memory.
+Upwise runs as **one Node process** that serves both the API and the built web app. **All data, including uploaded files, is stored in a PostgreSQL database** named by `DATABASE_URL`. Nothing important is kept on the server's own disk, so restarts, sleeps and redeploys never lose anything. A small container with Node 22 and about 1 GB of RAM is enough for a single centre. OCR and PDF rendering use most of that memory.
 
-## Option A: Render (recommended, no server to manage)
+The server refuses to start without `DATABASE_URL`, so it can never quietly fall back to temporary storage.
 
-The repository has a `Dockerfile` and a Render Blueprint (`render.yaml`). The blueprint creates one web service with a 1 GB persistent disk at `/var/data` for the database and uploads. A disk needs a paid instance type, about US$7 a month for Starter plus the disk.
+## Option A: Render + a free Neon database (recommended, no server to manage)
+
+Render's own disk is wiped on every deploy unless you pay for a persistent disk, so the data goes in a separate database.
+
+### Step 1: create the database (free)
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the region nearest your Render service, e.g. **AWS Asia Pacific (Singapore)**.
+2. On the project dashboard, click **Connect**. Turn **Connection pooling** off and copy the connection string. It looks like `postgresql://user:password@ep-....aws.neon.tech/neondb?sslmode=require`.
+3. Keep this string private: it is the key to all your centre's data. Store it only in Render's settings, never in the code or in a chat.
+
+Neon's free plan has about 0.5 GB of storage, which holds a lot of records. Uploaded files count towards it too, so large scans fill it faster.
+
+Don't use Render's free PostgreSQL for this: Render deletes free databases after 30 days.
+
+Other PostgreSQL hosts work too (Supabase, Railway, your own server). If the host uses its own certificate authority, such as Supabase's connection pooler, also set `DATABASE_SSL=no-verify`.
+
+### Step 2a: you already have an Upwise service on Render
+
+1. Open the service in Render and go to **Environment**.
+2. Add `DATABASE_URL` with the connection string from Step 1. Save and let it redeploy.
+3. If there was a disk under **Disks**, you no longer need it.
+
+From then on every record and upload is in the database and stays there across deploys. Data from before this change was kept on the container's disk and can't be recovered. On the first start with the new database, your administrator account is created again from `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME`, as described below.
+
+### Step 2b: a new Render service
+
+The repository has a `Dockerfile` and a Render Blueprint (`render.yaml`) for one web service on the free plan.
 
 1. In Render, choose **New › Blueprint** and connect the GitHub repository. If the app is still on a branch, pick that branch.
 2. Render asks for the values marked `sync: false`:
+   - `DATABASE_URL`: the connection string from Step 1.
    - `INITIAL_ADMIN_EMAIL`: your email.
    - `INITIAL_ADMIN_NAME`: your name.
    - `INITIAL_ADMIN_PASSWORD` (optional): the password you want. If you set it, no temporary password is printed and none needs changing. It must have 8+ characters, a number, and upper and lower case. Keep it only in Render, never in the code. Use a strong one, and change it later from Settings.
@@ -29,9 +56,11 @@ Optional settings, under **Environment** in the dashboard:
 
 To use your own domain, add it under **Settings › Custom Domains**. Render provides HTTPS, which installing to the desktop needs.
 
-Keep `numInstances: 1`: SQLite and the background worker expect a single process. Back up the disk with Render's disk snapshots.
+Keep `numInstances: 1`: the background job worker and timers run inside the process.
 
-The same `Dockerfile` works on Railway, Fly.io or any Docker host. Mount a persistent volume at `/var/data`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
+**About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. For reminders that always arrive on time, use a paid instance (Starter), which never sleeps.
+
+The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
 ## Option B: your own server
 
@@ -59,7 +88,7 @@ Then edit `server/.env`. For production, set at least:
 |---|---|
 | `NODE_ENV` | `production` |
 | `PORT` | The internal port, e.g. `4000` |
-| `UPWISE_DATA_DIR` | A persistent path, e.g. `/var/lib/upwise` |
+| `DATABASE_URL` | Your PostgreSQL connection string (required) |
 | `COOKIE_SECURE` | `true` (you must serve over HTTPS) |
 | `CENTRE_TIMEZONE` | Your centre's IANA zone, e.g. `Asia/Singapore` |
 | `PUBLIC_URL` | The site's address, e.g. `https://learn.yourcentre.com`, used in password-reset emails (Render sets `RENDER_EXTERNAL_URL` itself) |
@@ -71,7 +100,7 @@ Optional settings:
 
 ## 2. Create the first administrator
 
-Do **not** run `npm run seed` in production. It replaces the database with sample data, and it refuses to run when `NODE_ENV=production`. Instead:
+Do **not** run `npm run seed` against your real database. It replaces the database with sample data. It refuses to run when `NODE_ENV=production`, and it refuses to touch a database that has any real (non-sample) account. Instead:
 
 ```bash
 npm run create-admin -- --email you@yourcentre.com --name "Your Name"
@@ -104,7 +133,7 @@ Environment=NODE_ENV=production
 WantedBy=multi-user.target
 ```
 
-Run **one instance only**. The background job worker and the essay timer sweeper run inside the process, and SQLite expects a single writer.
+Run **one instance only**. The background job worker and the essay timer sweeper run inside the process.
 
 ## 4. HTTPS reverse proxy
 
@@ -121,13 +150,17 @@ Keep the proxy's upload limit at or above `MAX_UPLOAD_MB`.
 
 ## 5. Backups
 
-Back up `UPWISE_DATA_DIR`. It holds `upwise.db` and the `files/` folder. To take a consistent copy of the database while it is running:
+Everything is in the database, so backing up the database backs up everything, uploads included. Hosted providers such as Neon keep a short restore history of their own. To keep your own copies:
 
 ```bash
-sqlite3 /var/lib/upwise/upwise.db ".backup '/backups/upwise-$(date +%F).db'"
+pg_dump "$DATABASE_URL" --format=custom --file="upwise-$(date +%F).dump"
 ```
 
-Copy `files/` alongside it with `rsync` or similar. To restore, stop the service, put both back, and start it again.
+To restore into an empty database:
+
+```bash
+pg_restore --no-owner --dbname="$DATABASE_URL" upwise-2026-12-05.dump
+```
 
 ## 6. Upgrading
 

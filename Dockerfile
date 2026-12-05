@@ -1,5 +1,5 @@
 # Upwise: one Node process serving the API and the built web app.
-# Data (SQLite + uploads) lives in /var/data — mount a persistent disk there.
+# All data (records and uploads) lives in PostgreSQL: set DATABASE_URL. Nothing important is kept on this container's disk.
 
 FROM node:22-bookworm-slim AS client
 WORKDIR /app/client
@@ -8,7 +8,6 @@ RUN npm ci
 COPY client/ ./
 RUN npm run build
 
-# The full image ships python3, make and g++, needed to compile better-sqlite3.
 FROM node:22-bookworm AS server
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./

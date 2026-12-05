@@ -38,17 +38,17 @@ export async function aiJson<T extends z.ZodType>(req: AiRequest<T>): Promise<Ai
   const st = aiStatus();
   if (!st.configured) throw new AiError("not_configured", st.reason ?? "AI is not configured.");
   const started = Date.now();
-  const log = (status: string, extra: Record<string, unknown> = {}) => insert("ai_calls", {
+  const log = async (status: string, extra: Record<string, unknown> = {}) => await insert("ai_calls", {
     id: uid("ai_"), purpose: req.purpose, provider: st.provider, model: (st as any).model ?? null, status,
     latency_ms: Date.now() - started, user_id: req.userId ?? null, created_at: nowIso(), ...extra,
   });
   try {
     const r = st.provider === "anthropic" ? await anthropicJson(req) : await openaiJson(req);
-    log("ok", { input_tokens: r.usage?.input ?? null, output_tokens: r.usage?.output ?? null });
+    await log("ok", { input_tokens: r.usage?.input ?? null, output_tokens: r.usage?.output ?? null });
     return { data: r.data, provider: st.provider, model: r.model };
   } catch (e: any) {
     const err = e instanceof AiError ? e : new AiError("unavailable", `AI service error: ${e?.message ?? e}`, true);
-    log("error", { error: `${err.code}: ${err.message}`.slice(0, 500) });
+    await log("error", { error: `${err.code}: ${err.message}`.slice(0, 500) });
     throw err;
   }
 }

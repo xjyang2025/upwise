@@ -1,14 +1,18 @@
 # Testing report
 
-Last full run: 5 December 2026, on Node 22.23 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
 
 | Suite | Command | Result |
 |---|---|---|
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` | **28 / 28 pass** (about 50 s) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **29 / 29 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **28 / 28 pass** (about 50 s), twice in a row on the same database |
+| Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
+| Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
+| No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
+| Full crawl after the move to PostgreSQL | every page reachable per role, desktop and phone (276 page visits) | **No server errors**; one bug found and fixed (below) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
@@ -148,6 +152,10 @@ Result: student 19, teacher 21, admin 10, all clean.
 
 | Found by | Problem | Fix |
 |---|---|---|
+| User report | All data disappeared on every Render deploy or restart: the database was a file on the container's disk, which Render wipes | All data, including uploaded files, now lives in PostgreSQL (`DATABASE_URL`). The server refuses to start without it, and the sample-data script refuses to touch a database holding real accounts |
+| Crawl after the move | Admin overview showed "[object Object]%" for attendance | The value is now awaited before the page gets it |
+| SQL check after the move | 16 statements written for SQLite were invalid in PostgreSQL (stricter grouping, ambiguous column names, untyped parameters) | Rewritten and re-checked |
+| Code review of the move | Double-clicks or two tabs could race (essay saves and submits, pet care, adopting, buying, finishing an activity) | Each of these now takes a short per-item lock inside its transaction |
 | User report | On a laptop the calendar pages scrolled, and the lesson dialog was cut off inside the calendar card | Calendar pages now fit the window on laptops (long lists scroll inside their panel); dialogs open above the whole page. Test checks there is no page scroll at 1360 × 900. |
 | User report | Archived classes could not be found again | Courses & classes has an "Archived" section with Restore. Test archives and restores a class. |
 | Code review | The Courses page showed a blank "When" column and could save a custom repeat as plain weekly | The course list now includes each class's schedule and repeat rule |
@@ -187,10 +195,12 @@ These parts are implemented but were **not** exercised end to end in this enviro
 npm run typecheck
 ```
 
+Both test suites need a PostgreSQL server. They work in their own throwaway schemas (`upwise_test_*` and `upwise_e2e`), so they never touch the data in your main schema. Use a development database anyway, never your live one.
+
 ```bash
-npm test
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/upwise npm test
 ```
 
 ```bash
-npm run test:e2e
+E2E_DATABASE_URL=postgres://postgres:postgres@localhost:5432/upwise npm run test:e2e
 ```

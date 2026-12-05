@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "./lib/config.js";
-import { migrate } from "./lib/db.js";
+import { migrate, closeDb } from "./lib/db.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { loadUser, requireAuth, csrfGuard } from "./lib/auth.js";
 import { errorHandler } from "./lib/http.js";
@@ -60,13 +60,15 @@ export function createApp() {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join("src", "index.ts"));
 if (isMain) {
-  migrate();
+  await migrate();
   await bootstrapAdmin();
   const app = createApp();
-  startJobs();
-  const sweep = setInterval(() => { try { sweepExpired(); } catch (e) { console.error("[sweep]", e); }
-    try { sendLessonReminders(); } catch (e) { console.error("[reminders]", e); } }, 15_000);
+  await startJobs();
+  // A failed background task is logged; it must never take the whole site down.
+  process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
+  const sweep = setInterval(async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
+    try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); } }, 15_000);
   const server = app.listen(config.port, () => console.log(`Upwise API on http://localhost:${config.port}`));
-  const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => process.exit(0)); };
+  const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => { void closeDb().finally(() => process.exit(0)); }); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 }

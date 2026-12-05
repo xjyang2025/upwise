@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
 import { config } from "../lib/config.js";
-import { insert, one } from "../lib/db.js";
-import { badRequest, nowIso, sha256, uid } from "../lib/util.js";
+import { insert, one, run } from "../lib/db.js";
+import { badRequest, notFound, nowIso, sha256, uid } from "../lib/util.js";
 
 export type Kind = "pdf" | "png" | "jpg" | "webp" | "docx" | "doc" | "pptx" | "txt";
 const MIME: Record<Kind, string> = {
@@ -47,12 +47,19 @@ export async function storeFile(buf: Buffer, originalName: string, ownerId: stri
   if (allowed && !allowed.includes(kind)) throw badRequest(`${KIND_LABEL[kind]} files aren't accepted here. Allowed: ${allowed.map((k) => KIND_LABEL[k]).join(", ")}.`);
   const hash = sha256(buf);
   const rel = path.join(hash.slice(0, 2), hash);
-  const abs = path.join(config.dataDir, "files", rel);
-  if (!fs.existsSync(abs)) { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, buf); }
+  // The bytes are stored in the database (deduplicated by hash), so uploads survive redeploys.
+  await run("INSERT INTO file_blobs (sha256, data) VALUES (?, ?) ON CONFLICT DO NOTHING", [hash, buf]);
   const safeName = originalName.replace(/[^\p{L}\p{N} ._()-]/gu, "_").slice(0, 120) || `upload.${kind}`;
   const f: StoredFile = { id: uid("f_"), original_name: safeName, mime: MIME[kind], ext: kind, size: buf.length, sha256: hash, storage_path: rel };
-  insert("files", { ...f, owner_id: ownerId, purpose, created_at: nowIso() });
+  await insert("files", { ...f, owner_id: ownerId, purpose, created_at: nowIso() });
   return f;
 }
-export const fileRow = (id: string) => one<StoredFile & { owner_id: string; purpose: string }>("SELECT * FROM files WHERE id = ?", [id]);
-export const readFileBytes = (f: { storage_path: string }) => fs.readFileSync(path.join(config.dataDir, "files", f.storage_path));
+export const fileRow = async (id: string) => await one<StoredFile & { owner_id: string; purpose: string }>("SELECT * FROM files WHERE id = ?", [id]);
+export async function readFileBytes(f: { sha256: string; storage_path: string }): Promise<Buffer> {
+  const row = await one<{ data: Buffer }>("SELECT data FROM file_blobs WHERE sha256 = ?", [f.sha256]);
+  if (row) return row.data;
+  // Files saved by an older version on local disk are still readable.
+  const legacy = path.join(config.dataDir, "files", f.storage_path);
+  if (fs.existsSync(legacy)) return fs.readFileSync(legacy);
+  throw notFound("This file is no longer available.");
+}
