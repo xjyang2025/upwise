@@ -5,6 +5,20 @@
  * 'w' = white highlight. One consistent style: 1px outline, soft two-tone fill, top-left light.
  */
 const ICONS = {
+  help: [
+    "...######...",
+    "..#oooooo#..",
+    ".#oo####oo#.",
+    "#oo#wwww#oo#",
+    "#oooo##w#oo#",
+    "#ooo##w#ooo#",
+    "#ooo#w#oooo#",
+    "#oooooooooo#",
+    "#ooo##ooooo#",
+    ".#oo##oooo#.",
+    "..#oooooo#..",
+    "...######...",
+  ],
   home: [
     ".....##.....",
     "....#ww#....",

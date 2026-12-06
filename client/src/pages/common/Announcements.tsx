@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { relTime } from "../../lib/format";
-import { Chip, Empty, Field, Icon, Modal, PageHeader, Query, useToast } from "../../components/ui";
+import { Chip, Cols, Empty, Field, Icon, Modal, PageHeader, Query, useToast, Window } from "../../components/ui";
 
 export default function Announcements() {
   const { user } = useAuth();
@@ -21,19 +21,21 @@ export default function Announcements() {
   };
   const del = async (id: string) => { try { await api.del(`/announcements/${id}`); qc.invalidateQueries({ queryKey: ["announcements"] }); } catch (e) { t.err(e); } };
   return (
-    <div>
-      <PageHeader icon="pin" tone="pink" title="Announcements" actions={user?.role !== "student" && <button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New announcement</button>} />
-      <Query q={q}>{(items: any[]) => items.length === 0 ? <Empty title="No announcements yet" icon="pin" /> : (
-        <div className="space-y-3">
+    <div className="fit flex flex-col gap-4">
+      <PageHeader icon="pin" tone="pink" title="Announcements" sub="News for the whole centre and for each class. Pinned notes stay at the top." actions={user?.role !== "student" && <button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={14} /> New announcement</button>} />
+      <Window title="Noticeboard" icon="pin" bar="pink-soft" fill className="fit-body" bodyClass="p-3 sm:p-4">
+      <Query q={q}>{(items: any[]) => items.length === 0 ? <Empty title="No announcements yet" icon="pin">{user?.role === "student" ? "News from your teachers and the centre will appear here." : "Post one with New announcement."}</Empty> : (
+        <Cols cols={{ xs: 1, md: 2, xxl: 3 }}>
           {items.map((a) => (
-            <article key={a.id} className={a.pinned ? "note bg-butter-soft text-ink" : "card p-4"}>
+            <article key={a.id} className={`h-full ${a.pinned ? "note bg-butter-soft text-ink" : "card p-4"}`}>
               <div className="flex flex-wrap items-center gap-2 mb-1">{a.pinned ? <Chip tone="pink"><Icon name="pin" size={11} />Pinned</Chip> : null}<Chip tone={a.class_name ? "info" : "lilac"}>{a.class_name ?? "Whole centre"}</Chip><span className="text-xs text-muted">{a.author} · {relTime(a.created_at)}</span>
                 {(user?.role === "admin" || a.author_id === user?.id) && <button className="ml-auto link text-xs" onClick={() => del(a.id)}>Delete</button>}</div>
               <h3 className="font-semibold text-lg">{a.title}</h3>
               <p className="whitespace-pre-wrap text-sm mt-1">{a.body}</p>
             </article>
           ))}
-        </div>)}</Query>
+        </Cols>)}</Query>
+      </Window>
       <Modal open={open} onClose={() => setOpen(false)} title="New announcement" footer={<><button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button><button className="btn btn-primary" disabled={!f.title || !f.body} onClick={post}>Post</button></>}>
         <div className="space-y-3">
           <Field label="Audience"><select className="input" value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value })}>

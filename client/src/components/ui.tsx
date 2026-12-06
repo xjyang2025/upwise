@@ -13,7 +13,7 @@ const TrText = ({ s }: { s: string }) => <>{useT()(s)}</>;
 /** Translate a node if it is a plain string (subscribes the component to language changes). */
 function useTn() { const t = useT(); return (n: React.ReactNode) => (typeof n === "string" ? t(n) : n); }
 
-export type IconName = "home" | "map" | "sword" | "calendar" | "bag" | "paw" | "medal" | "target" | "bell" | "book" | "chart" | "gear" | "users" | "star" | "coin" | "heart" | "bolt" | "flame" | "moon" | "sun" | "check" | "lock" | "chest" | "flag" | "clock" | "puzzle" | "fish" | "ball" | "sparkle" | "shield" | "swords" | "plus" | "close" | "arrow" | "back" | "play" | "replay" | "pin" | "file" | "note" | "hanger" | "sofa" | "coin_stack" | "logout" | "menu" | "upload" | "edit" | "trash" | "eye" | "rocket" | "globe" | "archive" | "search" | "image" | "video" | "link" | "screen" | "school" | "alert" | "info" | "refresh" | "pencil" | "inbox" | "download" | "chevron" | "more" | "trophy" | "mail" | "send" | "clipboard" | "key" | "leaf" | "cards";
+export type IconName = "help" | "home" | "map" | "sword" | "calendar" | "bag" | "paw" | "medal" | "target" | "bell" | "book" | "chart" | "gear" | "users" | "star" | "coin" | "heart" | "bolt" | "flame" | "moon" | "sun" | "check" | "lock" | "chest" | "flag" | "clock" | "puzzle" | "fish" | "ball" | "sparkle" | "shield" | "swords" | "plus" | "close" | "arrow" | "back" | "play" | "replay" | "pin" | "file" | "note" | "hanger" | "sofa" | "coin_stack" | "logout" | "menu" | "upload" | "edit" | "trash" | "eye" | "rocket" | "globe" | "archive" | "search" | "image" | "video" | "link" | "screen" | "school" | "alert" | "info" | "refresh" | "pencil" | "inbox" | "download" | "chevron" | "more" | "trophy" | "mail" | "send" | "clipboard" | "key" | "leaf" | "cards";
 
 /** Inline trusted SVG produced by our own pixel renderers (never user content). */
 export const Svg = ({ html, className, style, title }: { html: string; className?: string; style?: React.CSSProperties; title?: string }) =>
@@ -37,7 +37,7 @@ export const IconTile = ({ name, tone = "primary", size = 36, className = "", st
 export const Logo = ({ size = 36, withText = true, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => (
   <span className="inline-flex items-center gap-2.5">
     <Svg html={logoMarkSvg(size, !withText)} className="inline-flex drop-shadow-sm" />
-    {withText && <span className={`font-sans font-extrabold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>Upwise</span>}
+    {withText && <span className={`font-display font-bold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>Upwise</span>}
   </span>
 );
 /** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
@@ -108,7 +108,7 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
   return (
     <div className="card p-5 flex flex-wrap items-center gap-4 bg-danger-soft/50" role="alert">
       <IconTile name="alert" tone="danger" size={44} />
-      <div className="flex-1 min-w-[12rem]"><p className="font-pixel text-lg text-danger-ink">{t("That didn't load")}</p><p className="text-sm text-muted">{msg}</p></div>
+      <div className="flex-1 min-w-[12rem]"><p className="font-display font-semibold text-lg text-danger-ink">{t("That didn't load")}</p><p className="text-sm text-muted">{msg}</p></div>
       {retry && <button className="btn btn-soft btn-sm" onClick={retry}><Icon name="refresh" size={14} />{t("Try again")}</button>}
     </div>
   );
@@ -116,9 +116,9 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
 export function Empty({ title, children, icon, action, compact }: { title: string; children?: React.ReactNode; icon?: string; action?: React.ReactNode; compact?: boolean }) {
   const tn = useTn();
   return (
-    <div className={`card-flat ${compact ? "p-5" : "p-8"} text-center flex flex-col items-center gap-2`}>
+    <div className={`card-flat ${compact ? "p-5" : "p-8"} text-center flex flex-col items-center gap-2 border-dashed`}>
       {icon && compact ? <IconTile name={icon} tone="lilac" size={40} /> : <Orb size={compact ? 92 : 124} className="mb-3 mt-1"><Vignette seed={title} size={compact ? 60 : 82} /></Orb>}
-      <p className="font-pixel text-lg text-ink">{tn(title)}</p>
+      <p className="font-display text-lg font-semibold text-ink">{tn(title)}</p>
       {children && <div className="text-sm text-muted max-w-md">{tn(children)}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -135,14 +135,14 @@ export function Query<T>({ q, children, label }: { q: { data?: T; isLoading: boo
 export function PageHeader({ title, sub, actions, back, icon, tone = "primary", eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string; icon?: string; tone?: string; eyebrow?: React.ReactNode }) {
   const tn = useTn();
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0 flex items-start gap-3.5">
-        {icon && <IconTile name={icon} tone={tone} size={50} className="mt-1 hidden sm:inline-grid" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "inset 0 -4px 0 rgb(0 0 0 / .12)" }} />}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3" data-tour="page-header">
+      <div className="min-w-0 flex items-center gap-3.5">
+        {icon && <IconTile name={icon} tone={tone} size={48} className="hidden sm:inline-grid -rotate-3" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))", borderRadius: 14 }} />}
         <div className="min-w-0">
           {back && <Link to={back} className="link text-sm inline-flex items-center gap-1.5 mb-1.5"><Icon name="back" size={12} /> {tn("Back")}</Link>}
           {eyebrow && !back && <div className="eyebrow mb-1">{tn(eyebrow)}</div>}
           <h1 className="h1 break-words">{tn(title)}</h1>
-          {sub && <p className="text-muted mt-1.5 max-w-2xl">{tn(sub)}</p>}
+          {sub && <p className="text-muted mt-1 max-w-2xl text-[14px]">{tn(sub)}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -154,7 +154,7 @@ export function Section({ title, action, children, className = "", icon, tone = 
   return (
     <section className={`card min-w-0 p-4 sm:p-5 ${className}`}>
       {(title || action) && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             {icon && <IconTile name={icon} tone={tone} size={30} />}
             <div className="min-w-0">{title && <h2 className="h2 min-w-0">{tn(title)}</h2>}{sub && <p className="text-xs text-muted mt-0.5">{tn(sub)}</p>}</div>
@@ -209,16 +209,17 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
   // Rendered at the end of <body> so no parent (e.g. a clipped calendar card) can cut it off.
   // Clicks and keys inside stay inside, so they don't also trigger the element that opened it.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-plum/45 p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-plum/40 backdrop-blur-[2px] p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}
         className={`px-card pop-in w-full ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"} max-h-[92vh] flex flex-col`}>
-        <div className="flex items-center justify-between gap-2 bg-sunken px-4 py-3" style={{ borderBottom: "2px solid rgb(var(--edge))" }}>
-          <h2 className="h2">{typeof title === "string" ? <TrText s={title} /> : title}</h2>
+        <div className="window-bar justify-between !py-2 !px-4 rounded-t-[18px]">
+          <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
+          <h2 className="flex-1 font-display text-[17px] font-semibold">{typeof title === "string" ? <TrText s={title} /> : title}</h2>
           <button data-close className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={14} /></button>
         </div>
         <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60" style={{ borderTop: "2px solid rgb(var(--line))" }}>{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60 rounded-b-[18px]" style={{ borderTop: "1.5px solid rgb(var(--line))" }}>{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -228,11 +229,10 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, React.ReactNode][]; value: T; onChange: (t: T) => void }) {
   const tn = useTn();
   return (
-    <div role="tablist" className="inline-flex flex-nowrap gap-2 max-w-full overflow-x-auto no-scrollbar pb-1">
+    <div role="tablist" className="inline-flex shrink-0 flex-nowrap gap-1 max-w-full overflow-x-auto no-scrollbar rounded-2xl bg-sunken p-1" style={{ border: "1.5px solid rgb(var(--line))" }}>
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`pxc min-h-[38px] px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-transform active:translate-y-[2px] ${value === k ? "bg-pink text-white" : "bg-surface text-ink hover:-translate-y-px"}`}
-          style={{ border: `2px solid rgb(var(--plum) / ${value === k ? 1 : 0.55})`, boxShadow: value === k ? "inset 0 -4px 0 rgb(0 0 0 / .2), inset 0 2px 0 rgb(255 255 255 / .3)" : "inset 0 -3px 0 rgb(var(--plum) / .1)" }}>{tn(l)}</button>
+          className={`min-h-[34px] rounded-xl px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition ${value === k ? "bg-surface text-primary-ink shadow-[0_2px_0_rgb(var(--plum)/.85)] ring-[1.5px] ring-plum/80" : "text-muted hover:text-ink hover:bg-surface/60"}`}>{tn(l)}</button>
       ))}
     </div>
   );
@@ -254,7 +254,7 @@ export function Notice({ tone = "info", icon, title, children, action, className
   const tn = useTn();
   const ic = icon ?? { info: "info", success: "check", warn: "alert", danger: "alert", primary: "sparkle", lilac: "sparkle" }[tone];
   return (
-    <div className={`pxc flex flex-wrap items-start gap-3 p-3.5 ${TONES[tone]} ${className}`} style={{ border: `2px solid rgb(var(--${tone}) / .35)` }} role={tone === "danger" ? "alert" : undefined}>
+    <div className={`flex flex-wrap items-start gap-3 rounded-2xl p-3.5 ${TONES[tone]} ${className}`} style={{ border: `1.5px solid rgb(var(--${tone}) / .35)` }} role={tone === "danger" ? "alert" : undefined}>
       <span className="mt-0.5"><Icon name={ic} size={18} /></span>
       <div className="min-w-[12rem] flex-1 text-sm text-ink">{title && <p className="font-semibold">{tn(title)}</p>}{tn(children)}</div>
       {action}
@@ -286,7 +286,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="fixed bottom-20 sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} role={t.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium">
+          <div key={t.id} role={t.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium !rounded-2xl">
             <IconTile name={t.kind === "err" ? "alert" : t.kind === "ok" ? "check" : "bell"} tone={t.kind === "err" ? "danger" : t.kind === "ok" ? "success" : "primary"} size={28} />
             <span className="pt-1">{t.text}</span>
           </div>
@@ -311,8 +311,8 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 }
 
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
-  <div className="card p-4 flex items-center gap-3.5">
-    {icon && <IconTile name={icon} tone={tone} size={44} />}
+  <div className="card p-4 flex items-center gap-3.5 lift">
+    {icon && <IconTile name={icon} tone={tone} size={46} style={{ borderRadius: 14 }} />}
     <div className="min-w-0"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{value}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
   </div>
 ); };
@@ -323,12 +323,44 @@ export function FileDrop({ accept, onFile, label = "Choose a file or drop it her
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f && !disabled) onFile(f); }}
-      className={`pxc border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge-strong bg-sunken"}`}>
+      className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge-strong bg-sunken"}`}>
       <IconTile name="upload" tone={over ? "primary" : "sky"} size={44} className={over ? "sticker" : ""} />
       <p className="mt-2 font-semibold">{label}</p>
       {hint && <p className="text-xs text-muted mt-1">{hint}</p>}
       <button type="button" className="btn btn-soft btn-sm mt-3" disabled={disabled} onClick={() => input.current?.click()}>Browse…</button>
       <input ref={input} type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+    </div>
+  );
+}
+
+/** A retro OS-style window: title bar with three dots, a title and optional actions, then the body.
+ *  `fill` makes the body take the remaining height and scroll inside (for fit-to-screen desktop layouts). */
+export function Window({ title, icon, actions, children, className = "", bodyClass = "p-4", bar, fill, tour }: { title: React.ReactNode; icon?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; bodyClass?: string; bar?: string; fill?: boolean; tour?: string }) {
+  const tn = useTn();
+  return (
+    <section className={`window ${className}`} data-tour={tour}>
+      <header className="window-bar" style={bar ? ({ ["--bar" as any]: `rgb(var(--${bar}))` }) : undefined}>
+        <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
+        {icon && <Icon name={icon} size={15} className="ml-1" />}
+        <h2 className="min-w-[7rem] flex-1 truncate">{tn(title)}</h2>
+        {actions}
+      </header>
+      <div className={`${fill ? "flex-1 min-h-0 overflow-y-auto" : ""} ${bodyClass}`}>{children}</div>
+    </section>
+  );
+}
+
+type Bp = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+/**
+ * A Bootstrap grid row that puts each child in its own equal-width column.
+ * `cols` sets how many columns per row at each breakpoint, e.g. { xs: 1, sm: 2, xl: 4 }; `g` is the gutter (0–5).
+ * Children stretch to the tallest one in their row.
+ */
+export function Cols({ cols = { xs: 1 }, g = 3, className = "", tour, children }: { cols?: Partial<Record<Bp, number>>; g?: 0 | 1 | 2 | 3 | 4 | 5; className?: string; tour?: string; children: React.ReactNode }) {
+  const rc = Object.entries(cols).map(([bp, n]) => (bp === "xs" ? `row-cols-${n}` : `row-cols-${bp}-${n}`)).join(" ");
+  return (
+    <div className={`row row-stretch g-${g} ${rc} ${className}`} data-tour={tour}>
+      {React.Children.map(children, (c) => (c === null || c === undefined || c === false ? null : <div className="col">{c}</div>))}
     </div>
   );
 }

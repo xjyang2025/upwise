@@ -80,7 +80,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
       <div className="grid grid-cols-7 pb-1 text-center font-pixel text-[13px] uppercase tracking-wider">
         {WD.map((d, i) => <div key={d} className={i >= 5 ? "text-pink-ink" : "text-muted"}>{t(d)}</div>)}
       </div>
-      <div role="grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
+      <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
         {days.map((d) => {
           const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (

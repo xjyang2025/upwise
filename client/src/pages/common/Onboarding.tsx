@@ -94,12 +94,12 @@ export default function Onboarding() {
 
         <div className="mt-6 flex items-end gap-3 sm:gap-5">
           <Orb size={104} className="shrink-0"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
-          <div key={step} className="anim-pop relative mb-4 flex-1 bg-surface px-4 py-3 text-[15px] text-ink pxc2" style={{ border: "3px solid rgb(14 10 34)" }} aria-live="polite">
+          <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[15px] text-ink" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }} aria-live="polite">
             {greeting}
           </div>
         </div>
 
-        <main className="frame anim-rise mt-5 bg-surface p-5 text-ink sm:p-7" key={`m-${step}`}>
+        <main className="px-card anim-rise mt-5 p-5 text-ink sm:p-7" key={`m-${step}`}>
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("Step {n} of {total}", { n: i + 1, total: steps.length })}</p>
             <div className="flex gap-1.5" aria-hidden="true">
@@ -107,7 +107,7 @@ export default function Onboarding() {
             </div>
           </div>
 
-          <h1 ref={heading} tabIndex={-1} className="mt-3 font-pixel text-3xl leading-tight outline-none sm:text-4xl">
+          <h1 ref={heading} tabIndex={-1} className="mt-3 font-display text-3xl font-semibold leading-tight outline-none sm:text-4xl">
             {step === "lang" ? t("Choose your language") : step === "about" ? t("Which year are you in?") : step === "join" ? t("Join your class")
               : step === "tour" ? t("How Upwise works") : step === "subjects" ? t("What do you teach?") : t("A few good first steps:")}
           </h1>

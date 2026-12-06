@@ -9,6 +9,7 @@ import { Field, Icon, Logo, Svg } from "../../components/ui";
 import { LangPicker } from "../../components/LangPicker";
 import { InstallButton } from "../../components/Install";
 import { renderPet } from "../../pixel/pet.js";
+import { RoomStage } from "../../components/Pet";
 
 const PETS = [
   { skin: "cat_tabby", hat: "hat_beret" },
@@ -16,28 +17,48 @@ const PETS = [
   { skin: "rabbit_lilac", accessory: "acc_flower" },
 ];
 
+// A ready-made cosy room for the welcome screen (art-library furniture, positioned by the room stage).
+const DEMO_ROOM: Record<string, string> = { window: "room_window", wall: "room_cork_board", shelf: "room_plant_shelf_wall", lamp: "room_floor_lamp", plant: "room_monstera", furniture: "room_tall_bookshelf", desk: "room_study_desk", seat: "room_armchair", tabletop: "room_table_lamp", rug: "room_round_rug", floor: "room_toy_basket", wallpaper: "wall_lavender", flooring: "floor_wood" };
+const DEMO_ITEMS = new Map(Object.values(DEMO_ROOM).filter((c) => c.startsWith("room_")).map((c) => [c, { code: c, effect: { art: `room/${c.slice(5)}`, ...(c === "room_study_desk" ? { top: 12 } : {}) } }]));
+
 function AuthLayout({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { lang } = useLang();
   const pub = useQuery({ queryKey: ["public"], queryFn: () => api.get("/auth/public"), staleTime: 300_000 });
+  const perks: [string, string, string][] = [["note", "sky", "Homework, essays and quizzes in one place"], ["puzzle", "lilac", "Practice games that remember your mistakes"], ["paw", "pink", "A pixel pet that grows as you learn"]];
   return (
-    <div className="auth-bg relative flex min-h-screen flex-col">
+    <div className="auth-bg relative flex min-h-screen flex-col lg:h-screen lg:min-h-[640px]">
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
         <Logo size={36} />
         <div className="flex flex-wrap items-center gap-2"><InstallButton /><LangPicker /></div>
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4">
-        <p className="mb-16 text-center text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-          {lang === "zh" ? "学习，升级。" : "Learn it. Level up."}
-        </p>
-        <div className="relative w-full max-w-[420px]">
-          <div className="pointer-events-none absolute -top-[46px] left-1/2 flex -translate-x-1/2 items-end gap-1" aria-hidden="true">
-            {PETS.map((p, i) => <Svg key={i} html={renderPet(p, { size: 56, action: i === 0 ? "wave" : "idle" })} />)}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-8 lg:min-h-0 lg:px-8">
+        <div className="row g-5 lg:h-full lg:min-h-0">
+        <section className="col-lg-7 hidden lg:flex lg:flex-col lg:justify-center" aria-hidden="true">
+          <h1 className="font-display text-[44px] font-bold leading-[1.05] tracking-tight text-ink">{lang === "zh" ? "学习，升级。" : <>Learn it.<br /><span className="text-primary">Level up.</span></>}</h1>
+          <p className="mt-3 max-w-md text-muted">{t("Your cosy study corner: lessons, homework and practice, with a little friend cheering you on.")}</p>
+          <div className="window mt-6 max-w-[540px] -rotate-1">
+            <div className="window-bar"><span className="window-dots"><i /><i /><i /></span><span>my_study_room.exe</span></div>
+            <RoomStage layout={DEMO_ROOM} items={DEMO_ITEMS} pet={<Svg html={renderPet(PETS[0], { size: 70, action: "wave" })} />} />
           </div>
-          <div className="auth-card relative bg-surface p-6 sm:p-8">
-            {pub.data?.centre?.name && <p className="eyebrow mb-2 flex items-center gap-1.5"><Icon name="school" size={12} />{pub.data.centre.name}</p>}
-            {children}
+          <ul className="mt-6 space-y-2">
+            {perks.map(([ic, tone, l]) => <li key={l} className="flex items-center gap-3 text-sm font-medium text-ink"><span className={`icon-tile !h-8 !w-8 bg-${tone}-soft text-${tone}-ink`}><Icon name={ic} size={16} /></span>{t(l)}</li>)}
+          </ul>
+        </section>
+        <div className="col-lg-5 lg:flex lg:max-h-full lg:flex-col lg:justify-center">
+        <div className="relative mx-auto w-full max-w-[460px] lg:max-h-full lg:overflow-y-auto lg:px-2 lg:pb-8 lg:pt-14">
+          <p className="mb-14 text-center font-display text-2xl font-bold tracking-tight text-ink lg:hidden">{lang === "zh" ? "学习，升级。" : "Learn it. Level up."}</p>
+          <div className="relative">
+            <div className="pointer-events-none absolute -top-[46px] left-1/2 flex -translate-x-1/2 items-end gap-1" aria-hidden="true">
+              {PETS.map((p, i) => <Svg key={i} html={renderPet(p, { size: 56, action: i === 0 ? "wave" : "idle" })} />)}
+            </div>
+            <div className="px-card relative p-6 sm:p-8">
+              {pub.data?.centre?.name && <p className="eyebrow mb-2 flex items-center gap-1.5"><Icon name="school" size={12} />{pub.data.centre.name}</p>}
+              {children}
+            </div>
           </div>
+        </div>
+        </div>
         </div>
       </main>
       <footer className="pb-5 text-center text-xs text-faint">© Upwise · {t("Your cosy study corner")}</footer>
@@ -58,7 +79,7 @@ export function Login() {
   };
   return (
     <AuthLayout>
-      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Welcome back")}</h2>
+      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Welcome back")}</h2>
       <p className="text-muted mb-6">{t("Sign in to continue your learning journey.")}</p>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label={t("Email")}><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
@@ -69,7 +90,7 @@ export function Login() {
             <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-primary-ink" onClick={() => setShow(!show)}>{show ? t("Hide") : t("Show")}</button>
           </div>
         </div>
-        {err && <p className="flex items-center gap-2 pxc border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink anim-shake" role="alert"><Icon name="alert" size={14} />{err}</p>}
+        {err && <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink anim-shake" role="alert"><Icon name="alert" size={14} />{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy || !email || !password}>{busy ? t("Signing in…") : t("Sign in")}</button>
       </form>
       <p className="mt-5 text-sm text-muted">{t("New here?")} <Link to="/register" className="link">{t("Create an account")}</Link></p>
@@ -92,7 +113,7 @@ export function Register() {
   };
   return (
     <AuthLayout>
-      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Create your account")}</h2>
+      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Create your account")}</h2>
       <p className="text-muted mb-5">{t("Join your class with the code your teacher gave you.")}</p>
       <div className="mb-4 grid grid-cols-2 gap-2">
         {(["student", "teacher"] as const).map((r) => (
@@ -112,7 +133,7 @@ export function Register() {
         ) : (
           <Field label={t("Centre code")} hint={t("Your administrator gives you this.")}><input className="input uppercase" value={f.centreCode} onChange={set("centreCode")} /></Field>
         )}
-        {err && <p className="flex items-center gap-2 pxc border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p>}
+        {err && <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</button>
       </form>
       <p className="mt-5 text-sm text-muted">{t("Already have an account?")} <Link to="/login" className="link">{t("Sign in")}</Link></p>
@@ -125,7 +146,7 @@ const PasswordRules = ({ pw }: { pw: string }) => {
   const rules = [[pw.length >= 8, "8+ characters"], [/\d/.test(pw), "a number"], [/[a-z]/.test(pw) && /[A-Z]/.test(pw), "upper & lower case"]] as const;
   return <span className="flex flex-wrap gap-2" aria-label={t("Password rules")}>{rules.map(([ok, l]) => <span key={l} className={`inline-flex items-center gap-1 ${ok ? "text-success-ink font-semibold" : ""}`}><span className={`grid h-3.5 w-3.5 place-items-center border-2 ${ok ? "border-success bg-success text-white" : "border-edge"}`}>{ok && <Icon name="check" size={8} />}</span>{t(l)}</span>)}</span>;
 };
-const ErrLine = ({ err }: { err: string | null }) => err ? <p className="flex items-center gap-2 pxc border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p> : null;
+const ErrLine = ({ err }: { err: string | null }) => err ? <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p> : null;
 
 /** Ask for a reset link. The reply is the same whether or not the account exists. */
 export function Forgot() {
@@ -142,7 +163,7 @@ export function Forgot() {
   };
   return (
     <AuthLayout>
-      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Forgot your password?")}</h2>
+      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Forgot your password?")}</h2>
       {sent ? (
         <div className="mt-4 space-y-4" role="status">
           <div className="flex items-start gap-3 rounded-xl bg-sage-soft p-4 text-sm"><Icon name="mail" size={18} /><div><p className="font-semibold">{t("Check your email")}</p><p className="mt-1">{t("If {email} has an Upwise account, we've sent a link to reset the password. It works once and expires in 1 hour.", { email })}</p></div></div>
@@ -184,7 +205,7 @@ export function ResetPassword() {
   const invalid = token.length < 10 || check.data?.valid === false || !!check.error;
   return (
     <AuthLayout>
-      <h2 className="mb-1 font-sans text-2xl font-extrabold tracking-tight">{t("Choose a new password")}</h2>
+      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Choose a new password")}</h2>
       {check.isLoading ? <p className="mt-4 text-muted">{t("Loading…")}</p> : invalid ? (
         <div className="mt-4 space-y-4">
           <ErrLine err={t("This reset link has expired or was already used. Ask for a new one.")} />

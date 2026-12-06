@@ -2,10 +2,12 @@ import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/500.css";
 import "@fontsource/pixelify-sans/600.css";
 import "@fontsource-variable/lexend";
+import "@fontsource-variable/fredoka";
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "./styles/grid.scss";
 import "./index.css";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { LangProvider, currentLang } from "./lib/i18n";
@@ -13,6 +15,7 @@ import { api } from "./lib/api";
 import { registerServiceWorker } from "./lib/install";
 import { Shell } from "./components/Shell";
 import { Spinner, ToastProvider } from "./components/ui";
+import { TourProvider } from "./components/Tour";
 import { ApiError } from "./lib/api";
 
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: (n, e) => !(e instanceof ApiError && [401, 403, 404].includes(e.status)) && n < 2 } } });
@@ -171,13 +174,18 @@ function App() {
     </Suspense>
   );
 }
-const NotFound = () => <div className="card p-10 text-center"><p className="h1">Page not found</p><p className="text-muted mt-2">That link doesn't go anywhere. Try the menu.</p></div>;
+const NotFound = () => (
+  <div className="window mx-auto mt-6 max-w-lg">
+    <div className="window-bar"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span>error_404.exe</span></div>
+    <div className="p-8 text-center"><p className="font-pixel text-5xl text-primary">404</p><p className="h1 mt-2">Page not found</p><p className="text-muted mt-2">That link doesn't go anywhere. Try the menu.</p><a href="/" className="btn btn-primary mt-5">Go home</a></div>
+  </div>
+);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <ToastProvider><AuthProvider><LangBridge><App /></LangBridge></AuthProvider></ToastProvider>
+        <ToastProvider><AuthProvider><LangBridge><TourProvider><App /></TourProvider></LangBridge></AuthProvider></ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

@@ -8,6 +8,7 @@ export default {
     { pattern: /^bg-(primary|success|warn|danger|info|lilac|coin|streak|pink|sage|sky|peach|butter)(-soft)?$/ },
     { pattern: /^text-(primary|success|warn|danger|info|lilac|pink|sage|sky|peach|butter)-ink$/ },
   ],
+  corePlugins: { container: false },
   theme: {
     extend: {
       colors: {
@@ -18,10 +19,11 @@ export default {
         coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), cream: c("cream"), mint: c("sage"),
       },
       fontFamily: {
+        display: ['"Fredoka Variable"', "Fredoka", "ui-rounded", "system-ui", "sans-serif"],
         sans: ['"Lexend Variable"', "Lexend", "ui-sans-serif", "system-ui", "sans-serif"],
         pixel: ['"Pixelify Sans"', "ui-monospace", "monospace"],
       },
-      borderRadius: { px: "2px", card: "2px" },
+      borderRadius: { px: "2px", card: "20px" },
       boxShadow: { px: "inset 0 -3px 0 rgb(var(--plum) / .25)", pxsm: "inset 0 -2px 0 rgb(var(--plum) / .2)", soft: "0 10px 30px -18px rgb(var(--plum) / .45)" },
     },
   },

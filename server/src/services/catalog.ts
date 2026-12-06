@@ -11,9 +11,15 @@ export const BREEDS: Record<Species, string[]> = {
   rabbit: ["rabbit_snow", "rabbit_chocolate", "rabbit_dutch", "rabbit_cinnamon", "rabbit_lilac"],
 };
 export const PERSONALITIES = ["cheerful", "curious", "calm", "playful", "brave"] as const;
-export const ROOM_SLOTS = ["window", "wall", "lamp", "plant", "furniture", "rug", "floor", "wallpaper", "flooring"] as const;
-export const DEFAULT_ROOM: Record<string, string> = { window: "decor_window", wall: "decor_frame_heart", lamp: "decor_lamp_mobile", plant: "decor_plant", furniture: "decor_cabinet", rug: "decor_rug", floor: "decor_sign_meow", wallpaper: "wall_lavender", flooring: "floor_wood" };
-export const FREE_DEFAULTS = Object.values(DEFAULT_ROOM);
+export const ROOM_SLOTS = ["window", "wall", "shelf", "lamp", "plant", "furniture", "desk", "seat", "tabletop", "rug", "floor", "wallpaper", "flooring"] as const;
+/** A new pet's room: the cosy study set (free). */
+export const DEFAULT_ROOM: Record<string, string> = {
+  window: "room_window", wall: "room_cork_board", shelf: "room_book_shelf_wall", lamp: "room_floor_lamp", plant: "room_monstera", furniture: "room_cosy_bed",
+  desk: "room_study_desk", seat: "room_desk_chair", tabletop: "room_book_stack", rug: "room_round_rug", floor: "decor_sign_meow", wallpaper: "wall_lavender", flooring: "floor_wood",
+};
+/** The first room set, still free for everyone who had it (and for anyone who wants the classic look). */
+const CLASSIC_ROOM = ["decor_window", "decor_frame_heart", "decor_lamp_mobile", "decor_plant", "decor_cabinet", "decor_rug", "decor_sign_meow"];
+export const FREE_DEFAULTS = [...new Set([...Object.values(DEFAULT_ROOM), ...CLASSIC_ROOM])];
 
 export function item(code: string): Item | undefined { return CATALOG.find((i) => i.code === code); }
 /** Effective catalogue with admin overrides (prices, disabled items). */

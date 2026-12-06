@@ -44,7 +44,7 @@ export default function Calendar() {
     <div className="cal-fit space-y-4">
       <PageHeader icon="calendar" tone="sky" title="Calendar" sub="Lessons, deadlines, events and your study plan in one place." actions={staff && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {t("Add event")}</button>} />
       <Toolbar title={title} onPrev={() => move(-1)} onNext={() => move(1)} onToday={() => { setSelected(null); setCursor(startOfDay(new Date())); }}
-        prevLabel={t("Previous")} nextLabel={t("Next")} todayLabel={t("Today")} tabs={<Tabs tabs={[["day", "Day"], ["week", "Week"], ["month", "Month"]]} value={view} onChange={pick} />} />
+        prevLabel={t("Previous")} nextLabel={t("Next")} todayLabel={t("Today")} tabs={<span data-tour="cal-views"><Tabs tabs={[["day", "Day"], ["week", "Week"], ["month", "Month"]]} value={view} onChange={pick} /></span>} />
       <div className="cal-body"><Query q={q}>{() => (
         <div className="cal-fill !grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
           <div className="cal-fill min-w-0 gap-2">

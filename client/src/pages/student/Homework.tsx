@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
-import { Chip, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette } from "../../components/ui";
+import { Chip, Cols, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
 
@@ -17,35 +17,69 @@ const studentState = (a: any) => {
   return ["To do", "info"];
 };
 
+const isDone = (a: any) => !!a.latest?.submitted_at && a.latest?.status !== "returned";
+
 export function HomeworkList() {
   const q = useQuery({ queryKey: ["assignments"], queryFn: () => api.get("/assignments") });
   const [tab, setTab] = useState<"todo" | "done" | "all">("todo");
   return (
-    <div>
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="note" tone="peach" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
-      <div className="mb-4"><Tabs tabs={[["todo", "To do"], ["done", "Handed in & marked"], ["all", "All"]]} value={tab} onChange={setTab} /></div>
       <Query q={q}>{(list: any[]) => {
-        const rows = list.filter((a) => tab === "all" ? true : tab === "done" ? !!a.latest?.submitted_at && a.latest?.status !== "returned" : !a.latest?.submitted_at || a.latest?.status === "returned")
-          .sort((a, b) => tab === "done" ? +new Date(b.due_at) - +new Date(a.due_at) : +new Date(a.due_at) - +new Date(b.due_at));
-        if (!rows.length) return <Empty title={tab === "todo" ? "Nothing to do — nice!" : "Nothing here yet"} icon="check" />;
+        const todo = list.filter((a) => !isDone(a)), done = list.filter(isDone);
+        const overdue = todo.filter((a) => new Date(a.due_at) < new Date()).length;
+        const weekEnd = Date.now() + 7 * 864e5;
+        const thisWeek = todo.filter((a) => { const t = +new Date(a.due_at); return t >= Date.now() && t <= weekEnd; }).length;
+        const marked = list.filter((a) => a.latest?.status === "released" && a.latest.score !== null);
+        const avg = marked.length ? Math.round(marked.reduce((n, a) => n + (pct(a.latest.score, a.latest.max_score) ?? 0), 0) / marked.length) : null;
+        const rows = (tab === "all" ? list : tab === "done" ? done : todo)
+          .slice().sort((a, b) => tab === "done" ? +new Date(b.due_at) - +new Date(a.due_at) : +new Date(a.due_at) - +new Date(b.due_at));
+        const next = todo.filter((a) => new Date(a.due_at) >= new Date()).sort((a, b) => +new Date(a.due_at) - +new Date(b.due_at))[0];
         return (
-          <div className="grid gap-3 md:grid-cols-2">{rows.map((a) => {
-            const [label, tone] = studentState(a);
-            return (
-              <Link key={a.id} to={`/homework/${a.id}`} className="card lift flex gap-3.5 p-4">
-                <IconTile name={KIND_ICON[a.kind] ?? "note"} tone={TILE[a.colour] ?? "primary"} size={44} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2"><h3 className="font-semibold leading-snug">{a.title}</h3><Chip tone={tone}>{label}</Chip></div>
-                  <p className="text-sm text-muted">{a.course_name}{a.topic_title ? ` · ${a.topic_title}` : ""}</p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
-                    <Chip>{KIND[a.kind] ?? a.kind}</Chip>
-                    <span className={new Date(a.due_at) < new Date() && !a.latest?.submitted_at ? "text-danger" : "text-muted"}>{dueLabel(a.due_at)}</span>
-                    {a.latest?.status === "released" && a.latest.score !== null && <span className="ml-auto font-pixel text-xl text-primary-ink">{pct(a.latest.score, a.latest.max_score)}%</span>}
+          <div className="row row-fill row-stretch g-4">
+            <div className="col-lg-8 col-xl-9">
+              <Window tour="hw-list" title={tab === "todo" ? "To do" : tab === "done" ? "Handed in & marked" : "All homework"} icon="note" bar="peach-soft" fill bodyClass="p-3 sm:p-4"
+                actions={<div className="font-sans" data-tour="hw-filters"><Tabs tabs={[["todo", `To do (${todo.length})`], ["done", `Done (${done.length})`], ["all", "All"]]} value={tab} onChange={setTab} /></div>}>
+                {!rows.length ? <Empty title={tab === "todo" ? "Nothing to do — nice!" : "Nothing here yet"} icon="check">{tab === "todo" ? "New homework from your teachers shows up here." : "Work you hand in appears here, with marks once they're released."}</Empty> : (
+                  <Cols cols={{ xs: 1, md: 2, xxl: 3 }}>{rows.map((a) => {
+                    const [label, tone] = studentState(a);
+                    return (
+                      <Link key={a.id} to={`/homework/${a.id}`} className="card lift flex h-full gap-3.5 p-4">
+                        <IconTile name={KIND_ICON[a.kind] ?? "note"} tone={TILE[a.colour] ?? "primary"} size={44} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2"><h3 className="font-semibold leading-snug">{a.title}</h3><Chip tone={tone}>{label}</Chip></div>
+                          <p className="text-sm text-muted">{a.course_name}{a.topic_title ? ` · ${a.topic_title}` : ""}</p>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
+                            <Chip>{KIND[a.kind] ?? a.kind}</Chip>
+                            <span className={new Date(a.due_at) < new Date() && !a.latest?.submitted_at ? "text-danger" : "text-muted"}>{dueLabel(a.due_at)}</span>
+                            {a.latest?.status === "released" && a.latest.score !== null && <span className="ml-auto font-pixel text-xl text-primary-ink">{pct(a.latest.score, a.latest.max_score)}%</span>}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}</Cols>)}
+              </Window>
+            </div>
+            <div className="col-lg-4 col-xl-3">
+              <Window title="At a glance" icon="chart" bar="butter-soft" fill bodyClass="p-3 flex flex-col gap-3">
+                <Cols cols={{ xs: 2 }} g={2}>
+                  <button className="h-full rounded-2xl bg-info-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block font-pixel text-3xl text-info-ink">{todo.length}</span><span className="text-xs font-semibold">To do</span></button>
+                  <button className="h-full rounded-2xl bg-danger-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block font-pixel text-3xl text-danger-ink">{overdue}</span><span className="text-xs font-semibold">Overdue</span></button>
+                  <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block font-pixel text-3xl text-warn-ink">{thisWeek}</span><span className="text-xs font-semibold">Due in 7 days</span></div>
+                  <button className="h-full rounded-2xl bg-success-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("done")}><span className="block font-pixel text-3xl text-success-ink">{avg === null ? "—" : `${avg}%`}</span><span className="text-xs font-semibold">Average mark</span></button>
+                </Cols>
+                {next ? (
+                  <div className="rounded-2xl bg-sunken p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Up next</p>
+                    <p className="mt-1 font-display font-semibold leading-tight">{next.title}</p>
+                    <p className="text-xs text-muted">{next.course_name} · {dueLabel(next.due_at)}</p>
+                    <Link to={`/homework/${next.id}`} className="btn btn-primary btn-sm mt-2"><Icon name="play" size={12} />Start</Link>
                   </div>
-                </div>
-              </Link>
-            );
-          })}</div>
+                ) : <p className="rounded-2xl bg-sunken p-3 text-sm text-muted">No upcoming deadlines. Try a practice game while it's quiet.</p>}
+                <Link to="/planner" className="btn-quiet mt-auto text-xs">Plan your week in the planner →</Link>
+              </Window>
+            </div>
+          </div>
         );
       }}</Query>
     </div>
@@ -66,20 +100,37 @@ function Detail({ a }: { a: any }) {
   return (
     <div className="space-y-4">
       <PageHeader back="/homework" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
-      {a.instructions && <Section title="Instructions"><p className="whitespace-pre-wrap">{a.instructions}</p></Section>}
-      {a.not_open && <Notice tone="info" icon="clock">This opens {fmtDateTime(a.available_from)}.</Notice>}
-      {returned && latest.feedback && <Notice tone="warn" icon="replay" title="Your teacher returned this for another go"><p className="whitespace-pre-wrap">{latest.feedback}</p></Notice>}
+      <div className="row g-4 items-start">
+      <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
+        <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
+          {a.instructions ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{a.instructions}</p> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
+            <dt className="text-muted">Course</dt><dd className="font-semibold">{a.course.name}</dd>
+            <dt className="text-muted">Type</dt><dd>{KIND[a.kind]}</dd>
+            <dt className="text-muted">Due</dt><dd>{fmtDateTime(a.due_at)}</dd>
+            <dt className="text-muted">Late work</dt><dd>{a.allow_late ? `Accepted${a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}` : "Not accepted"}</dd>
+          </dl>
+        </Window>
+        {a.not_open && <Notice tone="info" icon="clock">This opens {fmtDateTime(a.available_from)}.</Notice>}
+        {returned && latest.feedback && <Notice tone="warn" icon="replay" title="Your teacher returned this for another go"><p className="whitespace-pre-wrap">{latest.feedback}</p></Notice>}
+      </aside>
+      <div className="col-lg-8 space-y-4">
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending s={latest} />}
+      <div data-tour="hw-submit" className="space-y-4">
       {a.kind === "questions" && showForm && <QuestionForm a={a} draft={latest?.status === "draft" ? latest.answers : undefined} />}
       {a.kind === "file" && showForm && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
       {a.kind === "essay" && showForm && <EssayStart a={a} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
       {a.kind === "activity" && a.activity && showForm && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
+      </div>
+      </div>
+      </div>
     </div>
   );
 }
+
 
 function Pending({ s }: { s: any }) {
   return (
@@ -87,7 +138,7 @@ function Pending({ s }: { s: any }) {
       <div className="flex flex-wrap items-start gap-4">
         <Vignette seed="handed-in" pick={0} size={76} />
         <div>
-          <h3 className="font-pixel text-xl">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
+          <h3 className="font-display text-xl font-semibold">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${s.submit_reason}. ` : ""}Your teacher checks every mark before you see it, so results appear once they release them.</p>
           {s.file && <a className="link text-sm" href={`/api/files/${s.file.id}`}>{s.file.name}</a>}
           {s.word_count ? <p className="text-sm">{s.word_count} words</p> : null}
