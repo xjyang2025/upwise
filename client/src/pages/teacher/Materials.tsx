@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDate } from "../../lib/format";
-import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, Query, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, Query, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 
 export function useMyCourses() {
   return useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
@@ -18,13 +18,14 @@ export default function TMaterials() {
   const toggle = async (m: any) => { try { await api.patch(`/materials/${m.id}`, { visible: !m.visible }); qc.invalidateQueries({ queryKey: ["materials"] }); t.ok(m.visible ? "Hidden from students." : "Visible to students — they've been notified."); } catch (e) { t.err(e); } };
   const remove = async () => { try { await api.del(`/materials/${del.id}`); setDel(null); qc.invalidateQueries({ queryKey: ["materials"] }); } catch (e) { t.err(e); } };
   return (
-    <div>
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="file" tone="sky" title="Materials" sub="Upload notes, slides and worksheets. Each one can be turned into practice activities." actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> Upload</button>} />
-      <div className="mb-3 flex flex-wrap gap-1.5"><button className={`btn btn-sm ${!course ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse("")}>All courses</button>{(courses.data ?? []).map((c: any) => <button key={c.id} className={`btn btn-sm ${course === c.id ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse(c.id)}>{c.name}</button>)}</div>
+      <Window title="Material library" icon="file" bar="sky-soft" fill className="fit-body" bodyClass="p-0">
+      <div className="flex flex-wrap gap-1.5 border-b border-edge/60 p-3"><button className={`btn btn-sm ${!course ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse("")}>All courses</button>{(courses.data ?? []).map((c: any) => <button key={c.id} className={`btn btn-sm ${course === c.id ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse(c.id)}>{c.name}</button>)}</div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !course || m.course_id === course);
         return rows.length === 0 ? <Empty title="No materials yet" icon="file" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>Upload your first</button>} /> : (
-          <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>Material</th><th>Course / topic</th><th>Added</th><th>Reading</th><th>Activities</th><th>Students</th><th /></tr></thead><tbody>
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Material</th><th>Course / topic</th><th>Added</th><th>Reading</th><th>Activities</th><th>Students</th><th /></tr></thead><tbody>
             {rows.map((m) => (
               <tr key={m.id}>
                 <td><Link className="link font-semibold" to={`/materials/${m.id}`}>{m.title}</Link><div className="text-xs text-muted">{m.kind}{m.ext ? ` · ${m.ext.toUpperCase()}` : " · pasted text"}</div></td>
@@ -37,6 +38,7 @@ export default function TMaterials() {
               </tr>))}
           </tbody></table></div>);
       }}</Query>
+      </Window>
       <UploadMaterial open={open} onClose={() => setOpen(false)} />
       <Confirm open={!!del} danger title={`Delete "${del?.title}"?`} confirmLabel="Delete" onConfirm={remove} onClose={() => setDel(null)}>Activities made from it are kept.</Confirm>
     </div>

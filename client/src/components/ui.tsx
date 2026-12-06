@@ -342,10 +342,25 @@ export function Window({ title, icon, actions, children, className = "", bodyCla
       <header className="window-bar" style={bar ? ({ ["--bar" as any]: `rgb(var(--${bar}))` }) : undefined}>
         <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
         {icon && <Icon name={icon} size={15} className="ml-1" />}
-        <h2 className="min-w-0 flex-1 truncate">{tn(title)}</h2>
+        <h2 className="min-w-[7rem] flex-1 truncate">{tn(title)}</h2>
         {actions}
       </header>
       <div className={`${fill ? "flex-1 min-h-0 overflow-y-auto" : ""} ${bodyClass}`}>{children}</div>
     </section>
+  );
+}
+
+type Bp = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+/**
+ * A Bootstrap grid row that puts each child in its own equal-width column.
+ * `cols` sets how many columns per row at each breakpoint, e.g. { xs: 1, sm: 2, xl: 4 }; `g` is the gutter (0–5).
+ * Children stretch to the tallest one in their row.
+ */
+export function Cols({ cols = { xs: 1 }, g = 3, className = "", tour, children }: { cols?: Partial<Record<Bp, number>>; g?: 0 | 1 | 2 | 3 | 4 | 5; className?: string; tour?: string; children: React.ReactNode }) {
+  const rc = Object.entries(cols).map(([bp, n]) => (bp === "xs" ? `row-cols-${n}` : `row-cols-${bp}-${n}`)).join(" ");
+  return (
+    <div className={`row row-stretch g-${g} ${rc} ${className}`} data-tour={tour}>
+      {React.Children.map(children, (c) => (c === null || c === undefined || c === false ? null : <div className="col">{c}</div>))}
+    </div>
   );
 }

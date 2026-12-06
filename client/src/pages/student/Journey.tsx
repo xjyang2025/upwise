@@ -2,7 +2,7 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Coin, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
+import { Chip, Coin, Cols, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
 import { TOPIC_TONE } from "./Courses";
 
 export default function Journey() {
@@ -14,14 +14,14 @@ export default function Journey() {
       return (
         <div className="fit flex flex-col gap-4">
           <PageHeader icon="map" tone="sage" title="Learning journey" sub="Your path through each course, your achievements, and everything you've earned." />
-          <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
+          <Cols cols={{ xs: 2, sm: 4 }} className="shrink-0">
             <Stat label="Level" value={s.level} icon="star" tone="butter" sub={<span className="block w-24 pt-1"><ProgressBar value={lvl} tone="butter" label="Progress to next level" /></span>} />
             <Stat label="Total XP" value={s.xp} icon="bolt" tone="lilac" />
             <Stat label="Streak" value={`${s.streak} days`} icon="flame" tone="peach" sub={`Best ${s.longest_streak}`} />
             <Stat label="Achievements" value={`${j.achievements.filter((a: any) => a.earned_at).length}/${j.achievements.length}`} icon="medal" tone="pink" />
-          </div>
-          <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" fill bodyClass="p-3 space-y-3">
+          </Cols>
+          <div className="row row-fill row-stretch g-4">
+          <div className="col-lg-7"><Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" fill bodyClass="p-3 space-y-3">
           {j.courses.length === 0 && <p className="text-sm text-muted">Join a course to see your path through it.</p>}
           {j.courses.map((k: any) => (
             <div key={k.id} className="rounded-2xl bg-sunken/70 p-3">
@@ -41,8 +41,8 @@ export default function Journey() {
               })}</div>
             </div>
           ))}
-          </Window>
-          <Window title={side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
+          </Window></div>
+          <div className="col-lg-5"><Window title={side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
             actions={<div className="font-sans"><Tabs tabs={[["badges", "Badges"], ["rewards", "Rewards"]]} value={side} onChange={setSide} /></div>}>
             {side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{j.achievements.map((a: any) => (
               <li key={a.code} className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 ${a.earned_at ? "border-coin bg-butter-soft" : "border-edge bg-sunken/50 opacity-70"}`}>
@@ -51,7 +51,7 @@ export default function Journey() {
               </li>))}</ul>
             : <ul className="space-y-1.5 text-sm">{j.timeline.length === 0 ? <li className="text-muted">Nothing yet — finish an activity or hand in homework.</li> : j.timeline.map((e: any, i: number) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{e.reason}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} XP</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul>}
-          </Window>
+          </Window></div>
           </div>
         </div>
       );

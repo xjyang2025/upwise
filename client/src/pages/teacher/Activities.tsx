@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, isoLocalInput, relTime } from "../../lib/format";
-import { Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useMyCourses } from "./Materials";
 
 const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle" };
@@ -16,16 +16,17 @@ export function TeacherActivities() {
   const q = useQuery({ queryKey: ["t-activities"], queryFn: () => api.get("/activities"), refetchInterval: (qq) => ((qq.state.data as any[])?.some((x) => x.status === "generating") ? 3000 : false) });
   const [gen, setGen] = useState(!!sp.get("material"));
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> New activity</button>} />
-      <Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} />
+      <Window title="Activity library" icon="puzzle" bar="lilac-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
+        actions={<div className="font-sans"><Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} /></div>}>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((x) => status === "all" || x.status === status || (status === "draft" && x.status === "generating"));
         if (!rows.length) return <Empty title="No activities here" action={<button className="btn btn-primary" onClick={() => setGen(true)}>Make one from a material</button>}>Pick a material and an activity type — Upwise builds it only from what's in the material.</Empty>;
         return (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <Cols cols={{ xs: 1, sm: 2, xl: 3, xxl: 4 }}>
             {rows.map((x) => (
-              <Link key={x.id} to={`/teach/activities/${x.id}`} className="card card-hover flex flex-col gap-2 p-4">
+              <Link key={x.id} to={`/teach/activities/${x.id}`} className="card lift flex h-full flex-col gap-2 p-4">
                 <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center pxc bg-primary-soft"><Icon name={TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{x.title}</p><p className="text-xs text-muted">{x.label} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
                   {x.status === "generating" ? <Chip tone="info">Generating…</Chip> : <StatusChip s={x.status} />}
@@ -36,9 +37,10 @@ export function TeacherActivities() {
                 {x.status === "failed" && <p className="text-xs text-danger">{x.error}</p>}
               </Link>
             ))}
-          </div>
+          </Cols>
         );
       }}</Query>
+      </Window>
       <GenerateModal open={gen} materialId={sp.get("material")} onClose={() => { setGen(false); if (sp.get("material")) { sp.delete("material"); setSp(sp, { replace: true }); } }} />
     </div>
   );
@@ -256,12 +258,12 @@ function ActivityAnalytics({ id }: { id: string }) {
   const q = useQuery({ queryKey: ["act-analytics", id], queryFn: () => api.get(`/activities/${id}/analytics`) });
   return <Query q={q}>{(a: any) => !a.attempts ? <Empty title="No results yet">Once students play, you'll see completion, average scores and the hardest questions here.</Empty> : (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
+      <Cols cols={{ xs: 1, sm: 4 }}>
         <Stat label="Completed" value={`${a.completed}/${a.assigned}`} icon="users" />
         <Stat label="Attempts" value={a.attempts} icon="refresh" tone="lilac" />
         <Stat label="Average" value={a.average != null ? `${a.average}%` : "—"} icon="chart" tone="success" />
         <Stat label="Avg time" value={a.avg_time_sec ? fmtDuration(a.avg_time_sec) : "—"} icon="clock" tone="warn" />
-      </div>
+      </Cols>
       <Section title="Hardest first" icon="target" tone="pink">
         <table className="tbl"><thead><tr><th>Question</th><th className="w-32">Right</th></tr></thead><tbody>
           {a.items.map((i: any) => <tr key={i.id}><td>{i.question}</td><td>{i.total ? <span className={i.right / i.total < 0.5 ? "font-semibold text-danger" : ""}>{i.right}/{i.total} ({Math.round((i.right / i.total) * 100)}%)</span> : "—"}</td></tr>)}

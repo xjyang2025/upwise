@@ -4,21 +4,23 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { relTime } from "../../lib/format";
-import { Chip, Confirm, Field, FileDrop, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
+import { Chip, Confirm, Field, FileDrop, Icon, Modal, PageHeader, Query, Tabs, useToast, Window } from "../../components/ui";
 
 export default function Users() {
   const [role, setRole] = useState<string>("student"); const [search, setSearch] = useState("");
   const q = useQuery({ queryKey: ["admin-users", role, search], queryFn: () => api.get(`/admin/users?role=${role}${search ? `&q=${encodeURIComponent(search)}` : ""}`) });
   const [edit, setEdit] = useState<any>(null); const [imp, setImp] = useState(false);
   return (
-    <div className="space-y-4">
-      <PageHeader icon="users" tone="pink" title="People" actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button data-tour="users-add" className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="fit flex flex-col gap-4">
+      <PageHeader icon="users" tone="pink" title="People" sub="Students, teachers and admins at your centre." actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button data-tour="users-add" className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
+      <Window title="Directory" icon="users" bar="pink-soft" fill className="fit-body" bodyClass="p-0 !overflow-auto"
+        actions={q.data ? <span className="font-sans text-[11px] text-muted">{q.data.length} {role === "student" ? "students" : role === "teacher" ? "teachers" : "admins"}</span> : null}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-edge/60 p-3">
         <Tabs tabs={[["student", "Students"], ["teacher", "Teachers"], ["admin", "Admins"]]} value={role as any} onChange={setRole} />
         <input className="input h-9 max-w-xs" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
       </div>
       <Query q={q}>{(rows: any[]) => (
-        <div className="card overflow-x-auto"><table className="tbl">
+        <div><table className="tbl">
           <thead><tr><th>Name</th><th>Email</th><th>{role === "student" ? "Classes" : role === "teacher" ? "Teaching" : ""}</th>{role === "student" && <th>Guardian</th>}<th>Last sign-in</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
@@ -32,6 +34,7 @@ export default function Users() {
             </tr>))}
             {!rows.length && <tr><td colSpan={7} className="py-6 text-center text-muted">Nobody here yet.</td></tr>}
           </tbody></table></div>)}</Query>
+      </Window>
       {edit && <UserModal u={edit} onClose={() => setEdit(null)} />}
       <ImportModal open={imp} onClose={() => setImp(false)} />
     </div>

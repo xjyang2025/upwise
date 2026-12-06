@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
-import { Chip, COLOUR_BG, Empty, Field, Icon, IconTile, Modal, PageHeader, Query, Section, useToast } from "../../components/ui";
+import { Chip, COLOUR_BG, Empty, Field, Icon, IconTile, Modal, PageHeader, ProgressBar, Query, useToast, Window } from "../../components/ui";
 
 export default function Planner() {
   const q = useQuery({ queryKey: ["planner"], queryFn: () => api.get("/planner") });
@@ -21,11 +21,13 @@ export default function Planner() {
     try { await api.post("/planner", { title: s.title, kind: s.kind, assignment_id: s.assignment_id ?? null, course_id: s.course_id ?? null, due_date: s.due_date ?? null, duration_min: s.duration_min ?? 30 }); t.ok("Added to your plan."); refresh(); }
     catch (e) { t.err(e); }
   };
+  const doneN = (q.data ?? []).filter((x: any) => x.status === "done").length;
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="flag" tone="butter" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> Add a task</button>} />
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div data-tour="planner-list" className="min-w-0"><Section title="Your plan" icon="flag" tone="butter">
+      <div className="row row-fill row-stretch g-4">
+        <div className="col-lg-7 col-xl-8"><Window tour="planner-list" title="Your plan" icon="flag" bar="butter-soft" fill bodyClass="p-3 sm:p-4"
+          actions={q.data?.length ? <span className="flex items-center gap-2 font-sans text-xs text-muted"><span className="w-20"><ProgressBar value={doneN} max={q.data.length} tone="success" label="Tasks done" /></span>{doneN}/{q.data.length} done</span> : null}>
           <Query q={q}>{(tasks: any[]) => tasks.length === 0 ? <Empty title="Nothing planned yet" icon="calendar">Add a task, or pick a suggestion.</Empty> : (
             <ul className="space-y-2">{tasks.map((task) => (
               <li key={task.id} className={`row-item !items-start ${task.status === "done" ? "!bg-sage-soft/50" : ""}`}>
@@ -43,15 +45,16 @@ export default function Planner() {
                 <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setEdit({ ...task, scheduled_at: task.scheduled_at ? isoLocalInput(new Date(task.scheduled_at)) : "", course_id: task.course_id ?? "" })} aria-label="Edit"><Icon name="edit" size={14} /></button>
                 <button className="btn btn-ghost btn-sm btn-icon text-danger" onClick={() => del(task.id)} aria-label="Delete"><Icon name="trash" size={14} /></button>
               </li>))}</ul>)}</Query>
-        </Section></div>
-        <Section title="Suggestions" icon="sparkle" tone="lilac">
+        </Window></div>
+        <div className="col-lg-5 col-xl-4"><Window title="Suggestions" icon="sparkle" bar="lilac-soft" fill bodyClass="p-3 sm:p-4">
           <p className="mb-2 text-sm text-muted">Based on your deadlines, catch-up topics and mistake notebook.</p>
           <Query q={sugg}>{(list: any[]) => list.length === 0 ? <p className="text-sm text-muted">No suggestions right now.</p> : (
             <ul className="space-y-2">{list.map((s) => (
               <li key={s.key} className="card-flat flex items-center gap-2.5 p-2.5"><IconTile name="sparkle" tone="lilac" size={30} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold">{s.title}</div><div className="text-xs text-muted">{s.why}</div></div><button className="btn btn-soft btn-sm" onClick={() => addSuggestion(s)}><Icon name="plus" size={12} />Add</button></li>))}</ul>)}</Query>
-        </Section>
+        </Window></div>
       </div>
-      <TaskModal task={edit} courses={courses.data ?? []} onClose={() => setEdit(null)} onSaved={refresh} />
+      <TaskModal
+ task={edit} courses={courses.data ?? []} onClose={() => setEdit(null)} onSaved={refresh} />
     </div>
   );
 }

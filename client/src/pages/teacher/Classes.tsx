@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { linkProblem } from "../../components/Schedule";
-import { Chip, COLOUR_BG, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, COLOUR_BG, Cols, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
 
 
 export function Classes() {
@@ -14,13 +14,14 @@ export function Classes() {
     <div>
       <PageHeader icon="users" tone="pink" title="Classes" sub="Your rosters, join codes and progress." />
       <Query q={q}>{(ks: any[]) => ks.length === 0 ? <Empty title="No classes yet" icon="users">An administrator assigns classes to teachers.</Empty> : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" data-tour="cls-list">{ks.map((k) => (
-          <Link key={k.id} to={`/teach/classes/${k.id}`} className="px-card p-4 hover:brightness-[1.02]">
+        <Cols cols={{ xs: 1, md: 2, xl: 3 }} tour="cls-list">{ks.map((k) => (
+          <Link key={k.id} to={`/teach/classes/${k.id}`} className="px-card lift block h-full p-4">
             <div className="mb-2 flex items-center gap-2"><i className={`h-3 w-3 ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="text-xs font-semibold text-muted">{k.course_name}</span></div>
             <h3 className="font-semibold">{k.name}</h3>
             <p className="text-sm text-muted">{k.schedule ? `${k.schedule} · ` : ""}{k.duration_min} min{k.room ? ` · ${k.room}` : ""}</p>
             <div className="mt-3 flex items-center justify-between text-sm"><span><b>{k.students}</b> students</span><code className="pxc bg-sunken px-2 py-0.5 font-semibold">{k.join_code}</code></div>
-          </Link>))}</div>)}</Query>
+          </Link>))}</Cols>)}</Query>
+
     </div>
   );
 }

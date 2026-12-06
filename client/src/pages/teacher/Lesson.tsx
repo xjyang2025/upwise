@@ -20,13 +20,13 @@ export default function LessonDetail() {
           actions={l.can_manage && l.status !== "cancelled" && <><button className="btn btn-soft" onClick={() => setEdit(true)}><Icon name="edit" size={14} /> Edit / move</button><button className="btn btn-ghost text-danger" onClick={() => setCancel(true)}>Cancel lesson</button></>} />
         {l.status === "cancelled" && <div className="card flex flex-wrap items-center gap-2 bg-danger-soft p-3 font-semibold"><span className="flex-1">Cancelled{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</span>{l.can_manage && <RestoreButton id={l.id} />}</div>}
         {l.series_at && new Date(l.series_at).toDateString() !== new Date(l.starts_at).toDateString() && <div className="card bg-info-soft p-3 text-sm">Moved from its usual time ({fmtDateTime(l.series_at)}). Other weeks are unchanged.</div>}
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          {l.status !== "cancelled" && <Attendance l={l} />}
-          <div className="space-y-4">
+        <div className="row g-4 items-start">
+          <div className="col-lg-7">{l.status !== "cancelled" && <Attendance l={l} />}</div>
+          <div className="col-lg-5"><div className="space-y-4">
             <Section title="Plan" icon="map" tone="sage">{l.objectives ? <p className="whitespace-pre-wrap text-sm">{l.objectives}</p> : <p className="text-sm text-muted">No objectives written.</p>}{l.topic_objectives && <p className="mt-2 text-xs text-muted">Topic objectives: {l.topic_objectives}</p>}</Section>
             <Section title="Materials" icon="book" tone="sky" action={<Link className="link text-sm" to="/teach/materials">Upload</Link>}>{l.materials.length ? <ul className="space-y-1 text-sm">{l.materials.map((m: any) => <li key={m.id}><Link className="link" to={`/materials/${m.id}`}>{m.title}</Link></li>)}</ul> : <p className="text-sm text-muted">None linked to this lesson.</p>}</Section>
             <Section title="Work set in this lesson" icon="note" tone="peach">{l.assignments.length ? <ul className="space-y-1 text-sm">{l.assignments.map((a: any) => <li key={a.id}><Link className="link" to={`/teach/assignments/${a.id}`}>{a.title}</Link></li>)}</ul> : <p className="text-sm text-muted">None.</p>}</Section>
-          </div>
+          </div></div>
         </div>
         {edit && cls.data && <LessonModal open onClose={() => setEdit(false)} k={cls.data} lesson={l} />}
         <CancelModal open={cancel} onClose={() => setCancel(false)} id={l.id} />

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Empty, Field, Icon, IconTile, Logo, Modal, PageHeader, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
+import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, PageHeader, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
 import { EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim } from "../../components/Pet";
 import { shopBanner } from "../../pixel/kit.js";
 
@@ -100,8 +100,8 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
         <Link to="/pet/shop" className="btn btn-primary" data-tour="pet-shop-link"><Icon name="bag" size={14} /> Shop<span className="ml-1 inline-flex items-center gap-1 rounded-lg bg-white/25 px-1.5 py-0.5 font-pixel"><Coin size={13} />{d.stats.coins}</span></Link>
       </div>
 
-      <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Window tour="pet-stage" title={`${p.name}'s room`} icon="home" bar="lilac-soft" className="lg:min-h-0" bodyClass="flex flex-col gap-3 p-3 lg:flex-1 lg:min-h-0 lg:justify-center"
+      <div className="row row-fill row-stretch g-4">
+        <div className="col-lg"><Window tour="pet-stage" title={`${p.name}'s room`} icon="home" bar="lilac-soft" className="lg:min-h-0" bodyClass="flex flex-col gap-3 p-3 lg:flex-1 lg:min-h-0 lg:justify-center"
           actions={<span className="text-xs font-sans text-muted">{tab === "room" ? "Tap furniture to change it" : p.asleep ? "Sleeping" : `Feeling ${p.mood}`}</span>}>
           <div className="mx-auto w-full lg:max-w-[calc((100dvh-19rem)*16/9)]">
             <div className="overflow-hidden rounded-2xl" style={{ border: "2px solid rgb(var(--plum))" }}>
@@ -120,9 +120,9 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             <div className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name="star" tone="lilac" size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[11px] font-semibold"><span>Bond {p.bond_level}</span><span>{p.bond_today}/60</span></div><ProgressBar value={bondPct} tone="lilac" label="Bond progress" /></div></div>
           </div>
           <p className="text-center text-xs text-muted" aria-live="polite">{p.asleep ? `${p.name} is sleeping.` : `${p.name} feels ${p.mood}.`} Pets never get sick or run away. They're just happier when you visit.</p>
-        </Window>
+        </Window></div>
 
-        <Window title="Pet care" icon="heart" bar="pink-soft" fill className="lg:min-h-0" bodyClass="p-3">
+        <div className="col-lg-auto lg:w-[380px]"><Window title="Pet care" icon="heart" bar="pink-soft" fill className="lg:min-h-0" bodyClass="p-3">
           <div data-tour="pet-tabs" className="mb-3"><Tabs tabs={[["care", "Care"], ["wardrobe", "Wardrobe"], ["room", "Room"]]} value={tab} onChange={setTab} /></div>
           <div data-tour="pet-panel">
           {tab === "care" && (
@@ -179,7 +179,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             </div>
           )}
           </div>
-        </Window>
+        </Window></div>
       </div>
     </div>
   );
@@ -222,16 +222,16 @@ export function Shop() {
             </div>
             <span className="hud relative bg-butter-soft !h-12 !px-4 !text-2xl" data-tour="shop-wallet" aria-label={`${s.coins} coins`}><Coin size={22} /> {s.coins}</span>
           </div>
-          <div className="fit-body grid gap-3 lg:grid-cols-[200px_minmax(0,1fr)]">
-            <nav aria-label="Shop sections" data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
+          <div className="row row-fill row-stretch g-3">
+            <div className="col-lg-auto lg:w-[216px]"><nav aria-label="Shop sections" data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
               {cats.map(([k, l]) => (
                 <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-white shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
                   {l}<span className={`font-pixel text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
                 </button>))}
-            </nav>
-            <div className="scroll-y lg:pr-1" data-tour="shop-grid">
+            </nav></div>
+            <div className="col-lg"><div className="scroll-y lg:pr-1" data-tour="shop-grid">
               {list.length === 0 ? <Empty title="Nothing here right now" /> : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                <Cols cols={{ xs: 2, sm: 3, xl: 4, xxl: 5 }}>
                   {list.map((it: any) => {
                     const have = !it.consumable && it.owned > 0;
                     const short = it.price > s.coins;
@@ -247,9 +247,9 @@ export function Shop() {
                       </div>
                     );
                   })}
-                </div>
+                </Cols>
               )}
-            </div>
+            </div></div>
           </div>
           <Modal open={!!confirm} onClose={() => setConfirm(null)} title={`Buy ${confirm?.name}?`} footer={<><button className="btn btn-ghost" onClick={() => setConfirm(null)}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={buy}>{busy ? "Buying…" : <>Buy for <Coin /> {confirm?.price}</>}</button></>}>
             {confirm && <div className="flex items-center gap-4"><span className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-sunken"><ItemThumb item={confirm} size={80} species={species} /></span><p>You'll have <b>{s.coins - confirm.price}</b> coins left.{confirm.category === "breed" ? " You can switch your pet to this look in the wardrobe." : confirm.room_slot ? " Place it from the Room tab in your pet's home." : ""}</p></div>}

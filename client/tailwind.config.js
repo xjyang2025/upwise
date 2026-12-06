@@ -8,6 +8,7 @@ export default {
     { pattern: /^bg-(primary|success|warn|danger|info|lilac|coin|streak|pink|sage|sky|peach|butter)(-soft)?$/ },
     { pattern: /^text-(primary|success|warn|danger|info|lilac|pink|sage|sky|peach|butter)-ink$/ },
   ],
+  corePlugins: { container: false },
   theme: {
     extend: {
       colors: {

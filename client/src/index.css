@@ -82,7 +82,7 @@ img, svg { max-width: 100%; }
   /* Retro OS window: a title bar with three dots and a pixel-font title, then a body. */
   .window { @apply bg-surface flex flex-col min-w-0; border: 2px solid rgb(var(--plum) / .85); border-radius: var(--r-lg); box-shadow: 0 3px 0 rgb(var(--plum) / .85), var(--shadow-card); overflow: hidden; }
   .night .window { border-color: rgb(var(--edge-strong)); box-shadow: 0 3px 0 rgb(0 0 0 / .6), var(--shadow-card); }
-  .window-bar { @apply flex items-center gap-2 px-3 shrink-0 font-pixel text-[15px] text-ink; min-height: 38px; border-bottom: 2px solid rgb(var(--plum) / .85); background: var(--bar, rgb(var(--lilac-soft))); }
+  .window-bar { @apply flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 shrink-0 font-pixel text-[15px] text-ink; min-height: 38px; border-bottom: 2px solid rgb(var(--plum) / .85); background: var(--bar, rgb(var(--lilac-soft))); }
   .night .window-bar { border-bottom-color: rgb(var(--edge-strong)); }
   .window-dots { @apply flex gap-1.5 shrink-0; } .window-dots i { @apply block h-2.5 w-2.5; border-radius: 3px; border: 1.5px solid rgb(var(--plum) / .8); }
   .window-dots i:nth-child(1) { background: rgb(var(--pink)); } .window-dots i:nth-child(2) { background: rgb(var(--butter)); } .window-dots i:nth-child(3) { background: rgb(var(--sage)); }

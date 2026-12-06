@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDate, fmtDateTime, pct } from "../../lib/format";
-import { Empty, Icon, PageHeader, ProgressBar, Query, Stat, StatusChip, Tabs, TILE, Window } from "../../components/ui";
+import { Cols, Empty, Icon, PageHeader, ProgressBar, Query, Stat, StatusChip, Tabs, TILE, Window } from "../../components/ui";
 
 export default function Grades() {
   const [tab, setTab] = React.useState<"courses" | "work" | "attendance">("courses");
@@ -13,11 +13,11 @@ export default function Grades() {
     <Query q={q}>{(g: any) => (
       <div className="fit flex flex-col gap-4">
         <PageHeader icon="chart" tone="pink" title="Grades & attendance" sub="Only marks your teacher has released appear here." />
-        <div className="grid shrink-0 gap-3 sm:grid-cols-3">
+        <Cols cols={{ xs: 1, sm: 3 }} className="shrink-0">
           <Stat label="Attendance" value={g.attendance.total ? `${g.attendance.rate}%` : "—"} icon="calendar" tone="sky" sub={`${g.attendance.present} present · ${g.attendance.late} late · ${g.attendance.absent} absent`} />
           <Stat label="Marked pieces" value={g.submissions.length} icon="check" tone="sage" />
           <Stat label="Courses with grades" value={g.courses.filter((c: any) => c.overall !== null).length} icon="chart" tone="lilac" />
-        </div>
+        </Cols>
         <Window tour="grades-list" title={tab === "courses" ? "Course grades" : tab === "work" ? "Marked work" : "Attendance record"} icon={tab === "attendance" ? "calendar" : "chart"} bar="pink-soft" fill className="fit-body"
           bodyClass="p-3 sm:p-4" actions={<div className="font-sans"><Tabs tabs={[["courses", "Courses"], ["work", "Marked work"], ["attendance", "Attendance"]]} value={tab} onChange={setTab} /></div>}>
           {tab === "courses" && (g.courses.length === 0 ? <Empty title="No released grades yet" icon="chart">When your teacher releases a mark, it appears here with your feedback.</Empty> : (

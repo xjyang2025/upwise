@@ -7,6 +7,7 @@ import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "./styles/grid.scss";
 import "./index.css";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { LangProvider, currentLang } from "./lib/i18n";

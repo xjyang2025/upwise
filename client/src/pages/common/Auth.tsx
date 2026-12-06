@@ -32,8 +32,9 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
         <Logo size={36} />
         <div className="flex flex-wrap items-center gap-2"><InstallButton /><LangPicker /></div>
       </header>
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 pb-8 lg:min-h-0 lg:grid-cols-[1.15fr_1fr] lg:px-8">
-        <section className="hidden lg:block" aria-hidden="true">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-8 lg:min-h-0 lg:px-8">
+        <div className="row g-5 lg:h-full lg:min-h-0">
+        <section className="col-lg-7 hidden lg:flex lg:flex-col lg:justify-center" aria-hidden="true">
           <h1 className="font-display text-[44px] font-bold leading-[1.05] tracking-tight text-ink">{lang === "zh" ? "学习，升级。" : <>Learn it.<br /><span className="text-primary">Level up.</span></>}</h1>
           <p className="mt-3 max-w-md text-muted">{t("Your cosy study corner: lessons, homework and practice, with a little friend cheering you on.")}</p>
           <div className="window mt-6 max-w-[540px] -rotate-1">
@@ -44,6 +45,7 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
             {perks.map(([ic, tone, l]) => <li key={l} className="flex items-center gap-3 text-sm font-medium text-ink"><span className={`icon-tile !h-8 !w-8 bg-${tone}-soft text-${tone}-ink`}><Icon name={ic} size={16} /></span>{t(l)}</li>)}
           </ul>
         </section>
+        <div className="col-lg-5 lg:flex lg:max-h-full lg:flex-col lg:justify-center">
         <div className="relative mx-auto w-full max-w-[460px] lg:max-h-full lg:overflow-y-auto lg:px-2 lg:pb-8 lg:pt-14">
           <p className="mb-14 text-center font-display text-2xl font-bold tracking-tight text-ink lg:hidden">{lang === "zh" ? "学习，升级。" : "Learn it. Level up."}</p>
           <div className="relative">
@@ -55,6 +57,8 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
               {children}
             </div>
           </div>
+        </div>
+        </div>
         </div>
       </main>
       <footer className="pb-5 text-center text-xs text-faint">© Upwise · {t("Your cosy study corner")}</footer>

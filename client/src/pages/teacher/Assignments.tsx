@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
-import { Chip, COLOUR_BG, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, COLOUR_BG, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 
 const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
 
@@ -11,16 +11,20 @@ export function Assignments() {
   const [status, setStatus] = useState<"active" | "draft" | "closed" | "all">("active");
   const q = useQuery({ queryKey: ["t-assignments"], queryFn: () => api.get("/assignments") });
   return (
-    <div>
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link data-tour="asg-new" to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
-      <div className="mb-4"><Tabs tabs={[["active", "Published"], ["draft", "Drafts"], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((a) => status === "all" || (status === "active" ? a.status === "published" : a.status === status));
-        return rows.length === 0 ? <Empty title="Nothing here" icon="note" /> : (
-          <div className="space-y-2" data-tour="asg-list">{rows.map((a) => {
+        const n = (s: string) => list.filter((a) => (s === "active" ? a.status === "published" : a.status === s)).length;
+        const review = list.reduce((x, a) => x + (a.counts?.needs_review ?? 0), 0);
+        return (
+          <Window tour="asg-list" title="Set work" icon="clipboard" bar="peach-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
+            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
+          {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? "Drafts you save appear here until you publish them." : "Set work with New assignment."}</Empty> : (
+          <Cols cols={{ xs: 1, xxl: 2 }} g={2}>{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
             return (
-              <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex flex-wrap items-center gap-3 p-3 hover:bg-sunken">
+              <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex h-full flex-wrap items-center gap-3 p-3 hover:bg-sunken">
                 <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
                 <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
@@ -28,7 +32,8 @@ export function Assignments() {
                 {toReview > 0 && <Chip tone="warn">{toReview} to review</Chip>}{ready > 0 && <Chip tone="success">{ready} ready to release</Chip>}
               </Link>
             );
-          })}</div>);
+          })}</Cols>)}
+          </Window>);
       }}</Query>
     </div>
   );
@@ -61,13 +66,14 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
             {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>Delete</button>}
           </>} />
         {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">The answer key “{a.key.title}” isn't confirmed yet. <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>Review it</Link> before publishing.</div>}
-        <div className="grid gap-3 sm:grid-cols-5">
+        <Cols cols={{ xs: 2, md: 3, lg: 5 }}>
+
           <Stat label="Students" value={a.counts.recipients} icon="users" />
           <Stat label="Handed in" value={a.counts.submitted} icon="check" tone="success" />
           <Stat label="Marking" value={a.counts.processing} icon="clock" tone="lilac" />
           <Stat label="To review" value={a.counts.needs_review} icon="eye" tone="warn" />
           <Stat label="Released" value={a.counts.released} icon="rocket" tone="info" />
-        </div>
+        </Cols>
         <Tabs tabs={[["students", "Students & marking"], ["overview", "Details"], ["analytics", "Question analysis"]]} value={tab} onChange={setTab as any} />
         {tab === "students" && (a.kind === "offline" ? <OfflineScores a={a} onSaved={refresh} /> : <StudentTable a={a} onChanged={refresh} />)}
         {tab === "overview" && <Overview a={a} />}
@@ -154,8 +160,8 @@ function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) {
 
 function Overview({ a }: { a: any }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Settings" icon="gear" tone="lilac"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
+    <div className="row row-stretch g-4">
+      <div className="col-lg-6"><Section title="Settings" icon="gear" tone="lilac"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
         <dt className="text-muted">Category</dt><dd className="capitalize">{a.category}</dd>
         <dt className="text-muted">Opens</dt><dd>{a.available_from ? fmtDateTime(a.available_from) : "Straight away"}</dd>
         <dt className="text-muted">Due</dt><dd>{fmtDateTime(a.due_at)}</dd>
@@ -166,10 +172,10 @@ function Overview({ a }: { a: any }) {
         {a.key && <><dt className="text-muted">Answer key</dt><dd><Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{a.key.title}</Link> <StatusChip s={a.key.status === "review" ? "review" : a.key.status} /></dd></>}
         {a.activity && <><dt className="text-muted">Activity</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
         {a.essay && <><dt className="text-muted">Essay</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : "Untimed"}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? " · pausing allowed" : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
-      </dl></Section>
-      <Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : <p className="text-sm text-muted">None.</p>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
+      </dl></Section></div>
+      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : <p className="text-sm text-muted">None.</p>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
         {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
-        {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section>
+        {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section></div>
     </div>
   );
 }

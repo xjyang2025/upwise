@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { relTime, fmtDateTime } from "../../lib/format";
-import { Empty, Field, Icon, Modal, PageHeader, Query, useToast } from "../../components/ui";
+import { Empty, Field, Icon, Modal, PageHeader, Query, Window, useToast } from "../../components/ui";
 
 export default function Messages() {
   const { id } = useParams();
@@ -13,23 +13,35 @@ export default function Messages() {
   const [sp, setSp] = useSearchParams();
   const presetTo = sp.get("to");
   const [compose, setCompose] = useState(!!presetTo);
+  const initials = (n: string) => n.split(/[ ,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <div>
-      <PageHeader icon="mail" tone="sky" title="Messages" actions={<button data-tour="msg-compose" className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
-      <div className="grid gap-4 md:grid-cols-[300px_1fr]">
-        <div className={`${id ? "hidden md:block" : ""}`}>
-          <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty title="No conversations" icon="bell">Start one with the New message button.</Empty> : (
-            <ul className="card divide-y divide-edge/70 overflow-hidden" data-tour="msg-threads">
-              {ts.map((t) => (
-                <li key={t.id}><Link to={`/messages/${t.id}`} className={`block p-3 hover:bg-sunken ${t.id === id ? "bg-primary-soft" : ""}`}>
-                  <div className="flex items-center justify-between gap-2"><span className="font-semibold truncate">{t.subject}</span>{t.unread > 0 && <span className="chip bg-primary text-white">{t.unread}</span>}</div>
-                  <div className="text-xs text-muted truncate">{t.others}</div>
-                  <div className="text-xs text-faint truncate">{t.last_body} · {relTime(t.updated_at)}</div>
-                </Link></li>
-              ))}
-            </ul>)}</Query>
+    <div className="fit flex flex-col gap-4">
+      <PageHeader icon="mail" tone="sky" title="Messages" sub="Private conversations with your teachers, students and the centre." actions={<button data-tour="msg-compose" className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
+      <div className="row row-fill row-stretch g-4">
+        <div className={`col-md-5 col-lg-4 col-xl-3 ${id ? "max-md:!hidden" : ""}`}>
+          <Window title="Inbox" icon="inbox" bar="sky-soft" fill bodyClass="p-2" tour="msg-threads"
+            actions={<span className="font-sans text-[11px] text-muted">{(threads.data ?? []).reduce((a: number, t: any) => a + (t.unread > 0 ? 1 : 0), 0) || "No"} unread</span>}>
+            <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty compact title="No conversations yet" icon="mail">Start one with <b>New message</b>.</Empty> : (
+              <ul className="space-y-1.5">
+                {ts.map((t) => (
+                  <li key={t.id}><Link to={`/messages/${t.id}`} aria-current={t.id === id ? "page" : undefined} className={`flex items-start gap-2.5 rounded-2xl p-2.5 transition ${t.id === id ? "bg-primary-soft ring-2 ring-primary/40" : "hover:bg-sunken"}`}>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-soft font-pixel text-xs text-sky-ink" aria-hidden="true">{initials(t.others || t.subject)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${t.unread > 0 ? "font-bold" : "font-semibold"}`}>{t.subject}</span>{t.unread > 0 && <span className="chip bg-primary text-white font-pixel" aria-label={`${t.unread} unread`}>{t.unread}</span>}</span>
+                      <span className="block truncate text-xs text-muted">{t.others}</span>
+                      <span className="block truncate text-xs text-faint">{t.last_body} · {relTime(t.updated_at)}</span>
+                    </span>
+                  </Link></li>
+                ))}
+              </ul>)}</Query>
+          </Window>
         </div>
-        <div className={`${id ? "" : "hidden md:block"}`}>{id ? <Thread id={id} me={user!.id} /> : <Empty title="Choose a conversation" icon="bell" />}</div>
+        <div className={`col-md-7 col-lg-8 col-xl-9 ${id ? "" : "max-md:!hidden"}`}>
+          {id ? <Thread id={id} me={user!.id} /> : (
+            <Window title="Conversation" icon="mail" bar="lilac-soft" fill bodyClass="grid place-items-center p-6">
+              <Empty title="Choose a conversation" icon="mail">Pick one from your inbox, or start a new message.</Empty>
+            </Window>)}
+        </div>
       </div>
       <Compose open={compose} presetTo={presetTo} onClose={() => { setCompose(false); if (presetTo) { sp.delete("to"); setSp(sp, { replace: true }); } }} />
     </div>
@@ -44,24 +56,28 @@ function Thread({ id, me }: { id: string; me: string }) {
   const send = async () => { setBusy(true); try { await api.post(`/threads/${id}/messages`, { body }); setBody(""); q.refetch(); } catch (e) { t.err(e); } finally { setBusy(false); } };
   return (
     <Query q={q}>{(th: any) => (
-      <div className="card flex h-[70vh] flex-col">
-        <div className="border-b border-edge p-3"><Link to="/messages" className="link inline-flex items-center gap-1 text-xs md:hidden"><Icon name="back" size={11} />All messages</Link><div className="font-semibold">{th.subject}</div><div className="text-xs text-muted">{th.participants.map((p: any) => p.name).join(", ")}</div></div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
-          {th.messages.map((m: any) => (
-            <div key={m.id} className={`flex ${m.sender_id === me ? "justify-end" : ""}`}>
-              <div className={`max-w-[80%] pxc px-3 py-2 text-sm border-2 border-plum/70 ${m.sender_id === me ? "bg-primary-soft" : "bg-sunken"}`}>
-                <div className="text-[11px] font-semibold text-muted">{m.sender} · {fmtDateTime(m.created_at)}</div>
-                <div className="whitespace-pre-wrap">{m.body}</div>
-              </div>
-            </div>
-          ))}
+      <Window title={th.subject} icon="mail" bar="lilac-soft" fill className="max-lg:h-[72vh]" bodyClass="flex flex-col !overflow-hidden"
+        actions={<Link to="/messages" className="btn-quiet !py-0.5 text-xs md:hidden"><Icon name="back" size={11} /> Inbox</Link>}>
+        <div className="shrink-0 border-b border-edge/70 px-4 py-2 text-xs text-muted">With {th.participants.filter((p: any) => p.id !== me).map((p: any) => p.name).join(", ") || "you"}</div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-sunken/40 p-4" aria-live="polite">
+          {th.messages.map((m: any) => {
+            const mine = m.sender_id === me;
+            return (
+              <div key={m.id} className={`flex ${mine ? "justify-end" : ""}`}>
+                <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-md bg-primary-soft" : "rounded-bl-md bg-surface"}`} style={{ border: "1.5px solid rgb(var(--plum) / .35)" }}>
+                  <div className="text-[11px] font-semibold text-muted">{mine ? "You" : m.sender} · {fmtDateTime(m.created_at)}</div>
+                  <div className="whitespace-pre-wrap">{m.body}</div>
+                </div>
+              </div>);
+          })}
           <div ref={end} />
         </div>
-        <div className="flex gap-2 border-t border-edge p-3">
-          <textarea className="input min-h-[44px]" rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a reply…" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }} />
-          <button className="btn btn-primary" disabled={busy || !body.trim()} onClick={send}>Send</button>
-        </div>
-      </div>
+        <form className="flex shrink-0 items-end gap-2 border-t-2 border-plum/20 p-3" onSubmit={(e) => { e.preventDefault(); if (body.trim()) send(); }}>
+          <label className="sr-only" htmlFor="reply">Reply</label>
+          <textarea id="reply" className="input min-h-[44px] flex-1" rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a reply… (Ctrl+Enter to send)" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }} />
+          <button className="btn btn-primary" disabled={busy || !body.trim()}><Icon name="send" size={14} />Send</button>
+        </form>
+      </Window>
     )}</Query>
   );
 }

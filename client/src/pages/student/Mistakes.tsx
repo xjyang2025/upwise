@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Spinner, Tabs, useToast, Vignette } from "../../components/ui";
+import { Chip, Cols, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Spinner, Tabs, useToast, Vignette, Window } from "../../components/ui";
 
 export default function Mistakes() {
   const [filter, setFilter] = useState<"due" | "all" | "mastered">("due");
@@ -10,12 +10,14 @@ export default function Mistakes() {
   const [review, setReview] = useState(false);
   const [adding, setAdding] = useState(false);
   return (
-    <div>
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="target" tone="pink" title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
         actions={<><button className="btn btn-soft" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add my own</button><button className="btn btn-primary" onClick={() => setReview(true)}><Icon name="replay" size={14} /> Review now</button></>} />
-      <div className="mb-4"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>
-      <Query q={q}>{(list: any[]) => list.length === 0 ? <Empty title={filter === "due" ? "Nothing to review right now" : "No mistakes here"} icon="check">{filter === "due" ? "Come back later — cards return when they're due." : ""}</Empty> : (
-        <ul className="grid gap-3 md:grid-cols-2" data-tour="mist-list">{list.map((m) => <MistakeCard key={m.id} m={m} />)}</ul>)}</Query>
+      <Window tour="mist-list" title={filter === "due" ? "Due for review" : filter === "mastered" ? "Mastered" : "All mistakes"} icon="target" bar="pink-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
+        actions={<div className="font-sans"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>}>
+        <Query q={q}>{(list: any[]) => list.length === 0 ? <Empty title={filter === "due" ? "Nothing to review right now" : "No mistakes here"} icon="check">{filter === "due" ? "Come back later — cards return when they're due." : filter === "mastered" ? "Cards you remember easily a few times in a row move here." : "Wrong answers from homework and games are collected here automatically."}</Empty> : (
+          <Cols cols={{ xs: 1, md: 2, xxl: 3 }}>{list.map((m) => <MistakeCard key={m.id} m={m} />)}</Cols>)}</Query>
+      </Window>
       {review && <Review onClose={() => setReview(false)} />}
       <AddMistake open={adding} onClose={() => setAdding(false)} />
     </div>
@@ -28,7 +30,7 @@ function MistakeCard({ m }: { m: any }) {
   const save = async () => { try { await api.patch(`/mistakes/${m.id}`, { note: note || null }); setEditing(false); qc.invalidateQueries({ queryKey: ["mistakes"] }); } catch (e) { t.err(e); } };
   const del = async () => { try { await api.del(`/mistakes/${m.id}`); qc.invalidateQueries({ queryKey: ["mistakes"] }); } catch (e) { t.err(e); } };
   return (
-    <li className="card p-4">
+    <article className="card h-full p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Chip tone="sky">{m.course_name ?? "General"}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<Chip>{m.source_type}</Chip>{m.mastered ? <Chip tone="success"><Icon name="star" size={11} />Mastered</Chip> : <span className="inline-flex items-center gap-1 text-muted"><Icon name="clock" size={12} />Review {relTime(m.due_at)}</span>}</div>
       <p className="font-semibold leading-snug">{m.question}</p>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -39,11 +41,12 @@ function MistakeCard({ m }: { m: any }) {
       {m.teacher_feedback && <p className="text-sm"><b>Teacher:</b> {m.teacher_feedback}</p>}
       {editing ? <div className="mt-2 flex gap-2"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="My note: what to remember" /><button className="btn btn-primary btn-sm" onClick={save}>Save</button></div>
         : <div className="mt-3 flex flex-wrap items-center gap-2">{m.note && <p className="flex flex-1 items-start gap-1.5 pxc bg-butter-soft p-2 text-sm"><span className="mt-0.5 text-butter-ink"><Icon name="pencil" size={13} label="My note" /></span>{m.note}</p>}<button className="link text-xs" onClick={() => setEditing(true)}>{m.note ? "Edit note" : "Add a note"}</button><button className="link ml-auto text-xs !text-danger-ink" onClick={del}>Remove</button></div>}
-    </li>
+    </article>
   );
 }
 
-function Review({ onClose }: { onClose: () => void }) {
+function Review(
+{ onClose }: { onClose: () => void }) {
   const q = useQuery({ queryKey: ["mistakes", "due"], queryFn: () => api.get("/mistakes?filter=due"), staleTime: Infinity });
   const [i, setI] = useState(0); const [show, setShow] = useState(false); const [done, setDone] = useState(0);
   const qc = useQueryClient(); const t = useToast();

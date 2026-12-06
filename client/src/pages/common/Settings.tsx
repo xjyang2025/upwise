@@ -29,8 +29,8 @@ export default function Settings() {
     <div className="max-w-6xl">
       <PageHeader icon="gear" tone="muted" title="Settings" sub={`${user.name} · ${user.email}`} />
       {!!user.must_change_password && <div className="card mb-4 p-4 bg-warn-soft font-semibold">{tr("Please choose a new password — your account was set up with a temporary one.")}</div>}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-      <div className="space-y-4">
+      <div className="row g-4 items-start">
+      <div className="col-lg-6 space-y-4">
       <Section title="Display & accessibility" icon="eye" tone="sky">
         {[["night", "Night mode", "Darker colours for evening study."], ["reduceMotion", "Reduce motion", "Turns off animations, including the pet's."], ["largeText", "Larger text", "Makes all text a little bigger."]].map(([k, l, d]) => (
           <label key={k} className="flex items-center justify-between gap-4 border-b border-edge/60 py-3 last:border-0">
@@ -47,7 +47,7 @@ export default function Settings() {
         </div>
       </Section>
       </div>
-      <div className="space-y-4">
+      <div className="col-lg-6 space-y-4">
       <Section title="App" icon="download" tone="primary"><InstallCard /></Section>
       {user.role === "student" && (
         <Section title="Join a class" icon="key" tone="butter">
