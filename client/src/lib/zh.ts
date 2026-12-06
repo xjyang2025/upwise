@@ -87,7 +87,7 @@ export const ZH: Record<string, string> = {
   "Create your account": "创建你的账号", "Join your class with the code your teacher gave you.": "使用老师提供的班级代码加入班级。", "I'm a student": "我是学生",
   "I'm a teacher": "我是老师", "Full name": "姓名", "8+ characters": "至少 8 个字符", "a number": "包含数字", "upper & lower case": "大小写字母",
   "Class code": "班级代码", "Optional — you can join later.": "可选——之后也可以加入。", "Year / grade": "年级", "Centre code": "中心代码",
-  "Your administrator gives you this.": "由管理员提供。", "Create account": "创建账号", "Creating…": "正在创建…", "Already have an account?": "已有账号？",
+  "Your administrator gives you this.": "由管理员提供。", "optional": "可选", "From your administrator": "由管理员提供", "Create account": "创建账号", "Creating…": "正在创建…", "Already have an account?": "已有账号？",
   "Couldn't create the account.": "无法创建账号。", "e.g. ABC-1234": "例如 ABC-1234", "Year 10": "十年级", "Password rules": "密码要求",
 
   // ── onboarding

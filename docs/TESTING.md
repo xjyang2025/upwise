@@ -151,11 +151,12 @@ Result: student 19, teacher 21, admin 10, all clean.
 
 ## Layout audit (`e2e/layout-audit.mjs`)
 
-Run against a running server with the sample data (`BASE`, default `http://localhost:4400`, and `PASSWORD` for the sample accounts). It signs in as a student, a teacher and an administrator and opens every page in their menus, plus the sign-in, register, forgotten-password and reset-password pages, at ten window sizes: 1920×1080, 1440×900, 1366×768, 1280×720, 1180×600, 1024×640, 820×1180, 768×1024, 390×844 and 360×640. On three of those sizes it also clicks every tab and opens every "New / Add / Upload / Import / Record / Make / Join / Plan / Generate" dialog. Pass `quick` to check three sizes only.
+Run against a running server with the sample data (`BASE`, default `http://localhost:4400`, and `PASSWORD` for the sample accounts). It signs in as a student, a teacher and an administrator and opens every page in their menus, plus the sign-in, register, forgotten-password and reset-password pages, at eleven window sizes: 1920×1080, 1440×900, 1366×768, 1280×720, 1180×600, 1024×640, 1024×540, 820×1180, 768×1024, 390×844 and 360×640. On three of those sizes it also clicks every tab and opens every "New / Add / Upload / Import / Record / Make / Join / Plan / Generate" dialog. Pass `quick` to check three sizes only.
 
 On each screen it fails on:
 
 - the page scrolling sideways, or anything sticking out past the right edge
+- on a desktop window (at least 1024 × 500), the page being taller than the window: long content must scroll inside its panel
 - content cut off inside a box that hides overflow
 - a scrolling panel squashed below 90 px
 - text spilling out of a button, chip or tab (text cut short with "…" on purpose is allowed)
@@ -186,7 +187,8 @@ It exits with code 1 and lists each problem with the page, role and size.
 | Visual check of the marking screen | "x between -1 and 4" for `-1 < x < 4` was **auto-marked wrong at 80% confidence** | Answers with the expected numbers written in words now go to review. Longer answers that don't match stay below the auto-final threshold. Regression test added. |
 | Earlier test pass | `-1<x<4` vs `-1 < x < 4` was marked wrong | Matching now ignores spacing and symbol forms. Rewritten inequalities go to review. |
 | User report | On a short laptop window the register form was cut off and its list of perks ran into the footer | The sign-in pages grow with their content and scroll; the perks list hides on short windows. Covered by the layout audit. |
-| Layout audit | On short desktop windows (under 700 px high) panels that fit the window were squashed to a few lines | Pages only fit the window when it is at least 1024 × 700; shorter windows scroll the page instead |
+| User report | On a laptop the sign-in and register pages, and many app pages (homework, the assignment editor, marking, answer keys, settings and others), were taller than the window | Every page now fits any desktop window from 1024 × 500 up: the page header stays put and long content scrolls inside its panel. On windows under 700 px tall the header and margins shrink, and dashboard columns scroll instead of squeezing their panels. The register form uses two columns. The audit now fails any desktop page taller than the window. |
+| Layout check | Opening the writing page for an essay already handed in said "That didn't load" with a Try again button | It now explains why the essay can't be opened and links back to the assignment |
 | Layout audit | Calendar entries spilled out of their day at 1024 px, and a day with two entries showed only a count | Entry text is cut short with "…", and the "+N more" count sits beside the date so the day keeps room for entries |
 | Layout audit | Window title bars with many buttons, long activity-type labels and a long guardian email pushed past their boxes | Title bars wrap; labels and stats wrap inside their boxes |
 | Layout audit | Toasts covered the bottom menu on tablets and phones | Toasts sit above the bottom menu below 1024 px |

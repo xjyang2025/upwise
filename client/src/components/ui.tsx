@@ -130,14 +130,14 @@ export function Query<T>({ q, children, label }: { q: { data?: T; isLoading: boo
 export function PageHeader({ title, sub, actions, back, icon, tone = "primary", eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string; icon?: string; tone?: string; eyebrow?: React.ReactNode }) {
   const tn = useTn();
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3" data-tour="page-header">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 short:mb-3" data-tour="page-header">
       <div className="min-w-0 flex items-center gap-3.5">
-        {icon && <IconTile name={icon} tone={tone} size={48} className="hidden sm:inline-grid -rotate-3" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))", borderRadius: 14 }} />}
+        {icon && <IconTile name={icon} tone={tone} size={48} className="hidden sm:inline-grid -rotate-3 squat:!hidden" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))", borderRadius: 14 }} />}
         <div className="min-w-0">
           {back && <Link to={back} className="link text-sm inline-flex items-center gap-1.5 mb-1.5"><Icon name="back" size={12} /> {tn("Back")}</Link>}
           {eyebrow && !back && <div className="eyebrow mb-1">{tn(eyebrow)}</div>}
           <h1 className="h1 break-words">{tn(title)}</h1>
-          {sub && <p className="text-muted mt-1 max-w-2xl text-[14px]">{tn(sub)}</p>}
+          {sub && <p className="text-muted mt-1 max-w-2xl text-[14px] squat:hidden">{tn(sub)}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

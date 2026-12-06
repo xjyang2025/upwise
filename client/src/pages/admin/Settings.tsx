@@ -21,9 +21,10 @@ function SettingsForm({ d }: { d: any }) {
   const upd = (k: string, patch: any) => setS({ ...s, [k]: { ...s[k], ...patch } });
   const num = (v: string) => (v === "" ? 0 : Number(v));
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="gear" tone="muted" title="Settings" actions={<><button className="btn btn-ghost" disabled={!dirty} onClick={() => setS(structuredClone(d.settings))}>Discard</button><button className="btn btn-primary" disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button></>} />
       <Tabs tabs={[["centre", "Centre"], ["marking", "Marking"], ["rewards", "Rewards & missions"], ["shop", "Pets & shop"]]} value={tab} onChange={setTab} />
+      <div className="scroll-y -mx-1 space-y-4 px-1 pb-1 tall:flex-1">
       {tab === "centre" && <Section title="Centre" icon="school" tone="primary">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><input className="input" value={s.centre.name} onChange={(e) => upd("centre", { name: e.target.value })} /></Field>
@@ -87,6 +88,7 @@ function SettingsForm({ d }: { d: any }) {
           <p className="mt-2 text-xs text-muted">Items students already own stay theirs if you take them off sale.</p>
         </Section>
       </>}
+      </div>
     </div>
   );
 }

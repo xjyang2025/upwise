@@ -77,10 +77,12 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const courseActs = (acts.data ?? []).filter((x: any) => x.course_id === f.course_id && ["draft", "published"].includes(x.status));
   const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (f.kind !== "questions" || f.answer_key_id) && (f.kind !== "activity" || f.activity_id);
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
+      <div className="row row-scroll g-4 items-start">
+      <div className="col-lg-7 space-y-4">
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
-        <div className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
+        <div className="grid gap-2 sm:grid-cols-3">{KINDS.map(([k, l, d]) => (
           <button key={k} type="button" disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm">{l}</b><span className="text-[11px] text-muted">{d}</span></button>))}</div>
         {submitted && <p className="mt-2 text-xs text-muted">Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.</p>}
       </Section>
@@ -122,9 +124,11 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           {newRubric && <RubricMaker onDone={(rid) => { setNewRubric(false); qc.invalidateQueries({ queryKey: ["rubrics"] }); set("rubric_id", rid); }} onCancel={() => setNewRubric(false)} />}
         </Section>
       )}
+      </div>
+      <div className="col-lg-5 space-y-4">
       {(["file", "offline"].includes(f.kind) || (f.kind === "essay" && !f.rubric_id)) && <Section title="Marks" icon="star" tone="butter"><Field label="Out of"><input className="input w-32" type="number" min={1} value={f.max_marks ?? ""} onChange={(e) => set("max_marks", e.target.value)} /></Field></Section>}
       <Section title="Dates & rules" icon="calendar" tone="sky">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Due"><input className="input" type="datetime-local" value={f.due_at} onChange={(e) => set("due_at", e.target.value)} /></Field>
           <Field label="Opens (optional)"><input className="input" type="datetime-local" value={f.available_from ?? ""} onChange={(e) => set("available_from", e.target.value)} /></Field>
           <Field label="Attempts"><input className="input" type="number" min={1} max={10} value={f.max_attempts} onChange={(e) => set("max_attempts", e.target.value)} /></Field>
@@ -133,7 +137,9 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
         {f.allow_late && <div className="mt-2 grid gap-3 sm:grid-cols-2"><Field label="Late penalty %"><input className="input" type="number" min={0} max={100} value={f.late_penalty_pct} onChange={(e) => set("late_penalty_pct", e.target.value)} /></Field><Field label="Late cut-off (optional)"><input className="input" type="datetime-local" value={f.late_cutoff_at ?? ""} onChange={(e) => set("late_cutoff_at", e.target.value)} /></Field></div>}
         {dueChanged && <div className="mt-3"><Field label="Reason for changing the due date (recorded in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Lesson cancelled" /></Field></div>}
       </Section>
-      <div className="flex justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>Cancel</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? "Saving…" : a ? "Save changes" : "Save draft"}</button></div>
+      </div>
+      </div>
+      <div className="flex shrink-0 justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>Cancel</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? "Saving…" : a ? "Save changes" : "Save draft"}</button></div>
     </div>
   );
 }

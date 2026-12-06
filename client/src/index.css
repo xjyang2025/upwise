@@ -92,8 +92,8 @@ img, svg { max-width: 100%; }
   .paper-cell { background: transparent; border-right: 1.5px dashed rgb(var(--edge) / .9); border-bottom: 1.5px dashed rgb(var(--edge) / .9); }
   .paper-cell:nth-child(7n) { border-right: 0; }
   /* Fit-to-screen layouts only on desktop windows that are tall enough (the `tall` screen in tailwind.config.js);
-     shorter windows scroll the page so no panel gets squeezed. */
-  @media (min-width: 1024px) and (min-height: 700px) {
+     at least 500px; shorter windows scroll the page so no panel gets squeezed. */
+  @media (min-width: 1024px) and (min-height: 500px) {
     .cal-fit { height: calc(100dvh - 8.5rem); display: flex; flex-direction: column; overflow: hidden; }
     .cal-fit .cal-body { flex: 1 1 0; min-height: 0; }
     .cal-fit .cal-fill { height: 100%; min-height: 0; display: flex; flex-direction: column; }
@@ -106,9 +106,15 @@ img, svg { max-width: 100%; }
     .cal-fit .cal-agenda > ul { min-height: 0; overflow-y: auto; padding-right: 2px; }
     .cal-fit .cozy { flex-shrink: 0; }
     /* Generic "fit the window" page: the page never scrolls, panels scroll inside. */
-    .fit { height: calc(100dvh - 7.5rem); min-height: 520px; display: flex; flex-direction: column; }
+    .fit { height: calc(100dvh - 7.5rem); min-height: 340px; display: flex; flex-direction: column; }
     .fit-body { flex: 1 1 0; min-height: 0; }
-    .scroll-y { min-height: 0; overflow-y: auto; }
+    .scroll-y { position: relative; min-height: 0; overflow-y: auto; }
+  }
+  /* Short windows: the header and page margins shrink, so pages get more of the height. */
+  @media (min-width: 1024px) and (min-height: 500px) and (max-height: 699px) {
+    .fit { height: calc(100dvh - 4.75rem); }
+    .cal-fit { height: calc(100dvh - 5.75rem); }
+    .cal-fit .cozy { display: none; }
   }
   .tape { display: inline-block; height: 14px; width: 64px; background: repeating-linear-gradient(45deg, rgb(var(--pink) / .55) 0 6px, rgb(var(--pink) / .35) 6px 12px); border-radius: 2px; }
   .stamp { @apply font-pixel text-[11px] uppercase tracking-wider px-1.5 py-0.5; border: 2px solid currentColor; transform: rotate(-6deg); display: inline-block; opacity: .85; border-radius: 4px; }

@@ -20,8 +20,9 @@ export default function AdminCourses() {
     params.delete("class"); setParams(params, { replace: true });
   }, [q.data, params, setParams]);
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="book" tone="sage" title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> New course</button>} />
+      <div className="scroll-y -mx-1 space-y-4 px-1 pb-1 tall:flex-1">
       <Query q={q}>{(cs: any[]) => !cs.length ? <Empty title="No courses yet" action={<button className="btn btn-primary" onClick={() => setCourse({})}>Create the first course</button>} /> : (
         <div className="space-y-4">{cs.map((c) => (
           <Section key={c.id} title={<span className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center pxc ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={16} /></span>{c.name} <span className="text-sm font-semibold text-muted">{c.code}</span></span>}
@@ -43,6 +44,7 @@ export default function AdminCourses() {
               </tbody></table>)}
           </Section>))}</div>)}</Query>
       <Archived />
+      </div>
       {course && <CourseModal c={course} onClose={() => setCourse(null)} />}
       {klass && <ClassModal k={klass} onClose={() => setKlass(null)} />}
       {topics && <TopicsModal c={topics} onClose={() => setTopics(null)} />}

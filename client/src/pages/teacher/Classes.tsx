@@ -32,10 +32,11 @@ export function ClassDetail() {
   const [tab, setTab] = useState<"roster" | "lessons" | "register" | "progress">("roster");
   return (
     <Query q={q}>{(k: any) => (
-      <div className="space-y-4">
+      <div className="fit flex flex-col gap-4">
         <PageHeader icon="users" tone="pink" back="/teach/classes" title={k.name} sub={<span className="flex flex-wrap items-center gap-x-2">{k.course_name} · {k.teacher_name}{k.room ? ` · ${k.room}` : ""}{k.schedule ? ` · ${k.schedule}` : ""}{k.link_url && <a className="link inline-flex items-center gap-1" href={k.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} />Class link</a>}</span>}
           actions={<><Link className="btn btn-soft" to={`/teach/gradebook/${k.id}`}><Icon name="chart" size={14} /> Gradebook</Link><JoinCode k={k} /></>} />
         <Tabs tabs={[["roster", `Students (${k.roster.length})`], ["lessons", "Lessons"], ["register", "Register"], ["progress", "Topic progress"]]} value={tab} onChange={setTab} />
+        <div className="scroll-y -mx-1 px-1 pb-1 tall:flex-1">
         {tab === "roster" && <Roster k={k} />}
         {tab === "lessons" && <Lessons k={k} />}
         {tab === "register" && <Register k={k} />}
@@ -47,6 +48,7 @@ export function ClassDetail() {
                 <div className="mt-1 text-xs text-muted">{k.roster.filter((s: any) => s.topics?.find((x: any) => x.id === t.id)?.student?.state === "catchup").map((s: any) => s.name).join(", ") || ""}{k.roster.some((s: any) => s.topics?.find((x: any) => x.id === t.id)?.student?.state === "catchup") ? " need to catch up" : ""}</div></li>))}</ol>
           </Section>
         )}
+        </div>
       </div>
     )}</Query>
   );

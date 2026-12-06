@@ -28,16 +28,16 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
   const perks: [string, string, string][] = [["note", "sky", "Homework, essays and quizzes in one place"], ["puzzle", "lilac", "Practice games that remember your mistakes"], ["paw", "pink", "A pixel pet that grows as you learn"]];
   return (
     <div className="auth-bg relative flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8 short:py-2.5 [@media(max-height:560px)]:!py-1.5">
         <Logo size={36} />
         <div className="flex flex-wrap items-center gap-2"><InstallButton /><LangPicker /></div>
       </header>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-8 lg:px-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-8 lg:px-8 short:pb-3">
         <div className="row g-5 items-center">
         <section className="col-lg-7 hidden lg:block" aria-hidden="true">
-          <h1 className="font-display text-[44px] font-bold leading-[1.05] tracking-tight text-ink">{lang === "zh" ? "学习，升级。" : <>Learn it.<br /><span className="text-primary">Level up.</span></>}</h1>
-          <p className="mt-3 max-w-md text-muted">{t("Your cosy study corner: lessons, homework and practice, with a little friend cheering you on.")}</p>
-          <div className="window mt-6 max-w-[540px] -rotate-1">
+          <h1 className="font-display text-[44px] font-bold leading-[1.05] tracking-tight text-ink short:text-[36px]">{lang === "zh" ? "学习，升级。" : <>Learn it.<br /><span className="text-primary">Level up.</span></>}</h1>
+          <p className="mt-3 max-w-md text-muted short:mt-2">{t("Your cosy study corner: lessons, homework and practice, with a little friend cheering you on.")}</p>
+          <div className="window mt-6 max-w-[min(540px,calc((100dvh-340px)*16/9))] -rotate-1 short:mt-4">
             <div className="window-bar"><span className="window-dots"><i /><i /><i /></span><span>my_study_room.exe</span></div>
             <RoomStage layout={DEMO_ROOM} items={DEMO_ITEMS} pet={<Svg html={renderPet(PETS[0], { size: 70, action: "wave" })} />} />
           </div>
@@ -46,14 +46,14 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
           </ul>
         </section>
         <div className="col-lg-5">
-        <div className="relative mx-auto w-full max-w-[460px] pt-4 lg:px-2 lg:pt-14">
+        <div className="relative mx-auto w-full max-w-[480px] pt-4 lg:px-2 lg:pt-14 short:pt-11 [@media(max-height:560px)]:!pt-9">
           <p className="mb-14 text-center font-display text-2xl font-bold tracking-tight text-ink lg:hidden">{lang === "zh" ? "学习，升级。" : "Learn it. Level up."}</p>
           <div className="relative">
             <div className="pointer-events-none absolute -top-[46px] left-1/2 flex -translate-x-1/2 items-end gap-1" aria-hidden="true">
               {PETS.map((p, i) => <Svg key={i} html={renderPet(p, { size: 56, action: i === 0 ? "wave" : "idle" })} />)}
             </div>
-            <div className="px-card relative p-6 sm:p-8">
-              {pub.data?.centre?.name && <p className="eyebrow mb-2 flex items-center gap-1.5"><Icon name="school" size={12} />{pub.data.centre.name}</p>}
+            <div className="px-card relative p-6 sm:p-8 short:!p-5">
+              {pub.data?.centre?.name && <p className="eyebrow mb-2 flex items-center gap-1.5 [@media(min-width:1024px)_and_(max-height:560px)]:hidden"><Icon name="school" size={12} />{pub.data.centre.name}</p>}
               {children}
             </div>
           </div>
@@ -61,7 +61,7 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
         </div>
         </div>
       </main>
-      <footer className="pb-5 text-center text-xs text-faint">© Upwise · {t("Your cosy study corner")}</footer>
+      <footer className="pb-5 text-center text-xs text-faint short:hidden">© Upwise · {t("Your cosy study corner")}</footer>
     </div>
   );
 }
@@ -80,8 +80,8 @@ export function Login() {
   return (
     <AuthLayout>
       <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Welcome back")}</h2>
-      <p className="text-muted mb-6">{t("Sign in to continue your learning journey.")}</p>
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <p className="text-muted mb-6 short:mb-4">{t("Sign in to continue your learning journey.")}</p>
+      <form onSubmit={submit} className="space-y-4 short:space-y-3" noValidate>
         <Field label={t("Email")}><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         <div>
           <div className="mb-1 flex items-baseline justify-between gap-2"><label htmlFor="login-pw" className="label !mb-0">{t("Password")}</label><Link to={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="link text-xs font-semibold">{t("Forgot password?")}</Link></div>
@@ -93,7 +93,7 @@ export function Login() {
         {err && <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink anim-shake" role="alert"><Icon name="alert" size={14} />{err}</p>}
         <button className="btn btn-primary w-full" disabled={busy || !email || !password}>{busy ? t("Signing in…") : t("Sign in")}</button>
       </form>
-      <p className="mt-5 text-sm text-muted">{t("New here?")} <Link to="/register" className="link">{t("Create an account")}</Link></p>
+      <p className="mt-5 text-sm text-muted short:mt-3">{t("New here?")} <Link to="/register" className="link">{t("Create an account")}</Link></p>
     </AuthLayout>
   );
 }
@@ -104,7 +104,6 @@ export function Register() {
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const nav = useNavigate(); const qc = useQueryClient();
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const rules = [[f.password.length >= 8, "8+ characters"], [/\d/.test(f.password), "a number"], [/[a-z]/.test(f.password) && /[A-Z]/.test(f.password), "upper & lower case"]] as const;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null); setBusy(true);
     try { const r = await api.post("/auth/register", { ...f, joinCode: f.joinCode || undefined, centreCode: f.centreCode || undefined, yearLevel: f.yearLevel || undefined }); qc.setQueryData(["me"], r.user); nav("/welcome", { replace: true }); }
@@ -113,30 +112,31 @@ export function Register() {
   };
   return (
     <AuthLayout>
-      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight">{t("Create your account")}</h2>
-      <p className="text-muted mb-5">{t("Join your class with the code your teacher gave you.")}</p>
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      <h2 className="mb-1 font-display text-2xl font-semibold tracking-tight short:mb-3">{t("Create your account")}</h2>
+      <p className="text-muted mb-5 short:hidden">{t("Join your class with the code your teacher gave you.")}</p>
+      <div className="mb-4 grid grid-cols-2 gap-2 short:mb-3">
         {(["student", "teacher"] as const).map((r) => (
           <button key={r} type="button" onClick={() => setF({ ...f, role: r })} className={`btn ${f.role === r ? "btn-primary" : "btn-soft"}`} aria-pressed={f.role === r}>
             <Icon name={r === "student" ? "star" : "school"} size={14} /> {t(r === "student" ? "I'm a student" : "I'm a teacher")}
           </button>
         ))}
       </div>
-      <form onSubmit={submit} className="space-y-3.5" noValidate>
+      <form onSubmit={submit} className="grid gap-x-3 gap-y-3 sm:grid-cols-2" noValidate>
         <Field label={t("Full name")}><input className="input" value={f.name} onChange={set("name")} autoComplete="name" /></Field>
         <Field label={t("Email")}><input className="input" type="email" value={f.email} onChange={set("email")} autoComplete="email" /></Field>
-        <Field label={t("Password")} hint={<span className="flex flex-wrap gap-2" aria-label={t("Password rules")}>{rules.map(([ok, l]) => <span key={l} className={`inline-flex items-center gap-1 ${ok ? "text-success-ink font-semibold" : ""}`}><span className={`grid h-3.5 w-3.5 place-items-center border-2 ${ok ? "border-success bg-success text-white" : "border-edge"}`}>{ok && <Icon name="check" size={8} />}</span>{t(l)}</span>)}</span>}>
-          <input className="input" type="password" value={f.password} onChange={set("password")} autoComplete="new-password" />
+        <Field label={t("Password")}>
+          <input className="input" type="password" value={f.password} onChange={set("password")} autoComplete="new-password" aria-describedby="reg-pw-rules" />
         </Field>
+        <span id="reg-pw-rules" className="-mt-1 text-xs text-muted sm:order-1 sm:col-span-2"><PasswordRules pw={f.password} /></span>
         {f.role === "student" ? (
-          <Field label={t("Class code")} hint={t("Optional — you can join later.")}><input className="input uppercase" value={f.joinCode} onChange={set("joinCode")} placeholder={t("e.g. ABC-1234")} /></Field>
+          <Field label={`${t("Class code")} (${t("optional")})`}><input className="input uppercase" value={f.joinCode} onChange={set("joinCode")} placeholder={t("e.g. ABC-1234")} /></Field>
         ) : (
-          <Field label={t("Centre code")} hint={t("Your administrator gives you this.")}><input className="input uppercase" value={f.centreCode} onChange={set("centreCode")} /></Field>
+          <Field label={t("Centre code")}><input className="input uppercase" value={f.centreCode} onChange={set("centreCode")} placeholder={t("From your administrator")} /></Field>
         )}
-        {err && <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{err}</p>}
-        <button className="btn btn-primary w-full" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</button>
+        {err && <p className="flex items-center gap-2 rounded-xl border-2 border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink sm:order-1 sm:col-span-2" role="alert"><Icon name="alert" size={14} />{err}</p>}
+        <button className="btn btn-primary w-full sm:order-1 sm:col-span-2" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</button>
       </form>
-      <p className="mt-5 text-sm text-muted">{t("Already have an account?")} <Link to="/login" className="link">{t("Sign in")}</Link></p>
+      <p className="mt-5 text-sm text-muted short:mt-3">{t("Already have an account?")} <Link to="/login" className="link">{t("Sign in")}</Link></p>
     </AuthLayout>
   );
 }
@@ -172,13 +172,13 @@ export function Forgot() {
         </div>
       ) : (
         <>
-          <p className="text-muted mb-6">{t("Enter the email you sign in with and we'll send you a link to choose a new password.")}</p>
-          <form onSubmit={submit} className="space-y-4" noValidate>
+          <p className="text-muted mb-6 short:mb-4">{t("Enter the email you sign in with and we'll send you a link to choose a new password.")}</p>
+          <form onSubmit={submit} className="space-y-4 short:space-y-3" noValidate>
             <Field label={t("Email")}><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></Field>
             <ErrLine err={err} />
             <button className="btn btn-primary w-full" disabled={busy || !email.trim()}>{busy ? t("Sending…") : t("Send reset link")}</button>
           </form>
-          <p className="mt-5 text-sm text-muted"><Link to="/login" className="link">{t("Back to sign in")}</Link></p>
+          <p className="mt-5 text-sm text-muted short:mt-3"><Link to="/login" className="link">{t("Back to sign in")}</Link></p>
         </>
       )}
     </AuthLayout>
@@ -214,8 +214,8 @@ export function ResetPassword() {
         </div>
       ) : (
         <>
-          <p className="text-muted mb-6">{t("You'll be signed in afterwards, and signed out on every other device.")}</p>
-          <form onSubmit={submit} className="space-y-4" noValidate>
+          <p className="text-muted mb-6 short:mb-4">{t("You'll be signed in afterwards, and signed out on every other device.")}</p>
+          <form onSubmit={submit} className="space-y-4 short:space-y-3" noValidate>
             <div>
               <label htmlFor="rp-new" className="label">{t("New password")}</label>
               <div className="relative">

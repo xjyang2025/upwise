@@ -29,6 +29,14 @@ export default function Write() {
   const [err, setErr] = useState<unknown>(null);
   const start = useCallback(async () => { setErr(null); try { setState(await api.post(`/assignments/${id}/writing`)); } catch (e) { setErr(e); } }, [id]);
   useEffect(() => { start(); }, [start]);
+  // A refusal (already handed in, deadline passed…) isn't a loading failure: explain it and go back, no "Try again".
+  if (err instanceof ApiError && err.status === 400) return (
+    <div className="mx-auto max-w-xl px-card p-8 text-center">
+      <div className="mb-3 flex justify-center"><IconTile name="pencil" tone="peach" size={56} /></div>
+      <h1 className="h1">This essay can't be opened for writing</h1>
+      <p className="mt-2 text-muted">{err.message}</p>
+      <Link to={`/homework/${id}`} className="btn btn-primary mt-5">Back to the assignment</Link>
+    </div>);
   if (err) return <ErrorBox error={err} retry={start} />;
   if (!state || !a.data) return <Spinner label="Opening your essay…" />;
   return <Writer a={a.data} initial={state} />;
@@ -150,7 +158,7 @@ function Writer({ a, initial }: { a: any; initial: State }) {
   const under = cfg.min_words && words < cfg.min_words;
   const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-white" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn-ink" : "bg-sky-soft text-sky-ink";
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="fit mx-auto flex max-w-4xl flex-col">
       <div className="sticky top-16 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-2 frame bg-surface/95 px-3 py-2 backdrop-blur">
         <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> Exit</Link>
         <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? "Saving…" : save === "dirty" ? "Unsaved changes…" : save === "offline" ? "Offline — saved on this device, will sync when you reconnect" : "Couldn't save — retrying"}</div></div>
@@ -166,7 +174,7 @@ function Writer({ a, initial }: { a: any; initial: State }) {
       {remaining !== null && remaining <= 0 && graceLeft! > 0 && <Notice tone="danger" icon="alert" title="Time's up!" className="mb-3">You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.</Notice>}
       {st.status === "paused" && <Notice tone="info" icon="clock" title="Paused" className="mb-3">The timer has stopped. Resume when you're ready.</Notice>}
       {st.extension_sec > 0 && <div className="mb-3"><Chip tone="info">Your teacher added {Math.round(st.extension_sec / 60)} extra minutes</Chip></div>}
-      <details className="mb-3 card-flat p-3" open={!initial.html}>
+      <details className="mb-3 card-flat p-3 tall:max-h-[30%] tall:shrink-0 tall:overflow-y-auto" open={!initial.html}>
         <summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />Task</summary>
         {cfg.prompt && <p className="mt-2 font-semibold">{cfg.prompt}</p>}
         {a.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{a.instructions}</p>}
@@ -174,7 +182,7 @@ function Writer({ a, initial }: { a: any; initial: State }) {
         {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {c.max} marks</li>)}</ul>}
       </details>
       <Toolbar editor={editor} disabled={locked} />
-      <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
+      <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 tall:min-h-0 tall:flex-1 tall:overflow-y-auto ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
       <Confirm open={confirmSubmit} title="Hand in your essay?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirmSubmit(false)}>
         <p>{words} words.{under ? <b className="text-warn"> That's below the {cfg.min_words}-word minimum — you can still hand in.</b> : ""}</p>
         <p className="text-sm text-muted mt-1">You can't edit it after handing in.</p>

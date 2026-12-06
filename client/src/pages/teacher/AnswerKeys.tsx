@@ -79,7 +79,7 @@ export function AnswerKeyReview() {
       const flagged = k.items.filter((i: any) => i.review_status === "needs_review");
       const locked = k.status === "confirmed" && k.used_by.some((a: any) => a.status !== "draft");
       return (
-        <div className="space-y-4">
+        <div className="fit flex flex-col gap-4">
           <PageHeader icon="key" tone="butter" back="/teach/answer-keys" title={k.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={k.status === "review" ? "review" : k.status} />{k.extraction_method && <span className="text-xs">Read with: {k.extraction_method}</span>}{k.confirmed_at && <span className="text-xs">Confirmed {fmtDateTime(k.confirmed_at)}</span>}</span>}
             actions={<>
               {k.file && <button className="btn btn-ghost btn-sm" onClick={() => setShowSource(!showSource)}>{showSource ? "Hide" : "Show"} original</button>}
@@ -93,8 +93,9 @@ export function AnswerKeyReview() {
           {k.notes?.length > 0 && k.status !== "failed" && <div className="card bg-info-soft p-3 text-sm"><b>Notes from reading:</b><ul className="list-disc pl-5">{k.notes.map((n: string) => <li key={n}>{n}</li>)}</ul></div>}
           {k.status === "review" && <div className={`card p-3 text-sm font-semibold ${flagged.length ? "bg-warn-soft" : "bg-success-soft"}`}>{flagged.length ? `${flagged.length} answer${flagged.length > 1 ? "s" : ""} flagged — check ${flagged.length > 1 ? "them" : "it"} against the original, then confirm.` : "Everything looks readable. Check the answers, then confirm the key."}</div>}
           {locked && <div className="card bg-sunken p-3 text-sm">This key is used by published homework, so it's locked. Duplicate it to make changes.</div>}
-          <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
-            {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><div className="max-h-[75vh] overflow-auto"><FilePreview fileId={k.file.id} /></div></Section>}
+          <div className="row row-scroll g-4 items-start">
+            {showSource && k.file && <div className="col-lg-6"><Section title="Original" icon="image" tone="sky"><div className="max-h-[75vh] overflow-auto"><FilePreview fileId={k.file.id} /></div></Section></div>}
+            <div className={`${showSource && k.file ? "col-lg-6" : "col-12"} space-y-4`}>
             <Section title={`Answers (${k.items.length} · ${k.items.reduce((a: number, i: any) => a + i.marks, 0)} marks)`} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> Add question</button>}>
               {k.items.length === 0 ? <Empty title="No answers yet" /> : (
                 <ul className="space-y-2">{k.items.map((it: any) => (
@@ -112,8 +113,9 @@ export function AnswerKeyReview() {
                     </div>
                   </li>))}</ul>)}
             </Section>
+            {k.used_by.length > 0 && <Section title="Used by" icon="link" tone="lilac">{k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}</Section>}
+            </div>
           </div>
-          {k.used_by.length > 0 && <Section title="Used by" icon="link" tone="lilac">{k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}</Section>}
           {edit && <ItemEditor keyId={k.id} item={edit} onClose={() => setEdit(null)} onSaved={refresh} />}
           <Confirm open={confirmDel} danger title="Delete this answer key?" confirmLabel="Delete" onClose={() => setConfirmDel(false)} onConfirm={async () => { try { await api.del(`/answer-keys/${k.id}`); nav("/teach/answer-keys"); } catch (e) { t.err(e); } }} />
         </div>

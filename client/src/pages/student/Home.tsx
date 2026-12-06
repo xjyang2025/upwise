@@ -30,8 +30,8 @@ export default function StudentHome() {
           {/* ── Top row: hero + next lessons */}
           <div className="row row-stretch g-4 shrink-0">
             <div className="col-lg-8"><section data-tour="home-hero" className="hero-dusk relative overflow-hidden rounded-[24px]" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 4px 0 rgb(var(--plum)), var(--shadow-card)" }}>
-              <Scene kind="hills" className="absolute inset-x-0 bottom-0 h-[110px] w-full opacity-95" />
-              <div className="relative z-10 flex min-h-[236px] flex-col gap-3 p-5 pb-[96px] sm:p-6 sm:pb-[100px] md:pr-[220px] lg:min-h-[226px]">
+              <Scene kind="hills" className="absolute inset-x-0 bottom-0 h-[110px] w-full opacity-95 squat:h-[56px]" />
+              <div className="relative z-10 flex min-h-[236px] flex-col gap-3 p-5 pb-[96px] sm:p-6 sm:pb-[100px] md:pr-[220px] lg:min-h-[226px] squat:!min-h-0 squat:gap-2 squat:!pb-5 squat:!pt-4">
                 <div>
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.18em] text-white/75"><Icon name="sparkle" size={12} />{greeting()}</p>
                   <h1 className="title-outline mt-1 text-[34px] font-bold leading-none sm:text-[40px]">Hi, {first}!</h1>
@@ -46,10 +46,10 @@ export default function StudentHome() {
                 </div>
               </div>
               {d.pet && (
-                <Link to="/pet" data-tour="home-pet" className="group absolute bottom-3 right-5 z-10 hidden flex-col items-center md:flex" aria-label={`Visit ${d.pet.name}, feeling ${d.pet.mood}`}>
+                <Link to="/pet" data-tour="home-pet" className="group absolute bottom-3 right-5 z-10 hidden origin-bottom-right flex-col items-center md:flex squat:bottom-1 squat:scale-[.7]" aria-label={`Visit ${d.pet.name}, feeling ${d.pet.mood}`}>
                   <span className="mb-1 rounded-full bg-surface px-3 py-1 text-xs text-ink" style={{ border: "2px solid rgb(var(--plum))" }}><b className="font-display">{d.pet.name}</b> <span className="text-muted">is {d.pet.mood}</span></span>
                   <span className="transition-transform group-hover:-translate-y-1"><PetSprite look={d.pet} anim={MOOD_ANIM[d.pet.mood] ?? "idle"} size={118} label={d.pet.name} /></span>
-                  <span className="mt-0.5 flex gap-1">{[["Food", d.pet.hunger, "peach"], ["Fun", d.pet.happiness, "pink"], ["Energy", d.pet.energy, "sky"]].map(([l, v, tone]) => (
+                  <span className="mt-0.5 flex gap-1 squat:hidden">{[["Food", d.pet.hunger, "peach"], ["Fun", d.pet.happiness, "pink"], ["Energy", d.pet.energy, "sky"]].map(([l, v, tone]) => (
                     <span key={l as string} className="w-[58px] rounded-lg bg-surface px-1.5 py-1 text-[10px] font-semibold text-ink" title={`${l} ${v}%`}>{l}<ProgressBar value={v as number} tone={tone as string} label={`${l} ${v}%`} /></span>))}</span>
                 </Link>
               )}

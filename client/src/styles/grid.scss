@@ -19,10 +19,21 @@ $enable-cssgrid: false;
 
 // A row that fills the space left in a fit-to-screen page on desktop, with columns that stretch to its height.
 // Only on desktop windows tall enough to fit the page (matches the `tall` screen in tailwind.config.js).
-@media (min-width: 1024px) and (min-height: 700px) {
+@media (min-width: 1024px) and (min-height: 500px) {
   .row-fill { flex: 1 1 0; min-height: 0; }
   .row-fill > [class*="col"] { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
   .row-fill > [class*="col"] > * { flex: 1 1 0; min-height: 0; }
+  // Long pages: the row fills the space under the page header and each column scrolls on its own,
+  // so the page itself never grows past the window.
+  .row-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .row-scroll > [class*="col"] { position: relative; max-height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 4px; }
+}
+
+// Short desktop windows (500–699px): squeezing every panel of a dashboard column to fit would leave each one a
+// sliver, so the column keeps its panels at their natural height (still filling it) and scrolls instead.
+@media (min-width: 1024px) and (min-height: 500px) and (max-height: 699px) {
+  .row-fill > [class*="col"] { position: relative; overflow-y: auto; overscroll-behavior: contain; }
+  .row-fill > [class*="col"] > * { flex: 1 0 auto !important; }
 }
 
 // Columns as equal-height panels: whatever sits in a column stretches to the row's height.

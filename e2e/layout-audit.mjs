@@ -1,5 +1,5 @@
 // Layout audit: opens every page for every role at many window sizes and reports layout faults:
-// sideways page overflow, content cut off inside a box, panels squashed too small to use, text spilling
+// sideways page overflow, a desktop page taller than the window, content cut off inside a box, panels squashed too small to use, text spilling
 // out of buttons and chips, controls hidden behind the phone navigation bar, and console/page errors.
 // It also opens every tab on each page, and the "new/add/upload" dialogs, and checks those too.
 //
@@ -13,7 +13,7 @@ const PASSWORD = process.env.PASSWORD ?? "Upwise2026!";
 const QUICK = process.argv.includes("quick");
 const VIEWPORTS = QUICK
   ? [[1440, 900], [1180, 600], [390, 844]]
-  : [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1180, 600], [1024, 640], [820, 1180], [768, 1024], [390, 844], [360, 640]];
+  : [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1180, 600], [1024, 640], [1024, 540], [820, 1180], [768, 1024], [390, 844], [360, 640]];
 const USERS = { student: "mei.chen@upwise.demo", teacher: "rachel.tan@upwise.demo", admin: "grace.ho@upwise.demo", newbie: "aisha.rahman@upwise.demo" };
 
 async function login(ctx, email) {
@@ -70,6 +70,8 @@ function inspect() {
   const scrollable = (cs, ax) => /auto|scroll/.test(ax === "x" ? cs.overflowX : cs.overflowY);
   const de = document.documentElement;
   if (de.scrollWidth > W + 1) out.push(`page scrolls sideways (${de.scrollWidth}px wide in a ${W}px window)`);
+  // Desktop pages fit the window: long content scrolls inside its panel, never the whole page.
+  if (W >= 1024 && H >= 500 && de.scrollHeight > H + 1) out.push(`page is taller than the window (${de.scrollHeight}px in a ${H}px window)`);
   for (const el of document.querySelectorAll("body *")) {
     if (el.closest("[aria-hidden=true], svg, .ProseMirror, .lq-room, .sr-only")) continue;
     const cs = getComputedStyle(el);

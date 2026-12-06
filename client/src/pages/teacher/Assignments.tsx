@@ -55,7 +55,7 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
   const dup = async () => { try { const r = await api.post(`/assignments/${id}/duplicate`); nav(`/teach/assignments/${r.id}/edit`); } catch (e) { t.err(e); } };
   return (
     <Query q={q}>{(a: any) => (
-      <div className="space-y-4">
+      <div className="fit flex flex-col gap-4">
         <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>Due {fmtDateTime(a.due_at)}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
             <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> Edit</Link>
@@ -75,9 +75,11 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
           <Stat label="Released" value={a.counts.released} icon="rocket" tone="info" />
         </Cols>
         <Tabs tabs={[["students", "Students & marking"], ["overview", "Details"], ["analytics", "Question analysis"]]} value={tab} onChange={setTab as any} />
-        {tab === "students" && (a.kind === "offline" ? <OfflineScores a={a} onSaved={refresh} /> : <StudentTable a={a} onChanged={refresh} />)}
-        {tab === "overview" && <Overview a={a} />}
-        {tab === "analytics" && <Analytics id={a.id} />}
+        <div className="scroll-y -mx-1 px-1 pb-1 tall:flex-1">
+          {tab === "students" && (a.kind === "offline" ? <OfflineScores a={a} onSaved={refresh} /> : <StudentTable a={a} onChanged={refresh} />)}
+          {tab === "overview" && <Overview a={a} />}
+          {tab === "analytics" && <Analytics id={a.id} />}
+        </div>
         <Confirm open={!!confirm} danger={confirm === "delete"} title={confirm === "publish" ? "Publish to students?" : confirm === "close" ? "Close this assignment?" : "Delete this draft?"} confirmLabel={confirm === "publish" ? "Publish" : confirm === "close" ? "Close" : "Delete"} onConfirm={doAction} onClose={() => setConfirm(null)}>
           {confirm === "publish" && <p>{a.counts.recipients || "All"} students will be notified and can start straight away.</p>}
           {confirm === "close" && <p>Students won't be able to hand in any more. Marking and releasing still work.</p>}

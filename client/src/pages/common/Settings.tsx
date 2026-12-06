@@ -26,10 +26,10 @@ export default function Settings() {
   };
   const join = async () => { try { const r = await api.post("/join", { code }); t.ok(r.already ? `You're already in ${r.name}.` : `Joined ${r.name}!`); setCode(""); } catch (e) { t.err(e); } };
   return (
-    <div className="max-w-6xl">
+    <div className="fit flex max-w-6xl flex-col">
       <PageHeader icon="gear" tone="muted" title="Settings" sub={`${user.name} · ${user.email}`} />
       {!!user.must_change_password && <div className="card mb-4 p-4 bg-warn-soft font-semibold">{tr("Please choose a new password — your account was set up with a temporary one.")}</div>}
-      <div className="row g-4 items-start">
+      <div className="row row-scroll g-4 items-start">
       <div className="col-lg-6 space-y-4">
       <Section title="Display & accessibility" icon="eye" tone="sky">
         {[["night", "Night mode", "Darker colours for evening study."], ["reduceMotion", "Reduce motion", "Turns off animations, including the pet's."], ["largeText", "Larger text", "Makes all text a little bigger."]].map(([k, l, d]) => (

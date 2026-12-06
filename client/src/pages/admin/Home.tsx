@@ -23,7 +23,7 @@ export default function AdminHome() {
             <Link to="/announcements" className="btn btn-soft"><Icon name="pin" size={14} />Announce</Link>
           </div>} />
         </div>
-        <Cols cols={{ xs: 1, sm: 2, xl: 4 }} className="shrink-0" tour="a-stats">
+        <Cols cols={{ xs: 1, sm: 2, lg: 4 }} className="shrink-0" tour="a-stats">
           <Stat label="Students" value={count("student")} icon="users" />
           <Stat label="Teachers" value={count("teacher")} icon="school" tone="lilac" />
           <Stat label="Classes" value={o.classes} sub={`${o.courses} courses`} icon="book" tone="info" />

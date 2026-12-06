@@ -86,14 +86,14 @@ export default function Onboarding() {
   return (
     <div className="hero-dusk relative min-h-screen overflow-hidden">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] opacity-90"><Scene kind="hills" className="h-full w-full" /></div>
-      <div className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6 sm:py-10">
+      <div className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6 sm:py-10 short:!py-4">
         <header className="flex items-center justify-between gap-3">
           <Logo size={32} dark light />
           <LangPicker onDark />
         </header>
 
-        <div className="mt-6 flex items-end gap-3 sm:gap-5">
-          <Orb size={104} className="shrink-0"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
+        <div className="mt-6 flex items-end gap-3 sm:gap-5 short:mt-3">
+          <Orb size={104} className="shrink-0 short:scale-75 short:-my-3"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
           <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[15px] text-ink" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }} aria-live="polite">
             {greeting}
           </div>
@@ -207,7 +207,7 @@ export default function Onboarding() {
             </div>
           </div>
         </main>
-        <div className="h-24" />
+        <div className="h-24 short:h-4" />
       </div>
     </div>
   );

@@ -29,9 +29,9 @@ export default function MaterialView() {
   const q = useQuery({ queryKey: ["material", id], queryFn: () => api.get(`/materials/${id}`) });
   return (
     <Query q={q}>{(m: any) => (
-      <div>
+      <div className="fit flex flex-col">
         <PageHeader icon="book" tone="sky" back={staff ? "/teach/materials" : "/materials"} title={m.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{m.course_name}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<span>Added {fmtDate(m.created_at)}</span>{staff && !m.visible && <Chip tone="warn">Hidden from students</Chip>}</span>} />
-        <div className="row g-4 items-start">
+        <div className="row row-scroll g-4 items-start">
           <div className="col-lg-8 col-xl-9"><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}<FilePreview fileId={m.file_id} fallbackText={m.body_text} /></Section></div>
           <div className="col-lg-4 col-xl-3"><div className="space-y-4">
             <Section title="Practise this" icon="puzzle" tone="lilac">

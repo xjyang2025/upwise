@@ -54,10 +54,10 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
   if (result) return <Result s={s} r={result} again={again} />;
   const fb = s.type === "practice" ? {} : feedback;
   return (
-    <div className="mx-auto max-w-4xl" data-tour="play-stage">
+    <div className="fit mx-auto flex max-w-4xl flex-col" data-tour="play-stage">
       <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
-      <div className="px-card p-4 sm:p-6">
+      <div className="px-card p-4 sm:p-6 tall:min-h-0 tall:flex-1 tall:overflow-y-auto">
         {s.type === "mcq" && s.view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
         {s.type === "truefalse" && s.view.items.map((it: any, i: number) => <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); check(it.id, v); }} fb={fb[it.id]} />)}
         {s.type === "fill" && <><WordBank words={s.view.wordBank} />{s.view.items.map((it: any, i: number) => <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}</>}
@@ -74,7 +74,7 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
         {s.type === "crossword" && <Crossword view={s.view} answers={answers} set={set} />}
         {s.type === "wordsearch" && <WordSearch view={s.view} found={answers.found ?? {}} set={(f) => set("found", f)} />}
       </div>
-      <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={busy || done === 0}>Finish</button></div>
+      <div className="mt-4 flex shrink-0 justify-end squat:mt-2"><button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={busy || done === 0}>Finish</button></div>
       <Confirm open={confirm} title="Finish and see your score?" confirmLabel="Finish" busy={busy} onConfirm={finish} onClose={() => setConfirm(false)}>
         {done < total ? <p>You've answered {done} of {total}. Unanswered ones count as wrong.</p> : <p>All done — nice work!</p>}
       </Confirm>
@@ -301,8 +301,8 @@ function WordSearch({ view, found, set }: { view: any; found: Record<string, [nu
 function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
   const p = r.max ? Math.round((r.score / r.max) * 100) : null;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
+    <div className="fit mx-auto flex max-w-3xl flex-col gap-4">
+      <div className="px-card hero-sky relative shrink-0 overflow-hidden p-6 pb-24 text-center squat:pb-16">
         <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
         <div className="relative mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
         <p className="relative font-pixel text-5xl">{s.type === "flashcards" ? "Done!" : `${p}%`}</p>
@@ -312,7 +312,7 @@ function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
         <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</div>
       </div>
       {s.type !== "flashcards" && (
-        <ul className="space-y-2">{r.results.map((x: any, i: number) => (
+        <ul className="scroll-y space-y-2 tall:flex-1">{r.results.map((x: any, i: number) => (
           <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
             <div className="font-semibold">{i + 1}. {x.question ?? ""}</div>
             <div className="flex flex-wrap items-center gap-1.5">{x.review ? "Your teacher will check this." : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />Correct</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />Not quite.</span> {x.expected !== undefined && <>Answer: <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>

@@ -199,7 +199,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <div className="lg:pl-[16.5rem]">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 squat:h-12 items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
           <Link to={home} className="lg:hidden"><Logo size={30} withText={false} /></Link>
           <div className="hidden min-w-0 flex-1 sm:block lg:pl-1">
             <p className="truncate font-display text-[15px] font-semibold leading-tight text-ink">{t(GREET(new Date().getHours()))}, {user.name.split(" ")[0]}</p>
@@ -212,7 +212,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Notifications />
           <AccountMenu />
         </header>
-        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
+        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8 squat:pb-3">{children}</main>
       </div>
       <nav aria-label="Quick" data-tour="nav" className="fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-[22px] bg-surface lg:hidden" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
         {MOBILE[user.role].map((it) => (

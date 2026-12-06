@@ -15,12 +15,12 @@ export default function LessonDetail() {
   const [edit, setEdit] = useState(false); const [cancel, setCancel] = useState(false);
   return (
     <Query q={q}>{(l: any) => (
-      <div className="space-y-4">
+      <div className="fit flex flex-col gap-4">
         <PageHeader icon="calendar" tone="sky" back={`/teach/classes/${l.class_id}`} title={l.title} sub={<span className="flex flex-wrap items-center gap-2">{fmtDateTime(l.starts_at)}–{fmtTime(l.ends_at)} · {l.class_name}{l.room ? ` · ${l.room}` : ""} <StatusChip s={l.status} />{l.link_url && <a className="btn btn-soft btn-sm" href={l.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} /> Join link</a>}{l.topic_title && <Chip>{l.topic_title}</Chip>}</span>}
           actions={l.can_manage && l.status !== "cancelled" && <><button className="btn btn-soft" onClick={() => setEdit(true)}><Icon name="edit" size={14} /> Edit / move</button><button className="btn btn-ghost text-danger" onClick={() => setCancel(true)}>Cancel lesson</button></>} />
         {l.status === "cancelled" && <div className="card flex flex-wrap items-center gap-2 bg-danger-soft p-3 font-semibold"><span className="flex-1">Cancelled{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</span>{l.can_manage && <RestoreButton id={l.id} />}</div>}
         {l.series_at && new Date(l.series_at).toDateString() !== new Date(l.starts_at).toDateString() && <div className="card bg-info-soft p-3 text-sm">Moved from its usual time ({fmtDateTime(l.series_at)}). Other weeks are unchanged.</div>}
-        <div className="row g-4 items-start">
+        <div className="row row-scroll g-4 items-start">
           <div className="col-lg-7">{l.status !== "cancelled" && <Attendance l={l} />}</div>
           <div className="col-lg-5"><div className="space-y-4">
             <Section title="Plan" icon="map" tone="sage">{l.objectives ? <p className="whitespace-pre-wrap text-sm">{l.objectives}</p> : <p className="text-sm text-muted">No objectives written.</p>}{l.topic_objectives && <p className="mt-2 text-xs text-muted">Topic objectives: {l.topic_objectives}</p>}</Section>

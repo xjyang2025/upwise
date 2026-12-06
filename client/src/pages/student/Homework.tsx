@@ -98,10 +98,10 @@ function Detail({ a }: { a: any }) {
   const returned = latest?.status === "returned";
   const showForm = a.can_submit && (!latest?.submitted_at || returned);
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader back="/homework" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
-      <div className="row g-4 items-start">
-      <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
+      <div className="row row-scroll g-4 items-start">
+      <aside className="col-lg-4 space-y-4" data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
           {a.instructions ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{a.instructions}</p> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">

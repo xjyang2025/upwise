@@ -31,7 +31,7 @@ function MarkingView({ s }: { s: any }) {
   const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); t.ok(`Accepted ${r.accepted} confident suggestion${r.accepted === 1 ? "" : "s"}.`); refresh(); } catch (e) { t.err(e); } };
   const isQuestions = s.results.length > 0;
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="pencil" tone="sage" back={`/teach/assignments/${s.assignment.id}/marking`} title={<span>{s.student.name} <span className="text-muted font-semibold">· {s.assignment.title}</span></span>}
         sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={s.status} />Handed in {fmtDateTime(s.submitted_at)}{s.is_late ? <Chip tone="warn">Late{s.assignment.late_penalty_pct ? ` (−${s.assignment.late_penalty_pct}% on release)` : ""}</Chip> : null}{s.auto_submitted ? <Chip tone="info">{s.submit_reason}</Chip> : null}{s.attempts.length > 1 && <Chip>Attempt {s.attempt} of {s.attempts.length}</Chip>}</span>}
         actions={<>
@@ -40,9 +40,9 @@ function MarkingView({ s }: { s: any }) {
         </>} />
       {s.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-3 font-semibold"><PxDots className="bg-plum" /> Reading and marking… this updates by itself.</div>}
       {s.extraction_note && <div className="card bg-info-soft p-3 text-sm">{s.extraction_note}</div>}
-      <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : ""}`}>
-        {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
-        <div className="space-y-4">
+      <div className="row row-scroll g-4 items-start">
+        {s.file && <div className="col-xl-6"><Section title="Student's file" icon="file" tone="sky"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section></div>}
+        <div className={`${s.file ? "col-xl-6" : "col-12"} space-y-4`}>
           {isQuestions && (
             <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title="Uncertain answers are never accepted in bulk">Accept confident suggestions</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{pending} answer{pending > 1 ? "s" : ""} need{pending === 1 ? "s" : ""} your decision before release.</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">All answers have a mark.</p>}

@@ -106,7 +106,7 @@ function EditorView({ x }: { x: any }) {
   const act = async (path: string, body?: any, msg?: string) => { try { const r = await api.post(`/activities/${x.id}/${path}`, body); if (msg) t.ok(msg); refresh(); return r; } catch (e) { t.err(e); } };
   if (x.status === "generating") return <div className="space-y-4"><PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} /><div className="card flex items-center gap-3 p-6 font-semibold"><PxDots className="bg-primary" /> Building your {x.label.toLowerCase()} from the material…</div></div>;
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {x.label} · {x.difficulty}{x.material && <> · from <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}</span>}
         actions={<>
           {x.status !== "failed" && <button className="btn btn-soft btn-sm" onClick={() => setHw(true)}>Set as homework</button>}
@@ -117,9 +117,11 @@ function EditorView({ x }: { x: any }) {
       {x.notes?.length > 0 && <div className="card bg-info-soft p-3 text-sm"><ul className="list-disc pl-5">{x.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul></div>}
       {x.status !== "failed" && <>
         <Tabs tabs={[["content", "Review & edit"], ["publish", "Publish"], ["analytics", "Results"]]} value={tab} onChange={setTab} />
-        {tab === "content" && <ContentEditor x={x} onSaved={refresh} onRegenerate={(b: any) => act("regenerate", b, "Regenerating…")} />}
-        {tab === "publish" && <PublishPanel x={x} onDone={refresh} />}
-        {tab === "analytics" && <ActivityAnalytics id={x.id} />}
+        <div className="scroll-y -mx-1 px-1 pb-1 tall:flex-1">
+          {tab === "content" && <ContentEditor x={x} onSaved={refresh} onRegenerate={(b: any) => act("regenerate", b, "Regenerating…")} />}
+          {tab === "publish" && <PublishPanel x={x} onDone={refresh} />}
+          {tab === "analytics" && <ActivityAnalytics id={x.id} />}
+        </div>
       </>}
       <Confirm open={del} danger title="Delete this activity?" confirmLabel="Delete" onClose={() => setDel(false)} onConfirm={async () => { try { const r = await api.del(`/activities/${x.id}`); t.ok(r.archived ? "Archived — students' results are kept." : "Deleted."); qc.invalidateQueries({ queryKey: ["t-activities"] }); nav("/teach/activities"); } catch (e) { t.err(e); } }}>If students have played it, it's archived instead so their results are kept.</Confirm>
       <ToHomework open={hw} x={x} onClose={() => setHw(false)} />
