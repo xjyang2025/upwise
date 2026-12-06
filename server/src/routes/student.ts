@@ -187,6 +187,7 @@ student.post("/missions/:code/claim", h(async (req) => {
 // ───────────────────────── pet
 student.get("/pet", h(async (req) => {
   const id = req.user!.id;
+  await grantFreeDefaults(id);
   return { pet: await petView(id), room: await roomFor(id), stats: await statsFor(id), inventory: await inventoryFor(id), species: SPECIES, breeds: BREEDS, personalities: PERSONALITIES, settings: (await getSettings()).pets };
 }));
 student.post("/pet/adopt", h(async (req) => {
@@ -270,10 +271,18 @@ student.post("/pet/care", h(async (req) => {
 
 // ───────────────────────── shop, inventory, wardrobe, room
 async function inventoryFor(id: string) { return await all<any>("SELECT item_code, qty, acquired_at FROM inventory WHERE student_id=? AND qty > 0", [id]); }
-async function roomFor(id: string) { return { ...DEFAULT_ROOM, ...parseJson<Record<string, string>>((await one<any>("SELECT layout_json FROM rooms WHERE student_id=?", [id]))?.layout_json, {}) }; }
+/** The saved layout over the defaults. A spot the student cleared is saved as null and stays empty. */
+async function roomFor(id: string) { return { ...DEFAULT_ROOM, ...parseJson<Record<string, string | null>>((await one<any>("SELECT layout_json FROM rooms WHERE student_id=?", [id]))?.layout_json, {}) }; }
+/** Free room items added after a student adopted their pet (new furniture sets) are given to them the next time they look. */
+async function grantFreeDefaults(id: string) {
+  if (!await one("SELECT 1 FROM pets WHERE student_id=?", [id])) return;
+  const have = new Set((await all<any>("SELECT item_code FROM inventory WHERE student_id=?", [id])).map((r) => r.item_code));
+  for (const code of FREE_DEFAULTS) if (!have.has(code)) await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [id, code, nowIso()]);
+}
 
 student.get("/shop", h(async (req) => {
   const id = req.user!.id;
+  await grantFreeDefaults(id);
   const st = await statsFor(id);
   const owned = new Map((await inventoryFor(id)).map((i) => [i.item_code, i.qty]));
   const pet = await one<any>("SELECT species FROM pets WHERE student_id=?", [id]);
@@ -327,10 +336,10 @@ student.post("/pet/equip", h(async (req) => {
 student.put("/room", h(async (req) => {
   const id = req.user!.id;
   const b = parse(z.object({ layout: z.record(z.string(), z.string().nullable()) }), req.body);
-  const next: Record<string, string> = {};
+  const next: Record<string, string | null> = {};
   for (const [slot, code] of Object.entries(b.layout)) {
     if (!(ROOM_SLOTS as readonly string[]).includes(slot)) throw badRequest(`Unknown room spot: ${slot}`);
-    if (!code) continue;
+    if (!code) { if (slot !== "wallpaper" && slot !== "flooring") next[slot] = null; continue; }
     const it = item(code);
     if (!it || roomSlot(it) !== slot) throw badRequest(`${it?.name ?? code} doesn't fit there.`);
     if (!await one("SELECT 1 FROM inventory WHERE student_id=? AND item_code=? AND qty>0", [id, code])) throw badRequest(`You don't own ${it.name} yet.`);

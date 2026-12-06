@@ -3,6 +3,7 @@ import React from "react";
 import { renderPet } from "../pixel/pet.js";
 import { renderRoom, renderItemIcon, renderDecorThumb, wallpaperSwatch, flooringSwatch } from "../pixel/kit.js";
 import { Icon, Svg } from "./ui";
+import { stageBase, decorSprite, ART_SIZE, ANCHOR, PET_ANCHOR, STAGE_W, STAGE_H } from "../pixel/stage.js";
 
 export const ANIMATIONS = ["idle", "walking", "running", "sitting", "sleeping", "waking", "happy", "sad", "crying", "eating", "drinking", "playing", "petted", "dancing", "surprised", "tired", "celebrating"] as const;
 export type PetAnim = (typeof ANIMATIONS)[number];
@@ -58,9 +59,84 @@ export function Room({ layout, night, children, className = "" }: { layout: Reco
   );
 }
 
+export type RoomItem = { code: string; name?: string; effect?: Record<string, any> };
+type Placed = { slot: string; code: string; name: string; left: number; top: number; w: number; h: number; z: number; art?: string; svg?: string };
+
+/** Work out where every piece of furniture goes in the 256×144 room. */
+function placeAll(layout: Record<string, string | null | undefined>, items: Map<string, RoomItem>, night: boolean): Placed[] {
+  const out: Placed[] = [];
+  let desk: Placed | null = null;
+  const order = ["rug", "window", "wall", "shelf", "furniture", "desk", "lamp", "plant", "seat", "floor", "tabletop"];
+  for (const slot of order) {
+    const code = layout[slot];
+    if (!code) continue;
+    const it = items.get(code);
+    const eff = it?.effect ?? {};
+    const name = it?.name ?? code;
+    const [ax, ab, z] = ANCHOR[slot as keyof typeof ANCHOR] ?? [128, 130, 5];
+    let p: Placed | null = null;
+    if (eff.art) {
+      const slug = String(eff.art).split("/")[1];
+      const [nw, nh] = ART_SIZE[slug as keyof typeof ART_SIZE] ?? [32, 32];
+      const sc = slot === "tabletop" ? 0.6 : 1; // desk-top pieces are drawn larger than life
+      const w = nw * sc, h = nh * sc;
+      let left = ax - w / 2, top = ab - h;
+      if (eff.hang && slot === "lamp") { left = 128 - w / 2; top = 2; }
+      else if (eff.hang) { left = 4; top = 0; }
+      if (slot === "tabletop") {
+        if (desk) { left = desk.left + desk.w * 0.38 - w / 2; top = desk.top + (items.get(layout.desk ?? "")?.effect?.top ?? 10) - h; }
+        else { left = 100 - w / 2; top = 140 - h; }
+      }
+      p = { slot, code, name, left, top, w, h, z, art: `/art/${eff.art}.png` };
+    } else {
+      const sp = decorSprite(code, night);
+      if (!sp) continue;
+      let left = ax - sp.w / 2, top = ab - sp.h;
+      if (slot === "lamp") { left = 128 - sp.w / 2; top = 0; }
+      if (slot === "tabletop") { left = desk ? desk.left + desk.w * 0.38 - sp.w / 2 : 100 - sp.w / 2; top = desk ? desk.top + 10 - sp.h : 140 - sp.h; }
+      p = { slot, code, name, left, top, w: sp.w, h: sp.h, z, svg: sp.svg };
+    }
+    if (slot === "desk") desk = p;
+    out.push(p);
+  }
+  return out;
+}
+
+const pc = (v: number, of: number) => `${(v / of) * 100}%`;
+/**
+ * The pet's room: wallpaper, floor, furniture and the pet. Scales to its container (16:9) and stays crisp.
+ * In edit mode every piece is a button that selects its spot.
+ */
+export function RoomStage({ layout, items, night = false, pet, edit, selected, onPick, className = "", label }: {
+  layout: Record<string, string | null | undefined>; items: Map<string, RoomItem>; night?: boolean; pet?: React.ReactNode;
+  edit?: boolean; selected?: string | null; onPick?: (slot: string) => void; className?: string; label?: string;
+}) {
+  const placed = React.useMemo(() => placeAll(layout, items, night), [layout, items, night]);
+  const lampOn = night && !!layout.lamp;
+  return (
+    <div className={`relative w-full overflow-hidden ${className}`} style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }} role="img" aria-label={label}>
+      <Svg html={stageBase(night, layout.wallpaper ?? undefined, layout.flooring ?? undefined)} className="absolute inset-0 block" />
+      {!night && <div className="pointer-events-none absolute" style={{ left: pc(30, STAGE_W), top: pc(70, STAGE_H), width: pc(90, STAGE_W), height: pc(74, STAGE_H), background: "linear-gradient(160deg, rgb(255 246 216 / .45), transparent 70%)", clipPath: "polygon(0 0, 40% 0, 100% 100%, 45% 100%)" }} />}
+      {placed.map((p) => {
+        const style: React.CSSProperties = { left: pc(p.left, STAGE_W), top: pc(p.top, STAGE_H), width: pc(p.w, STAGE_W), height: pc(p.h, STAGE_H), zIndex: p.z };
+        const inner = p.art ? <img src={p.art} alt="" draggable={false} className="block h-full w-full" style={{ imageRendering: "pixelated" }} /> : <Svg html={p.svg!} className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" />;
+        if (!edit) return <span key={p.slot} className="absolute" style={style}>{inner}</span>;
+        return (
+          <button key={p.slot} type="button" onClick={() => onPick?.(p.slot)} aria-label={`${p.name}: change ${p.slot}`} title={p.name} aria-pressed={selected === p.slot}
+            className={`absolute rounded-[3px] transition hover:-translate-y-[2px] focus-visible:outline-none ${selected === p.slot ? "outline outline-2 outline-offset-2 outline-butter" : "hover:outline hover:outline-2 hover:outline-offset-1 hover:outline-white/80"}`} style={style}>{inner}</button>
+        );
+      })}
+      {pet && <div className="absolute flex justify-center" style={{ left: pc(PET_ANCHOR[0] - 30, STAGE_W), width: pc(60, STAGE_W), bottom: pc(STAGE_H - PET_ANCHOR[1], STAGE_H), zIndex: PET_ANCHOR[2] }}>{pet}</div>}
+      {night && <div className="pointer-events-none absolute inset-0 z-[9]" style={{ background: lampOn ? "radial-gradient(circle at 42% 70%, rgb(255 214 140 / .22), transparent 32%), rgb(35 26 51 / .38)" : "rgb(35 26 51 / .42)" }} />}
+    </div>
+  );
+}
+
 /** Thumbnail for any shop/inventory item. */
-export function ItemThumb({ item, size = 56, species }: { item: { code: string; category: string }; size?: number; species?: string }) {
+export function ItemThumb({ item, size = 56, species }: { item: { code: string; category: string; effect?: Record<string, any> }; size?: number; species?: string }) {
   const c = item.code;
+  const art = item.effect?.art ?? item.effect?.icon;
+  if (art) return <img src={`/art/${art}.png`} alt="" width={size} height={size} className="object-contain" style={{ width: size, height: size, imageRendering: "pixelated" }} draggable={false} />;
   if (item.category === "breed") return <Svg html={renderPet({ skin: c }, { size, animate: false, shadow: false })} />;
   if (item.category === "outfit" || item.category === "hat" || item.category === "accessory" || c.startsWith("seasonal_sweater") || c === "seasonal_santa" || c === "seasonal_pumpkin") {
     const base = species === "dog" ? "dog_beagle" : species === "rabbit" ? "rabbit_snow" : "cat_tabby";

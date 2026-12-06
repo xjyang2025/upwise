@@ -57,6 +57,7 @@ body { @apply text-ink font-sans antialiased; background: var(--dots), radial-gr
 .large-text body { font-size: 17px; }
 .large-text .text-sm { font-size: .95rem; }
 :focus-visible { outline: 3px solid rgb(var(--primary) / .7); outline-offset: 2px; border-radius: 8px; }
+[tabindex="-1"]:focus-visible { outline: none; }
 ::selection { background: rgb(var(--lilac) / .35); }
 img, svg { max-width: 100%; }
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--edge)) transparent; }
@@ -148,6 +149,11 @@ img, svg { max-width: 100%; }
   select.input { appearance: none; padding-right: 2rem; background-repeat: no-repeat; background-position: right .7rem center; background-size: 10px 10px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23686076' d='M0 1h5v1H0zM1 2h3v1H1zM2 3h1v1H2z'/%3E%3C/svg%3E"); }
   input[type=checkbox], input[type=radio] { accent-color: rgb(var(--primary)); width: 1rem; height: 1rem; }
+  /* Toggle switch (a styled checkbox, so forms and tests still see a checkbox). */
+  input[type=checkbox].switch { appearance: none; width: 46px; height: 26px; flex-shrink: 0; cursor: pointer; border-radius: 999px; position: relative; background: rgb(var(--edge)); border: 2px solid rgb(var(--plum)); transition: background-color .15s; }
+  input[type=checkbox].switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid rgb(var(--plum)); transition: transform .18s cubic-bezier(.3,1.4,.5,1); }
+  input[type=checkbox].switch:checked { background: rgb(var(--primary)); }
+  input[type=checkbox].switch:checked::after { transform: translateX(20px); }
   .label { @apply block text-[13px] font-semibold text-ink mb-1.5; }
 
   /* ── Type */

@@ -5,7 +5,9 @@
 "price": 50,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/bow_tie"
+},
 "season": null,
 "name": "Bow tie"
 },
@@ -15,7 +17,9 @@
 "price": 60,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/cosy_scarf"
+},
 "season": null,
 "name": "Cosy scarf"
 },
@@ -25,7 +29,9 @@
 "price": 120,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/hoodie"
+},
 "season": null,
 "name": "Hoodie"
 },
@@ -35,7 +41,9 @@
 "price": 120,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/striped_jumper"
+},
 "season": null,
 "name": "Striped jumper"
 },
@@ -45,7 +53,9 @@
 "price": 150,
 "rarity": "rare",
 "level": 2,
-"effect": {},
+"effect": {
+"icon": "wear/raincoat"
+},
 "season": null,
 "name": "Raincoat"
 },
@@ -55,7 +65,9 @@
 "price": 150,
 "rarity": "rare",
 "level": 3,
-"effect": {},
+"effect": {
+"icon": "wear/dungarees"
+},
 "season": null,
 "name": "Dungarees"
 },
@@ -75,7 +87,9 @@
 "price": 300,
 "rarity": "epic",
 "level": 6,
-"effect": {},
+"effect": {
+"icon": "wear/hero_cape"
+},
 "season": null,
 "name": "Hero cape"
 },
@@ -95,7 +109,9 @@
 "price": 60,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/cap"
+},
 "season": null,
 "name": "Cap"
 },
@@ -105,7 +121,9 @@
 "price": 60,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/beanie"
+},
 "season": null,
 "name": "Beanie"
 },
@@ -115,7 +133,9 @@
 "price": 90,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/flower_crown"
+},
 "season": null,
 "name": "Flower crown"
 },
@@ -125,7 +145,9 @@
 "price": 90,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/beret"
+},
 "season": null,
 "name": "Beret"
 },
@@ -145,7 +167,9 @@
 "price": 120,
 "rarity": "rare",
 "level": 2,
-"effect": {},
+"effect": {
+"icon": "wear/straw_hat"
+},
 "season": null,
 "name": "Straw hat"
 },
@@ -155,7 +179,9 @@
 "price": 200,
 "rarity": "rare",
 "level": 4,
-"effect": {},
+"effect": {
+"icon": "wear/graduation_cap"
+},
 "season": null,
 "name": "Graduation cap"
 },
@@ -175,7 +201,9 @@
 "price": 600,
 "rarity": "legendary",
 "level": 12,
-"effect": {},
+"effect": {
+"icon": "wear/crown"
+},
 "season": null,
 "name": "Crown"
 },
@@ -185,7 +213,9 @@
 "price": 40,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/bell_collar"
+},
 "season": null,
 "name": "Bell collar"
 },
@@ -195,7 +225,9 @@
 "price": 50,
 "rarity": "common",
 "level": 1,
-"effect": {},
+"effect": {
+"icon": "wear/round_glasses"
+},
 "season": null,
 "name": "Round glasses"
 },
@@ -225,7 +257,9 @@
 "price": 120,
 "rarity": "rare",
 "level": 2,
-"effect": {},
+"effect": {
+"icon": "wear/sunglasses"
+},
 "season": null,
 "name": "Sunglasses"
 },
@@ -235,7 +269,9 @@
 "price": 150,
 "rarity": "rare",
 "level": 3,
-"effect": {},
+"effect": {
+"icon": "wear/headphones"
+},
 "season": null,
 "name": "Headphones"
 },
@@ -245,7 +281,9 @@
 "price": 150,
 "rarity": "rare",
 "level": 3,
-"effect": {},
+"effect": {
+"icon": "wear/backpack"
+},
 "season": null,
 "name": "Backpack"
 },
@@ -255,7 +293,9 @@
 "price": 500,
 "rarity": "epic",
 "level": 10,
-"effect": {},
+"effect": {
+"icon": "wear/cloud_wings"
+},
 "season": null,
 "name": "Cloud wings"
 },
@@ -1086,5 +1126,530 @@
 },
 "name": "Explorer globe",
 "earned": "improver"
+},
+{
+"code": "room_window",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "window",
+"art": "room/window"
+},
+"season": null,
+"name": "Sunny window"
+},
+{
+"code": "room_round_window",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "window",
+"art": "room/round_window"
+},
+"season": null,
+"name": "Rainy round window"
+},
+{
+"code": "room_shuttered_window",
+"category": "decor",
+"price": 160,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "window",
+"art": "room/shuttered_window"
+},
+"season": null,
+"name": "Sunset shutters"
+},
+{
+"code": "room_arched_window",
+"category": "seasonal",
+"price": 180,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "window",
+"art": "room/arched_window"
+},
+"season": "winter",
+"name": "Snowy arched window"
+},
+{
+"code": "room_cork_board",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wall",
+"art": "room/cork_board"
+},
+"season": null,
+"name": "Cork board"
+},
+{
+"code": "room_wall_clock",
+"category": "decor",
+"price": 70,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "wall",
+"art": "room/wall_clock"
+},
+"season": null,
+"name": "Wall clock"
+},
+{
+"code": "room_arched_mirror",
+"category": "decor",
+"price": 110,
+"rarity": "common",
+"level": 2,
+"effect": {
+"slot": "wall",
+"art": "room/arched_mirror"
+},
+"season": null,
+"name": "Arched mirror"
+},
+{
+"code": "room_autumn_wreath",
+"category": "seasonal",
+"price": 120,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "wall",
+"art": "room/autumn_wreath"
+},
+"season": "autumn",
+"name": "Autumn wreath"
+},
+{
+"code": "room_book_shelf_wall",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "shelf",
+"art": "room/book_shelf_wall"
+},
+"season": null,
+"name": "Book shelf"
+},
+{
+"code": "room_plant_shelf_wall",
+"category": "decor",
+"price": 90,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "shelf",
+"art": "room/plant_shelf_wall"
+},
+"season": null,
+"name": "Plant shelf"
+},
+{
+"code": "room_floor_lamp",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "lamp",
+"art": "room/floor_lamp",
+"stand": "floor"
+},
+"season": null,
+"name": "Floor lamp"
+},
+{
+"code": "room_fairy_lights_wall",
+"category": "decor",
+"price": 150,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "lamp",
+"art": "room/fairy_lights_wall",
+"hang": true
+},
+"season": null,
+"name": "Fairy lights"
+},
+{
+"code": "room_monstera",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "plant",
+"art": "room/monstera"
+},
+"season": null,
+"name": "Monstera"
+},
+{
+"code": "room_cactus",
+"category": "decor",
+"price": 50,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "plant",
+"art": "room/cactus"
+},
+"season": null,
+"name": "Potted cactus"
+},
+{
+"code": "room_hanging_pothos",
+"category": "decor",
+"price": 110,
+"rarity": "common",
+"level": 2,
+"effect": {
+"slot": "plant",
+"art": "room/hanging_pothos",
+"hang": true
+},
+"season": null,
+"name": "Hanging pothos"
+},
+{
+"code": "room_festive_tree",
+"category": "seasonal",
+"price": 240,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "plant",
+"art": "room/festive_tree"
+},
+"season": "winter",
+"name": "Festive tree"
+},
+{
+"code": "room_study_desk",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "desk",
+"art": "room/study_desk",
+"top": 12
+},
+"season": null,
+"name": "Study desk"
+},
+{
+"code": "room_side_table",
+"category": "decor",
+"price": 70,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "desk",
+"art": "room/side_table",
+"top": 8
+},
+"season": null,
+"name": "Side table"
+},
+{
+"code": "room_desk_chair",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "seat",
+"art": "room/desk_chair"
+},
+"season": null,
+"name": "Desk chair"
+},
+{
+"code": "room_wooden_chair",
+"category": "decor",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "seat",
+"art": "room/wooden_chair"
+},
+"season": null,
+"name": "Wooden chair"
+},
+{
+"code": "room_armchair",
+"category": "decor",
+"price": 150,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "seat",
+"art": "room/armchair"
+},
+"season": null,
+"name": "Comfy armchair"
+},
+{
+"code": "room_loveseat",
+"category": "decor",
+"price": 220,
+"rarity": "rare",
+"level": 3,
+"effect": {
+"slot": "seat",
+"art": "room/loveseat"
+},
+"season": null,
+"name": "Loveseat"
+},
+{
+"code": "room_book_stack",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/book_stack"
+},
+"season": null,
+"name": "Stack of books"
+},
+{
+"code": "room_mug",
+"category": "decor",
+"price": 30,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/mug"
+},
+"season": null,
+"name": "Cocoa mug"
+},
+{
+"code": "room_table_lamp",
+"category": "decor",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/table_lamp"
+},
+"season": null,
+"name": "Desk lamp"
+},
+{
+"code": "room_alarm_clock",
+"category": "decor",
+"price": 45,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/alarm_clock"
+},
+"season": null,
+"name": "Alarm clock"
+},
+{
+"code": "room_candle",
+"category": "decor",
+"price": 40,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/candle"
+},
+"season": null,
+"name": "Candle"
+},
+{
+"code": "room_globe",
+"category": "decor",
+"price": 90,
+"rarity": "common",
+"level": 2,
+"effect": {
+"slot": "tabletop",
+"art": "room/globe"
+},
+"season": null,
+"name": "Globe"
+},
+{
+"code": "room_blossom_vase",
+"category": "seasonal",
+"price": 100,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/blossom_vase"
+},
+"season": "spring",
+"name": "Blossom vase"
+},
+{
+"code": "room_snow_globe",
+"category": "seasonal",
+"price": 90,
+"rarity": "rare",
+"level": 1,
+"effect": {
+"slot": "tabletop",
+"art": "room/snow_globe"
+},
+"season": "winter",
+"name": "Snow globe"
+},
+{
+"code": "room_cosy_bed",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "furniture",
+"art": "room/cosy_bed"
+},
+"season": null,
+"name": "Cosy bed"
+},
+{
+"code": "room_dresser",
+"category": "decor",
+"price": 110,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "furniture",
+"art": "room/dresser"
+},
+"season": null,
+"name": "Dresser"
+},
+{
+"code": "room_cube_storage",
+"category": "decor",
+"price": 120,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "furniture",
+"art": "room/cube_storage"
+},
+"season": null,
+"name": "Cube storage"
+},
+{
+"code": "room_tall_bookshelf",
+"category": "decor",
+"price": 180,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "furniture",
+"art": "room/tall_bookshelf"
+},
+"season": null,
+"name": "Tall bookshelf"
+},
+{
+"code": "room_wardrobe",
+"category": "decor",
+"price": 200,
+"rarity": "rare",
+"level": 2,
+"effect": {
+"slot": "furniture",
+"art": "room/wardrobe"
+},
+"season": null,
+"name": "Wardrobe"
+},
+{
+"code": "room_tv_stand",
+"category": "decor",
+"price": 240,
+"rarity": "rare",
+"level": 3,
+"effect": {
+"slot": "furniture",
+"art": "room/tv_stand"
+},
+"season": null,
+"name": "TV stand"
+},
+{
+"code": "room_fireplace",
+"category": "seasonal",
+"price": 300,
+"rarity": "epic",
+"level": 1,
+"effect": {
+"slot": "furniture",
+"art": "room/fireplace"
+},
+"season": "winter",
+"name": "Fireplace"
+},
+{
+"code": "room_round_rug",
+"category": "decor",
+"price": 0,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "rug",
+"art": "room/round_rug"
+},
+"season": null,
+"name": "Round rug"
+},
+{
+"code": "room_striped_runner",
+"category": "decor",
+"price": 80,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "rug",
+"art": "room/striped_runner"
+},
+"season": null,
+"name": "Striped runner"
+},
+{
+"code": "room_toy_basket",
+"category": "decor",
+"price": 60,
+"rarity": "common",
+"level": 1,
+"effect": {
+"slot": "floor",
+"art": "room/toy_basket"
+},
+"season": null,
+"name": "Toy basket"
 }
 ]

@@ -2,30 +2,35 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Coin, Icon, IconTile, PageHeader, ProgressBar, Query, Section, Stat, TILE } from "../../components/ui";
+import { Chip, Coin, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
 import { TOPIC_TONE } from "./Courses";
 
 export default function Journey() {
+  const [side, setSide] = React.useState<"badges" | "rewards">("badges");
   const q = useQuery({ queryKey: ["journey"], queryFn: () => api.get("/me/journey") });
   return (
     <Query q={q}>{(j: any) => {
       const s = j.stats; const lvl = Math.round(((s.xp - s.level_xp) / Math.max(1, s.next_level_xp - s.level_xp)) * 100);
       return (
-        <div className="space-y-4">
+        <div className="fit flex flex-col gap-4">
           <PageHeader icon="map" tone="sage" title="Learning journey" sub="Your path through each course, your achievements, and everything you've earned." />
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Level" value={s.level} icon="star" tone="butter" sub={<span className="block w-24 pt-1"><ProgressBar value={lvl} tone="butter" label="Progress to next level" /></span>} />
             <Stat label="Total XP" value={s.xp} icon="bolt" tone="lilac" />
             <Stat label="Streak" value={`${s.streak} days`} icon="flame" tone="peach" sub={`Best ${s.longest_streak}`} />
             <Stat label="Achievements" value={`${j.achievements.filter((a: any) => a.earned_at).length}/${j.achievements.length}`} icon="medal" tone="pink" />
           </div>
+          <div className="fit-body grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" fill bodyClass="p-3 space-y-3">
+          {j.courses.length === 0 && <p className="text-sm text-muted">Join a course to see your path through it.</p>}
           {j.courses.map((k: any) => (
-            <Section key={k.id} icon="map" tone={TILE[k.colour] ?? "sage"} title={k.course_name}>
+            <div key={k.id} className="rounded-2xl bg-sunken/70 p-3">
+              <h3 className="mb-2 flex items-center gap-2 font-display font-semibold"><span className={`icon-tile !h-7 !w-7 bg-${TILE[k.colour] ?? "sage"}-soft text-${TILE[k.colour] ?? "sage"}-ink`}><Icon name="map" size={14} /></span>{k.course_name}</h3>
               <div className="flex items-stretch overflow-x-auto pb-2 pt-1">{k.topics.map((t: any, i: number) => {
                 const st = t.student?.state ?? t.state; const [label, tone] = TOPIC_TONE[st] ?? ["", "muted"];
                 return (
                   <div key={t.id} className="flex items-center">
-                    <div className={`relative w-44 shrink-0 pxc border-2 p-3 ${st === "current" ? "border-primary bg-primary-soft" : st === "catchup" ? "border-warn bg-warn-soft" : st === "done" ? "border-success/60 bg-sage-soft/50" : "border-edge bg-sunken/60"}`}>
+                    <div className={`relative w-44 shrink-0 rounded-2xl border-2 bg-surface p-3 ${st === "current" ? "border-primary bg-primary-soft" : st === "catchup" ? "border-warn bg-warn-soft" : st === "done" ? "border-success/60 bg-sage-soft/50" : "border-edge bg-sunken/60"}`}>
                       <div className="mb-1 flex items-center justify-between"><span className="font-pixel text-sm text-muted">Stage {i + 1}</span><span className={st === "done" ? "text-success" : st === "current" ? "text-primary-ink" : st === "catchup" ? "text-warn" : "text-faint"}><Icon name={st === "done" ? "check" : st === "current" ? "flag" : st === "catchup" ? "alert" : "lock"} size={14} /></span></div>
                       <div className="font-semibold leading-tight">{t.title}</div>
                       <div className="mt-1 flex items-center gap-1"><Chip tone={tone}>{label}</Chip>{t.student?.mastery != null && <span className="text-xs">{t.student.mastery}%</span>}</div>
@@ -34,16 +39,19 @@ export default function Journey() {
                   </div>
                 );
               })}</div>
-            </Section>
+            </div>
           ))}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Section title="Achievements" icon="trophy" tone="butter"><ul className="grid gap-2 sm:grid-cols-2">{j.achievements.map((a: any) => (
-              <li key={a.code} className={`flex items-center gap-2.5 pxc border-2 p-2.5 ${a.earned_at ? "border-coin bg-butter-soft" : "border-edge bg-sunken/50 opacity-70"}`}>
+          </Window>
+          <Window title={side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
+            actions={<div className="font-sans"><Tabs tabs={[["badges", "Badges"], ["rewards", "Rewards"]]} value={side} onChange={setSide} /></div>}>
+            {side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{j.achievements.map((a: any) => (
+              <li key={a.code} className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 ${a.earned_at ? "border-coin bg-butter-soft" : "border-edge bg-sunken/50 opacity-70"}`}>
                 <IconTile name={a.earned_at ? a.icon : "lock"} tone={a.earned_at ? "butter" : "muted"} size={36} />
                 <span className="min-w-0"><span className="block text-sm font-semibold">{a.title}</span><span className="block text-xs text-muted">{a.desc}</span>{a.earned_at && <span className="text-[11px] font-semibold text-butter-ink">Earned {relTime(a.earned_at)}</span>}</span>
-              </li>))}</ul></Section>
-            <Section title="Recent rewards" icon="coin" tone="peach"><ul className="space-y-1.5 text-sm">{j.timeline.length === 0 ? <li className="text-muted">Nothing yet — finish an activity or hand in homework.</li> : j.timeline.map((e: any, i: number) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{e.reason}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} XP</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul></Section>
+              </li>))}</ul>
+            : <ul className="space-y-1.5 text-sm">{j.timeline.length === 0 ? <li className="text-muted">Nothing yet — finish an activity or hand in homework.</li> : j.timeline.map((e: any, i: number) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{e.reason}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} XP</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul>}
+          </Window>
           </div>
         </div>
       );

@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Field, PageHeader, Section, useToast } from "../../components/ui";
+import { Field, Icon, PageHeader, Section, useToast } from "../../components/ui";
+import { useTour } from "../../components/Tour";
 import { useT } from "../../lib/i18n";
 import { LangCards } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
@@ -13,6 +14,7 @@ export default function Settings() {
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
+  const { openHelp, available, start } = useTour();
   if (!user) return null;
   const pref = async (k: string, v: boolean) => { try { await api.patch("/auth/prefs", { [k]: v }); await refresh(); } catch (e) { t.err(e); } };
   const change = async (e: React.FormEvent) => {
@@ -24,18 +26,28 @@ export default function Settings() {
   };
   const join = async () => { try { const r = await api.post("/join", { code }); t.ok(r.already ? `You're already in ${r.name}.` : `Joined ${r.name}!`); setCode(""); } catch (e) { t.err(e); } };
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="max-w-6xl">
       <PageHeader icon="gear" tone="muted" title="Settings" sub={`${user.name} · ${user.email}`} />
-      {!!user.must_change_password && <div className="card p-4 bg-warn-soft font-semibold">{tr("Please choose a new password — your account was set up with a temporary one.")}</div>}
+      {!!user.must_change_password && <div className="card mb-4 p-4 bg-warn-soft font-semibold">{tr("Please choose a new password — your account was set up with a temporary one.")}</div>}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
       <Section title="Display & accessibility" icon="eye" tone="sky">
         {[["night", "Night mode", "Darker colours for evening study."], ["reduceMotion", "Reduce motion", "Turns off animations, including the pet's."], ["largeText", "Larger text", "Makes all text a little bigger."]].map(([k, l, d]) => (
           <label key={k} className="flex items-center justify-between gap-4 border-b border-edge/60 py-3 last:border-0">
             <span><span className="font-semibold block">{tr(l)}</span><span className="text-sm text-muted">{tr(d)}</span></span>
-            <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--primary))]" checked={!!(user.prefs as any)[k]} onChange={(e) => pref(k, e.target.checked)} />
+            <input type="checkbox" className="switch" checked={!!(user.prefs as any)[k]} onChange={(e) => pref(k, e.target.checked)} />
           </label>
         ))}
       </Section>
       <Section title="Language" icon="globe" tone="lilac" ><LangCards /></Section>
+      <Section title="Guides & help" icon="help" tone="butter" sub="Walkthroughs show the first time you open each page.">
+        <div className="flex flex-wrap gap-2">
+          {available && <button className="btn btn-soft btn-sm" onClick={() => start(available.id)}><Icon name="play" size={13} />{tr("Replay this page's guide")}</button>}
+          <button className="btn btn-primary btn-sm" onClick={openHelp}><Icon name="book" size={13} />{tr("Open all guides")}</button>
+        </div>
+      </Section>
+      </div>
+      <div className="space-y-4">
       <Section title="App" icon="download" tone="primary"><InstallCard /></Section>
       {user.role === "student" && (
         <Section title="Join a class" icon="key" tone="butter">
@@ -50,6 +62,8 @@ export default function Settings() {
           <div className="sm:col-span-3"><button className="btn btn-primary" disabled={busy || !pw.current || !pw.next}>{tr("Update password")}</button></div>
         </form>
       </Section>
+      </div>
+      </div>
     </div>
   );
 }

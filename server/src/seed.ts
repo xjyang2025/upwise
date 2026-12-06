@@ -297,7 +297,7 @@ for (const [sid, days] of [[S.mei.id, 9], [S.aisha.id, 4], [S.priya.id, 2]] as c
 await grant(S.mei.id, "seed:welcome", 380, 260, "Welcome bonus (demo)");
 await grant(S.aisha.id, "seed:welcome", 220, 120, "Welcome bonus (demo)");
 await insert("pets", { student_id: S.mei.id, name: "Mochi", species: "cat", breed: "cat_tabby", personality: "curious", hat: "hat_beret", hunger: 72, happiness: 84, energy: 66, needs_at: nowIso(), bond_xp: 140, adopted_at: ago(30) });
-for (const code of [...FREE_DEFAULTS, "cat_tabby", "hat_beret", "wall_mint", "toy_yarn"]) await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [S.mei.id, code, ago(20)]);
+for (const code of [...FREE_DEFAULTS, "cat_tabby", "hat_beret", "wall_mint", "toy_yarn", "room_mug", "room_cactus"]) await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [S.mei.id, code, ago(20)]);
 await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,4,?)", [S.mei.id, "food_fish", ago(2)]);
 await insert("rooms", { student_id: S.mei.id, layout_json: JSON.stringify({ ...DEFAULT_ROOM, wallpaper: "wall_mint" }), updated_at: ago(10) });
 for (const sid of Object.values(S).map((s) => s.id)) await checkAchievements(sid);

@@ -14,7 +14,7 @@ const NAV: Record<string, { group?: string; items: Item[] }[]> = {
   student: [
     { items: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/courses", label: "Courses", icon: "book" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
     { group: "My learning", items: [{ to: "/planner", label: "Planner", icon: "flag" }, { to: "/mistakes", label: "Mistake notebook", icon: "target" }, { to: "/grades", label: "Grades", icon: "chart" }, { to: "/journey", label: "Journey", icon: "map" }, { to: "/materials", label: "Materials", icon: "file" }] },
-    { group: "Fun", items: [{ to: "/pet", label: "My pet", icon: "paw" }, { to: "/pet/shop", label: "Shop", icon: "bag" }] },
+    { group: "Fun", items: [{ to: "/pet", label: "My pet", icon: "paw", end: true }, { to: "/pet/shop", label: "Shop", icon: "bag" }] },
     { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
   ],
   teacher: [
@@ -30,7 +30,7 @@ NAV.admin = [
   { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
 ];
 const MOBILE: Record<string, Item[]> = {
-  student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/pet", label: "Pet", icon: "paw" }],
+  student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
   teacher: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Marking", icon: "check" }, { to: "/calendar", label: "Calendar", icon: "calendar" }],
   admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }],
 };
