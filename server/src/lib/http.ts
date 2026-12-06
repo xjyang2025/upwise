@@ -35,5 +35,4 @@ export function errorHandler(err: any, req: Request, res: Response, _next: NextF
   console.error("[error]", req.method, req.path, err);
   res.status(500).json({ error: "Something went wrong on our side. Please try again.", code: "server" });
 }
-export const zId = z.string().min(1).max(64);
 export const zDate = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "must be a valid date");

@@ -19,7 +19,7 @@ function AuditLog() {
   const [action, setAction] = useState("");
   const q = useQuery({ queryKey: ["audit", action], queryFn: () => api.get(`/admin/audit${action ? `?action=${encodeURIComponent(action)}` : ""}`) });
   return (
-    <Window title="Recent changes" icon="archive" bar="lilac-soft" fill className="lg:flex-1 lg:min-h-0" bodyClass="p-0 !overflow-auto" actions={<select className="input h-8 w-auto" value={action} onChange={(e) => setAction(e.target.value)} aria-label="Filter"><option value="">All actions</option>{["user", "grade", "submission", "assignment", "answer_key", "settings", "export", "fee", "class", "auth"].map((a) => <option key={a} value={a}>{a.replace("_", " ")}</option>)}</select>}>
+    <Window title="Recent changes" icon="archive" bar="lilac-soft" fill className="tall:flex-1 tall:min-h-0" bodyClass="p-0 !overflow-auto" actions={<select className="input h-8 w-auto" value={action} onChange={(e) => setAction(e.target.value)} aria-label="Filter"><option value="">All actions</option>{["user", "grade", "submission", "assignment", "answer_key", "settings", "export", "fee", "class", "auth"].map((a) => <option key={a} value={a}>{a.replace("_", " ")}</option>)}</select>}>
       <Query q={q}>{(rows: any[]) => !rows.length ? <p className="p-4 text-muted">Nothing logged.</p> : (
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Item</th><th>Details</th></tr></thead><tbody>
           {rows.map((r) => <tr key={r.id}><td className="whitespace-nowrap text-sm">{fmtDateTime(r.created_at)}</td><td className="text-sm">{r.actor_name ?? "System"}</td><td><code className="text-xs">{r.action}</code></td><td className="text-xs text-muted">{r.entity_type}{r.entity_id ? ` ${r.entity_id}` : ""}</td>
@@ -32,7 +32,7 @@ function AuditLog() {
 function System() {
   const q = useQuery({ queryKey: ["system"], queryFn: () => api.get("/admin/system"), refetchInterval: 15000 });
   return <Query q={q}>{(s: any) => (
-    <div className="space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+    <div className="space-y-4 tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:pr-1">
       <div className="row g-4">
         <div className="col-lg-6"><Section title="AI provider" icon="sparkle" tone="lilac">{s.ai.configured ? <p><Chip tone="success">On</Chip> {s.ai.provider} · <code>{s.ai.model}</code></p> : <><p><Chip tone="muted">Off</Chip> {s.ai.reason}</p><p className="mt-2 text-sm text-muted">Without a key: typed answers are marked by the built-in engine, unclear handwriting goes to teacher review, activities are built from the text, and essays are marked by teachers. Add <code>ANTHROPIC_API_KEY</code> (or an OpenAI-compatible key) to <code>.env</code> to enable handwriting reading, AI-suggested marks and the assistant.</p></>}</Section></div>
         <div className="col-lg-6"><Section title="Email" icon="mail" tone="pink">{s.email ? <p><Chip tone="success">SMTP configured</Chip></p> : <p className="text-sm"><Chip tone="muted">Not configured</Chip> Guardian emails are saved here but not sent. Set <code>SMTP_HOST</code> (and user/password) in <code>.env</code>.</p>}</Section></div>

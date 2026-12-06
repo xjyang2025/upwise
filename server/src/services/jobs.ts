@@ -117,4 +117,3 @@ export async function runPendingJobs(budgetMs: number, minStartMs = 0) {
 }
 
 export function stopJobs() { if (timer) clearInterval(timer); started = false; }
-export const jobStatus = async (id: string) => await one<any>("SELECT id, type, status, attempts, max_attempts, last_error, updated_at FROM jobs WHERE id = ?", [id]);

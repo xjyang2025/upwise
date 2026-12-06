@@ -19,7 +19,7 @@ export function Assignments() {
         const review = list.reduce((x, a) => x + (a.counts?.needs_review ?? 0), 0);
         return (
           <Window tour="asg-list" title="Set work" icon="clipboard" bar="peach-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
-            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
+            actions={<div className="flex flex-wrap items-center gap-2 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
           {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? "Drafts you save appear here until you publish them." : "Set work with New assignment."}</Empty> : (
           <Cols cols={{ xs: 1, xxl: 2 }} g={2}>{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;

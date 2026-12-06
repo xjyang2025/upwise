@@ -56,12 +56,3 @@ function pixels(ox = (S - AW) / 2, oy = (S - AH) / 2) {
 export function logoMarkSvg(size = 36, label = true) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${size}" height="${size}" shape-rendering="crispEdges" ${label ? 'role="img" aria-label="Upwise"' : 'aria-hidden="true"'}>${pixels()}</svg>`;
 }
-
-/** App icon on a soft lavender tile. `maskable` fills the whole square (the platform crops it). */
-export function appIconSvg(px, maskable = false) {
-  const pad = maskable ? 0.3 : 0.16, box = S / (1 - 2 * pad), o = (box - S) / 2;
-  const bg = maskable
-    ? `<rect width="${box}" height="${box}" fill="#f4f1ff"/>`
-    : `<rect x="${box * 0.04}" y="${box * 0.04}" width="${box * 0.92}" height="${box * 0.92}" rx="${box * 0.22}" fill="#f4f1ff" stroke="#e3defb" stroke-width="${box * 0.012}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}" width="${px}" height="${px}"><g>${bg}</g><g shape-rendering="crispEdges">${pixels(o + (S - AW) / 2, o + (S - AH) / 2)}</g></svg>`;
-}

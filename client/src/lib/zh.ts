@@ -1,6 +1,7 @@
 // Simplified Chinese interface strings, keyed by the English text. Untranslated strings fall back to English.
 export const ZH: Record<string, string> = {
   // ── navigation and shell
+  "item": "项", "items": "项",
   "Home": "首页", "Homework": "作业", "Practice": "练习", "Courses": "课程", "Calendar": "日历", "My learning": "我的学习", "Planner": "学习计划",
   "Mistake notebook": "错题本", "Grades": "成绩", "Journey": "学习之旅", "Materials": "资料", "Fun": "乐趣", "My pet": "我的宠物", "Shop": "商店", "Pet": "宠物",
   "Talk": "交流", "Announcements": "公告", "Messages": "消息", "Today": "今天", "Classes": "班级", "Teaching": "教学", "Homework & marking": "作业与批改",

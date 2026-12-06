@@ -91,7 +91,9 @@ img, svg { max-width: 100%; }
   .paper { @apply frame; background-color: rgb(var(--cream)); }
   .paper-cell { background: transparent; border-right: 1.5px dashed rgb(var(--edge) / .9); border-bottom: 1.5px dashed rgb(var(--edge) / .9); }
   .paper-cell:nth-child(7n) { border-right: 0; }
-  @media (min-width: 1024px) {
+  /* Fit-to-screen layouts only on desktop windows that are tall enough (the `tall` screen in tailwind.config.js);
+     shorter windows scroll the page so no panel gets squeezed. */
+  @media (min-width: 1024px) and (min-height: 700px) {
     .cal-fit { height: calc(100dvh - 8.5rem); display: flex; flex-direction: column; overflow: hidden; }
     .cal-fit .cal-body { flex: 1 1 0; min-height: 0; }
     .cal-fit .cal-fill { height: 100%; min-height: 0; display: flex; flex-direction: column; }

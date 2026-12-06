@@ -13,6 +13,7 @@
     "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
     "test": "npm --prefix server test",
     "test:e2e": "npm --prefix e2e test",
+    "audit:layout": "node e2e/layout-audit.mjs",
     "create-admin": "npm --prefix server run create-admin --"
   },
   "engines": {

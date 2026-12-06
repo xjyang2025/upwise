@@ -61,8 +61,6 @@ export function sanitizeHtml(html: string): string {
       return m.startsWith("</") ? `</${t}>` : `<${t}>`;
     });
 }
-export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
 // Array helpers for callbacks that query the database.
 export const mapAsync = <T, R>(xs: readonly T[], fn: (x: T, i: number) => Promise<R>): Promise<R[]> => Promise.all(xs.map(fn));
 export const flatMapAsync = async <T, R>(xs: readonly T[], fn: (x: T, i: number) => Promise<R | R[]>): Promise<R[]> => (await Promise.all(xs.map(fn))).flat() as R[];

@@ -6,7 +6,9 @@ Upwise is a learning platform for tuition centres. It has three roles:
 - **Teachers** set and mark work. The marking engine suggests marks and is careful about what it is unsure of.
 - **Administrators** run the centre: people, classes, timetable, fees, reports and settings.
 
-Anyone can run their own copy. A new installation starts empty, with no built-in accounts or passwords. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
+Anyone can run their own copy. A new installation starts empty, with no built-in accounts or passwords.
+
+Every page has a short guided tour for its role. It starts on the first visit and can be replayed from the **Guide** button.
 
 ---
 
@@ -151,9 +153,14 @@ Student file uploads (photos of handwritten homework) are read with the built-in
 ## Project layout
 
 ```
-client/   React 18 + Vite + Tailwind web app (TanStack Query, React Router, TipTap)
-  src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room, icons
+client/   React 18 + Vite web app (TanStack Query, React Router, TipTap)
+  src/index.css     the design system (tokens, light and night themes, components) on Tailwind
+  src/styles/       Bootstrap's responsive grid, used for page layout
+  src/components/   shared UI (ui.tsx), app shell, guided tours, pet room, calendar
+  src/lib/tours.ts  the guided tour for every page and role
+  src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room stage, icons, scenes
   src/pages/        student/, teacher/, admin/, common/
+  public/art/       pixel-art furniture and outfits for the pet room and shop
 server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-postgres
   src/app.ts        the Express app; src/index.ts runs it as a server, src/netlify.ts as Netlify Functions
   netlify/functions Netlify entry points (api, jobs-background, scheduler), wired up by netlify.toml
@@ -161,8 +168,8 @@ server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-p
   src/routes/       auth, academics, content, assignments, activities, comms, student, teacher, admin
   src/services/     marking engine, extraction/OCR, activity generation, writing sessions, jobs, AI, rewards, pets
   tests/            unit tests (node:test)
-e2e/      Playwright end-to-end tests per role (fresh, isolated database schema)
-docs/     product plan, tracker, testing report, deployment
+e2e/      Playwright end-to-end tests per role (fresh, isolated database schema) and the layout audit
+docs/     testing report and deployment guide
 ```
 
 ## Scripts
@@ -175,6 +182,7 @@ docs/     product plan, tracker, testing report, deployment
 | `npm start` | Starts the API, which also serves the built client |
 | `npm run typecheck` | Type-checks the server and client |
 | `npm test` | Runs the server unit tests: marking engine, answer-key parser, activities |
+| `npm run audit:layout` | Opens every page for every role at ten window sizes (phone to large desktop), with every tab and dialog, and reports cut-off content, squashed panels, sideways scrolling, covered buttons and console errors. Needs a seeded server: see [`docs/TESTING.md`](docs/TESTING.md) |
 | `npm run test:e2e` | Runs the Playwright tests for student, teacher and admin on port 4300, in a throwaway `upwise_e2e` schema of the database in `E2E_DATABASE_URL` |
 
 ## Security and privacy
@@ -195,17 +203,26 @@ docs/     product plan, tracker, testing report, deployment
 
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): running in production, HTTPS, backups and upgrades
 - [`docs/TESTING.md`](docs/TESTING.md): what was tested, how, and the results
-- [`docs/TRACKER.md`](docs/TRACKER.md): preserved, improved, new, completed, configuration required and outstanding
-- [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md): prototype inspection and plan
 
 ## Artwork
 
-All pixel art is drawn in code and was written for this project. It lives in `client/src/pixel/`:
+The pets, icons, scenes and the room are drawn in code in `client/src/pixel/`:
 
 - `pet.js`: the pets (cat, dog and rabbit only), with breeds, outfits and animations.
-- `kit.js`: the room, shop items and shop scene.
-- `client/src/brand/logo.js`: the sticker logo, also used to render the app icons.
+- `stage.js`: the wide pet room (wall, wainscot, floorboards) and where each piece of furniture stands.
+- `kit.js`: wallpapers, floors, classic room decor, shop items and the shop scene.
 - `icons.js`: a 12×12 two-tone icon set used across the app. The interface uses no emoji.
-- `scenes.js`: a dusk valley with stepped hills, a cosy night room, and garden, classroom, library and study banners (day and night), plus the props the pets rest on in empty states.
+- `scenes.js`: the dusk valley, night room and banners, plus the props the pets rest on in empty states.
+- `client/src/brand/logo.js`: the sticker logo.
 
-The look ("Starlit Study") takes the general direction of cosy pixel-art games and calm "healing" apps. Pages are lavender mist with soft white cards, framed by a dusk-indigo night-sky sidebar. Buttons are chunky and outlined, the active state is pink, and headlines are set as word pills. It also has a CSS wooden signboard, sticky notes, a glowing mascot orb, a staircase page wipe for students (off with reduced motion) and night mode. All of it is original; no game logos, characters or artwork are used. Fonts are self-hosted from npm, with no Google Fonts requests: **Pixelify Sans** for headings and **Lexend** for body text, both under the SIL Open Font License. **No third-party sprite assets are included or redistributed.** If you license a sprite pack such as ToffeeCraft, add it under its own licence and keep its licence file next to the assets.
+Room furniture and outfit pictures are PNG files in `client/public/art/` (`room/` and `wear/`).
+
+The look ("Cosy Study") is a premium learning app crossed with a cosy simulation game. It has warm neutral pages, soft pastel accents and panels styled as little app windows with coloured title bars. It also has a pixel-art pet room, and a night mode throughout.
+
+Fonts are self-hosted from npm, with no Google Fonts requests, all under the SIL Open Font License:
+
+- **Fredoka** for headings.
+- **Pixelify Sans** for numbers and window titles.
+- **Lexend** for body text.
+
+No game logos, characters or third-party sprite packs are included.

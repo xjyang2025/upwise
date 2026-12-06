@@ -56,7 +56,7 @@ function Thread({ id, me }: { id: string; me: string }) {
   const send = async () => { setBusy(true); try { await api.post(`/threads/${id}/messages`, { body }); setBody(""); q.refetch(); } catch (e) { t.err(e); } finally { setBusy(false); } };
   return (
     <Query q={q}>{(th: any) => (
-      <Window title={th.subject} icon="mail" bar="lilac-soft" fill className="max-lg:h-[72vh]" bodyClass="flex flex-col !overflow-hidden"
+      <Window title={th.subject} icon="mail" bar="lilac-soft" fill className="h-[72vh] min-h-[420px] tall:h-auto tall:min-h-0" bodyClass="flex flex-col !overflow-hidden"
         actions={<Link to="/messages" className="btn-quiet !py-0.5 text-xs md:hidden"><Icon name="back" size={11} /> Inbox</Link>}>
         <div className="shrink-0 border-b border-edge/70 px-4 py-2 text-xs text-muted">With {th.participants.filter((p: any) => p.id !== me).map((p: any) => p.name).join(", ") || "you"}</div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-sunken/40 p-4" aria-live="polite">

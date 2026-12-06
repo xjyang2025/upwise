@@ -41,11 +41,6 @@ export const Logo = ({ size = 36, withText = true, light = false }: { size?: num
   </span>
 );
 /** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
-export function WordChips({ words, className = "", size = "text-2xl" }: { words: (string | [string, string])[]; className?: string; size?: string }) {
-  return <div className={`wchips ${className}`}>{words.map((w, i) => { const [t, tone] = Array.isArray(w) ? w : [w, ""]; return <span key={i} className={`wchip ${tone} ${size}`}>{t}</span>; })}</div>;
-}
-/** Wooden signboard with pixel lettering. */
-export const Sign = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={`sign ${className}`}><span className="sign-text">{children}</span></div>;
 /** Glowing circular stage for a mascot. */
 export const Orb = ({ size = 140, children, className = "" }: { size?: number; children: React.ReactNode; className?: string }) => <div className={`orb ${className}`} style={{ width: size, height: size }}>{children}</div>;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;
@@ -313,7 +308,7 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
   <div className="card p-4 flex items-center gap-3.5 lift">
     {icon && <IconTile name={icon} tone={tone} size={46} style={{ borderRadius: 14 }} />}
-    <div className="min-w-0"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{value}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
+    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{value}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
   </div>
 ); };
 
@@ -343,7 +338,7 @@ export function Window({ title, icon, actions, children, className = "", bodyCla
         <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
         {icon && <Icon name={icon} size={15} className="ml-1" />}
         <h2 className="min-w-[7rem] flex-1 truncate">{tn(title)}</h2>
-        {actions}
+        {actions && <div className="min-w-0 max-w-full">{actions}</div>}
       </header>
       <div className={`${fill ? "flex-1 min-h-0 overflow-y-auto" : ""} ${bodyClass}`}>{children}</div>
     </section>

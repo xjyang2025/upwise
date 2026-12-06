@@ -101,9 +101,9 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
       </div>
 
       <div className="row row-fill row-stretch g-4">
-        <div className="col-lg"><Window tour="pet-stage" title={`${p.name}'s room`} icon="home" bar="lilac-soft" className="lg:min-h-0" bodyClass="flex flex-col gap-3 p-3 lg:flex-1 lg:min-h-0 lg:justify-center"
+        <div className="col-lg"><Window tour="pet-stage" title={`${p.name}'s room`} icon="home" bar="lilac-soft" className="tall:min-h-0" bodyClass="flex flex-col gap-3 p-3 tall:flex-1 tall:min-h-0 lg:justify-center"
           actions={<span className="text-xs font-sans text-muted">{tab === "room" ? "Tap furniture to change it" : p.asleep ? "Sleeping" : `Feeling ${p.mood}`}</span>}>
-          <div className="mx-auto w-full lg:max-w-[calc((100dvh-19rem)*16/9)]">
+          <div className="mx-auto w-full tall:max-w-[calc((100dvh-19rem)*16/9)]">
             <div className="overflow-hidden rounded-2xl" style={{ border: "2px solid rgb(var(--plum))" }}>
               <RoomStage layout={d.room} items={items} night={isNight} edit={tab === "room"} selected={tab === "room" ? slot : null} onPick={(s) => setSlot(s)} label={`${p.name}'s room`}
                 pet={
@@ -122,7 +122,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
           <p className="text-center text-xs text-muted" aria-live="polite">{p.asleep ? `${p.name} is sleeping.` : `${p.name} feels ${p.mood}.`} Pets never get sick or run away. They're just happier when you visit.</p>
         </Window></div>
 
-        <div className="col-lg-auto lg:w-[380px]"><Window title="Pet care" icon="heart" bar="pink-soft" fill className="lg:min-h-0" bodyClass="p-3">
+        <div className="col-lg-auto lg:w-[380px]"><Window title="Pet care" icon="heart" bar="pink-soft" fill className="tall:min-h-0" bodyClass="p-3">
           <div data-tour="pet-tabs" className="mb-3"><Tabs tabs={[["care", "Care"], ["wardrobe", "Wardrobe"], ["room", "Room"]]} value={tab} onChange={setTab} /></div>
           <div data-tour="pet-panel">
           {tab === "care" && (
@@ -223,13 +223,13 @@ export function Shop() {
             <span className="hud relative bg-butter-soft !h-12 !px-4 !text-2xl" data-tour="shop-wallet" aria-label={`${s.coins} coins`}><Coin size={22} /> {s.coins}</span>
           </div>
           <div className="row row-fill row-stretch g-3">
-            <div className="col-lg-auto lg:w-[216px]"><nav aria-label="Shop sections" data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
+            <div className="col-lg-auto lg:w-[216px]"><nav aria-label="Shop sections" data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col tall:overflow-y-auto">
               {cats.map(([k, l]) => (
                 <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-white shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
                   {l}<span className={`font-pixel text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
                 </button>))}
             </nav></div>
-            <div className="col-lg"><div className="scroll-y lg:pr-1" data-tour="shop-grid">
+            <div className="col-lg"><div className="scroll-y tall:pr-1" data-tour="shop-grid">
               {list.length === 0 ? <Empty title="Nothing here right now" /> : (
                 <Cols cols={{ xs: 2, sm: 3, xl: 4, xxl: 5 }}>
                   {list.map((it: any) => {

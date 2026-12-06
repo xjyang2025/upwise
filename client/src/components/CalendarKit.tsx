@@ -72,7 +72,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
   const rows = days.length / 7;
   useEffect(() => {
     const el = gridRef.current; if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((el.clientHeight / rows - 34) / 33))));
+    const ro = new ResizeObserver(() => setFit(Math.max(0, Math.floor((el.clientHeight / rows - 30) / 33))));
     ro.observe(el); return () => ro.disconnect();
   }, [rows]);
   return (
@@ -90,9 +90,9 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
-                {(() => { const shown = list.length > fit ? Math.max(1, fit - 1) : list.length; return <>
+                {(() => { const shown = list.length > fit ? Math.max(0, fit - 1) : list.length; return <>
                   {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
-                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">+{list.length - shown} {t("more")}</span>}</>; })()}
+                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">{shown ? `+${list.length - shown} ${t("more")}` : `${list.length} ${t(list.length === 1 ? "item" : "items")}`}</span>}</>; })()}
                 {!list.length && inMonth && emptyLabel && <span className="block text-[11px] text-faint">{t(emptyLabel)}</span>}
               </div>
             </div>);

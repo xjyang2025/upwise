@@ -18,6 +18,8 @@ export default {
         pink: tone("pink"), sage: tone("sage"), sky: tone("sky"), peach: tone("peach"), butter: tone("butter"),
         coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), cream: c("cream"), mint: c("sage"),
       },
+      // Desktop windows tall enough for fit-to-screen pages. Shorter windows scroll the page instead of squeezing panels.
+      screens: { tall: { raw: "(min-width: 1024px) and (min-height: 700px)" } },
       fontFamily: {
         display: ['"Fredoka Variable"', "Fredoka", "ui-rounded", "system-ui", "sans-serif"],
         sans: ['"Lexend Variable"', "Lexend", "ui-sans-serif", "system-ui", "sans-serif"],

@@ -60,7 +60,7 @@ export function CourseDetail() {
               );
             })}</ol>
           </Window></div>
-          <div className="col-lg-5"><div className="space-y-4 lg:overflow-y-auto lg:pr-1">
+          <div className="col-lg-5"><div className="space-y-4 tall:overflow-y-auto tall:pr-1">
             <Window title="Your class" icon="users" bar="pink-soft">{c.classes.map((k: any) => <div key={k.id} className="text-sm"><b>{k.name}</b><div className="text-muted">{k.teacher_name} · {DAYS[k.day_of_week]}s {k.start_time} · {k.duration_min} min{k.room ? ` · ${k.room}` : ""}</div></div>)}</Window>
             <Window title="How your grade is worked out" icon="chart" bar="lilac-soft"><ul className="text-sm space-y-1">{Object.entries(c.grading ?? {}).map(([k, v]) => <li key={k} className="flex justify-between capitalize"><span>{k}</span><b>{v as number}%</b></li>)}</ul></Window>
             <Window title="Upcoming lessons" icon="calendar" bar="sky-soft"><Query q={lessons}>{(ls: any[]) => {

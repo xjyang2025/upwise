@@ -36,11 +36,11 @@ export default function TeachHome() {
                 </Link></li>))}</ul>)}
           </Window></div>
           <div className="col-md-6 col-lg-4"><div className="flex min-h-0 flex-col gap-4">
-            <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="lg:min-h-0 lg:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">Calendar</Link>}>
+            <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="tall:min-h-0 tall:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">Calendar</Link>}>
               {d.today.length === 0 ? <Empty compact title="No lessons today" icon="calendar" /> : <ul className="space-y-2">{d.today.map((l: any) => (
                 <li key={l.id}><Link to={`/teach/lessons/${l.id}`} className="row-item"><span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 font-pixel text-[15px] text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}>{fmtTime(l.starts_at)}</span><span className="min-w-0 flex-1"><b className="block truncate">{l.title}</b><span className="text-xs text-muted">{l.class_name}{l.room ? ` · ${l.room}` : ""}</span></span>{l.attendance_recorded_at ? <Chip tone="success">Register done</Chip> : <Chip tone="warn">Take register</Chip>}</Link></li>))}</ul>}
             </Window>
-            <Window title="Your classes" icon="users" bar="sage-soft" fill className="lg:min-h-0 lg:flex-[2_1_0]" bodyClass="p-3">
+            <Window title="Your classes" icon="users" bar="sage-soft" fill className="tall:min-h-0 tall:flex-[2_1_0]" bodyClass="p-3">
               <ul className="space-y-2">{d.classes.map((k: any) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item !py-2"><i className={`h-3 w-3 rounded-full ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="flex-1 font-semibold">{k.name}</span><span className="text-xs text-muted">{k.students} students</span></Link></li>)}</ul>
             </Window>
           </div></div>

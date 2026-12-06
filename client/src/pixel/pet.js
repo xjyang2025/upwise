@@ -19,56 +19,10 @@ const SKINS = [...BREEDS];
 const OUTFITS = ["outfit_bowtie", "outfit_scarf", "outfit_hoodie", "outfit_sweater", "outfit_raincoat", "outfit_overalls", "outfit_kimono", "outfit_cape", "outfit_astronaut", "seasonal_sweater_snow"];
 const HATS = ["hat_cap", "hat_beanie", "hat_flowers", "hat_beret", "hat_party", "hat_straw", "hat_grad", "hat_wizard", "hat_crown", "seasonal_pumpkin", "seasonal_santa"];
 const ACCESSORIES = ["acc_bell", "acc_glasses", "acc_flower", "acc_star", "acc_sunglasses", "acc_headphones", "acc_backpack", "acc_wings"];
-/** Breeds (skins) within each animal. A student's pet keeps its animal; only the breed can change. */
-const ANIMAL_BREEDS = {
-    cat: ["cat_tabby", "cat_tuxedo", "cat_calico", "cat_siamese", "cat_grey"],
-    dog: ["dog_beagle", "dog_shiba", "dog_golden", "dog_dalmatian", "dog_husky"],
-    rabbit: ["rabbit_snow", "rabbit_chocolate", "rabbit_dutch", "rabbit_cinnamon", "rabbit_lilac"],
-};
 const animalOf = (skin) => {
     const a = String(skin ?? "").split("_")[0];
     return BREEDS.includes(a) ? a : "cat";
 };
-/** Personality shown when choosing (each breed also has its own idle style). */
-const BREED_TRAITS = {
-    cat: { stat: "curious" }, dog: { stat: "loyal" }, rabbit: { stat: "gentle" },
-};
-/** Tricks unlock as the bond grows (shown on the pet page). */
-const TRICKS = [
-    { action: "wave", level: 2 },
-    { action: "spin", level: 4 },
-    { action: "dance", level: 6 },
-];
-// ================================================================== needs & bond (mirror the SQL)
-const NEED_FLOORS = { hunger: 15, happiness: 25 }; // never lower: pets don't get ill or leave
-/** Mirrors public.pet_needs_at: gentle drift with floors; energy recovers by resting. */
-function needsAt(base, since, at = new Date()) {
-    const h = Math.max(0, (at.getTime() - new Date(since).getTime()) / 36e5);
-    return {
-        hunger: Math.max(Math.min(base.hunger, NEED_FLOORS.hunger), Math.round(base.hunger - 2.5 * h)),
-        happiness: Math.max(Math.min(base.happiness, NEED_FLOORS.happiness), Math.round(base.happiness - 1.5 * h)),
-        energy: Math.min(100, Math.round(base.energy + 12 * h)),
-    };
-}
-function moodFor(n) {
-    if (n.energy < 25)
-        return "sleepy";
-    if (n.hunger < 30)
-        return "hungry";
-    if (n.happiness < 40)
-        return "lonely";
-    if (n.hunger >= 60 && n.happiness >= 75)
-        return "cheerful";
-    return "content";
-}
-function expressionForMood(m) {
-    return { cheerful: "happy", content: "content", hungry: "hungry", sleepy: "sleepy", lonely: "sad" }[m];
-}
-/** 100 bond XP per level (mirrors public.pet_bond_level). */
-const bondLevelFor = (xp) => 1 + Math.floor(Math.max(0, xp) / 100);
-function bondTitle(level) {
-    return level >= 12 ? "soulmate" : level >= 8 ? "best" : level >= 5 ? "close" : level >= 3 ? "buddy" : "new";
-}
 const PAL = {
     cat: { fur: "#f2b36b", shade: "#e0974e", light: "#fff3df", inner: "#f6b9a6", mark: "#cf8240", line: "#5e4237", nose: "#f19c96" },
     dog: { fur: "#f4e4c9", shade: "#e6cfab", light: "#fffaf0", inner: "#e8a990", mark: "#b98657", line: "#56463b", nose: "#3d3a5c" },
@@ -742,27 +696,6 @@ const ROOM = {
     decor_toybox: () => `<rect x="124" y="96" width="28" height="16" fill="${C.butter}"/><rect x="124" y="96" width="28" height="4" fill="${C.butterD}"/><rect x="128" y="92" width="6" height="4" fill="${C.sky}"/><rect x="138" y="90" width="5" height="6" fill="${C.coral}"/><rect x="134" y="104" width="8" height="3" fill="${C.cream}"/>`,
     seasonal_snowman: () => `<rect x="130" y="100" width="16" height="12" fill="#ffffff"/><rect x="132" y="91" width="12" height="10" fill="#ffffff"/><rect x="135" y="94" width="1" height="1" fill="${INK}"/><rect x="140" y="94" width="1" height="1" fill="${INK}"/><rect x="137" y="96" width="3" height="1" fill="${C.peach}"/><rect x="131" y="100" width="14" height="2" fill="${C.coral}"/><rect x="132" y="87" width="12" height="4" fill="${INK}"/>`,
 };
-let roomSeq = 0;
-/** Returns the room (without the pet) as SVG. The wall follows the colour theme. */
-function renderRoom(room, night = false) {
-    const r = { ...DEFAULT_ROOM };
-    for (const k of ROOM_SLOTS) {
-        const v = room?.[k];
-        if (typeof v === "string" && ROOM[v])
-            r[k] = v;
-    }
-    const id = `lqw${(roomSeq = (roomSeq + 1) % 1e6)}`;
-    let s = `<defs><pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="6" height="12" fill="#ffffff" opacity=".35"/></pattern></defs>`;
-    s += `<rect width="160" height="84" style="fill:${WALL}"/><rect width="160" height="84" fill="url(#${id})"/><rect y="80" width="160" height="4" style="fill:rgb(var(--edge))"/>`;
-    s += `<rect y="84" width="160" height="36" fill="#eadfd6"/>` + [92, 101, 110].map((y) => `<rect y="${y}" width="160" height="1" fill="#dccdc1"/>`).join("") + [[30, 84], [88, 92], [52, 101], [120, 101], [16, 110], [100, 110]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="${y === 84 ? 8 : 9}" fill="#dccdc1"/>`).join("");
-    if (!night)
-        s += `<polygon points="20,64 60,64 112,120 52,120" fill="#fff6d8" opacity=".35"/>`; // sunbeam
-    for (const k of ["window", "wall", "lamp", "furniture", "plant", "rug", "floor"])
-        s += ROOM[r[k]](night);
-    if (night)
-        s += `<rect width="160" height="120" fill="#262250" opacity=".28"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" class="lq-room${night ? " is-night" : ""}" aria-hidden="true">${s}</svg>`;
-}
 const THUMB_BOX = { window: "6 4 64 64", wall: "58 6 46 46", lamp: "84 0 44 34", plant: "0 64 40 50", furniture: "100 36 60 64", rug: "40 88 80 30", floor: "118 82 40 34" };
 function slotOf(code) {
     if (/window/.test(code))
@@ -787,4 +720,4 @@ function renderDecorThumb(code) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${THUMB_BOX[slotOf(code)]}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true"><rect x="-10" y="-10" width="180" height="140" style="fill:${WALL}"/><rect y="84" width="160" height="36" fill="#eadfd6"/>${draw(false)}</svg>`;
 }
 
-export { renderPet, renderRoom as renderRoomV1, renderItemIcon, renderDecorThumb, slotOf, moodFor, expressionForMood, bondLevelFor, bondTitle, OUTFITS, HATS, ACCESSORIES, ANIMAL_BREEDS, animalOf, BREED_TRAITS, TRICKS, DEFAULT_ROOM, ROOM_SLOTS, PAL, BREED_STYLE, ACTION_FACE };
+export { renderPet, renderItemIcon, renderDecorThumb, slotOf, OUTFITS, HATS, ACCESSORIES, animalOf, DEFAULT_ROOM, ROOM_SLOTS, PAL, BREED_STYLE, ACTION_FACE };

@@ -1,7 +1,7 @@
 // The pixel pet: prototype renderer + 17 animation states layered with CSS motion and pixel effects.
 import React from "react";
 import { renderPet } from "../pixel/pet.js";
-import { renderRoom, renderItemIcon, renderDecorThumb, wallpaperSwatch, flooringSwatch } from "../pixel/kit.js";
+import { renderItemIcon, renderDecorThumb, wallpaperSwatch, flooringSwatch } from "../pixel/kit.js";
 import { Icon, Svg } from "./ui";
 import { stageBase, decorSprite, ART_SIZE, ANCHOR, PET_ANCHOR, STAGE_W, STAGE_H } from "../pixel/stage.js";
 
@@ -49,15 +49,6 @@ const Bowl = ({ water, u }: { water: boolean; u: number }) => (
     <rect x="1" y="0" width="9" height="2" fill={water ? "#a9dcf3" : "#e3b48a"} /><rect x="0" y="2" width="11" height="3" fill={water ? "#9c86dc" : "#e8a3b5"} /><rect x="1" y="5" width="9" height="1" fill="#3b2c40" />
   </svg>
 );
-
-export function Room({ layout, night, children, className = "" }: { layout: Record<string, string>; night?: boolean; children?: React.ReactNode; className?: string }) {
-  return (
-    <div className={`px-card relative overflow-hidden !p-0 ${className}`} style={{ aspectRatio: "4 / 3" }}>
-      <Svg html={renderRoom(layout, night)} className="absolute inset-0 block" />
-      <div className="absolute inset-x-0 bottom-[6%] flex justify-center">{children}</div>
-    </div>
-  );
-}
 
 export type RoomItem = { code: string; name?: string; effect?: Record<string, any> };
 type Placed = { slot: string; code: string; name: string; left: number; top: number; w: number; h: number; z: number; art?: string; svg?: string };
@@ -113,12 +104,14 @@ export function RoomStage({ layout, items, night = false, pet, edit, selected, o
 }) {
   const placed = React.useMemo(() => placeAll(layout, items, night), [layout, items, night]);
   const lampOn = night && !!layout.lamp;
+  // While editing, smaller pieces sit above bigger ones so every piece can be clicked, even where a big one overlaps it.
+  const editZ = React.useMemo(() => new Map([...placed].sort((a, b) => b.w * b.h - a.w * a.h).map((p, i) => [p.slot, 20 + i])), [placed]);
   return (
     <div className={`relative w-full overflow-hidden ${className}`} style={{ aspectRatio: `${STAGE_W} / ${STAGE_H}` }} role="img" aria-label={label}>
       <Svg html={stageBase(night, layout.wallpaper ?? undefined, layout.flooring ?? undefined)} className="absolute inset-0 block" />
       {!night && <div className="pointer-events-none absolute" style={{ left: pc(30, STAGE_W), top: pc(70, STAGE_H), width: pc(90, STAGE_W), height: pc(74, STAGE_H), background: "linear-gradient(160deg, rgb(255 246 216 / .45), transparent 70%)", clipPath: "polygon(0 0, 40% 0, 100% 100%, 45% 100%)" }} />}
       {placed.map((p) => {
-        const style: React.CSSProperties = { left: pc(p.left, STAGE_W), top: pc(p.top, STAGE_H), width: pc(p.w, STAGE_W), height: pc(p.h, STAGE_H), zIndex: p.z };
+        const style: React.CSSProperties = { left: pc(p.left, STAGE_W), top: pc(p.top, STAGE_H), width: pc(p.w, STAGE_W), height: pc(p.h, STAGE_H), zIndex: edit ? editZ.get(p.slot) : p.z };
         const inner = p.art ? <img src={p.art} alt="" draggable={false} className="block h-full w-full" style={{ imageRendering: "pixelated" }} /> : <Svg html={p.svg!} className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" />;
         if (!edit) return <span key={p.slot} className="absolute" style={style}>{inner}</span>;
         return (
@@ -126,7 +119,7 @@ export function RoomStage({ layout, items, night = false, pet, edit, selected, o
             className={`absolute rounded-[3px] transition hover:-translate-y-[2px] focus-visible:outline-none ${selected === p.slot ? "outline outline-2 outline-offset-2 outline-butter" : "hover:outline hover:outline-2 hover:outline-offset-1 hover:outline-white/80"}`} style={style}>{inner}</button>
         );
       })}
-      {pet && <div className="absolute flex justify-center" style={{ left: pc(PET_ANCHOR[0] - 30, STAGE_W), width: pc(60, STAGE_W), bottom: pc(STAGE_H - PET_ANCHOR[1], STAGE_H), zIndex: PET_ANCHOR[2] }}>{pet}</div>}
+      {pet && <div className={`absolute flex justify-center ${edit ? "pointer-events-none opacity-80" : ""}`} style={{ left: pc(PET_ANCHOR[0] - 30, STAGE_W), width: pc(60, STAGE_W), bottom: pc(STAGE_H - PET_ANCHOR[1], STAGE_H), zIndex: PET_ANCHOR[2] }}>{pet}</div>}
       {night && <div className="pointer-events-none absolute inset-0 z-[9]" style={{ background: lampOn ? "radial-gradient(circle at 42% 70%, rgb(255 214 140 / .22), transparent 32%), rgb(35 26 51 / .38)" : "rgb(35 26 51 / .42)" }} />}
     </div>
   );
