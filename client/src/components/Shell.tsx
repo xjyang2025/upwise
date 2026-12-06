@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { relTime } from "../lib/format";
 import { Coin, Icon, Logo, ProgressBar, Scene, Vignette } from "./ui";
 import { useT } from "../lib/i18n";
+import { GuideButton, useTour } from "./Tour";
 
 type Item = { to: string; label: string; icon: string; end?: boolean };
 const NAV: Record<string, { group?: string; items: Item[] }[]> = {
@@ -59,20 +60,20 @@ function Notifications() {
   const go = async (n: any) => { setOpen(false); if (!n.read_at) { await api.post("/notifications/read", { ids: [n.id] }); qc.invalidateQueries({ queryKey: ["notifications"] }); } if (n.link) nav(n.link); };
   const unread = q.data?.unread ?? 0;
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} data-tour="notifications">
       <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setOpen(!open)} aria-label={`${t("Notifications")}${unread ? ` (${unread})` : ""}`} aria-expanded={open}>
         <Icon name="bell" size={18} />
-        {unread > 0 && <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center bg-danger px-1 font-pixel text-[10px] text-white pxc">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 font-pixel text-[10px] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className="px-card pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] overflow-hidden">
-          <div className="flex items-center justify-between bg-sunken px-3 py-2.5" style={{ borderBottom: "2px solid rgb(var(--edge))" }}><span className="font-pixel text-base">{t("Notifications")}</span>{unread > 0 && <button className="link text-xs" onClick={readAll}>{t("Mark all read")}</button>}</div>
+        <div className="window pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
+          <div className="window-bar justify-between"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span className="flex-1">{t("Notifications")}</span>{unread > 0 && <button className="link text-xs" onClick={readAll}>{t("Mark all read")}</button>}</div>
           <ul className="max-h-[60vh] overflow-y-auto">
-            {(q.data?.items ?? []).length === 0 && <li className="p-6 text-center text-sm text-muted"><Vignette seed="caught-up" size={64} /><p className="font-pixel text-ink mt-1">{t("All caught up")}</p></li>}
+            {(q.data?.items ?? []).length === 0 && <li className="p-6 text-center text-sm text-muted"><Vignette seed="caught-up" size={64} /><p className="font-display font-semibold text-ink mt-1">{t("All caught up")}</p></li>}
             {(q.data?.items ?? []).map((n: any) => (
               <li key={n.id}>
                 <button onClick={() => go(n)} className={`w-full text-left px-3 py-2.5 border-b border-line hover:bg-primary-soft/50 flex gap-2.5 ${n.read_at ? "opacity-70" : ""}`}>
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
+                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
                   <span className="min-w-0"><span className="block text-sm font-semibold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[11px] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
                 </button>
               </li>
@@ -89,7 +90,7 @@ function StudentHud() {
   const s = q.data?.stats;
   if (!s) return null;
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5" data-tour="hud">
       <Link to="/journey" className="hud bg-peach-soft max-[380px]:!hidden" title={`${s.streak}-day streak`} aria-label={`${s.streak}-day streak`}><span className="text-streak"><Icon name="flame" size={16} /></span>{s.streak}</Link>
       <Link to="/pet/shop" className="hud bg-butter-soft" title={`${s.coins} coins`} aria-label={`${s.coins} coins`}><Coin size={15} />{s.coins}</Link>
       <Link to="/journey" className="hud bg-lilac-soft max-sm:!hidden" title={`Level ${s.level}`} aria-label={`Level ${s.level}`}><span className="text-lilac-ink"><Icon name="star" size={15} /></span>Lv {s.level}</Link>
@@ -104,8 +105,8 @@ function LevelCard() {
   if (!s) return null;
   const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
   return (
-    <Link to="/journey" className="block card-flat p-3 hover:bg-primary-soft/40 transition">
-      <div className="flex items-center justify-between text-xs"><span className="font-pixel text-sm text-ink">{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} XP</span></div>
+    <Link to="/journey" className="block rounded-2xl bg-butter-soft p-3 transition hover:-translate-y-0.5" style={{ border: "1.5px solid rgb(var(--butter) / .6)" }}>
+      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 font-pixel text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} XP</span></div>
       <div className="mt-1.5"><ProgressBar value={into} max={span} tone="butter" label={t("Progress to next level")} /></div>
     </Link>
   );
@@ -117,21 +118,23 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
+  const { openHelp } = useTour();
   useOutside(ref, () => setOpen(false));
   if (!user) return null;
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref} data-tour="account">
       <button className="btn btn-ghost btn-sm gap-2 px-1.5" onClick={() => setOpen(!open)} aria-label={t("Account")} aria-expanded={open}>
-        <span className="grid h-8 w-8 place-items-center bg-pink-soft font-pixel text-sm text-pink-ink pxc" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-pink-soft font-pixel text-sm text-pink-ink" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
         <span className="hidden md:block text-left leading-tight"><span className="block text-[13px] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[11px] capitalize text-muted">{user.role}</span></span>
       </button>
       {open && (
         <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
           <div className="px-2.5 py-2 text-xs text-muted">{t("Signed in as")}<br /><b className="text-ink text-sm">{user.name}</b></div>
           <div className="px-divider my-1" />
-          <button className="menu-item" onClick={() => { setOpen(false); nav("/settings"); }}><span className="grid h-7 w-7 place-items-center bg-sunken pxc"><Icon name="gear" size={16} /></span>{t("Settings")}</button>
-          <button className="menu-item" onClick={async () => { await signOut(); nav("/login"); }}><span className="grid h-7 w-7 place-items-center bg-sunken pxc"><Icon name="logout" size={16} /></span>{t("Sign out")}</button>
+          <button className="menu-item" onClick={() => { setOpen(false); openHelp(); }}><span className="icon-tile !h-7 !w-7 bg-butter-soft text-butter-ink"><Icon name="help" size={16} /></span>{t("Guides & help")}</button>
+          <button className="menu-item" onClick={() => { setOpen(false); nav("/settings"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="gear" size={16} /></span>{t("Settings")}</button>
+          <button className="menu-item" onClick={async () => { await signOut(); nav("/login"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="logout" size={16} /></span>{t("Sign out")}</button>
         </div>
       )}
     </div>
@@ -149,6 +152,8 @@ function StairWipe() {
   return <div key={key} className="stair-wipe" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 35}ms` }} />)}</div>;
 }
 
+const GREET = (h: number) => (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { user } = useAuth();
@@ -160,7 +165,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const night = !!user.prefs?.night;
   const toggleNight = async () => { await api.patch("/auth/prefs", { night: !night }); await (window as any).__refreshMe?.(); };
   const sidebar = (
-    <nav aria-label="Main" className="flex flex-col gap-4">
+    <nav aria-label="Main" className="flex flex-col gap-3">
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-0.5">
           {g.group && <div className="nav-group">{t(g.group)}</div>}
@@ -170,40 +175,49 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </nav>
   );
   const home = user.role === "student" ? "/" : user.role === "teacher" ? "/teach" : "/admin";
+  const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">{t("Skip to content")}</a>
       {user.role === "student" && <StairWipe />}
-      <aside className="starfield fixed inset-y-0 left-0 z-30 hidden w-64 flex-col lg:flex" style={{ borderRight: "3px solid rgb(14 10 34)" }}>
-        <Link to={home} className="flex items-center gap-2 px-5 pt-5 pb-4"><Logo size={36} dark light /></Link>
-        <div className="flex-1 overflow-y-auto px-3 pb-4 no-scrollbar">{sidebar}</div>
-        <Scene kind="dusk" night={night} className="h-20 shrink-0 [@media(max-height:820px)]:hidden" />
+      <aside className="fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-hidden rounded-[26px] bg-surface lg:flex" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-card)" }}>
+        <Link to={home} className="flex items-center gap-2 px-5 pt-5 pb-4"><Logo size={34} /></Link>
+        <div className="flex-1 overflow-y-auto px-3 pb-3" data-tour="nav">{sidebar}</div>
+        <div className="shrink-0 px-3 pb-3">
+          {user.role === "student" ? <LevelCard /> : (
+            <div className="overflow-hidden rounded-2xl" style={{ border: "1.5px solid rgb(var(--line))" }}><Scene kind="dusk" night={night} className="h-16 [@media(max-height:760px)]:hidden" /></div>
+          )}
+        </div>
       </aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
-          <div className="absolute inset-0 bg-plum/45" />
-          <aside className="starfield absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col anim-rise" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4"><Logo size={30} dark light /><button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={14} /></button></div>
+          <div className="absolute inset-0 bg-plum/40 backdrop-blur-[2px]" />
+          <aside className="absolute inset-y-2 left-2 flex w-[min(20rem,85vw)] flex-col rounded-[24px] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4"><Logo size={30} /><button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={14} /></button></div>
             <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}{user.role === "student" && <div className="mt-4"><LevelCard /></div>}</div>
-            <Scene kind="dusk" night={night} className="h-16 shrink-0" />
           </aside>
         </div>
       )}
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-canvas/85 px-3 backdrop-blur sm:px-6" style={{ borderBottom: "2px solid rgb(var(--line))" }}>
-          <Link to={home} className="lg:hidden"><Logo size={30} withText={false} dark={night} /></Link>
-          <div className="flex-1" />
+      <div className="lg:pl-[16.5rem]">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
+          <Link to={home} className="lg:hidden"><Logo size={30} withText={false} /></Link>
+          <div className="hidden min-w-0 flex-1 sm:block lg:pl-1">
+            <p className="truncate font-display text-[15px] font-semibold leading-tight text-ink">{t(GREET(new Date().getHours()))}, {user.name.split(" ")[0]}</p>
+            <p className="truncate text-xs text-muted">{today}</p>
+          </div>
+          <div className="flex-1 sm:hidden" />
           {user.role === "student" && <StudentHud />}
+          <GuideButton />
           <button className="btn btn-ghost btn-sm btn-icon" onClick={toggleNight} aria-label={night ? t("Day mode") : t("Night mode")} title={night ? t("Day mode") : t("Night mode")}><Icon name={night ? "sun" : "moon"} size={18} /></button>
           <Notifications />
           <AccountMenu />
         </header>
-        <main id="main" className="mx-auto max-w-6xl px-3 pb-28 pt-6 sm:px-6 lg:pb-12">{children}</main>
+        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
       </div>
-      <nav aria-label="Quick" className="fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 bg-surface pxc2 lg:hidden" style={{ border: "2px solid rgb(var(--plum))", borderBottomWidth: 5, marginBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label="Quick" data-tour="nav" className="fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-[22px] bg-surface lg:hidden" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
         {MOBILE[user.role].map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-pink-ink font-semibold" : "text-muted"}`}>
-            {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center pxc transition-transform ${isActive ? "bg-pink text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "inset 0 -3px 0 rgb(0 0 0 / .18)" } : undefined}><Icon name={it.icon} size={17} /></span>{t(it.label)}</>}
+          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
+            {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span>{t(it.label)}</>}
           </NavLink>
         ))}
         <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>

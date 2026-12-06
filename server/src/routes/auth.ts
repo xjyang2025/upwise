@@ -111,7 +111,10 @@ auth.post("/password", requireAuth, h(async (req) => {
 }));
 
 auth.patch("/prefs", requireAuth, h(async (req) => {
-  const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional(), lang: z.enum(["en", "zh"]).optional() }), req.body);
+  const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional(), lang: z.enum(["en", "zh"]).optional(),
+    // Guided tours the user has finished or skipped, and contextual hints they dismissed: { id: true }. Ids are short slugs.
+    tours: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional(),
+    hints: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional() }), req.body);
   const u = (await one<any>("SELECT prefs_json FROM users WHERE id = ?", [req.user!.id]))!;
   const prefs = { ...JSON.parse(u.prefs_json || "{}"), ...b };
   await run("UPDATE users SET prefs_json = ? WHERE id = ?", [JSON.stringify(prefs), req.user!.id]);
