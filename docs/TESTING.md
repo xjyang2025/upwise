@@ -1,6 +1,6 @@
 # Testing report
 
-Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+Last full run: 6 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
 
 | Suite | Command | Result |
 |---|---|---|
@@ -8,13 +8,14 @@ Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playw
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **30 / 30 pass** (about 50 s), twice in a row on the same database |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **34 / 34 pass** (about 1.5 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
 | Full crawl after the move to PostgreSQL | every page reachable per role, desktop and phone (276 page visits) | **No server errors**; one bug found and fixed (below) |
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
+| Layout audit, every page | `npm run audit:layout` (described below) | **No layout problems**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
 | File reading | PNG (OCR), PDF and DOCX answer keys uploaded through the API | All 4 answers extracted correctly from each file. All three keys waited for teacher review. |
 
@@ -148,6 +149,22 @@ A Playwright script signs in as each role and opens every page in the menu. It t
 
 Result: student 19, teacher 21, admin 10, all clean.
 
+## Layout audit (`e2e/layout-audit.mjs`)
+
+Run against a running server with the sample data (`BASE`, default `http://localhost:4400`, and `PASSWORD` for the sample accounts). It signs in as a student, a teacher and an administrator and opens every page in their menus, plus the sign-in, register, forgotten-password and reset-password pages, at ten window sizes: 1920×1080, 1440×900, 1366×768, 1280×720, 1180×600, 1024×640, 820×1180, 768×1024, 390×844 and 360×640. On three of those sizes it also clicks every tab and opens every "New / Add / Upload / Import / Record / Make / Join / Plan / Generate" dialog. Pass `quick` to check three sizes only.
+
+On each screen it fails on:
+
+- the page scrolling sideways, or anything sticking out past the right edge
+- content cut off inside a box that hides overflow
+- a scrolling panel squashed below 90 px
+- text spilling out of a button, chip or tab (text cut short with "…" on purpose is allowed)
+- a button, link or field covered by something else, such as the bottom bar or a toast
+- page content overlapping the header or the footer
+- script errors
+
+It exits with code 1 and lists each problem with the page, role and size.
+
 ## Bugs found by testing and fixed
 
 | Found by | Problem | Fix |
@@ -168,6 +185,12 @@ Result: student 19, teacher 21, admin 10, all clean.
 | Visual check | Lesson change notices showed raw times like `2027-01-27T08:00:00.000Z` | Times are written as "Wed 27 Jan, 16:00" in the centre's time zone |
 | Visual check of the marking screen | "x between -1 and 4" for `-1 < x < 4` was **auto-marked wrong at 80% confidence** | Answers with the expected numbers written in words now go to review. Longer answers that don't match stay below the auto-final threshold. Regression test added. |
 | Earlier test pass | `-1<x<4` vs `-1 < x < 4` was marked wrong | Matching now ignores spacing and symbol forms. Rewritten inequalities go to review. |
+| User report | On a short laptop window the register form was cut off and its list of perks ran into the footer | The sign-in pages grow with their content and scroll; the perks list hides on short windows. Covered by the layout audit. |
+| Layout audit | On short desktop windows (under 700 px high) panels that fit the window were squashed to a few lines | Pages only fit the window when it is at least 1024 × 700; shorter windows scroll the page instead |
+| Layout audit | Calendar entries spilled out of their day at 1024 px, and a day with two entries showed only a count | Entry text is cut short with "…", and the "+N more" count sits beside the date so the day keeps room for entries |
+| Layout audit | Window title bars with many buttons, long activity-type labels and a long guardian email pushed past their boxes | Title bars wrap; labels and stats wrap inside their boxes |
+| Layout audit | Toasts covered the bottom menu on tablets and phones | Toasts sit above the bottom menu below 1024 px |
+| Layout audit | While arranging the pet's room the pet was still a "Pat" button, but covered and unclickable | The pet is a plain picture while arranging furniture |
 | Test review | Matching and ordering games leaked answers through item ids | Per-attempt opaque tokens, decoded on the server. Test added. |
 | Test review | Submitting an essay with a stale version silently dropped the latest edits | Now a 409 conflict, and the student chooses which version to keep |
 | Generator output | A material's title line ("Vocabulaire — La routine quotidienne") became a flashcard | The first heading line is skipped. Test added. |

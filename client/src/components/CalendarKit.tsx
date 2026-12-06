@@ -52,7 +52,7 @@ function Pill({ e, onOpen }: { e: CalItem; onOpen: (e: CalItem) => void }) {
       className={`group flex w-full min-w-0 items-stretch gap-1.5 pxc py-1 pl-0 pr-1 text-left text-[11.5px] leading-tight hover:brightness-95 ${tone} ${e.cancelled ? "opacity-55" : ""} ${e.done ? "opacity-70" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
       <i className={`w-1 self-stretch shrink-0 ${e.kind === "lesson" ? COLOUR_BG[e.colour] ?? "bg-primary" : "bg-transparent"}`} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1 font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} label={t("Deadline")} />{t("Due")}</> : fmtTime(e.at.toISOString())}
+        <span className="flex min-w-0 items-center gap-1 overflow-hidden font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} label={t("Deadline")} className="shrink-0" /><span className="min-w-0 truncate">{t("Due")}</span></> : <span className="min-w-0 truncate">{fmtTime(e.at.toISOString())}</span>}
           {e.moved && <Icon name="refresh" size={10} label={t("Moved")} />}{e.link && !e.cancelled && <Icon name="link" size={10} label={t("Has a meeting link")} />}</span>
         <span className={`block truncate ${e.cancelled ? "line-through" : ""}`}>{e.title}</span>
       </span>
@@ -67,12 +67,12 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
   const days = useMemo(() => { const out: Date[] = []; for (let d = start; d < end; d = addDays(d, 1)) out.push(d); return out; }, [start.getTime(), end.getTime()]);
   const byDay = useMemo(() => { const m = new Map<string, CalItem[]>(); for (const e of items) { const k = ymd(e.at); (m.get(k) ?? m.set(k, []).get(k)!).push(e); } return m; }, [items]);
   const today = new Date();
-  // How many entries fit in a day cell at the current size; the rest become "+N more".
+  // How many entries fit in a day cell at the current size (date row ~38px, each entry ~39px); the rest become "+N more".
   const gridRef = useRef<HTMLDivElement>(null); const [fit, setFit] = useState(3);
   const rows = days.length / 7;
   useEffect(() => {
     const el = gridRef.current; if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setFit(Math.max(0, Math.floor((el.clientHeight / rows - 30) / 33))));
+    const ro = new ResizeObserver(() => setFit(Math.max(0, Math.floor((el.clientHeight / rows - 38) / 39))));
     ro.observe(el); return () => ro.disconnect();
   }, [rows]);
   return (
@@ -82,17 +82,19 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
       </div>
       <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
         {days.map((d) => {
-          const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
+          const list = byDay.get(ymd(d)) ?? [], shown = Math.min(fit, list.length), inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (
             <div role="gridcell" key={ymd(d)} aria-selected={isSel} tabIndex={0} onClick={() => onSelect(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(d); } }}
               className={`paper-cell cal-cell relative flex min-h-[64px] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[112px] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
-              <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 font-pixel text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
+              <span className="mb-0.5 flex min-w-0 items-center gap-1">
+                <span className={`inline-grid h-6 min-w-6 shrink-0 place-items-center px-1 font-pixel text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
+                {/* Entries that don't fit are counted beside the date, so the cell never loses a row to the counter. */}
+                {list.length > shown && <span className="ml-auto hidden min-w-0 truncate text-[11px] font-semibold text-muted sm:block">{shown ? `+${list.length - shown} ${t("more")}` : `${list.length} ${t(list.length === 1 ? "item" : "items")}`}</span>}
+              </span>
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
-                {(() => { const shown = list.length > fit ? Math.max(0, fit - 1) : list.length; return <>
-                  {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
-                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">{shown ? `+${list.length - shown} ${t("more")}` : `${list.length} ${t(list.length === 1 ? "item" : "items")}`}</span>}</>; })()}
+                {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
                 {!list.length && inMonth && emptyLabel && <span className="block text-[11px] text-faint">{t(emptyLabel)}</span>}
               </div>
             </div>);
@@ -119,8 +121,8 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
             </header>
             <div className="space-y-1">
               {list.map((e) => (
-                <button key={e.kind + e.key} type="button" onClick={() => open(e)} className={`block w-full pxc p-1.5 text-left text-xs hover:brightness-95 ${e.kind === "deadline" ? "bg-surface ring-2 ring-inset ring-danger/70" : e.kind === "event" ? COLOUR_SOFT.warn : COLOUR_SOFT[e.colour] ?? "bg-sunken"} ${e.cancelled ? "opacity-60" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
-                  <span className="flex items-center gap-1 font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} />{t("Due")} {fmtTime(e.at.toISOString())}</> : <>{fmtTime(e.at.toISOString())}{e.end ? `–${fmtTime(e.end.toISOString())}` : ""}</>}
+                <button key={e.kind + e.key} type="button" onClick={() => open(e)} className={`block w-full min-w-0 overflow-hidden pxc p-1.5 text-left text-xs hover:brightness-95 ${e.kind === "deadline" ? "bg-surface ring-2 ring-inset ring-danger/70" : e.kind === "event" ? COLOUR_SOFT.warn : COLOUR_SOFT[e.colour] ?? "bg-sunken"} ${e.cancelled ? "opacity-60" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
+                  <span className="flex min-w-0 items-center gap-1 overflow-hidden font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} className="shrink-0" /><span className="min-w-0 truncate">{t("Due")} {fmtTime(e.at.toISOString())}</span></> : <span className="min-w-0 truncate">{fmtTime(e.at.toISOString())}{e.end ? `–${fmtTime(e.end.toISOString())}` : ""}</span>}
                     {e.moved && <span className="ml-auto text-[10px] uppercase text-info-ink">{t("Moved")}</span>}{e.cancelled && <span className="ml-auto text-[10px] uppercase text-danger-ink">{t("Cancelled")}</span>}</span>
                   <span className={`block truncate font-semibold ${e.cancelled ? "line-through" : ""}`}>{e.title}</span>
                   {(e.sub || e.place) && <span className="block truncate text-muted">{[e.sub, e.place].filter(Boolean).join(" · ")}</span>}

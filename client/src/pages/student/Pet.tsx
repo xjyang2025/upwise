@@ -107,10 +107,10 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             <div className="overflow-hidden rounded-2xl" style={{ border: "2px solid rgb(var(--plum))" }}>
               <RoomStage layout={d.room} items={items} night={isNight} edit={tab === "room"} selected={tab === "room" ? slot : null} onPick={(s) => setSlot(s)} label={`${p.name}'s room`}
                 pet={
-                  <button type="button" className="relative" onClick={() => !busy && care(p.asleep ? "wake" : "pet")} aria-label={p.asleep ? `Wake ${p.name}` : `Pat ${p.name}`} title={p.asleep ? "Wake up" : "Pat"}>
+                  <PetTap editing={tab === "room"} onTap={() => !busy && care(p.asleep ? "wake" : "pet")} label={p.asleep ? `Wake ${p.name}` : `Pat ${p.name}`} title={p.asleep ? "Wake up" : "Pat"}>
                     <PetSprite look={p} anim={anim} size={110} label={`${p.name} is ${anim}`} flip={flip} />
                     {bubble && <span className="anim-pop absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl border-2 border-plum bg-surface px-2.5 py-1 font-pixel text-base">{bubble === "heart" ? <span className="text-pink-ink"><Icon name="heart" size={16} label="love" /></span> : bubble}</span>}
-                  </button>
+                  </PetTap>
                 } />
             </div>
           </div>
@@ -321,4 +321,10 @@ export function Adopt() {
       </div>
     </div>
   );
+}
+
+/** The pet in the room: tap to pat it, except while furniture is being arranged (then it is only a picture). */
+function PetTap({ editing, onTap, label, title, children }: { editing: boolean; onTap: () => void; label: string; title: string; children: React.ReactNode }) {
+  if (editing) return <span className="relative block">{children}</span>;
+  return <button type="button" className="relative" onClick={onTap} aria-label={label} title={title}>{children}</button>;
 }

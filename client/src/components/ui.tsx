@@ -279,7 +279,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={{ push }}>
       {children}
-      <div className="fixed bottom-20 sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
+      <div className="fixed bottom-24 right-4 z-[60] flex max-w-sm flex-col gap-2 lg:bottom-4" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} role={t.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium !rounded-2xl">
             <IconTile name={t.kind === "err" ? "alert" : t.kind === "ok" ? "check" : "bell"} tone={t.kind === "err" ? "danger" : t.kind === "ok" ? "success" : "primary"} size={28} />
