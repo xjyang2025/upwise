@@ -12,7 +12,7 @@ export default function Users() {
   const [edit, setEdit] = useState<any>(null); const [imp, setImp] = useState(false);
   return (
     <div className="space-y-4">
-      <PageHeader icon="users" tone="pink" title="People" actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
+      <PageHeader icon="users" tone="pink" title="People" actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import CSV</button><button data-tour="users-add" className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> Add person</button></>} />
       <div className="flex flex-wrap items-center gap-3">
         <Tabs tabs={[["student", "Students"], ["teacher", "Teachers"], ["admin", "Admins"]]} value={role as any} onChange={setRole} />
         <input className="input h-9 max-w-xs" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />

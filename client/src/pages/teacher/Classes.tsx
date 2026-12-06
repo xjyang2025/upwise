@@ -14,7 +14,7 @@ export function Classes() {
     <div>
       <PageHeader icon="users" tone="pink" title="Classes" sub="Your rosters, join codes and progress." />
       <Query q={q}>{(ks: any[]) => ks.length === 0 ? <Empty title="No classes yet" icon="users">An administrator assigns classes to teachers.</Empty> : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{ks.map((k) => (
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" data-tour="cls-list">{ks.map((k) => (
           <Link key={k.id} to={`/teach/classes/${k.id}`} className="px-card p-4 hover:brightness-[1.02]">
             <div className="mb-2 flex items-center gap-2"><i className={`h-3 w-3 ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="text-xs font-semibold text-muted">{k.course_name}</span></div>
             <h3 className="font-semibold">{k.name}</h3>

@@ -169,7 +169,7 @@ img, svg { max-width: 100%; }
 
   /* ── Tables */
   .tbl { @apply w-full text-sm border-separate border-spacing-0; }
-  .tbl th { @apply text-left text-[11px] uppercase tracking-[.1em] text-muted font-semibold px-3 py-2.5 bg-sunken whitespace-nowrap; border-bottom: 1.5px solid rgb(var(--edge)); }
+  .tbl th { position: sticky; top: 0; z-index: 1; @apply text-left text-[11px] uppercase tracking-[.1em] text-muted font-semibold px-3 py-2.5 bg-sunken whitespace-nowrap; border-bottom: 1.5px solid rgb(var(--edge)); }
   .tbl th:first-child { border-top-left-radius: 10px; } .tbl th:last-child { border-top-right-radius: 10px; }
   .tbl td { @apply px-3 py-2.5 align-top; border-bottom: 1px solid rgb(var(--line)); }
   .tbl tbody tr { transition: background-color .1s; }

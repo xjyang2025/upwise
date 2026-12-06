@@ -19,7 +19,7 @@ export default function Activities() {
         return (<>
           {courses.length > 1 && <div className="mb-5"><Tabs tabs={[["", "All courses"], ...courses.map(([id, n]) => [id, n] as [string, string])]} value={course} onChange={setCourse} /></div>}
           {rows.length === 0 ? <Empty title="No activities yet" icon="puzzle">When your teacher publishes practice activities they'll appear here.</Empty> : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{rows.map((a) => (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-tour="act-list">{rows.map((a) => (
               <Link key={a.id} to={`/play/${a.id}`} className="card lift group flex flex-col p-4">
                 <div className="mb-3 flex items-center gap-2"><IconTile name={TYPE_ICON[a.type] ?? "puzzle"} tone={TILE[a.colour] ?? "lilac"} size={44} /><Chip tone="lilac">{a.label}</Chip>{a.attempts === 0 && <Chip tone="pink"><Icon name="sparkle" size={11} />New</Chip>}</div>
                 <h3 className="font-semibold leading-snug">{a.title}</h3>

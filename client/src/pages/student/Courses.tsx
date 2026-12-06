@@ -14,7 +14,7 @@ export function Courses() {
     <div>
       <PageHeader icon="book" tone="sage" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
       <Query q={q}>{(cs: any[]) => cs.length === 0 ? <Empty title="You're not in any classes yet" action={<Link to="/settings" className="btn btn-primary">Join with a class code</Link>} /> : (
-        <div className="grid gap-4 md:grid-cols-2">{cs.map((c) => {
+        <div className="grid gap-4 md:grid-cols-2" data-tour="course-list">{cs.map((c) => {
           const k = c.classes[0]; const topics = k?.topics ?? [];
           const covered = topics.filter((t: any) => t.state === "covered").length;
           const catchup = topics.filter((t: any) => t.student?.state === "catchup").length;

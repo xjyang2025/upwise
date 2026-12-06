@@ -23,13 +23,13 @@ export function HomeworkList() {
   return (
     <div>
       <PageHeader icon="note" tone="peach" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
-      <div className="mb-4"><Tabs tabs={[["todo", "To do"], ["done", "Handed in & marked"], ["all", "All"]]} value={tab} onChange={setTab} /></div>
+      <div className="mb-4" data-tour="hw-filters"><Tabs tabs={[["todo", "To do"], ["done", "Handed in & marked"], ["all", "All"]]} value={tab} onChange={setTab} /></div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((a) => tab === "all" ? true : tab === "done" ? !!a.latest?.submitted_at && a.latest?.status !== "returned" : !a.latest?.submitted_at || a.latest?.status === "returned")
           .sort((a, b) => tab === "done" ? +new Date(b.due_at) - +new Date(a.due_at) : +new Date(a.due_at) - +new Date(b.due_at));
         if (!rows.length) return <Empty title={tab === "todo" ? "Nothing to do — nice!" : "Nothing here yet"} icon="check" />;
         return (
-          <div className="grid gap-3 md:grid-cols-2">{rows.map((a) => {
+          <div className="grid gap-3 md:grid-cols-2" data-tour="hw-list">{rows.map((a) => {
             const [label, tone] = studentState(a);
             return (
               <Link key={a.id} to={`/homework/${a.id}`} className="card lift flex gap-3.5 p-4">
@@ -66,17 +66,19 @@ function Detail({ a }: { a: any }) {
   return (
     <div className="space-y-4">
       <PageHeader back="/homework" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
-      {a.instructions && <Section title="Instructions"><p className="whitespace-pre-wrap">{a.instructions}</p></Section>}
+      {a.instructions && <div data-tour="hw-brief"><Section title="Instructions"><p className="whitespace-pre-wrap">{a.instructions}</p></Section></div>}
       {a.not_open && <Notice tone="info" icon="clock">This opens {fmtDateTime(a.available_from)}.</Notice>}
       {returned && latest.feedback && <Notice tone="warn" icon="replay" title="Your teacher returned this for another go"><p className="whitespace-pre-wrap">{latest.feedback}</p></Notice>}
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending s={latest} />}
+      <div data-tour="hw-submit" className="space-y-4">
       {a.kind === "questions" && showForm && <QuestionForm a={a} draft={latest?.status === "draft" ? latest.answers : undefined} />}
       {a.kind === "file" && showForm && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
       {a.kind === "essay" && showForm && <EssayStart a={a} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
       {a.kind === "activity" && a.activity && showForm && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
+      </div>
     </div>
   );
 }
@@ -87,7 +89,7 @@ function Pending({ s }: { s: any }) {
       <div className="flex flex-wrap items-start gap-4">
         <Vignette seed="handed-in" pick={0} size={76} />
         <div>
-          <h3 className="font-pixel text-xl">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
+          <h3 className="font-display text-xl font-semibold">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${s.submit_reason}. ` : ""}Your teacher checks every mark before you see it, so results appear once they release them.</p>
           {s.file && <a className="link text-sm" href={`/api/files/${s.file.id}`}>{s.file.name}</a>}
           {s.word_count ? <p className="text-sm">{s.word_count} words</p> : null}

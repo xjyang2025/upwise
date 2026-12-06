@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, PageHeader, Query, Section, Stat } from "../../components/ui";
+import { Chip, Icon, PageHeader, Query, Section, Stat } from "../../components/ui";
 
 export default function AdminHome() {
   const q = useQuery({ queryKey: ["admin-overview"], queryFn: () => api.get("/admin/overview") });
@@ -13,8 +13,14 @@ export default function AdminHome() {
     const failed = o.jobs.find((j: any) => j.status === "failed")?.n ?? 0;
     return (
       <div className="space-y-4">
-        <PageHeader icon="school" tone="primary" title="Centre overview" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <PageHeader icon="school" tone="primary" title="Centre overview" sub="People, classes and activity across your centre."
+          actions={<div className="flex flex-wrap gap-2" data-tour="a-actions">
+            <Link to="/admin/users" className="btn btn-primary"><Icon name="plus" size={14} />Add people</Link>
+            <Link to="/admin/courses" className="btn btn-soft"><Icon name="school" size={14} />Courses</Link>
+            <Link to="/admin/timetable" className="btn btn-soft"><Icon name="calendar" size={14} />Timetable</Link>
+            <Link to="/announcements" className="btn btn-soft"><Icon name="pin" size={14} />Announce</Link>
+          </div>} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tour="a-stats">
           <Stat label="Students" value={count("student")} icon="users" />
           <Stat label="Teachers" value={count("teacher")} icon="school" tone="lilac" />
           <Stat label="Classes" value={o.classes} sub={`${o.courses} courses`} icon="book" tone="info" />

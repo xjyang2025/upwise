@@ -9,19 +9,19 @@ export default function Fees() {
   const q = useQuery({ queryKey: ["fees"], queryFn: () => api.get("/admin/fees") });
   const [rec, setRec] = useState<any>(null); const [hist, setHist] = useState<any>(null); const [filter, setFilter] = useState("owing");
   return (
-    <div className="space-y-4">
+    <div className="fit flex flex-col gap-4">
       <PageHeader icon="coin" tone="butter" title="Fees" sub="Record payments received. Upwise doesn't process card payments." />
       <Query q={q}>{(d: any) => {
         const cur = d.currency; const owing = d.rows.filter((r: any) => r.outstanding_cents > 0);
         const rows = filter === "owing" ? owing : d.rows;
         return (<>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid shrink-0 gap-3 sm:grid-cols-3">
             <Stat label="Billed" value={money(d.rows.reduce((a: number, r: any) => a + r.fee_cents, 0), cur)} icon="coin" />
             <Stat label="Received" value={money(d.rows.reduce((a: number, r: any) => a + r.paid_cents, 0), cur)} icon="check" tone="success" />
             <Stat label="Outstanding" value={money(owing.reduce((a: number, r: any) => a + r.outstanding_cents, 0), cur)} sub={`${owing.length} enrolments`} icon="alert" tone="warn" />
           </div>
-          <div className="flex gap-2"><button className={`btn btn-sm ${filter === "owing" ? "btn-primary" : "btn-soft"}`} onClick={() => setFilter("owing")}>Owing</button><button className={`btn btn-sm ${filter === "all" ? "btn-primary" : "btn-soft"}`} onClick={() => setFilter("all")}>All</button></div>
-          <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>Student</th><th>Class</th><th>Fee</th><th>Paid</th><th>Outstanding</th><th /></tr></thead><tbody>
+          <div className="flex shrink-0 gap-2"><button className={`btn btn-sm ${filter === "owing" ? "btn-primary" : "btn-soft"}`} onClick={() => setFilter("owing")}>Owing</button><button className={`btn btn-sm ${filter === "all" ? "btn-primary" : "btn-soft"}`} onClick={() => setFilter("all")}>All</button></div>
+          <div className="card fit-body overflow-auto"><table className="tbl"><thead><tr><th>Student</th><th>Class</th><th>Fee</th><th>Paid</th><th>Outstanding</th><th /></tr></thead><tbody>
             {rows.map((r: any) => (
               <tr key={r.class_id + r.student_id}>
                 <td className="font-semibold"><button className="link" onClick={() => setHist(r)}>{r.student_name}</button></td><td>{r.class_name}</td><td>{money(r.fee_cents, cur)}</td><td>{money(r.paid_cents, cur)}</td>

@@ -54,7 +54,7 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
   if (result) return <Result s={s} r={result} again={again} />;
   const fb = s.type === "practice" ? {} : feedback;
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl" data-tour="play-stage">
       <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
       <div className="px-card p-4 sm:p-6">

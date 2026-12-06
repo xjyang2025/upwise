@@ -15,7 +15,7 @@ export default function Materials() {
         const rows = list.filter((m) => !search || `${m.title} ${m.topic_title ?? ""} ${m.course_name}`.toLowerCase().includes(search.toLowerCase()));
         if (!rows.length) return <Empty title={search ? "No matches" : "No materials yet"} icon="file" />;
         const groups = Array.from(new Set(rows.map((m) => m.course_name)));
-        return <div className="space-y-5">{groups.map((g) => (
+        return <div className="space-y-5" data-tour="mat-list">{groups.map((g) => (
           <section key={g}><h2 className="h2 mb-3 flex items-center gap-2"><Icon name="book" size={18} className="text-sage-ink" />{g}</h2>
             <ul className="grid gap-2 md:grid-cols-2">{rows.filter((m) => m.course_name === g).map((m) => (
               <li key={m.id}><Link to={`/materials/${m.id}`} className="card lift flex items-center gap-3 p-3">

@@ -12,16 +12,16 @@ export function Assignments() {
   const q = useQuery({ queryKey: ["t-assignments"], queryFn: () => api.get("/assignments") });
   return (
     <div>
-      <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
+      <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link data-tour="asg-new" to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
       <div className="mb-4"><Tabs tabs={[["active", "Published"], ["draft", "Drafts"], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((a) => status === "all" || (status === "active" ? a.status === "published" : a.status === status));
         return rows.length === 0 ? <Empty title="Nothing here" icon="note" /> : (
-          <div className="space-y-2">{rows.map((a) => {
+          <div className="space-y-2" data-tour="asg-list">{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
             return (
-              <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card flex flex-wrap items-center gap-3 p-3 hover:bg-sunken">
-                <span className={`w-1.5 self-stretch ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
+              <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex flex-wrap items-center gap-3 p-3 hover:bg-sunken">
+                <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
                 <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
                 {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>Handed in</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}

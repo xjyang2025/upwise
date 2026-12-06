@@ -23,9 +23,9 @@ export default function Planner() {
   };
   return (
     <div className="space-y-4">
-      <PageHeader icon="flag" tone="butter" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> Add a task</button>} />
+      <PageHeader icon="flag" tone="butter" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> Add a task</button>} />
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Section title="Your plan" icon="flag" tone="butter">
+        <div data-tour="planner-list" className="min-w-0"><Section title="Your plan" icon="flag" tone="butter">
           <Query q={q}>{(tasks: any[]) => tasks.length === 0 ? <Empty title="Nothing planned yet" icon="calendar">Add a task, or pick a suggestion.</Empty> : (
             <ul className="space-y-2">{tasks.map((task) => (
               <li key={task.id} className={`row-item !items-start ${task.status === "done" ? "!bg-sage-soft/50" : ""}`}>
@@ -43,7 +43,7 @@ export default function Planner() {
                 <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setEdit({ ...task, scheduled_at: task.scheduled_at ? isoLocalInput(new Date(task.scheduled_at)) : "", course_id: task.course_id ?? "" })} aria-label="Edit"><Icon name="edit" size={14} /></button>
                 <button className="btn btn-ghost btn-sm btn-icon text-danger" onClick={() => del(task.id)} aria-label="Delete"><Icon name="trash" size={14} /></button>
               </li>))}</ul>)}</Query>
-        </Section>
+        </Section></div>
         <Section title="Suggestions" icon="sparkle" tone="lilac">
           <p className="mb-2 text-sm text-muted">Based on your deadlines, catch-up topics and mistake notebook.</p>
           <Query q={sugg}>{(list: any[]) => list.length === 0 ? <p className="text-sm text-muted">No suggestions right now.</p> : (

@@ -15,11 +15,11 @@ export default function Messages() {
   const [compose, setCompose] = useState(!!presetTo);
   return (
     <div>
-      <PageHeader icon="mail" tone="sky" title="Messages" actions={<button className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
+      <PageHeader icon="mail" tone="sky" title="Messages" actions={<button data-tour="msg-compose" className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> New message</button>} />
       <div className="grid gap-4 md:grid-cols-[300px_1fr]">
         <div className={`${id ? "hidden md:block" : ""}`}>
           <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty title="No conversations" icon="bell">Start one with the New message button.</Empty> : (
-            <ul className="card divide-y divide-edge/70 overflow-hidden">
+            <ul className="card divide-y divide-edge/70 overflow-hidden" data-tour="msg-threads">
               {ts.map((t) => (
                 <li key={t.id}><Link to={`/messages/${t.id}`} className={`block p-3 hover:bg-sunken ${t.id === id ? "bg-primary-soft" : ""}`}>
                   <div className="flex items-center justify-between gap-2"><span className="font-semibold truncate">{t.subject}</span>{t.unread > 0 && <span className="chip bg-primary text-white">{t.unread}</span>}</div>

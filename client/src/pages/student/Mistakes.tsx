@@ -15,7 +15,7 @@ export default function Mistakes() {
         actions={<><button className="btn btn-soft" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add my own</button><button className="btn btn-primary" onClick={() => setReview(true)}><Icon name="replay" size={14} /> Review now</button></>} />
       <div className="mb-4"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>
       <Query q={q}>{(list: any[]) => list.length === 0 ? <Empty title={filter === "due" ? "Nothing to review right now" : "No mistakes here"} icon="check">{filter === "due" ? "Come back later — cards return when they're due." : ""}</Empty> : (
-        <ul className="grid gap-3 md:grid-cols-2">{list.map((m) => <MistakeCard key={m.id} m={m} />)}</ul>)}</Query>
+        <ul className="grid gap-3 md:grid-cols-2" data-tour="mist-list">{list.map((m) => <MistakeCard key={m.id} m={m} />)}</ul>)}</Query>
       {review && <Review onClose={() => setReview(false)} />}
       <AddMistake open={adding} onClose={() => setAdding(false)} />
     </div>
