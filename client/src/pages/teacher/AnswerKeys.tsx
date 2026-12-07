@@ -24,7 +24,7 @@ export function AnswerKeys() {
               <td><Link className="link font-semibold" to={`/teach/answer-keys/${k.id}`}>{k.title}</Link><div className="text-xs text-muted">{k.original_name ?? "Typed by hand"}</div></td>
               <td className="text-sm">{k.course_name ?? "—"}</td>
               <td>{k.items} <span className="text-xs text-muted">({k.total_marks} marks)</span>{k.flagged > 0 && <Chip tone="warn" className="ml-1">{k.flagged} to check</Chip>}</td>
-              <td><StatusChip s={k.status === "review" ? "review" : k.status === "processing" ? "processing" : k.status} /></td>
+              <td><StatusChip s={k.status === "processing" ? "reading" : k.status} /></td>
               <td>{k.used_by || "—"}</td>
               <td className="whitespace-nowrap text-sm">{relTime(k.updated_at)}</td>
             </tr>))}
@@ -66,6 +66,9 @@ function NewKey({ open, onClose }: { open: boolean; onClose: () => void }) {
             <li>Other accepted answers: <code>don't | do not</code> or <code>colour / color</code>.</li>
             <li>Multiple choice: list the options (<code>A) … B) … C) …</code>, any number up to H) on the line or on the lines below, then <code>=&gt; B</code>.</li>
             <li>Numbering can restart under a heading like <code>Task 3</code> or <code>Part B</code>; those questions become 3.1, 3.2 … or B.1, B.2 …</li>
+            <li>Gap-fill with several blanks: put each answer in curly brackets, <code>4. I {"{was walking}"} (walk) home when it {"{started}"} (start) to rain.</code> Each blank becomes 4a, 4b … Or use <code>___</code> and list the answers after <code>=&gt;</code> separated by <code>;</code>.</li>
+            <li>Word box: a line <code>Word box: went | saw | had</code>, then the questions. Students pick from the box; it's shown once. End it with <code>End box</code>.</li>
+            <li>Matching: a line <code>Match:</code>, the list <code>a) … b) …</code>, then <code>1. bedroom =&gt; a</code>.</li>
           </ul></details>
         </>}
         {mode === "manual" && <p className="text-sm text-muted">You'll add each question and answer yourself on the next screen.</p>}
@@ -77,10 +80,12 @@ function NewKey({ open, onClose }: { open: boolean; onClose: () => void }) {
 export function AnswerKeyReview() {
   const { id } = useParams();
   const q = useQuery({ queryKey: ["answer-key", id], queryFn: () => api.get(`/answer-keys/${id}`), refetchInterval: (qq) => ((qq.state.data as any)?.status === "processing" ? 2500 : false) });
-  const [showSource, setShowSource] = useState(true);
+  // The original is tucked away once the key has been read (it's long, especially on a phone); open it when you need it.
+  const [showSourcePref, setShowSource] = useState<boolean | null>(null);
   // Holds the question being edited: its id, or a blank new question. The form always reads the latest saved copy.
   const [edit, setEdit] = useState<any>(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [groupEdit, setGroupEdit] = useState<string | null>(null);
   const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
   const refresh = () => { qc.invalidateQueries({ queryKey: ["answer-key", id] }); qc.invalidateQueries({ queryKey: ["answer-keys"] }); };
   const act = async (path: string, ok: string) => { try { const r = await api.post(`/answer-keys/${id}/${path}`); t.ok(ok); refresh(); if (path === "duplicate") nav(`/teach/answer-keys/${r.id}`); } catch (e) { t.err(e); } };
@@ -88,10 +93,12 @@ export function AnswerKeyReview() {
   return (
     <Query q={q}>{(k: any) => {
       const flagged = k.items.filter((i: any) => i.review_status === "needs_review");
+      const showSource = showSourcePref ?? (k.status === "failed" || (k.status !== "processing" && k.items.length === 0));
+      const order: string[] = k.items.map((i: any) => i.id);
       const locked = k.status === "confirmed" && k.used_by.some((a: any) => a.status !== "draft");
       return (
         <div className="space-y-4">
-          <PageHeader icon="key" tone="butter" back="/teach/answer-keys" title={k.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={k.status === "review" ? "review" : k.status} />{k.extraction_method && <span className="text-xs">Read with: {k.extraction_method}</span>}{k.confirmed_at && <span className="text-xs">Confirmed {fmtDateTime(k.confirmed_at)}</span>}</span>}
+          <PageHeader icon="key" tone="butter" back="/teach/answer-keys" title={k.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={k.status === "processing" ? "reading" : k.status} />{k.extraction_method && <span className="text-xs">Read with: {k.extraction_method}</span>}{k.confirmed_at && <span className="text-xs">Confirmed {fmtDateTime(k.confirmed_at)}</span>}</span>}
             actions={<>
               {k.file && <button className="btn btn-ghost btn-sm" onClick={() => setShowSource(!showSource)}>{showSource ? "Hide" : "Show"} original</button>}
               {k.file && !locked && <button className="btn btn-soft btn-sm" onClick={() => act("reprocess", "Reading the file again…")}>Read again</button>}
@@ -108,8 +115,9 @@ export function AnswerKeyReview() {
             {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><div className="max-h-[75vh] overflow-auto"><FilePreview fileId={k.file.id} /></div></Section>}
             <Section title={`Answers (${k.items.length} · ${k.items.reduce((a: number, i: any) => a + i.marks, 0)} marks)`} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> Add question</button>}>
               {k.items.length === 0 ? <Empty title="No answers yet" /> : (
-                <ul className="space-y-2">{k.items.map((it: any) => (
-                  <li key={it.id} className={`pxc border-2 p-3 ${it.review_status === "needs_review" ? "border-warn bg-warn-soft" : "border-edge"}`}>
+                <ul className="space-y-2">{k.items.map((it: any, ix: number) => (<React.Fragment key={it.id}>
+                  {it.group_key && it.group && k.items[ix - 1]?.group_key !== it.group_key && <li><GroupHeader g={it.group} items={k.items.filter((x: any) => x.group_key === it.group_key)} onEdit={locked ? undefined : () => setGroupEdit(it.group_key)} /></li>}
+                  <li className={`pxc border-2 p-3 ${it.group_key ? "ml-3 sm:ml-5" : ""} ${it.review_status === "needs_review" ? "border-warn bg-warn-soft" : "border-edge"}`}>
                     <div className="flex flex-wrap items-start gap-2">
                       <span className="grid h-7 min-w-[28px] place-items-center bg-primary-soft px-1 text-sm font-semibold">{it.label}</span>
                       <div className="min-w-0 flex-1">
@@ -122,11 +130,15 @@ export function AnswerKeyReview() {
                       </div>
                       {!locked && <div className="flex gap-1">{it.review_status === "needs_review" && <button className="btn btn-success btn-sm" aria-label={`Question ${it.label} looks right`} onClick={() => approve(it)}>Looks right</button>}<button className="btn btn-soft btn-sm" aria-label={`Edit question ${it.label}`} disabled={q.isFetching} onClick={() => setEdit({ id: it.id })}>Edit</button></div>}
                     </div>
-                  </li>))}</ul>)}
+                  </li></React.Fragment>))}</ul>)}
             </Section>
           </div>
           {k.used_by.length > 0 && <Section title="Used by" icon="link" tone="lilac">{k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}</Section>}
-          {edit && (() => { const item = edit.id ? k.items.find((i: any) => i.id === edit.id) : edit; return item && <ItemEditor key={edit.id ?? "new"} keyId={k.id} item={item} onClose={() => setEdit(null)} onSaved={() => qc.refetchQueries({ queryKey: ["answer-key", id] }).then(() => qc.invalidateQueries({ queryKey: ["answer-keys"] }))} />; })()}
+          {edit && (() => { const item = edit.id ? k.items.find((i: any) => i.id === edit.id) : edit; const at = edit.id ? order.indexOf(edit.id) : -1;
+            return item && <ItemEditor key={edit.id ?? "new"} keyId={k.id} item={item} position={at >= 0 ? `${at + 1} of ${order.length}` : null}
+              onGo={at >= 0 ? (d: number) => { const nx = order[at + d]; if (nx) setEdit({ id: nx }); else setEdit(null); return !!nx; } : undefined}
+              hasPrev={at > 0} hasNext={at >= 0 && at < order.length - 1} onClose={() => setEdit(null)} onSaved={() => qc.refetchQueries({ queryKey: ["answer-key", id] }).then(() => qc.invalidateQueries({ queryKey: ["answer-keys"] }))} />; })()}
+          {groupEdit && (() => { const members = k.items.filter((x: any) => x.group_key === groupEdit); return members.length > 0 && <GroupEditor keyId={k.id} groupKey={groupEdit} g={members[0].group} items={members} onClose={() => setGroupEdit(null)} onSaved={refresh} />; })()}
           <Confirm open={confirmDel} danger title="Delete this answer key?" confirmLabel="Delete" onClose={() => setConfirmDel(false)} onConfirm={async () => { try { await api.del(`/answer-keys/${k.id}`); nav("/teach/answer-keys"); } catch (e) { t.err(e); } }} />
         </div>
       );
@@ -136,13 +148,17 @@ export function AnswerKeyReview() {
 
 const LETTERS = "ABCDEFGH";
 const formFor = (item: any) => ({ ...item, alternatives: (item.alternatives ?? []).join("\n"), options: item.options?.length ? item.options : ["A", "B", "C", "D"].map((id) => ({ id, text: "" })) });
-function ItemEditor({ keyId, item, onClose, onSaved }: { keyId: string; item: any; onClose: () => void; onSaved: () => Promise<unknown> | void }) {
+function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, position }: { keyId: string; item: any; onClose: () => void; onSaved: () => Promise<unknown> | void; onGo?: (d: number) => boolean; hasPrev?: boolean; hasNext?: boolean; position?: string | null }) {
   const [f, setF] = useState<any>(() => formFor(item));
   // Rendered with key={question id}, so each question gets a fresh form; this also picks up a newer saved copy.
   useEffect(() => { setF(formFor(item)); }, [item.id]);
   const [busy, setBusy] = useState(false);
   const t = useToast();
-  const save = async () => {
+  const dirty = JSON.stringify(f) !== JSON.stringify(formFor(item));
+  const g = item.group_key ? item.group : null;
+  // Save, then close or move to the previous/next question (moving without changes doesn't save).
+  const save = async (go?: number) => {
+    if (go && item.id && !dirty) { onGo?.(go); return; }
     const body: any = {
       label: String(f.label), prompt: f.prompt || null, qtype: f.qtype, answer: f.answer ?? null, marks: Number(f.marks),
       alternatives: String(f.alternatives).split("\n").map((s: string) => s.trim()).filter(Boolean), unit: f.unit || null, unit_required: !!f.unit_required,
@@ -151,21 +167,34 @@ function ItemEditor({ keyId, item, onClose, onSaved }: { keyId: string; item: an
       options: f.qtype === "mcq" ? f.options.filter((o: any) => o.text.trim()) : null,
     };
     setBusy(true);
-    try { if (item.id) await api.patch(`/answer-keys/${keyId}/items/${item.id}`, body); else await api.post(`/answer-keys/${keyId}/items`, body); await onSaved(); onClose(); }
+    try {
+      if (item.id) await api.patch(`/answer-keys/${keyId}/items/${item.id}`, body); else await api.post(`/answer-keys/${keyId}/items`, body);
+      await onSaved();
+      if (go && onGo) { t.ok(`Saved question ${f.label}.`); onGo(go); } else onClose();
+    }
     catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const del = async () => { if (!item.id) return onClose(); try { await api.del(`/answer-keys/${keyId}/items/${item.id}`); await onSaved(); onClose(); } catch (e) { t.err(e); } };
   const setOpt = (i: number, p: any) => { const c = [...f.options]; c[i] = { ...c[i], ...p }; setF({ ...f, options: c }); };
   const short = String(f.answer ?? "").trim().length > 0 && String(f.answer ?? "").replace(/[^\p{L}\p{N}]/gu, "").length <= 4;
   return (
-    <Modal open onClose={onClose} wide title={item.id ? `Question ${item.label}` : "Add a question"} footer={<>{item.id && <button className="btn btn-ghost mr-auto text-danger" onClick={del}>Delete</button>}<button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button></>}>
-      <div className="space-y-3">
+    <Modal open onClose={onClose} wide title={item.id ? `Question ${item.label}${position ? ` · ${position}` : ""}` : "Add a question"} footer={<>
+      {item.id && <button className="btn btn-ghost mr-auto text-danger" onClick={del}>Delete</button>}
+      {onGo && <span className="flex gap-1">
+        <button className="btn btn-ghost btn-sm" disabled={busy || !hasPrev} aria-label="Previous question" title={dirty ? "Save and go to the previous question" : "Previous question"} onClick={() => save(-1)}><Icon name="back" size={14} /></button>
+        <button className="btn btn-ghost btn-sm" disabled={busy || !hasNext} aria-label="Next question" title={dirty ? "Save and go to the next question" : "Next question"} onClick={() => save(1)}><Icon name="arrow" size={14} /></button>
+      </span>}
+      <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      {onGo && hasNext && <button className="btn btn-soft" disabled={busy} onClick={() => save(1)}>{dirty ? "Save & next" : "Next"}</button>}
+      <button className="btn btn-primary" disabled={busy} onClick={() => save()}>{busy ? "Saving…" : "Save"}</button></>}>
+      <div className="space-y-3" onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && onGo && hasNext) { e.preventDefault(); save(1); } }}>
+        {g && <p className="rounded-xl bg-sky-soft p-2.5 text-sm text-sky-ink"><Icon name="link" size={12} /> {g.kind === "gapfill" ? "A blank in a gap-fill passage. Edit the passage with “Edit” above the group." : g.kind === "match" ? "Part of a matching exercise: the answer is a letter from the list." : "Part of a word box: the answer is one of the words in the box."}</p>}
         <div className="grid grid-cols-3 gap-3">
           <Field label="Number"><input className="input" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
           <Field label="Type"><select className="input" value={f.qtype} onChange={(e) => setF({ ...f, qtype: e.target.value })}>{QTYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label="Marks"><input className="input" type="number" min={0} step={0.5} value={f.marks} onChange={(e) => setF({ ...f, marks: e.target.value })} /></Field>
         </div>
-        <Field label="Question (shown to students)"><textarea className="input min-h-[60px]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
+        <Field label={g?.kind === "gapfill" ? "Context (shown on marking screens)" : "Question (shown to students)"}><textarea className="input min-h-[60px]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
         {f.qtype === "mcq" && <Field label="Options">
           {f.options.map((o: any, i: number) => <div key={i} className="mb-1 flex gap-2">
             <input className="input w-14" aria-label={`Letter for option ${i + 1}`} value={o.id} onChange={(e) => setOpt(i, { id: e.target.value.toUpperCase() })} />
@@ -175,13 +204,59 @@ function ItemEditor({ keyId, item, onClose, onSaved }: { keyId: string; item: an
           {f.options.length < LETTERS.length && <button type="button" className="btn btn-soft btn-sm mt-1" onClick={() => setF({ ...f, options: [...f.options, { id: LETTERS.split("").find((c) => !f.options.some((o: any) => o.id === c)) ?? "", text: "" }] })}><Icon name="plus" size={12} /> Add option</button>}
         </Field>}
         {f.qtype !== "mcq" && f.qtype !== "subjective" && f.qtype !== "truefalse" && /^[A-H]$/i.test(String(f.answer ?? "").trim()) && <p className="text-xs text-muted">Is this a letter choice? Change the type to Multiple choice and add the options so students can pick one.</p>}
-        <Field label={f.qtype === "subjective" ? "Model answer (optional)" : "Correct answer"} hint={f.qtype === "mcq" ? "The letter of the correct option." : f.qtype === "truefalse" ? "True or False" : undefined}><input className="input font-mono" value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })} /></Field>
+        <Field label={f.qtype === "subjective" ? "Model answer (optional)" : "Correct answer"} hint={f.qtype === "mcq" ? "The letter of the correct option." : f.qtype === "truefalse" ? "True or False" : undefined}>{g?.bank?.length ? (
+          <select className="input font-mono" value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })}><option value="">Choose…</option>{g.bank.map((b: any) => g.kind === "match" ? <option key={b.id} value={b.id}>{b.id}) {b.text}</option> : <option key={b.id} value={b.text}>{b.text}</option>)}</select>
+        ) : <input className="input font-mono" value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })} />}</Field>
         {f.qtype !== "subjective" && f.qtype !== "mcq" && f.qtype !== "truefalse" && <Field label="Also accept (one per line)"><textarea className="input font-mono text-sm" value={f.alternatives} onChange={(e) => setF({ ...f, alternatives: e.target.value })} /></Field>}
         {(f.qtype === "numeric") && <div className="grid grid-cols-3 gap-3"><Field label="Unit"><input className="input" value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field><Field label="± tolerance"><input className="input" type="number" step="any" value={f.tolerance ?? ""} onChange={(e) => setF({ ...f, tolerance: e.target.value })} /></Field><label className="mt-6 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.unit_required} onChange={(e) => setF({ ...f, unit_required: e.target.checked })} /> Unit required</label></div>}
         {f.qtype === "short" && <div className="flex flex-wrap gap-4 text-sm font-semibold"><label className="flex items-center gap-2"><input type="checkbox" checked={!!f.accept_spelling} onChange={(e) => setF({ ...f, accept_spelling: e.target.checked })} /> Accept small spelling mistakes</label>{f.accept_spelling && short && <span className="w-full text-xs font-normal text-muted">Not used for this answer: answers of 4 letters or fewer must be exact. It's also skipped when another answer in this key is only a letter or two different.</span>}<label className="flex items-center gap-2"><input type="checkbox" checked={!!f.case_sensitive} onChange={(e) => setF({ ...f, case_sensitive: e.target.checked })} /> Capitals matter</label></div>}
         {f.qtype !== "subjective" && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.manual_only} onChange={(e) => setF({ ...f, manual_only: e.target.checked })} /> Always let me mark this one by hand</label>}
         {(f.qtype === "subjective" || f.manual_only) && <Field label="Marking guidance"><textarea className="input" value={f.rubric ?? ""} onChange={(e) => setF({ ...f, rubric: e.target.value })} placeholder="e.g. 1 mark for the method, 1 for the conclusion" /></Field>}
         <Field label="Explanation (shown after release, if you allow answers)"><input className="input" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+const passageView = (g: any, items: any[]) => String(g.passage ?? "").replace(/\{\{(\d+)\}\}/g, (_m, n) => `[${items[Number(n) - 1]?.label ?? "?"}]`);
+
+/** Shown above the questions of a gap-fill passage, word box or matching list. */
+function GroupHeader({ g, items, onEdit }: { g: any; items: any[]; onEdit?: () => void }) {
+  const name = g.kind === "gapfill" ? "Gap-fill passage" : g.kind === "match" ? "Matching" : "Word box";
+  return (
+    <div className="rounded-2xl border-2 border-dashed border-sky/60 bg-sky-soft/40 p-3 text-sm">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><span className="font-semibold"><Icon name="link" size={12} /> {name}{g.title ? `: ${g.title}` : ""} <span className="font-normal text-muted">· {items.length} question{items.length === 1 ? "" : "s"}</span></span>
+        {onEdit && <button className="btn btn-soft btn-sm" onClick={onEdit}>Edit {g.kind === "gapfill" ? "passage" : g.kind === "match" ? "list" : "box"}</button>}</div>
+      {g.passage && <p className="leading-relaxed">{passageView(g, items)}</p>}
+      {g.bank?.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{g.bank.map((b: any) => <Chip key={b.id} tone="butter">{g.kind === "match" ? `${b.id}) ${b.text}` : b.text}</Chip>)}</div>}
+    </div>
+  );
+}
+
+function GroupEditor({ keyId, groupKey, g, items, onClose, onSaved }: { keyId: string; groupKey: string; g: any; items: any[]; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(g.title ?? "");
+  const [passage, setPassage] = useState(String(g.passage ?? ""));
+  const [bank, setBank] = useState(g.kind === "match" ? (g.bank ?? []).map((b: any) => `${b.id}) ${b.text}`).join("\n") : (g.bank ?? []).map((b: any) => b.text).join("\n"));
+  const [busy, setBusy] = useState(false); const t = useToast();
+  const blanks = (passage.match(/\{\{\d+\}\}/g) ?? []).length;
+  const save = async () => {
+    const lines = bank.split("\n").map((x: string) => x.trim()).filter(Boolean);
+    const parsed = g.kind === "match" ? lines.map((l: string, i: number) => { const m = l.match(/^\(?([a-z])[).]\s*(.+)$/i); return m ? { id: m[1].toLowerCase(), text: m[2].trim() } : { id: "abcdefghijklmnopqrstuvwxyz"[i] ?? String(i + 1), text: l }; })
+      : lines.map((l: string, i: number) => ({ id: String(i + 1), text: l }));
+    setBusy(true);
+    try { await api.patch(`/answer-keys/${keyId}/groups/${groupKey}`, { title: title || null, ...(g.kind === "gapfill" ? { passage } : {}), bank: parsed.length ? parsed : null }); t.ok("Saved."); onSaved(); onClose(); }
+    catch (e) { t.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open onClose={onClose} wide title={g.kind === "gapfill" ? "Edit gap-fill passage" : g.kind === "match" ? "Edit matching list" : "Edit word box"}
+      footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || (g.kind === "gapfill" && blanks !== items.length)} onClick={save}>{busy ? "Saving…" : "Save"}</button></>}>
+      <div className="space-y-3">
+        <Field label="Heading (optional)" hint="Shown to students above the questions."><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={g.kind === "gapfill" ? "Fill in the gaps" : g.kind === "match" ? "Match 1–6 to a–f" : "Use a word from the box"} /></Field>
+        {g.kind === "gapfill" && <Field label="Passage" hint={`Keep one {{n}} per blank: {{1}} is question ${items[0]?.label}, {{2}} is ${items[1]?.label ?? "the next"} … (${blanks} of ${items.length} blanks).`}>
+          <textarea className="input min-h-[120px]" value={passage} onChange={(e) => setPassage(e.target.value)} /></Field>}
+        <Field label={g.kind === "match" ? "Matching list (one per line, e.g. a) a place to sleep)" : g.kind === "gapfill" ? "Word box (optional, one word per line)" : "Words in the box (one per line)"}>
+          <textarea className="input min-h-[100px] font-mono text-sm" value={bank} onChange={(e) => setBank(e.target.value)} /></Field>
+        <p className="text-xs text-muted">Answers stay on each question. If you rename a word here, update the answers that use it.</p>
       </div>
     </Modal>
   );

@@ -34,6 +34,9 @@ const MOBILE: Record<string, Item[]> = {
   teacher: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Marking", icon: "check" }, { to: "/calendar", label: "Calendar", icon: "calendar" }],
   admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach/assignments", label: "Marking", icon: "check" }],
 };
+// Administrators on teaching pages get the teaching tabs, with "Centre" first to switch back.
+const ADMIN_TEACHING: Item[] = [{ to: "/admin", label: "Centre", icon: "school", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Assignments", icon: "check" }, { to: "/teach/answer-keys", label: "Keys", icon: "key" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }];
+const ADMIN_MOBILE: Item[] = [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach", label: "Teaching", icon: "book" }];
 
 function NavItem({ it, onClick }: { it: Item; onClick?: () => void }) {
   const t = useT();
@@ -162,6 +165,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => setMenu(false), [loc.pathname]);
   if (!user) return null;
   const groups = NAV[user.role];
+  const teachingPage = loc.pathname.startsWith("/teach");
+  const mobile = user.role === "admin" ? (teachingPage ? ADMIN_TEACHING : ADMIN_MOBILE) : MOBILE[user.role];
   const night = !!user.prefs?.night;
   const toggleNight = async () => { await api.patch("/auth/prefs", { night: !night }); await (window as any).__refreshMe?.(); };
   const sidebar = (
@@ -214,10 +219,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
         <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
       </div>
-      <nav aria-label="Quick" data-tour="nav" className="fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-[22px] bg-surface lg:hidden" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
-        {MOBILE[user.role].map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
-            {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span>{t(it.label)}</>}
+      <nav aria-label="Quick" data-tour="nav" className={`fixed inset-x-2 bottom-2 z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[22px] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
+        {mobile.map((it) => (
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 ${mobile.length > 4 ? "text-[10px]" : "text-[11px]"} font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
+            {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span><span className="max-w-full truncate">{t(it.label)}</span></>}
           </NavLink>
         ))}
         <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>

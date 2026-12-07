@@ -15,3 +15,10 @@ export const money = (cents: number, cur = "SGD") => new Intl.NumberFormat("en-S
 export const fmtDuration = (sec?: number | null) => { if (sec === null || sec === undefined) return "—"; const m = Math.floor(sec / 60), s = sec % 60; return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m ${String(s).padStart(2, "0")}s`; };
 export const isoLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+/** A draft due soon (or already past) looks like live work; say plainly that students can't see it. */
+export function draftWarning(a: { status: string; due_at?: string | null }): string | null {
+  if (a.status !== "draft" || !a.due_at) return null;
+  const days = Math.ceil((new Date(a.due_at).getTime() - Date.now()) / 864e5);
+  if (days > 7) return null;
+  return days < 0 ? "Due date passed, not published" : days === 0 ? "Due today, not published" : days === 1 ? "Due tomorrow, not published" : `Due in ${days} days, not published`;
+}

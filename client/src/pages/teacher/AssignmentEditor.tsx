@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { isoLocalInput } from "../../lib/format";
+import { fmtDateTime, isoLocalInput } from "../../lib/format";
 import { Field, Icon, PageHeader, Section, Spinner, useToast } from "../../components/ui";
 import { useMyCourses } from "./Materials";
 
@@ -34,7 +34,9 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const [f, setF] = useState<any>(() => a ? {
     ...a, class_ids: a.classes.map((k: any) => k.id), due_at: local(a.due_at), available_from: local(a.available_from), late_cutoff_at: local(a.late_cutoff_at),
     essay: a.essay ?? {}, submission_modes: a.submission_modes ?? ["online"], allow_late: !!a.allow_late, show_answers: !!a.show_answers, instructions: a.instructions ?? "",
+    material_ids: (a.materials ?? []).map((m: any) => m.id),
   } : {
+    material_ids: [],
     course_id: preset.course_id ?? "", class_ids: preset.class_id ? [preset.class_id] : [], topic_id: preset.topic_id ?? "", lesson_id: preset.lesson_id ?? null, title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
     answer_key_id: preset.answer_key_id ?? "", activity_id: preset.activity_id ?? "", rubric_id: "", max_marks: 10, due_at: isoLocalInput(due), available_from: "",
     allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", max_attempts: 1, show_answers: true, submission_modes: ["online"],
@@ -53,6 +55,23 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   }, [keys.data, acts.data]);
   const course = (courses.data ?? []).find((c: any) => c.id === f.course_id);
   const myClasses = (classes.data ?? []).filter((k: any) => k.course_id === f.course_id);
+  // New work: fill in the only course / only class, once, so the teacher can still clear them.
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (a || autoPicked.current || !courses.data || !classes.data) return;
+    autoPicked.current = true;
+    setF((x: any) => {
+      const courseId = x.course_id || (courses.data.length === 1 ? courses.data[0].id : "");
+      const mine = classes.data.filter((k: any) => k.course_id === courseId);
+      return { ...x, course_id: courseId, class_ids: x.class_ids.length ? x.class_ids : mine.length === 1 ? [mine[0].id] : [] };
+    });
+  }, [courses.data, classes.data]);
+  // Due date: until the teacher picks one, it follows the start of the next lesson of the chosen classes.
+  const [dueTouched, setDueTouched] = useState(!!a);
+  const nextLesson = useMemo(() => (classes.data ?? []).filter((k: any) => f.class_ids.includes(k.id) && k.next_lesson_at).map((k: any) => k.next_lesson_at).sort()[0] ?? null, [classes.data, f.class_ids]);
+  useEffect(() => { if (!dueTouched && nextLesson) set("due_at", isoLocalInput(new Date(nextLesson))); }, [nextLesson, dueTouched]);
+  const weightOf = (cat: string) => course?.grading?.[cat];
+  const countsLabel = (cat: string) => { const w = weightOf(cat); return course ? `${cat} (${w ? `${w}% of the grade` : "not counted in the grade"})` : cat; };
   const submitted = a && a.counts?.submitted > 0;
   const dueChanged = a && a.status === "published" && toIso(f.due_at) !== a.due_at;
   const save = async () => {
@@ -60,7 +79,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     const body: any = {
       course_id: f.course_id, topic_id: f.topic_id || null, ...(a ? {} : { lesson_id: f.lesson_id || null }), title: f.title, kind: f.kind, category: f.kind === "essay" ? "essay" : f.category, instructions: f.instructions || null,
       due_at: toIso(f.due_at), available_from: toIso(f.available_from), late_cutoff_at: f.allow_late ? toIso(f.late_cutoff_at) : null, allow_late: f.allow_late, late_penalty_pct: Number(f.late_penalty_pct) || 0,
-      max_attempts: Number(f.max_attempts) || 1, show_answers: f.show_answers, class_ids: f.class_ids,
+      max_attempts: Number(f.max_attempts) || 1, show_answers: f.show_answers, class_ids: f.class_ids, material_ids: f.material_ids,
       answer_key_id: f.kind === "questions" ? f.answer_key_id || null : null, activity_id: f.kind === "activity" ? f.activity_id || null : null,
       rubric_id: f.kind === "essay" || f.kind === "file" ? f.rubric_id || null : null,
       max_marks: ["essay", "file", "offline"].includes(f.kind) && !f.rubric_id ? Number(f.max_marks) : undefined,
@@ -89,10 +108,12 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           <Field label="Title"><input className="input" value={f.title} onChange={(e) => set("title", e.target.value)} /></Field>
           <Field label="Course"><select className="input" value={f.course_id} disabled={!!submitted} onChange={(e) => setF({ ...f, course_id: e.target.value, class_ids: [], topic_id: "" })}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Classes">{myClasses.length ? <div className="flex flex-wrap gap-2">{myClasses.map((k: any) => <label key={k.id} className={`chip cursor-pointer border-2 ${f.class_ids.includes(k.id) ? "border-primary bg-primary-soft" : "border-edge"}`}><input type="checkbox" className="sr-only" checked={f.class_ids.includes(k.id)} onChange={(e) => set("class_ids", e.target.checked ? [...f.class_ids, k.id] : f.class_ids.filter((x: string) => x !== k.id))} />{k.name} ({k.students})</label>)}</div> : <p className="text-sm text-muted">{f.course_id ? "You don't teach a class in this course." : "Choose a course first."}</p>}</Field>
-          <Field label="Topic"><select className="input" value={f.topic_id ?? ""} onChange={(e) => set("topic_id", e.target.value)}><option value="">—</option>{(course?.topics ?? []).map((tp: any) => <option key={tp.id} value={tp.id}>{tp.title}</option>)}</select></Field>
-          {f.kind !== "essay" && <Field label="Counts as"><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c}>{c}</option>)}</select></Field>}
+          <Field label="Topic"><TopicPicker topics={course?.topics ?? []} value={f.topic_id ?? ""} onChange={(v) => set("topic_id", v)} /></Field>
+          {f.kind !== "essay" ? <Field label="Counts as" hint={course ? `Grade weights for ${course.name}: ${Object.entries(course.grading ?? {}).map(([k, v]) => `${k} ${v}%`).join(", ") || "none set"}.` : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
+            : course && <p className="self-end pb-2 text-sm text-muted">Counts as {countsLabel("essay")}.</p>}
         </div>
-        <Field label="Instructions"><textarea className="input min-h-[90px]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
+        <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[90px]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
+        {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
       {f.kind === "questions" && (
         <Section title="Marking" icon="check" tone="sage">
@@ -129,7 +150,8 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       {(["file", "offline"].includes(f.kind) || (f.kind === "essay" && !f.rubric_id)) && <Section title="Marks" icon="star" tone="butter"><Field label="Out of"><input className="input w-32" type="number" min={1} value={f.max_marks ?? ""} onChange={(e) => set("max_marks", e.target.value)} /></Field></Section>}
       <Section title="Dates & rules" icon="calendar" tone="sky">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Due"><input className="input" type="datetime-local" value={f.due_at} onChange={(e) => set("due_at", e.target.value)} /></Field>
+          <Field label="Due" hint={nextLesson ? (!dueTouched ? `Set to the start of the next lesson (${fmtDateTime(nextLesson)}).` : undefined) : f.class_ids.length ? "No upcoming lesson found for these classes." : undefined}><input className="input" type="datetime-local" value={f.due_at} onChange={(e) => { setDueTouched(true); set("due_at", e.target.value); }} />
+            {nextLesson && dueTouched && <button type="button" className="link mt-1 text-xs" onClick={() => { setDueTouched(false); set("due_at", isoLocalInput(new Date(nextLesson))); }}>Due before next lesson ({fmtDateTime(nextLesson)})</button>}</Field>
           <Field label="Opens (optional)"><input className="input" type="datetime-local" value={f.available_from ?? ""} onChange={(e) => set("available_from", e.target.value)} /></Field>
           <Field label="Attempts"><input className="input" type="number" min={1} max={10} value={f.max_attempts} onChange={(e) => set("max_attempts", e.target.value)} /></Field>
         </div>
@@ -154,5 +176,60 @@ function RubricMaker({ onDone, onCancel }: { onDone: (id: string) => void; onCan
         <div key={c.id} className="grid grid-cols-[1fr_2fr_80px_auto] gap-2"><input className="input" value={c.label} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} aria-label="Criterion" /><input className="input" placeholder="What good looks like" value={c.description} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} /><input className="input" type="number" min={1} value={c.max} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, max: Number(e.target.value) } : x))} aria-label="Max marks" /><button className="btn btn-ghost btn-sm" onClick={() => setCrit(crit.filter((_, j) => j !== i))} aria-label="Remove"><Icon name="close" size={12} /></button></div>))}</div>
       <div className="mt-2 flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => setCrit([...crit, { id: `c${Date.now() % 100000}`, label: "", description: "", max: 5 }])}>Add criterion</button><span className="flex-1" /><button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!title || !crit.length || crit.some((c) => !c.label)} onClick={save}>Save rubric</button></div>
     </div>
+  );
+}
+
+/** Topics grouped by their prefix ("Grammar: …" → Grammar), with a search box once the list gets long. */
+function TopicPicker({ topics, value, onChange }: { topics: any[]; value: string; onChange: (v: string) => void }) {
+  const [q, setQ] = useState("");
+  const groups = useMemo(() => {
+    const m = new Map<string, { id: string; label: string; title: string }[]>();
+    for (const t of topics) {
+      const i = t.title.indexOf(":"); const g = i > 0 && i < 30 ? t.title.slice(0, i).trim() : "Other";
+      if (q && !t.title.toLowerCase().includes(q.toLowerCase()) && t.id !== value) continue;
+      (m.get(g) ?? m.set(g, []).get(g)!).push({ id: t.id, title: t.title, label: i > 0 && i < 30 ? t.title.slice(i + 1).trim() : t.title });
+    }
+    return [...m];
+  }, [topics, q, value]);
+  const grouped = groups.length > 1 || (groups[0] && groups[0][0] !== "Other");
+  return <div className="space-y-1.5">
+    {topics.length > 8 && <input className="input h-9" type="search" placeholder="Search topics…" aria-label="Search topics" value={q} onChange={(e) => setQ(e.target.value)} />}
+    <select className="input" aria-label="Topic" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{q && !groups.length ? "No topic matches" : "—"}</option>
+      {grouped ? groups.map(([g, ts]) => <optgroup key={g} label={g}>{ts.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</optgroup>)
+        : groups.flatMap(([, ts]) => ts).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+    </select>
+  </div>;
+}
+
+/** Attach lesson materials (notes, worksheets, files) of the course; this lesson's come first. */
+function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: string; lessonId?: string | null; value: string[]; onChange: (v: string[]) => void }) {
+  const q = useQuery({ queryKey: ["materials", courseId], queryFn: () => api.get(`/materials?course_id=${courseId}`) });
+  const [find, setFind] = useState("");
+  const [open, setOpen] = useState(false);
+  const all: any[] = q.data ?? [];
+  const chosen = value.map((id) => all.find((m) => m.id === id)).filter(Boolean);
+  const fromLesson = lessonId ? all.filter((m) => m.lesson_id === lessonId) : [];
+  const list = [...all].sort((x, y) => Number(y.lesson_id === lessonId) - Number(x.lesson_id === lessonId))
+    .filter((m) => !find || `${m.title} ${m.topic_title ?? ""} ${m.lesson_title ?? ""}`.toLowerCase().includes(find.toLowerCase()));
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  return (
+    <Field label="Attached materials" hint={all.length ? "Students see these next to the instructions, even ones hidden from the materials list." : "No materials in this course yet. Add them under Materials."}>
+      <div className="flex flex-col gap-2">
+        {chosen.length > 0 && <ul className="flex flex-wrap gap-1.5">{chosen.map((m: any) => <li key={m.id}><span className="chip bg-sky-soft text-sky-ink"><Icon name={m.file_id ? "file" : "note"} size={12} />{m.title}
+          <button type="button" aria-label={`Remove ${m.title}`} className="ml-0.5" onClick={() => toggle(m.id)}><Icon name="close" size={10} /></button></span></li>)}</ul>}
+        <div className="flex flex-wrap gap-2">
+          {all.length > 0 && <button type="button" className="btn btn-soft !py-1 text-xs" onClick={() => setOpen(!open)}><Icon name="link" size={12} />{open ? "Done" : "Attach materials"}</button>}
+          {fromLesson.some((m) => !value.includes(m.id)) && <button type="button" className="btn btn-quiet !py-1 text-xs" onClick={() => onChange([...new Set([...value, ...fromLesson.map((m) => m.id)])])}>Attach this lesson's materials ({fromLesson.length})</button>}
+        </div>
+        {open && <div className="rounded-xl border border-edge p-2">
+          {all.length > 6 && <input className="input mb-2 !py-1 text-sm" placeholder="Search materials…" aria-label="Search materials" value={find} onChange={(e) => setFind(e.target.value)} />}
+          <ul className="max-h-56 overflow-auto text-sm">{list.map((m) => <li key={m.id}><label className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-sunken">
+            <input type="checkbox" checked={value.includes(m.id)} onChange={() => toggle(m.id)} />
+            <span className="flex-1">{m.title}<span className="text-xs text-muted">{m.lesson_id && m.lesson_id === lessonId ? " · this lesson" : m.topic_title ? ` · ${m.topic_title}` : ""}{!m.visible ? " · hidden" : ""}</span></span></label></li>)}
+            {list.length === 0 && <li className="px-1.5 py-1 text-muted">No match.</li>}</ul>
+        </div>}
+      </div>
+    </Field>
   );
 }

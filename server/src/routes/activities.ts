@@ -71,7 +71,7 @@ registerJob("activity.generate", async ({ activityId, text, userId, seed }) => {
     const r = await generateActivity(src, { type: x.type, count: reqOpts.count ?? 10, difficulty: x.difficulty, engine: reqOpts.engine ?? "auto", seed: seed ?? Math.floor(Math.random() * 1e6), userId, focus: reqOpts.focus });
     await run("UPDATE activities SET status='draft', content_json=?, settings_json=?, generated_by=?, error=?, updated_at=? WHERE id=?",
       [JSON.stringify(r.content), JSON.stringify({ ...r.settings, request: reqOpts, notes: r.notes }), r.engine, null, nowIso(), activityId]);
-    await notify(userId, "activity", `Activity ready to review: ${x.title}`, r.notes.length ? r.notes[0] : null, `/teach/activities/${activityId}`);
+    // No notification: it's the teacher's own request and it appears in their work queue.
   } catch (e: any) {
     if (e instanceof AiError && e.retryable) throw e;
     const msg = e instanceof GenerationError || e instanceof AiError ? e.message : `Generation failed: ${e.message ?? e}`;

@@ -14,7 +14,7 @@ export const ZH: Record<string, string> = {
   // ── shared components
   "Loading…": "加载中…", "Try again": "重试", "Something went wrong": "出错了", "Cancel": "取消", "Save": "保存", "Close": "关闭", "Back": "返回", "Next": "下一步",
   "Continue": "继续", "Skip": "跳过", "Finish": "完成", "Saving…": "正在保存…", "Search": "搜索", "Join": "加入", "Details": "详情", "All": "全部",
-  "To do": "待完成", "Draft": "草稿", "In progress": "进行中", "Submitted": "已提交", "Marking…": "批改中…", "Needs review": "待审核", "Ready to release": "可发布",
+  "To do": "待完成", "Draft": "草稿", "In progress": "进行中", "Submitted": "已提交", "Marking…": "批改中…", "Needs review": "待审核", "Marked, not sent": "可发布",
   "Released": "已发布", "Marked": "已批改", "Returned for revision": "已退回修改", "Overdue": "已逾期", "Missing": "未提交", "Published": "已发布", "Closed": "已关闭",
   "Needs checking": "待检查", "Confirmed": "已确认", "Failed": "失败", "Generating…": "生成中…", "Archived": "已归档", "Scheduled": "已排期", "Completed": "已完成",
   "Cancelled": "已取消", "Not due": "未到期", "Present": "出勤", "Absent": "缺勤", "Late": "迟到", "Excused": "请假",

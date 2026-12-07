@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { insert, one, run } from "../lib/db.js";
+import { all, insert, one, run } from "../lib/db.js";
 import { config } from "../lib/config.js";
 import { nowIso, uid } from "../lib/util.js";
 
@@ -37,3 +37,21 @@ export async function sendEmail(to: string, subject: string, body: string, relat
   }
 }
 export const unreadCount = async (userId: string) => (await one<{ n: number }>("SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read_at IS NULL", [userId]))!.n;
+
+/**
+ * Hand-ins are batched: one unread notification per teacher and assignment that counts up
+ * ("3 new hand-ins: Unit 2 quiz") instead of one per student.
+ */
+export async function notifyHandIn(assignment: { id: string; title: string }, studentName: string, late: boolean) {
+  const teachers = await all<{ id: string }>(`SELECT DISTINCT k.teacher_id id FROM assignment_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.assignment_id=? AND k.teacher_id IS NOT NULL`, [assignment.id]);
+  const link = `/teach/assignments/${assignment.id}`;
+  for (const t of teachers) {
+    const open = await one<{ id: string; body: string | null; title: string }>("SELECT id, body, title FROM notifications WHERE user_id=? AND type='handin' AND link=? AND read_at IS NULL", [t.id, link]);
+    if (open) {
+      const first = open.title.match(/^(.+) handed in: /)?.[1];
+      const n = (Number(open.title.match(/^(\d+) new/)?.[1]) || 1) + 1;
+      const names = [studentName, ...(first ? [first] : String(open.body ?? "").replace(/ and \d+ more$/, "").split(", ").filter(Boolean))];
+      await run("UPDATE notifications SET title=?, body=?, created_at=? WHERE id=?", [`${n} new hand-ins: ${assignment.title}`, names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${n - 3} more` : names.join(", "), nowIso(), open.id]);
+    } else await notify(t.id, "handin", `${studentName} handed in: ${assignment.title}`, late ? "Late" : null, link);
+  }
+}

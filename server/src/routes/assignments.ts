@@ -9,7 +9,7 @@ import { assignmentFor, isRecipient, recipientsOf, staffClassIds, studentClassId
 import { audit } from "../lib/audit.js";
 import { storeFile, fileRow } from "../services/storage.js";
 import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, refreshSubmissionStatus, rawScore, rubricCoverage } from "../services/marking/service.js";
-import { notify, sendEmail } from "../services/notify.js";
+import { notify, notifyHandIn, sendEmail } from "../services/notify.js";
 import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
 import { getSettings } from "../lib/settings.js";
 import { essayCfg, startSession, getSession, saveDraft, setPaused, submitSession, extendSession, sessionState } from "../services/writing.js";
@@ -31,6 +31,7 @@ const AsgBody = z.object({
   available_from: zDate.nullable().optional(), due_at: zDate, allow_late: z.boolean().optional(), late_cutoff_at: zDate.nullable().optional(), late_penalty_pct: z.number().min(0).max(100).optional(),
   max_attempts: z.number().int().min(1).max(10).optional(), show_answers: z.boolean().optional(), submission_modes: z.array(z.enum(["online", "upload"])).min(1).optional(),
   essay: EssayBody.optional(), class_ids: z.array(z.string()).min(1), student_ids: z.array(z.string()).optional(),
+  material_ids: z.array(z.string()).max(20).optional(),
 });
 
 async function validateRefs(req: any, b: Partial<z.infer<typeof AsgBody>>, courseId: string) {
@@ -53,9 +54,19 @@ async function validateRefs(req: any, b: Partial<z.infer<typeof AsgBody>>, cours
   if (b.available_from && b.due_at && new Date(b.available_from) > new Date(b.due_at)) throw badRequest("The start time must be before the due date.");
 }
 const rowFrom = (b: Partial<z.infer<typeof AsgBody>>) => {
-  const { class_ids, student_ids, essay, submission_modes, ...rest } = b;
+  const { class_ids, student_ids, essay, submission_modes, material_ids, ...rest } = b;
   return { ...rest, ...(essay ? { essay_json: JSON.stringify(essay) } : {}), ...(submission_modes ? { submission_modes_json: JSON.stringify(submission_modes) } : {}) };
 };
+/** Attach lesson materials of the assignment's course (unknown or other-course ids are ignored). */
+async function setMaterials(id: string, courseId: string, ids?: string[]) {
+  if (!ids) return;
+  await run("DELETE FROM assignment_materials WHERE assignment_id=?", [id]);
+  const ok = ids.length ? new Set((await all<any>(`SELECT id FROM materials WHERE course_id=? AND id IN (${ids.map(() => "?").join(",")})`, [courseId, ...ids])).map((m) => m.id)) : new Set();
+  let pos = 0;
+  for (const m of [...new Set(ids)]) if (ok.has(m)) await insert("assignment_materials", { assignment_id: id, material_id: m, position: pos++ });
+}
+const attachedMaterials = async (id: string) => await all<any>(`SELECT m.id, m.title, m.kind, m.file_id, f.original_name, f.ext FROM assignment_materials am JOIN materials m ON m.id=am.material_id
+  LEFT JOIN files f ON f.id=m.file_id WHERE am.assignment_id=? ORDER BY am.position`, [id]);
 async function setTargets(id: string, classIds?: string[], studentIds?: string[]) {
   if (classIds) { await run("DELETE FROM assignment_classes WHERE assignment_id=?", [id]); for (const k of classIds) await insert("assignment_classes", { assignment_id: id, class_id: k }); }
   if (studentIds) {
@@ -116,6 +127,7 @@ assignments.post("/assignments", staff, h(async (req) => {
   await tx(async () => {
     await insert("assignments", { id, ...rowFrom(b), allow_late: b.allow_late ?? true, show_answers: b.show_answers ?? true, max_attempts: b.max_attempts ?? 1, late_penalty_pct: b.late_penalty_pct ?? 0, max_marks: b.max_marks ?? 0, status: "draft", created_by: req.user!.id, created_at: nowIso() });
     await setTargets(id, b.class_ids, b.student_ids);
+    await setMaterials(id, b.course_id, b.material_ids);
   });
   await audit(req, "assignment.create", "assignment", id, { title: b.title });
   return { id };
@@ -130,7 +142,7 @@ assignments.patch("/assignments/:id", staff, h(async (req) => {
     const locked = (["kind", "answer_key_id", "activity_id", "course_id", "rubric_id"] as const).filter((k) => body[k] !== undefined && body[k] !== a[k]);
     if (locked.length && await one("SELECT 1 FROM submissions WHERE assignment_id=? AND submitted_at IS NOT NULL", [a.id])) throw badRequest(`Students have already submitted, so ${locked.join(", ")} can't change. Duplicate this assignment instead.`);
   }
-  await tx(async () => { await update("assignments", a.id, rowFrom(body)); await setTargets(a.id, body.class_ids, body.student_ids); });
+  await tx(async () => { await update("assignments", a.id, rowFrom(body)); await setTargets(a.id, body.class_ids, body.student_ids); await setMaterials(a.id, a.course_id, body.material_ids); });
   if (body.due_at && body.due_at !== a.due_at) {
     await audit(req, "assignment.deadline_change", "assignment", a.id, { old: a.due_at, new: body.due_at, reason });
     if (a.status === "published") for (const s of await recipientsOf(a.id)) await notify(s.id, "deadline", `New due date: ${a.title}`, `Now due ${new Date(body.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.`, `/homework/${a.id}`);
@@ -173,6 +185,7 @@ assignments.post("/assignments/:id/duplicate", staff, h(async (req) => {
     const { id: _i, status, published_at, created_at, created_by, ...rest } = a;
     await insert("assignments", { ...rest, id, title: `${a.title} (copy)`, status: "draft", created_by: req.user!.id, created_at: nowIso() });
     for (const r of await all<any>("SELECT class_id FROM assignment_classes WHERE assignment_id=?", [a.id])) await insert("assignment_classes", { assignment_id: id, class_id: r.class_id });
+    await run("INSERT INTO assignment_materials (assignment_id, material_id, position) SELECT ?, material_id, position FROM assignment_materials WHERE assignment_id=?", [id, a.id]);
   });
   return { id };
 }));
@@ -185,7 +198,7 @@ assignments.delete("/assignments/:id", staff, h(async (req) => {
 }));
 
 // ───────────────────────── detail
-const studentQuestions = async (keyId: string) => (await keyItems(keyId)).map((i) => ({ id: i.id, label: i.label, prompt: i.prompt, qtype: i.qtype, options: i.options, marks: i.marks, unit: i.unit, instructions: i.instructions }));
+const studentQuestions = async (keyId: string) => (await keyItems(keyId)).map((i) => ({ id: i.id, label: i.label, prompt: i.prompt, qtype: i.qtype, options: i.options, marks: i.marks, unit: i.unit, instructions: i.instructions, group_key: i.group_key ?? null, group: i.group ?? null }));
 
 assignments.get("/assignments/:id", h(async (req) => {
   const u = req.user!;
@@ -196,7 +209,7 @@ assignments.get("/assignments/:id", h(async (req) => {
     ...a, course, essay: a.kind === "essay" ? essayCfg(a) : null, submission_modes: parseJson(a.submission_modes_json, ["online"]),
     rubric: rubric ? { id: rubric.id, title: rubric.title, criteria: JSON.parse(rubric.criteria_json) } : null,
     activity: a.activity_id ? await one<any>("SELECT id, title, type FROM activities WHERE id=?", [a.activity_id]) : null,
-    server_now: nowIso(),
+    materials: await attachedMaterials(a.id), server_now: nowIso(),
   };
   if (u.role === "student") {
     if (a.available_from && new Date(a.available_from) > new Date()) return { ...base, questions: [], not_open: true, submissions: [] };
@@ -217,6 +230,7 @@ assignments.get("/assignments/:id/preview", staff, h(async (req) => {
     ...rest, course, essay: a.kind === "essay" ? essayCfg(a) : null, submission_modes: parseJson(a.submission_modes_json, ["online"]),
     rubric: rubric ? { id: rubric.id, title: rubric.title, criteria: JSON.parse(rubric.criteria_json) } : null,
     activity: a.activity_id ? await one<any>("SELECT id, title, type FROM activities WHERE id=?", [a.activity_id]) : null,
+    materials: await attachedMaterials(a.id),
     questions: a.answer_key_id && a.kind === "questions" ? await studentQuestions(a.answer_key_id) : [], submissions: [], writing: null, can_submit: true, preview: true, server_now: nowIso(),
   };
 }));
@@ -313,6 +327,7 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
     return id;
   });
   await queueSubmission(sub);
+  await notifyHandIn(a, u.name, late);
   const R = (await getSettings()).rewards;
   await touchStreak(u.id); await bump(u.id, "homework");
   const isEssay = a.kind === "essay";

@@ -7,7 +7,7 @@ import { fmtTime, relTime } from "../../lib/format";
 import { Chip, COLOUR_BG, Empty, Icon, IconTile, PageHeader, Query, StatusChip, Tabs, Window } from "../../components/ui";
 import { Hint } from "../../components/Tour";
 
-const QUEUE_ICON: Record<string, string> = { review: "eye", release: "rocket", missing: "bell", answer_key: "note", activity: "puzzle", attendance: "users", writing: "edit" };
+const QUEUE_ICON: Record<string, string> = { review: "eye", release: "rocket", missing: "bell", answer_key: "note", activity: "puzzle", attendance: "users", writing: "edit", draft: "alert" };
 
 export default function TeachHome() {
   const { user } = useAuth();

@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
-import { Chip, COLOUR_BG, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
+import { draftWarning, dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
+import { AttachedMaterials, Chip, COLOUR_BG, Linkify, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 
 const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
 
@@ -17,9 +17,10 @@ export function Assignments() {
         const rows = list.filter((a) => status === "all" || (status === "active" ? a.status === "published" : a.status === status));
         const n = (s: string) => list.filter((a) => (s === "active" ? a.status === "published" : a.status === s)).length;
         const review = list.reduce((x, a) => x + (a.counts?.needs_review ?? 0), 0);
+        const forgotten = list.filter((a) => draftWarning(a)).length;
         return (
           <Window tour="asg-list" title="Set work" icon="clipboard" bar="peach-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
-            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
+            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}{forgotten > 0 && status !== "draft" && <button className="chip bg-danger-soft text-danger-ink" onClick={() => setStatus("draft")}>{forgotten} draft{forgotten > 1 ? "s" : ""} due soon</button>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
           {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? "Drafts you save appear here until you publish them." : "Set work with New assignment."}</Empty> : (
           <Cols cols={{ xs: 1, xxl: 2 }} g={2}>{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
@@ -28,8 +29,9 @@ export function Assignments() {
                 <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
                 <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
+                {draftWarning(a) && <Chip tone="danger"><Icon name="alert" size={12} /> {draftWarning(a)}</Chip>}
                 {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>Handed in</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
-                {toReview > 0 && <Chip tone="warn">{toReview} to review</Chip>}{ready > 0 && <Chip tone="success">{ready} ready to release</Chip>}
+                {toReview > 0 && <Chip tone="warn">{toReview} to review</Chip>}{ready > 0 && <Chip tone="success">{ready} marked, not sent</Chip>}
               </Link>
             );
           })}</Cols>)}
@@ -90,22 +92,31 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
 function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) {
   const t = useToast(); const [busy, setBusy] = useState(false);
   const [extend, setExtend] = useState<any>(null);
+  const [ask, setAsk] = useState<null | "release_ready" | "accept_confident">(null);
   const bulk = async (action: string) => {
-    setBusy(true);
+    setBusy(true); setAsk(null);
     try {
       const r = await api.post(`/assignments/${a.id}/bulk`, { action });
-      t.ok(action === "release_ready" ? `Released ${r.released}.${r.waiting ? ` ${r.waiting} still need review.` : ""}` : action === "accept_confident" ? `Accepted ${r.accepted} confident suggestions. Uncertain answers still need you.` : `Reminded ${r.reminded} student${r.reminded === 1 ? "" : "s"}.`);
+      t.ok(action === "release_ready" ? `Sent marks to ${r.released}.${r.waiting ? ` ${r.waiting} still need review.` : ""}` : action === "accept_confident" ? `Kept ${r.accepted} sure auto-marks. Answers the checker was unsure of still need you.` : `Reminded ${r.reminded} student${r.reminded === 1 ? "" : "s"}.`);
       onChanged();
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const missing = a.students.filter((s: any) => !s.submission?.submitted_at).length;
   return (
     <Section>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <button className="btn btn-success btn-sm" disabled={busy || !a.counts.ready} onClick={() => bulk("release_ready")}><Icon name="rocket" size={12} /> Release all ready ({a.counts.ready})</button>
-        {a.kind === "questions" && <button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => bulk("accept_confident")} title="Only answers the engine marked with confidence — uncertain ones always wait for you">Accept confident suggestions</button>}
-        <button className="btn btn-soft btn-sm" disabled={busy || !missing || a.status !== "published"} onClick={() => bulk("remind_missing")}><Icon name="bell" size={12} /> Remind {missing} not handed in</button>
+      <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div><button className="btn btn-success btn-sm" disabled={busy || !a.counts.ready} onClick={() => setAsk("release_ready")}><Icon name="rocket" size={12} /> Send marks to students ({a.counts.ready} ready)</button>
+          <p className="mt-1 text-xs text-muted">{a.counts.ready ? "Students see their score and feedback for work that's fully marked." : "Nothing fully marked yet. Work appears here once every answer has a mark."}</p></div>
+        {a.kind === "questions" && <div><button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => setAsk("accept_confident")}><Icon name="check" size={12} /> Accept the sure auto-marks</button>
+          <p className="mt-1 text-xs text-muted">Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.</p></div>}
+        <div><button className="btn btn-soft btn-sm" disabled={busy || !missing || a.status !== "published"} onClick={() => bulk("remind_missing")}><Icon name="bell" size={12} /> Remind {missing} not handed in</button>
+          <p className="mt-1 text-xs text-muted">Sends each of them a reminder in the app.</p></div>
       </div>
+      <Confirm open={!!ask} title={ask === "release_ready" ? `Send marks to ${a.counts.ready} student${a.counts.ready === 1 ? "" : "s"}?` : "Accept the sure auto-marks?"} confirmLabel={ask === "release_ready" ? "Send marks" : "Accept"}
+        onConfirm={() => ask && bulk(ask)} onClose={() => setAsk(null)}>
+        {ask === "release_ready" ? <p>They'll see their score and feedback{a.show_answers ? " and the correct answers" : ""} straight away. Work that still needs checking ({a.counts.needs_review ?? 0}) isn't sent. You can still change a mark later; you'll be asked for a reason.</p>
+          : <p>Answers the checker marked right or wrong with confidence keep that mark. Anything it was unsure about, and open-ended answers, stay in your list to check.</p>}
+      </Confirm>
       <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Student</th><th>Status</th><th>Handed in</th><th>Score</th><th>{a.kind === "essay" ? "Words" : "To check"}</th><th /></tr></thead><tbody>
         {a.students.map((r: any) => {
           const s = r.submission;
@@ -173,7 +184,7 @@ function Overview({ a }: { a: any }) {
         {a.activity && <><dt className="text-muted">Activity</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
         {a.essay && <><dt className="text-muted">Essay</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : "Untimed"}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? " · pausing allowed" : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
       </dl></Section></div>
-      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm">{a.instructions}</p> : <p className="text-sm text-muted">None.</p>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
+      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm"><Linkify text={a.instructions} /></p> : <p className="text-sm text-muted">None.</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
         {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
         {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section></div>
     </div>

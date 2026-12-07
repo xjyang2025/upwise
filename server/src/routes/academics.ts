@@ -111,8 +111,9 @@ academics.get("/classes", h(async (req) => {
   const u = req.user!;
   const ids = u.role === "student" ? await studentClassIds(u.id) : await staffClassIds(u);
   if (!ids.length) return [];
-  return (await all<any>(`SELECT k.*, c.name course_name, c.colour, c.icon, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students
-    FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.id IN (${ids.map(() => "?").join(",")}) ORDER BY c.name, k.name`, ids))
+  return (await all<any>(`SELECT k.*, c.name course_name, c.colour, c.icon, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students,
+    (SELECT MIN(l.starts_at) FROM lessons l WHERE l.class_id=k.id AND l.status='scheduled' AND l.starts_at > ?) next_lesson_at
+    FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.id IN (${ids.map(() => "?").join(",")}) ORDER BY c.name, k.name`, [nowIso(), ...ids]))
     .map((k) => ({ ...k, schedule: scheduleText(k), repeat: ruleOf(k), join_code: u.role === "student" ? undefined : k.join_code }));
 }));
 
@@ -175,7 +176,7 @@ academics.patch("/classes/:id", staff, h(async (req) => {
   const now = nowIso();
   if (b.room !== undefined && b.room !== before.room) await run("UPDATE lessons SET room=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(room,'')=COALESCE(?,'')", [b.room, k.id, now, before.room]);
   if (b.link_url !== undefined && b.link_url !== before.link_url) await run("UPDATE lessons SET link_url=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(link_url,'')=COALESCE(?,'')", [b.link_url, k.id, now, before.link_url]);
-  if (b.teacher_id && b.teacher_id !== k.teacher_id) await notify(b.teacher_id, "class", `You've been assigned to ${k.name}`, null, `/teach/classes/${k.id}`);
+  if (b.teacher_id && b.teacher_id !== k.teacher_id && b.teacher_id !== req.user!.id) await notify(b.teacher_id, "class", `You've been assigned to ${k.name}`, null, `/teach/classes/${k.id}`);
   await audit(req, "class.update", "class", k.id, b);
   return { ok: true, warnings: generate_lessons ? await generateLessons(k.id, true) : [] };
 }));

@@ -175,8 +175,8 @@ const TONES: Record<string, string> = {
 export const Chip = ({ tone = "muted", children, className = "" }: { tone?: string; children: React.ReactNode; className?: string }) => <span className={`chip ${TONES[tone] ?? TONES.muted} ${className}`}>{children}</span>;
 
 export const STATUS: Record<string, [string, string]> = {
-  todo: ["To do", "info"], draft: ["Draft", "muted"], in_progress: ["In progress", "lilac"], submitted: ["Submitted", "primary"], processing: ["Marking…", "lilac"],
-  needs_review: ["Needs review", "warn"], ready: ["Ready to release", "success"], released: ["Released", "success"], graded: ["Marked", "success"], returned: ["Returned for revision", "warn"],
+  todo: ["To do", "info"], draft: ["Draft", "muted"], in_progress: ["In progress", "lilac"], submitted: ["Submitted", "primary"], processing: ["Marking…", "lilac"], reading: ["Reading your key…", "lilac"],
+  needs_review: ["Needs review", "warn"], ready: ["Marked, not sent", "success"], released: ["Released", "success"], graded: ["Marked", "success"], returned: ["Returned for revision", "warn"],
   overdue: ["Overdue", "danger"], missing: ["Missing", "danger"], published: ["Published", "success"], closed: ["Closed", "muted"], review: ["Needs checking", "warn"],
   confirmed: ["Confirmed", "success"], failed: ["Failed", "danger"], generating: ["Generating…", "lilac"], archived: ["Archived", "muted"], scheduled: ["Scheduled", "info"],
   completed: ["Completed", "success"], cancelled: ["Cancelled", "danger"], not_due: ["Not due", "muted"], present: ["Present", "success"], absent: ["Absent", "danger"], late: ["Late", "warn"], excused: ["Excused", "info"],
@@ -361,6 +361,26 @@ export function Cols({ cols = { xs: 1 }, g = 3, className = "", tour, children }
   return (
     <div className={`row row-stretch g-${g} ${rc} ${className}`} data-tour={tour}>
       {React.Children.map(children, (c) => (c === null || c === undefined || c === false ? null : <div className="col">{c}</div>))}
+    </div>
+  );
+}
+
+/** Plain text with web links made clickable (http/https and www. only; everything else stays text). */
+export function Linkify({ text }: { text: string }) {
+  const parts = text.split(/((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]'])/gi);
+  return <>{parts.map((p, i) => i % 2 === 1
+    ? <a key={i} href={/^www\./i.test(p) ? `https://${p}` : p} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-primary-ink underline">{p}</a>
+    : <React.Fragment key={i}>{p}</React.Fragment>)}</>;
+}
+
+/** Materials attached to an assignment, as links to the material page. */
+export function AttachedMaterials({ items }: { items?: { id: string; title: string; file_id?: string | null; original_name?: string | null }[] }) {
+  if (!items?.length) return null;
+  return (
+    <div>
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Materials</div>
+      <ul className="space-y-1">{items.map((m) => <li key={m.id}><a href={`/materials/${m.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-sky-soft px-2.5 py-1.5 text-sm font-semibold text-sky-ink hover:underline">
+        <Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[11px] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</a></li>)}</ul>
     </div>
   );
 }

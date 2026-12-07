@@ -6,7 +6,7 @@ import { h, parse, upload } from "../lib/http.js";
 import { all, insert, one, run, tx, update } from "../lib/db.js";
 import { requireRole, type AuthUser } from "../lib/auth.js";
 import { badRequest, forbidden, notFound, nowIso, parseJson, sanitizeHtml, uid, mapAsync, someAsync } from "../lib/util.js";
-import { canViewCourse, isStaff, studentClassIds, teachesCourse, canViewStudent } from "../lib/access.js";
+import { canViewCourse, isStaff, studentClassIds, teachesCourse, canViewStudent, recipientsOf } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { fileRow, readFileBytes, storeFile, KIND_LABEL, type Kind } from "../services/storage.js";
 import { extractFile } from "../services/extract/cached.js";
@@ -25,8 +25,8 @@ async function canReadFile(u: AuthUser, fileId: string): Promise<boolean> {
   const f = await fileRow(fileId);
   if (!f) return false;
   if (u.role === "admin" || f.owner_id === u.id) return true;
-  const mat = await all<any>("SELECT course_id, visible FROM materials WHERE file_id=?", [fileId]);
-  if (await someAsync(mat, async (m) => (u.role === "teacher" ? await teachesCourse(u, m.course_id) : m.visible && await canViewCourse(u, m.course_id)))) return true;
+  const mat = await all<any>("SELECT id, course_id, visible FROM materials WHERE file_id=?", [fileId]);
+  if (await someAsync(mat, async (m) => (u.role === "teacher" ? await teachesCourse(u, m.course_id) : (m.visible || await attachedForStudent(m.id, u.id)) && await canViewCourse(u, m.course_id)))) return true;
   if (u.role === "teacher") {
     const subs = await all<any>("SELECT student_id FROM submissions WHERE file_id=?", [fileId]);
     if (await someAsync(subs, async (s) => await canViewStudent(u, s.student_id))) return true;
@@ -34,6 +34,12 @@ async function canReadFile(u: AuthUser, fileId: string): Promise<boolean> {
     if (await someAsync(keys, async (k) => k.owner_id === u.id || (k.course_id && await teachesCourse(u, k.course_id)))) return true;
   }
   return false;
+}
+
+/** A hidden material still opens for a student when it is attached to published work they were set. */
+async function attachedForStudent(materialId: string, studentId: string) {
+  const rows = await all<any>(`SELECT a.id FROM assignment_materials am JOIN assignments a ON a.id=am.assignment_id WHERE am.material_id=? AND a.status!='draft'`, [materialId]);
+  return await someAsync(rows, async (r) => (await recipientsOf(r.id)).some((x: any) => x.id === studentId));
 }
 
 content.get("/files/:id", h(async (req, res) => {
@@ -124,7 +130,7 @@ content.delete("/materials/:id", staff, h(async (req) => {
 content.get("/materials/:id", h(async (req) => {
   const u = req.user!;
   const m = await one<any>(`SELECT m.*, c.name course_name, t.title topic_title, f.original_name, f.ext, f.size FROM materials m JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id LEFT JOIN files f ON f.id=m.file_id WHERE m.id=?`, [req.params.id]);
-  if (!m || !await canViewCourse(u, m.course_id) || (u.role === "student" && !m.visible)) throw notFound("Material not found.");
+  if (!m || !await canViewCourse(u, m.course_id) || (u.role === "student" && !m.visible && !await attachedForStudent(m.id, u.id))) throw notFound("Material not found.");
   if (u.role === "student") {
     await run(`INSERT INTO material_views (material_id, student_id, first_at, last_at, count) VALUES (?,?,?,?,1) ON CONFLICT(material_id, student_id) DO UPDATE SET last_at=excluded.last_at, count=material_views.count+1`, [m.id, u.id, nowIso(), nowIso()]);
     const { analysis_json, analysis_error, ...rest } = m;
@@ -261,8 +267,36 @@ content.patch("/answer-keys/:id/items/:itemId", staff, h(async (req) => {
   await run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
   return { ok: true };
 }));
+// A gap-fill passage, word box or matching list shared by several questions.
+const GroupBody = z.object({
+  title: z.string().max(200).nullable().optional(), passage: z.string().max(10_000).nullable().optional(),
+  bank: z.array(z.object({ id: z.string().min(1).max(10), text: z.string().trim().min(1).max(300) })).max(60).nullable().optional(),
+});
+content.patch("/answer-keys/:id/groups/:groupKey", staff, h(async (req) => {
+  const k = await editableKey(req);
+  const rows = await all<any>("SELECT id, group_json FROM key_items WHERE answer_key_id=? AND group_key=?", [k.id, req.params.groupKey]);
+  if (!rows.length) throw notFound();
+  const b = parse(GroupBody, req.body);
+  const g = { ...parseJson<any>(rows[0].group_json, {}), ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) };
+  if (g.passage) {
+    const n = (String(g.passage).match(/\{\{\d+\}\}/g) ?? []).length;
+    if (n !== rows.length) throw badRequest(`The passage has ${n} blank${n === 1 ? "" : "s"} but ${rows.length} question${rows.length === 1 ? "" : "s"}. Keep one {{n}} for each.`);
+  }
+  await run("UPDATE key_items SET group_json=? WHERE answer_key_id=? AND group_key=?", [JSON.stringify(g), k.id, req.params.groupKey]);
+  await run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
+  return { ok: true };
+}));
 content.delete("/answer-keys/:id/items/:itemId", staff, h(async (req) => {
   const k = await editableKey(req);
+  const it = await one<any>("SELECT id, group_key, group_json FROM key_items WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
+  // Removing one blank of a gap-fill passage: take its gap out of the text and renumber the rest.
+  const g = it?.group_key ? parseJson<any>(it.group_json, null) : null;
+  if (g?.passage) {
+    const ids = (await all<any>("SELECT id FROM key_items WHERE answer_key_id=? AND group_key=? ORDER BY position", [k.id, it.group_key])).map((r) => r.id);
+    const gone = ids.indexOf(it.id) + 1;
+    g.passage = String(g.passage).replace(/\{\{(\d+)\}\}/g, (m: string, n: string) => (Number(n) === gone ? "____" : Number(n) > gone ? `{{${Number(n) - 1}}}` : m));
+    await run("UPDATE key_items SET group_json=? WHERE answer_key_id=? AND group_key=?", [JSON.stringify(g), k.id, it.group_key]);
+  }
   await run("DELETE FROM key_items WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
   await run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
   return { ok: true };
