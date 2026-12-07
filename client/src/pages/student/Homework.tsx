@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
-import { Chip, Cols, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
+import { AttachedMaterials, Chip, Cols, Linkify, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
 
@@ -113,7 +113,8 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
       <div className="row g-4 items-start">
       <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
-          {a.instructions ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{a.instructions}</p> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
+          {a.instructions ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed"><Linkify text={a.instructions} /></p> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
+          <AttachedMaterials items={a.materials} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
             <dt className="text-muted">Course</dt><dd className="font-semibold">{a.course.name}</dd>
             <dt className="text-muted">Type</dt><dd>{KIND[a.kind]}</dd>
@@ -225,12 +226,7 @@ function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, st
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const canUpload = a.submission_modes.includes("upload");
-  return (
-    <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : preview ? "Preview: nothing is saved" : "Answers save automatically"}</span>}>
-      {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
-      {mode === "upload" ? <UploadForm a={a} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
-        <>
-          <ol className="space-y-4">{a.questions.map((qq: any) => (
+  const renderOne = (qq: any) => (
             <li key={qq.id} className="card-flat p-3.5 sm:p-4">
               <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 font-pixel text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-white" : "bg-surface text-ink"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{qq.marks} mark{qq.marks === 1 ? "" : "s"}</Chip></div>
               {qq.instructions && <p className="mb-2 text-sm text-muted">{qq.instructions}</p>}
@@ -245,7 +241,15 @@ function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, st
               ) : (
                 <div className="flex items-center gap-2"><input id={`q-${qq.id}`} className="input" value={answers[qq.label] ?? ""} onChange={(e) => set(qq.label, e.target.value)} autoComplete="off" />{qq.unit && <span className="font-semibold text-muted">{qq.unit}</span>}</div>
               )}
-            </li>))}</ol>
+            </li>);
+  return (
+    <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : preview ? "Preview: nothing is saved" : "Answers save automatically"}</span>}>
+      {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
+      {mode === "upload" ? <UploadForm a={a} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
+        <>
+          <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
+            <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} /></li>
+          ) : renderOne(b.items[0]))}</ol>
           <div className="sticky bottom-[72px] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
             <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="font-pixel text-lg whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
             <button className="btn btn-primary" disabled={!answered || preview} title={preview ? "Students hand in here. Disabled in preview." : undefined} onClick={() => setConfirm(true)}>Hand in</button>
@@ -304,5 +308,70 @@ function EssayStart({ a }: { a: any }) {
         </div>
       ) : <UploadForm a={a} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}
     </Section>
+  );
+}
+
+/** Consecutive questions that share a passage or a box are shown together. */
+function blocks(qs: any[]): { key: string; group: any | null; items: any[] }[] {
+  const out: { key: string; group: any | null; items: any[] }[] = [];
+  for (const q of qs) {
+    const last = out[out.length - 1];
+    if (q.group_key && q.group && last?.key === `g:${q.group_key}`) last.items.push(q);
+    else out.push({ key: q.group_key && q.group ? `g:${q.group_key}` : q.id, group: q.group_key ? q.group : null, items: [q] });
+  }
+  return out;
+}
+
+/** The box of words (or the lettered list for matching), shown once for the whole group. */
+function BankBox({ g }: { g: any }) {
+  if (!g.bank?.length) return null;
+  if (g.kind === "match") return (
+    <ul className="mb-3 grid gap-1.5 rounded-2xl border-2 border-dashed border-edge p-3 text-sm sm:grid-cols-2">{g.bank.map((b: any) => <li key={b.id}><b className="mr-1.5">{b.id})</b>{b.text}</li>)}</ul>);
+  return (
+    <div className="mb-3 rounded-2xl border-2 border-dashed border-edge p-3" aria-label="Words to choose from">
+      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Choose from the box</div>
+      <div className="flex flex-wrap gap-1.5">{g.bank.map((b: any) => <span key={b.id} className="chip bg-butter-soft text-butter-ink !text-[13px]">{b.text}</span>)}</div>
+    </div>);
+}
+
+/** One answer control for a grouped question: a short list to pick from when there's a box, else a text box. */
+function GroupAnswer({ g, q, value, set, inline }: { g: any; q: any; value: string; set: (k: string, v: string) => void; inline?: boolean }) {
+  const label = `Answer ${q.label}`;
+  const width = inline ? { width: `${Math.max(6, Math.min(18, (value?.length ?? 0) + 3))}ch` } : undefined;
+  if (g.bank?.length) return (
+    <select aria-label={label} className={`input ${inline ? "!inline-block !w-auto !py-0.5 !px-1.5 align-baseline" : "max-w-xs"}`} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)}>
+      <option value="">{inline ? "…" : "Choose…"}</option>
+      {g.bank.map((b: any) => g.kind === "match" ? <option key={b.id} value={b.id}>{b.id}) {b.text.length > 40 ? b.text.slice(0, 38) + "…" : b.text}</option> : <option key={b.id} value={b.text}>{b.text}</option>)}
+    </select>);
+  return <input aria-label={label} className={`input ${inline ? "!inline-block !py-0.5 !px-1.5 align-baseline" : ""}`} style={width} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)} autoComplete="off" />;
+}
+
+function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers: Record<string, string>; set: (k: string, v: string) => void }) {
+  const done = items.filter((q) => String(answers[q.label] ?? "").trim()).length;
+  const marks = items.reduce((t, q) => t + (Number(q.marks) || 0), 0);
+  const range = items.length > 1 ? `${items[0].label}–${items[items.length - 1].label}` : items[0].label;
+  const heading = g.title || (g.kind === "gapfill" ? "Fill in the gaps" : g.kind === "match" ? "Match each one to a letter" : "Use a word from the box");
+  return (
+    <div className="card-flat p-3.5 sm:p-4">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 font-medium"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1.5 font-pixel text-sm pxc ${done === items.length ? "bg-primary text-white" : "bg-surface text-ink"}`}>{range}</span>{heading}</div>
+        <span className="text-xs text-muted">{done}/{items.length} · {marks} mark{marks === 1 ? "" : "s"}</span>
+      </div>
+      {items[0].instructions && <p className="mb-2 text-sm text-muted">{items[0].instructions}</p>}
+      <BankBox g={g} />
+      {g.kind === "gapfill" && g.passage ? (
+        <p className="text-[15px] leading-[2.4]">{String(g.passage).split(/(\{\{\d+\}\})/).map((part: string, i: number) => {
+          const m = part.match(/^\{\{(\d+)\}\}$/); const q = m ? items[Number(m[1]) - 1] : null;
+          return q ? <span key={i} className="mx-0.5 inline-flex items-baseline gap-1"><sup className="text-[10px] font-semibold text-muted">{q.label}</sup><GroupAnswer g={g} q={q} value={answers[q.label]} set={set} inline /></span> : <React.Fragment key={i}>{part}</React.Fragment>;
+        })}</p>
+      ) : (
+        <ol className="space-y-2">{items.map((q) => (
+          <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="min-w-[2rem] font-semibold">{q.label}.</span>
+            {q.prompt && <span className="min-w-[8rem] flex-1">{q.prompt}</span>}
+            <GroupAnswer g={g} q={q} value={answers[q.label]} set={set} />
+          </li>))}</ol>
+      )}
+    </div>
   );
 }

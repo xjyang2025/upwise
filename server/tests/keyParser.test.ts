@@ -86,3 +86,30 @@ test("spelling tolerance never turns one answer into another", async () => {
   assert.equal(markAnswer({ ...base, answer: "formal", siblings: ["informal"] }, { text: "informal", source: "typed" }).result, "incorrect");
   assert.equal(markAnswer({ ...base, answer: "photosynthesis" }, { text: "photosynthesys", source: "typed" }).result, "correct");
 });
+
+test("gap-fill passage: one question per blank, sharing the passage", () => {
+  const k = byLabel("1. I {was walking|walked} (walk) home when it {started} (start) to rain. [2]\n2. She ___ (not like) tea and he ___ (prefer) coffee. => doesn't like; prefers");
+  assert.equal(k["1a"].answer, "was walking"); assert.deepEqual(k["1a"].alternatives, ["walked"]);
+  assert.equal(k["1b"].answer, "started"); assert.equal(k["1a"].marks, 1);
+  assert.equal(k["1a"].group?.kind, "gapfill"); assert.equal(k["1a"].group, k["1b"].group);
+  assert.equal(k["1a"].group?.passage, "I {{1}} (walk) home when it {{2}} (start) to rain.");
+  assert.equal(k["1b"].prompt, "I ___ (walk) home when it [ ? ] (start) to rain.");
+  assert.equal(k["2a"].answer, "doesn't like"); assert.equal(k["2b"].answer, "prefers");
+});
+
+test("word box and matching: the box is shared, answers must come from it", () => {
+  const k = byLabel("Word box: went | saw | had\n1. Yesterday I ___ to the park. => went\n2. They ___ tired. => were\nEnd box\nMatch: 1-2 to a-b\na) a place to sleep  b) a place to cook\n3. bedroom => a\n4. kitchen => B\n5. Paris");
+  assert.equal(k["1"].group?.kind, "bank"); assert.deepEqual(k["1"].group?.bank?.map((b) => b.text), ["went", "saw", "had"]);
+  assert.equal(k["1"].answer, "went"); assert.equal(k["1"].review_status, "ready");
+  assert.equal(k["2"].review_status, "needs_review", "an answer that isn't in the box is flagged");
+  assert.equal(k["3"].group?.kind, "match"); assert.equal(k["3"].group?.title, "1-2 to a-b");
+  assert.deepEqual(k["3"].group?.bank, [{ id: "a", text: "a place to sleep" }, { id: "b", text: "a place to cook" }]);
+  assert.equal(k["4"].answer, "b");
+  assert.equal(k["5"].review_status, "needs_review", "a non-letter answer inside a matching list is flagged");
+});
+
+test("a gap-fill line inside a word box uses the box", () => {
+  const k = byLabel("Word box: went | had\n1. I {went} home and {had} dinner.");
+  assert.equal(k["1a"].group?.kind, "gapfill"); assert.deepEqual(k["1a"].group?.bank?.map((b) => b.text), ["went", "had"]);
+  assert.equal(k["1b"].answer, "had");
+});

@@ -5,7 +5,7 @@ import { HttpError, conflict, nowIso, parseJson, sanitizeHtml, htmlToText, uid, 
 import { queueSubmission } from "./marking/service.js";
 import { bump, grant, touchStreak, checkAchievements } from "./rewards.js";
 import { getSettings } from "../lib/settings.js";
-import { notify } from "./notify.js";
+import { notify, notifyHandIn } from "./notify.js";
 import { audit } from "../lib/audit.js";
 
 export interface EssayCfg { prompt?: string; min_words?: number | null; max_words?: number | null; time_limit_min?: number | null; auto_submit?: boolean; grace_min?: number; allow_pause?: boolean; allow_resume?: boolean; formats?: string[] }
@@ -144,6 +144,8 @@ export async function submitSession(id: string, opts: { auto?: boolean; reason?:
   if (!res.already) {
     const R = (await getSettings()).rewards;
     await queueSubmission(res.sub.id);
+    const who = await one<{ name: string }>("SELECT name FROM users WHERE id=?", [res.ws.student_id]);
+    await notifyHandIn(res.a, who?.name ?? "A student", !!res.late);
     await touchStreak(res.ws.student_id);
     await bump(res.ws.student_id, "homework");
     await grant(res.ws.student_id, `hw:${res.ws.assignment_id}`, R.essaySubmit.xp, R.essaySubmit.coins, `Submitted: ${res.a.title}`, 5);

@@ -28,7 +28,7 @@ function MarkingView({ s }: { s: any }) {
   const nextToMark = s.navigation.slice(idx + 1).concat(s.navigation.slice(0, idx)).find((n: any) => ["needs_review", "submitted"].includes(n.status));
   const [ret, setRet] = useState(false); const [mail, setMail] = useState(false);
   const release = async () => { try { await api.post(`/submissions/${s.id}/release`); t.ok(`Released to ${s.student.name}.`); refresh(); if (nextToMark) nav(`/teach/submissions/${nextToMark.id}`); } catch (e) { t.err(e); } };
-  const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); t.ok(`Accepted ${r.accepted} confident suggestion${r.accepted === 1 ? "" : "s"}.`); refresh(); } catch (e) { t.err(e); } };
+  const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); t.ok(`Kept ${r.accepted} sure auto-mark${r.accepted === 1 ? "" : "s"}.`); refresh(); } catch (e) { t.err(e); } };
   const isQuestions = s.results.length > 0;
   return (
     <div className="space-y-4">
@@ -44,7 +44,7 @@ function MarkingView({ s }: { s: any }) {
         {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
         <div className="space-y-4">
           {isQuestions && (
-            <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title="Uncertain answers are never accepted in bulk">Accept confident suggestions</button>}>
+            <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title="Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.">Accept the sure auto-marks</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{pending} answer{pending > 1 ? "s" : ""} need{pending === 1 ? "s" : ""} your decision before release.</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">All answers have a mark.</p>}
               <ul className="space-y-3">{s.results.map((r: any) => <AnswerRow key={r.id} r={r} released={released} withReason={withReason} onSaved={refresh} />)}</ul>
             </Section>
@@ -54,13 +54,13 @@ function MarkingView({ s }: { s: any }) {
           <FeedbackPanel s={s} onSaved={refresh} />
           <Section>
             <div className="flex flex-wrap items-center gap-2">
-              {!released ? <button className="btn btn-success" disabled={pending > 0 || s.score === null && !isQuestions || s.status === "processing"} onClick={release}><Icon name="rocket" size={14} /> Release to student</button> : <Chip tone="success">Released {relTime(s.released_at)}</Chip>}
+              {!released ? <button className="btn btn-success" disabled={pending > 0 || s.score === null && !isQuestions || s.status === "processing"} onClick={release}><Icon name="rocket" size={14} /> Send marks to student</button> : <Chip tone="success">Released {relTime(s.released_at)}</Chip>}
               {!released && <button className="btn btn-soft" onClick={() => setRet(true)}>Return for revision</button>}
               <button className="btn btn-ghost" onClick={() => setMail(true)}>Email guardian</button>
               {!released && s.file && <button className="btn btn-ghost" onClick={async () => { try { await api.post(`/submissions/${s.id}/reprocess`); t.ok("Reading the file again."); refresh(); } catch (e) { t.err(e); } }}>Re-read file</button>}
               {nextToMark && <Link className="btn btn-ghost ml-auto" to={`/teach/submissions/${nextToMark.id}`}>Next to mark: {nextToMark.name} ›</Link>}
             </div>
-            {pending > 0 && !released && <p className="mt-2 text-xs text-muted">Release unlocks once every answer has a mark.</p>}
+            {pending > 0 && !released && <p className="mt-2 text-xs text-muted">You can send the marks once every answer has a mark.</p>}
           </Section>
           {s.history.length > 0 && <Section title="Change history" icon="archive" tone="lilac"><ul className="space-y-1 text-sm">{s.history.map((h: any) => <li key={h.id}>{fmtDateTime(h.created_at)} · {h.by_name}: {h.item_id ? "answer" : "score"} {h.old_value ?? "—"} → <b>{h.new_value}</b>{h.reason ? ` — “${h.reason}”` : ""}</li>)}</ul></Section>}
         </div>

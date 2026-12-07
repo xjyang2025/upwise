@@ -28,11 +28,17 @@ async function workQueue(u: any) {
     const latest = latestAll.filter((s) => s.assignment_id === a.id);
     const review = latest.filter((s) => s.status === "needs_review").length, ready = latest.filter((s) => s.status === "ready").length;
     if (review) out.push({ kind: "review", priority: 1, title: `${review} to review: ${a.title}`, detail: "Uncertain or open-ended answers need your decision.", link: `/teach/assignments/${a.id}/marking`, count: review });
-    if (ready) out.push({ kind: "release", priority: 2, title: `${ready} ready to release: ${a.title}`, detail: "Fully marked — release when you're happy.", link: `/teach/assignments/${a.id}/marking`, count: ready });
+    if (ready) out.push({ kind: "release", priority: 2, title: `${ready} marked, not sent: ${a.title}`, detail: "Fully marked. Send the marks to students when you're happy.", link: `/teach/assignments/${a.id}/marking`, count: ready });
     if (a.status === "published" && new Date(a.due_at) < new Date() && Date.now() - new Date(a.due_at).getTime() < 7 * 864e5) {
       const submitted = latest.filter((s) => s.status !== "draft").length, rec = (await recipientsOf(a.id)).length;
       if (rec > submitted) out.push({ kind: "missing", priority: 3, title: `${rec - submitted} missing: ${a.title}`, detail: "Past the due date. Send a reminder?", link: `/teach/assignments/${a.id}`, count: rec - submitted, assignment_id: a.id });
     }
+  }
+  // Forgotten drafts: they show a due date like published work, so flag any due within a week (or already past).
+  const soon = new Date(Date.now() + 7 * 864e5).toISOString();
+  for (const a of await all<any>(`SELECT DISTINCT a.id, a.title, a.due_at FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id IN (${inList(cls)}) AND a.status='draft' AND a.due_at < ?`, [...cls, soon])) {
+    const days = Math.ceil((new Date(a.due_at).getTime() - Date.now()) / 864e5);
+    out.push({ kind: "draft", priority: days <= 1 ? 1 : 3, title: `Not published: ${a.title}`, detail: days < 0 ? "Its due date has passed and students never saw it." : `Due ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`} — students can't see it until you publish.`, link: `/teach/assignments/${a.id}` });
   }
   for (const k of await all<any>("SELECT * FROM answer_keys WHERE status='review' AND owner_id=?", [u.id]))
     out.push({ kind: "answer_key", priority: 2, title: `Confirm answer key: ${k.title}`, detail: "Check the extracted answers before marking uses them.", link: `/teach/answer-keys/${k.id}` });

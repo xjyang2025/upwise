@@ -61,7 +61,8 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
       else if (ex?.text) parts.push({ type: "text", text: `<document>\n${ex.text.slice(0, 150_000)}\n</document>` });
       parts.push({ type: "text", text: "Extract every question's answer from this answer key / marking scheme. Keep each answer exactly tied to its question number. Include accepted alternatives, marks, units and tolerances when stated. Use qtype 'subjective' for answers that need judgement. Set confidence below 0.8 and explain in uncertain_reason when anything is unclear (handwriting, cut-off text, ambiguous numbering). Never guess an answer that isn't in the document." });
       const r = await aiJson({ purpose: "answer_key", userId, schema: AiKey, parts, effort: "medium", system: "You extract answer keys for teachers. Accuracy matters more than completeness; teachers review everything you return." });
-      if (r.data.items.length >= items.length) {
+      // Gap-fill passages and word boxes written in the built-in format are kept as read: the AI's flat list would lose them.
+      if (r.data.items.length >= items.length && !items.some((i) => i.group)) {
         items = r.data.items.map((a, i) => ({
           label: a.label.replace(/^q/i, "").replace(/[().\s]/g, "").toLowerCase() || String(i + 1), position: i, prompt: a.prompt, qtype: a.qtype === "mcq" ? "short" : a.qtype, answer: a.answer,
           alternatives: a.alternatives, marks: a.marks || 1, unit: a.unit, unit_required: !!a.unit, tolerance: a.tolerance, tolerance_pct: null,
@@ -88,12 +89,14 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
               alternatives_json: JSON.stringify(it.alternatives), options_json: it.options?.length ? JSON.stringify(it.options) : null, marks: it.marks, unit: it.unit, unit_required: it.unit_required, tolerance: it.tolerance,
               tolerance_pct: it.tolerance_pct, explanation: it.explanation, instructions: it.instructions, review_status: it.review_status, review_reason: it.review_reason,
               confidence: it.confidence, source_page: it.source_page, source_text: it.source_text?.slice(0, 500) ?? null, manual_only: it.manual_only, rubric: it.rubric,
+              group_key: it.group?.key ?? null, group_json: it.group ? JSON.stringify({ kind: it.group.kind, title: it.group.title, passage: it.group.passage, bank: it.group.bank }) : null,
             });
           });
     await run("UPDATE answer_keys SET status = ?, error = ?, extraction_method = ?, updated_at = ? WHERE id = ?",
       [items.length ? "review" : "failed", items.length ? (notes.length ? JSON.stringify(notes) : null) : JSON.stringify(notes.length ? notes : ["No answers could be read from this file."]), method, nowIso(), keyId]);
   });
-  await notify(userId, "answer_key", items.length ? "Answer key ready to review" : "Answer key couldn't be read", items.length ? `${items.length} answers extracted. Please check and confirm them.` : "Open it for details.", `/teach/answer-keys/${keyId}`);
+  // Your own upload: the key page and the work queue already show it's ready, so only a failure is worth a notification.
+  if (!items.length) await notify(userId, "answer_key", "Answer key couldn't be read", "Open it for details.", `/teach/answer-keys/${keyId}`);
   return { items: items.length };
 });
 registerJob("answer_key.extract:failed", async ({ keyId, userId }) => {
@@ -104,7 +107,7 @@ registerJob("answer_key.extract:failed", async ({ keyId, userId }) => {
 
 export async function keyItems(keyId: string): Promise<(KeyItem & Record<string, any>)[]> {
   return (await all<any>("SELECT * FROM key_items WHERE answer_key_id = ? ORDER BY position", [keyId])).map((r) => ({
-    ...r, alternatives: parseJson<string[]>(r.alternatives_json, []), options: parseJson(r.options_json, null),
+    ...r, alternatives: parseJson<string[]>(r.alternatives_json, []), options: parseJson(r.options_json, null), group: parseJson(r.group_json, null),
     unit_required: !!r.unit_required, case_sensitive: !!r.case_sensitive, accept_spelling: !!r.accept_spelling, manual_only: !!r.manual_only,
   }));
 }

@@ -11,6 +11,15 @@ export interface ParsedItem {
   confidence: number; review_status: "ready" | "needs_review"; review_reason: string | null;
   source_page: number | null; source_text: string; manual_only: boolean; rubric: string | null;
   options?: { id: string; text: string }[] | null;
+  /** Questions sharing one passage (gap-fill) or one box of options (word bank, matching). */
+  group?: ItemGroup | null;
+}
+export interface ItemGroup {
+  key: string; kind: "gapfill" | "bank" | "match"; title: string | null;
+  /** Gap-fill text with {{1}}, {{2}} … where the group's 1st, 2nd … question goes. */
+  passage: string | null;
+  /** The box: words to choose from (bank) or lettered things to match to (match). */
+  bank: { id: string; text: string }[] | null;
 }
 
 // "1.", "1)", "Q1", "Q1:", "Question 1 -", "1a", "1(a)", "1 (a)", "(b)" (sub-part of previous)
@@ -25,6 +34,12 @@ const SUBJECTIVE_HINT = /\b(any (?:reasonable|valid|sensible)|award|explain|desc
 const SECTION_RE = /^(?:task|part|section|exercise|paper)\s+(\d{1,2}|[a-h]|[ivx]{1,4})\b\s*[:.\-–)]?\s*(.{0,60})$/i;
 // Option lines under a question: "A) text", "(b) text", "C. text"
 const OPTION_LINE = /^\(?([A-H])[).]\s+(.+)$/;
+// "Word box: went | saw | had", "Choose from the box: …" — the questions after it use these words.
+const BOX_RE = /^(?:word\s*(?:box|bank)|words?\s+to\s+use|choose\s+from(?:\s+the)?\s+box|box)\s*[:\-–]\s*(.+)$/i;
+// "Match:" or "Matching: match 1–6 to a–f", then "a) …" lines, then "1. bedroom => a".
+const MATCH_RE = /^match(?:ing)?\b[^=]{0,80}$/i;
+const END_RE = /^end(?:\s+of)?(?:\s+the)?\s+(?:word\s*)?(?:box|bank|match(?:ing)?|gap[\s-]?fill)\b/i;
+const MATCH_OPT = /(?:^|\s)\(?([a-z])[).]\s+/gi;
 const OCR_SUSPECT = /[?�¿|]|\b[il1]{3,}\b|[^\x20-\x7E -ɏΑ-ω²³°±×÷√π–—‘’“”€£¥µ]/;
 
 export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes: string[] } {
@@ -38,7 +53,9 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
   let section: string | null = null, autoSection = 0, sectionNote = false;
   const sectionOf = new Map<ParsedItem, string | null>();
 
-  const push = (it: ParsedItem) => { items.push(it); current = it; sectionOf.set(it, section); };
+  // An open word box or matching list: the questions that follow share it until "End box", a new heading or a new box.
+  let open: ItemGroup | null = null, groups = 0;
+  const push = (it: ParsedItem) => { items.push(it); current = it; sectionOf.set(it, section); if (open && !it.group) joinGroup(it, open); };
 
   for (const page of pages) {
     const lineConf = new Map<string, number>();
@@ -50,7 +67,20 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
       if (/^(answer\s*key|answers|mark\s*scheme|marking\s*scheme|solutions?|worksheet|name\s*:|class\s*:|date\s*:)\b/i.test(raw) && !LINE_RE.test(raw.replace(/^\D+/, ""))) continue;
       const conf = page.method === "ocr" ? (lineConf.get(raw) ?? page.confidence) : page.confidence;
       const head = raw.match(SECTION_RE);
-      if (head && !LINE_RE.test(raw)) { section = head[1].toUpperCase(); lastNum = null; current = null; sectionNote = true; continue; }
+      if (head && !LINE_RE.test(raw)) { section = head[1].toUpperCase(); lastNum = null; current = null; sectionNote = true; open = null; continue; }
+      if (END_RE.test(raw)) { open = null; current = null; continue; }
+      const box = raw.match(BOX_RE);
+      if (box && !LINE_RE.test(raw)) {
+        open = { key: `g${++groups}`, kind: "bank", title: null, passage: null, bank: splitBank(box[1]).map((t, i) => ({ id: String(i + 1), text: t })) };
+        current = null; continue;
+      }
+      if (MATCH_RE.test(raw) && !LINE_RE.test(raw)) { open = { key: `g${++groups}`, kind: "match", title: raw.replace(/^match(?:ing)?\s*[:\-–]\s*/i, "").replace(/[:\s]+$/, "") || null, passage: null, bank: [] }; current = null; continue; }
+      // The lettered list of a matching exercise: "a) a place to sleep", or several on one line.
+      if (open?.kind === "match" && !items.some((i) => i.group === open) && /^\(?[a-z][).]\s+/i.test(raw)) {
+        const ms = [...raw.matchAll(MATCH_OPT)];
+        ms.forEach((m, j) => open!.bank!.push({ id: m[1].toLowerCase(), text: raw.slice(m.index! + m[0].length, ms[j + 1]?.index ?? raw.length).trim() }));
+        continue;
+      }
       // Several answers on one line: "1. B  2. C  3. A"
       const multi = splitMulti(raw);
       for (const seg of multi) {
@@ -64,7 +94,10 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
             section = String(++autoSection || 2); sectionNote = true;
           }
           lastNum = m[1];
-          push(makeItem(m[1] + (m[2] ? m[2].toLowerCase() : ""), m[3], page, conf, items.length, seg));
+          const label = m[1] + (m[2] ? m[2].toLowerCase() : "");
+          const blanks = gapFill(label, m[3], page, conf, items.length, seg, `g${groups + 1}`, open);
+          if (blanks) { groups++; for (const b of blanks) push(b); }
+          else push(makeItem(label, m[3], page, conf, items.length, seg));
         } else if (sub && lastNum) {
           push(makeItem(lastNum + sub[1].toLowerCase(), sub[2], page, conf, items.length, seg));
         } else if (optionLine && current) {
@@ -86,6 +119,9 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
   }
 
   for (const it of items) { const sec = sectionOf.get(it); if (sec) it.label = `${sec}.${it.label}`; }
+  for (const g of new Set(items.map((i) => i.group).filter(Boolean) as ItemGroup[])) {
+    if (g.kind === "match" && !g.bank?.length) for (const it of items.filter((i) => i.group === g)) flag(it, "The matching list (a), b), c) …) wasn't found above these questions.");
+  }
   if (sectionNote && items.some((i) => i.label.includes("."))) notes.push("The numbering restarts in this key, so questions are labelled by section (e.g. 3.1 is question 1 of Task 3 or Part 3).");
   for (const it of items) if (it.options && !it.options.length) it.options = null;
   // Quality checks across the whole key.
@@ -261,4 +297,71 @@ function makeItem(label: string, rest: string, page: PageText, conf: number, pos
   if (it.qtype === "subjective") flag(it, "Open-ended answer: confirm the marking guidance, or keep it for manual marking.");
   if (it.qtype === "short" && /\d/.test(text) && /[a-z]/i.test(text) && !q) flag(it, "Mixed text and numbers — check how this should be marked.");
   return it;
+}
+
+/** Words in a box: "went | saw | had", "went, saw, had" or "went / saw / had". */
+function splitBank(s: string) {
+  const sep = s.includes("|") ? /\s*\|\s*/ : s.includes(",") ? /\s*,\s*/ : s.includes(";") ? /\s*;\s*/ : /\s+\/\s+|\s{2,}/;
+  return [...new Set(s.split(sep).map((x) => x.trim()).filter(Boolean))];
+}
+
+/** Put a question into a word box or matching group: its answer must be one of the box's entries. */
+function joinGroup(it: ParsedItem, g: ItemGroup) {
+  it.group = g; it.options = null;
+  const all = [it.answer, ...it.alternatives].map((x) => x.trim()).filter(Boolean);
+  if (g.kind === "match") {
+    const letters = all.map((x) => x.replace(/[^a-z]/gi, "").toLowerCase()).filter((x) => x.length === 1);
+    if (!letters.length) { flag(it, "For matching, give the letter of the answer (e.g. \"1. bedroom => c\")."); return; }
+    it.qtype = "short"; it.answer = letters[0]; it.alternatives = letters.slice(1);
+    if (g.bank?.length && !g.bank.some((b) => b.id === letters[0])) flag(it, `There's no "${letters[0]})" in the matching list.`);
+  } else {
+    const hit = g.bank?.find((b) => all.some((a) => a.toLowerCase() === b.text.toLowerCase()));
+    if (!hit) { if (it.answer) flag(it, `"${it.answer}" isn't one of the words in the box.`); return; }
+    it.qtype = "short"; it.answer = hit.text; it.alternatives = [];
+  }
+  // The answer is one of the box's entries, so warnings about how to compare free text no longer apply.
+  if (it.review_reason?.startsWith("Mixed text and numbers")) { it.review_reason = null; it.review_status = "ready"; }
+}
+
+/**
+ * A gap-fill passage on one numbered line, one question per blank:
+ *   "4. I {was walking|walked} (walk) home when it {started} (start) to rain. [2]"
+ *   "4. I ___ (walk) home when it ___ (start) to rain. => was walking; started"
+ */
+function gapFill(label: string, rest: string, page: PageText, conf: number, position: number, source: string, key: string, box: ItemGroup | null): ParsedItem[] | null {
+  const mk = readMarks(rest.trim());
+  let text = mk.text, answers: string[][] = [], passage = "";
+  const braces = [...text.matchAll(/\{([^{}]+)\}/g)];
+  if (braces.length) {
+    let n = 0;
+    passage = text.replace(/\{([^{}]+)\}/g, () => `{{${++n}}}`);
+    answers = braces.map((b) => b[1].split(/\s*\|\s*|\s+\/\s+/).map((x) => x.trim()).filter(Boolean));
+  } else {
+    const arrow = text.lastIndexOf("=>");
+    if (arrow < 0) return null;
+    const q = text.slice(0, arrow).trim(), a = text.slice(arrow + 2).trim();
+    const gaps = q.match(/_{3,}|…{2,}|\.{4,}/g)?.length ?? 0;
+    if (gaps < 2) return null;
+    const parts = a.split(/\s*;\s*/).length === gaps ? a.split(/\s*;\s*/) : a.split(/\s*,\s*/).length === gaps ? a.split(/\s*,\s*/) : null;
+    if (!parts) return null;
+    let n = 0;
+    passage = q.replace(/_{3,}|…{2,}|\.{4,}/g, () => `{{${++n}}}`);
+    answers = parts.map((p) => p.split(/\s*\|\s*|\s+\/\s+/).map((x) => x.trim()).filter(Boolean));
+  }
+  if (!answers.length) return null;
+  const group: ItemGroup = { key, kind: "gapfill", title: null, passage, bank: box?.bank ?? null };
+  const each = mk.marks !== null ? Math.round((mk.marks / answers.length) * 100) / 100 : 1;
+  const tail = /[a-z]$/i.test(label) ? (i: number) => `${label}-${i + 1}` : (i: number) => `${label}${"abcdefghijklmnopqrstuvwxyz"[i] ?? `-${i + 1}`}`;
+  return answers.map((alts, i) => {
+    const it: ParsedItem = {
+      label: answers.length === 1 ? label : tail(i), position: position + i,
+      // Readable on marking screens: this blank as [ ? ], the others as ___.
+      prompt: passage.replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === i + 1 ? "[ ? ]" : "___")).slice(0, 2000), qtype: "short", answer: alts[0] ?? "", alternatives: alts.slice(1), marks: each,
+      unit: null, unit_required: false, tolerance: null, tolerance_pct: null, explanation: null, instructions: null, confidence: Math.min(0.97, conf),
+      review_status: "ready", review_reason: null, source_page: page.page, source_text: source, manual_only: false, rubric: null, options: null, group,
+    };
+    if (!it.answer) flag(it, `Blank ${i + 1} has no answer.`);
+    if (box?.bank?.length) joinGroup(it, { ...group, kind: "bank" }), (it.group = group);
+    return it;
+  });
 }

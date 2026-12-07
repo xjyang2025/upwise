@@ -3,7 +3,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { relTime } from "../../lib/format";
+import { draftWarning, relTime } from "../../lib/format";
 import { Chip, Cols, Icon, PageHeader, Query, Stat, Window } from "../../components/ui";
 
 
@@ -47,6 +47,12 @@ export default function AdminHome() {
           </Window></div>
 
         </div>
+        {o.stale_drafts?.length > 0 && <Window title="Drafts due soon" icon="alert" bar="peach-soft" bodyClass="px-4 py-2" className="shrink-0">
+          <p className="pb-1 text-xs text-muted">These have a due date but were never published, so students can't see them.</p>
+          <ul className="divide-y divide-edge/60 text-sm">{o.stale_drafts.map((a: any) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <Link className="font-semibold hover:underline" to={`/teach/assignments/${a.id}`}>{a.title}</Link>
+            <span className="flex items-center gap-2 text-muted">{a.owner}<Chip tone="danger">{draftWarning({ status: "draft", due_at: a.due_at })}</Chip></span></li>)}</ul>
+        </Window>}
       </div>
     );
   }}</Query>;
