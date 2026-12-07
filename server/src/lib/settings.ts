@@ -1,4 +1,4 @@
-import { one, run } from "./db.js";
+import { all, run } from "./db.js";
 import { nowIso } from "./util.js";
 
 export const DEFAULT_SETTINGS = {
@@ -28,18 +28,29 @@ export const DEFAULT_SETTINGS = {
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 
-export async function getSettings(): Promise<Settings> {
+// Read on almost every request, so all keys come back in one query and are kept briefly in memory.
+// Saves on this server clear the copy at once; other server instances see a change within a few seconds.
+const TTL_MS = 5_000;
+let cached: { at: number; value: Promise<Settings> } | null = null;
+async function loadSettings(): Promise<Settings> {
   const s: any = structuredClone(DEFAULT_SETTINGS);
-  for (const k of Object.keys(s)) {
-    const r = await one<{ value_json: string }>("SELECT value_json FROM settings WHERE key = ?", [k]);
-    if (r) {
-      const v = JSON.parse(r.value_json);
-      s[k] = Array.isArray(v) ? v : { ...s[k], ...v };
-    }
+  for (const r of await all<{ key: string; value_json: string }>("SELECT key, value_json FROM settings")) {
+    if (!(r.key in s)) continue;
+    const v = JSON.parse(r.value_json);
+    s[r.key] = Array.isArray(v) ? v : { ...s[r.key], ...v };
   }
   return s;
+}
+export async function getSettings(): Promise<Settings> {
+  if (!cached || Date.now() - cached.at > TTL_MS) {
+    const value = loadSettings();
+    cached = { at: Date.now(), value };
+    value.catch(() => { if (cached?.value === value) cached = null; });
+  }
+  return structuredClone(await cached.value);
 }
 export async function saveSetting(key: keyof Settings, value: unknown, by: string) {
   await run("INSERT INTO settings (key, value_json, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by",
     [key, JSON.stringify(value), nowIso(), by]);
+  cached = null;
 }

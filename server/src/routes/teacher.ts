@@ -6,7 +6,7 @@ import { all, one } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
 import { badRequest, forbidden, notFound, nowIso, parseJson, flatMapAsync, mapAsync } from "../lib/util.js";
 import { canViewStudent, recipientsOf, staffClassIds, teachesClass } from "../lib/access.js";
-import { studentTopics, attendanceSummary, classTopics } from "../services/progress.js";
+import { studentTopics, attendanceSummary, classTopics, classStudentTopics, classAttendance } from "../services/progress.js";
 import { weighted, statsFor } from "./student.js";
 import { aiJson, aiStatus, AiError } from "../services/ai/index.js";
 import { audit } from "../lib/audit.js";
@@ -21,8 +21,11 @@ async function workQueue(u: any) {
   const out: any[] = [];
   if (!cls.length) return out;
   const asg = await all<any>(`SELECT DISTINCT a.* FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id IN (${inList(cls)}) AND a.status!='draft'`, cls);
+  // Latest attempt of every student, for all these assignments at once.
+  const latestAll = asg.length ? await all<any>(`SELECT s.assignment_id, s.status FROM submissions s WHERE s.assignment_id IN (${inList(asg.map((a) => a.id))})
+    AND s.attempt=(SELECT MAX(attempt) FROM submissions x WHERE x.assignment_id=s.assignment_id AND x.student_id=s.student_id)`, asg.map((a) => a.id)) : [];
   for (const a of asg) {
-    const latest = await all<any>(`SELECT s.status FROM submissions s WHERE s.assignment_id=? AND s.attempt=(SELECT MAX(attempt) FROM submissions x WHERE x.assignment_id=s.assignment_id AND x.student_id=s.student_id)`, [a.id]);
+    const latest = latestAll.filter((s) => s.assignment_id === a.id);
     const review = latest.filter((s) => s.status === "needs_review").length, ready = latest.filter((s) => s.status === "ready").length;
     if (review) out.push({ kind: "review", priority: 1, title: `${review} to review: ${a.title}`, detail: "Uncertain or open-ended answers need your decision.", link: `/teach/assignments/${a.id}/marking`, count: review });
     if (ready) out.push({ kind: "release", priority: 2, title: `${ready} ready to release: ${a.title}`, detail: "Fully marked — release when you're happy.", link: `/teach/assignments/${a.id}/marking`, count: ready });
@@ -52,10 +55,17 @@ teacher.get("/teach/dashboard", h(async (req) => {
   const classes = await all<any>(`SELECT k.id, k.name, c.name course_name, c.colour, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students FROM classes k JOIN courses c ON c.id=k.course_id WHERE k.id IN (${inList(cls)}) ORDER BY k.name`, cls);
   // Catch-up radar: students who need attention, with reasons.
   const radar: any[] = [];
-  for (const k of classes) for (const s of await all<any>("SELECT u.id, u.name FROM enrolments e JOIN users u ON u.id=e.student_id WHERE e.class_id=? AND e.status='active'", [k.id])) {
-    const reasons = (await studentTopics(k.id, s.id)).flatMap((t) => (t.student?.state === "catchup" || t.student?.state === "practise" ? t.student.reasons.map((r) => `${t.title}: ${r}`) : []));
-    const att = await attendanceSummary(s.id, k.id);
-    if (att.rate !== null && att.total >= 3 && att.rate < 80) reasons.unshift(`Attendance ${att.rate}%`);
+  const roster = classes.length ? await all<any>(`SELECT e.class_id, u.id, u.name FROM enrolments e JOIN users u ON u.id=e.student_id WHERE e.class_id IN (${inList(classes.map((k) => k.id))}) AND e.status='active'`, classes.map((k) => k.id)) : [];
+  const perClass = await Promise.all(classes.map(async (k) => {
+    const students = roster.filter((r) => r.class_id === k.id);
+    const ids = students.map((s) => s.id);
+    const [topics, att] = await Promise.all([classStudentTopics(k.id, ids), classAttendance(k.id, ids)]);
+    return { k, students, topics, att };
+  }));
+  for (const { k, students, topics, att } of perClass) for (const s of students) {
+    const reasons = (topics.get(s.id) ?? []).flatMap((t) => (t.student?.state === "catchup" || t.student?.state === "practise" ? t.student.reasons.map((r) => `${t.title}: ${r}`) : []));
+    const a = att.get(s.id)!;
+    if (a.rate !== null && a.total >= 3 && a.rate < 80) reasons.unshift(`Attendance ${a.rate}%`);
     if (reasons.length) radar.push({ student_id: s.id, name: s.name, class_id: k.id, class_name: k.name, reasons: reasons.slice(0, 3) });
   }
   const recentSubs = await all<any>(`SELECT s.id, s.submitted_at, s.status, s.is_late, s.auto_submitted, u.name, a.title, a.id aid FROM submissions s JOIN users u ON u.id=s.student_id JOIN assignments a ON a.id=s.assignment_id
@@ -71,15 +81,20 @@ teacher.get("/teach/gradebook/:classId", h(async (req) => {
   const weights = JSON.parse(k.grading_json);
   const cols = await all<any>(`SELECT a.id, a.title, a.category, a.max_marks, a.due_at FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id=? AND a.status!='draft' ORDER BY a.due_at`, [k.id]);
   const students = await all<any>("SELECT u.id, u.name FROM enrolments e JOIN users u ON u.id=e.student_id WHERE e.class_id=? AND e.status='active' ORDER BY u.name", [k.id]);
-  const rows = await mapAsync(students, async (s) => {
+  // Latest attempt per (assignment, student), fetched once for the whole grid.
+  const subsAll = cols.length && students.length ? await all<any>(`SELECT DISTINCT ON (assignment_id, student_id) assignment_id, student_id, id, status, score, max_score, is_late, submitted_at FROM submissions
+    WHERE assignment_id IN (${inList(cols.map((a) => a.id))}) AND student_id IN (${inList(students.map((s) => s.id))}) ORDER BY assignment_id, student_id, attempt DESC`, [...cols.map((a) => a.id), ...students.map((s) => s.id)]) : [];
+  const subOf = new Map(subsAll.map((r) => [`${r.assignment_id}|${r.student_id}`, r]));
+  const attendance = await classAttendance(k.id, students.map((s) => s.id));
+  const rows = students.map((s) => {
       const cells: Record<string, any> = {}; const cats: Record<string, number[]> = {};
       for (const a of cols) {
-        const sub = await one<any>("SELECT id, status, score, max_score, is_late, submitted_at FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, s.id]);
+        const sub = subOf.get(`${a.id}|${s.id}`);
         const pending = !sub ? (new Date(a.due_at) < new Date() ? "missing" : "not_due") : sub.status === "released" ? "released" : sub.submitted_at ? "submitted" : "draft";
         cells[a.id] = { status: pending, score: sub?.status === "released" ? sub.score : sub?.score ?? null, max: sub?.max_score ?? a.max_marks, late: !!sub?.is_late, submission_id: sub?.id ?? null };
         if (sub?.status === "released" && sub.max_score) (cats[a.category] ??= []).push((sub.score / sub.max_score) * 100);
       }
-      return { ...s, cells, overall: weighted(weights, cats), attendance: (await attendanceSummary(s.id, k.id)).rate };
+      return { ...s, cells, overall: weighted(weights, cats), attendance: attendance.get(s.id)!.rate };
     });
   return { class: { id: k.id, name: k.name, course_name: k.course_name, course_id: k.course_id }, weights, columns: cols, rows };
 }));

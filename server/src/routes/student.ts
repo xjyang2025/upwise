@@ -26,8 +26,21 @@ export async function statsFor(id: string) {
 async function dueWork(id: string) {
   const cls = await studentClassIds(id);
   if (!cls.length) return [];
-  return (await mapAsync(await filterAsync((await all<any>(`SELECT DISTINCT a.id, a.title, a.kind, a.category, a.due_at, a.allow_late, c.name course_name, c.colour FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN courses c ON c.id=a.course_id
-    WHERE ac.class_id IN (${cls.map(() => "?").join(",")}) AND a.status='published' AND (a.available_from IS NULL OR a.available_from <= ?) ORDER BY a.due_at`, [...cls, nowIso()])), async (a) => await isRecipient(a.id, id)), async (a) => ({ ...a, submitted: !!await one("SELECT 1 FROM submissions WHERE assignment_id=? AND student_id=? AND submitted_at IS NOT NULL AND status!='returned'", [a.id, id]), returned: !!await one("SELECT 1 FROM submissions WHERE assignment_id=? AND student_id=? AND status='returned'", [a.id, id]) })))
+  const asg = await all<any>(`SELECT DISTINCT a.id, a.title, a.kind, a.category, a.due_at, a.allow_late, c.name course_name, c.colour FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN courses c ON c.id=a.course_id
+    WHERE ac.class_id IN (${cls.map(() => "?").join(",")}) AND a.status='published' AND (a.available_from IS NULL OR a.available_from <= ?) ORDER BY a.due_at`, [...cls, nowIso()]);
+  if (!asg.length) return [];
+  const ids = asg.map((a) => a.id), inIds = ids.map(() => "?").join(",");
+  const [targets, subs] = await Promise.all([
+    all<any>(`SELECT assignment_id, student_id FROM assignment_students WHERE assignment_id IN (${inIds})`, ids),
+    all<any>(`SELECT assignment_id, status, submitted_at FROM submissions WHERE student_id=? AND assignment_id IN (${inIds})`, [id, ...ids]),
+  ]);
+  // Same rule as isRecipient(): targeted assignments go only to the chosen students; otherwise every active member of the
+  // class gets it (these assignments were found through the student's active classes).
+  return asg.filter((a) => { const t = targets.filter((r) => r.assignment_id === a.id); return !t.length || t.some((r) => r.student_id === id); })
+    .map((a) => {
+      const mine = subs.filter((r) => r.assignment_id === a.id);
+      return { ...a, submitted: mine.some((r) => r.submitted_at && r.status !== "returned"), returned: mine.some((r) => r.status === "returned") };
+    })
     .filter((a) => !a.submitted);
 }
 

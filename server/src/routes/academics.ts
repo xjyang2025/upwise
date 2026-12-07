@@ -9,7 +9,7 @@ import { addDays, badRequest, conflict, dowOf, forbidden, notFound, nowIso, uid,
 import { canViewCourse, isStaff, staffClassIds, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { config } from "../lib/config.js";
-import { classTopics, studentTopics, attendanceSummary } from "../services/progress.js";
+import { classTopics, studentTopics, attendanceSummary, classStudentTopics, classAttendance } from "../services/progress.js";
 import { notify } from "../services/notify.js";
 import { RepeatRule, describe as describeRepeat, expand } from "../lib/recurrence.js";
 
@@ -120,11 +120,16 @@ academics.get("/classes/:id", staff, h(async (req) => {
   const k = await one<any>(`SELECT k.*, c.name course_name, c.colour, u.name teacher_name FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.id=?`, [req.params.id]);
   if (!k) throw notFound();
   if (!await teachesClass(req.user!, k.id)) throw forbidden();
-  const roster = await mapAsync((await all<any>(`SELECT u.id, u.name, u.email, e.start_date, e.status, sp.year_level, sp.guardian_name, sp.guardian_email FROM enrolments e JOIN users u ON u.id=e.student_id
-    LEFT JOIN student_profiles sp ON sp.user_id=u.id WHERE e.class_id=? ORDER BY e.status, u.name`, [k.id])), async (s) => {
-      const topics = await studentTopics(k.id, s.id);
-      const att = await attendanceSummary(s.id, k.id);
-      const avg = (await one<any>(`SELECT AVG(s.score*100.0/NULLIF(s.max_score,0)) p FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id AND ac.class_id=? WHERE s.student_id=? AND s.status='released'`, [k.id, s.id]))?.p;
+  const people = await all<any>(`SELECT u.id, u.name, u.email, e.start_date, e.status, sp.year_level, sp.guardian_name, sp.guardian_email FROM enrolments e JOIN users u ON u.id=e.student_id
+    LEFT JOIN student_profiles sp ON sp.user_id=u.id WHERE e.class_id=? ORDER BY e.status, u.name`, [k.id]);
+  const ids = people.map((s) => s.id);
+  const [allTopics, allAtt, avgs] = await Promise.all([classStudentTopics(k.id, ids), classAttendance(k.id, ids),
+    ids.length ? all<any>(`SELECT s.student_id, AVG(s.score*100.0/NULLIF(s.max_score,0)) p FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id AND ac.class_id=?
+      WHERE s.student_id IN (${ids.map(() => "?").join(",")}) AND s.status='released' GROUP BY s.student_id`, [k.id, ...ids]) : Promise.resolve([] as any[])]);
+  const roster = people.map((s) => {
+      const topics = allTopics.get(s.id) ?? [];
+      const att = allAtt.get(s.id)!;
+      const avg = avgs.find((r) => r.student_id === s.id)?.p;
       const missing = topics.reduce((n, t) => n + (t.student?.missing.length ?? 0), 0);
       const flags = [...(att.rate !== null && att.rate < 85 ? [`Attendance ${att.rate}%`] : []), ...(missing ? [`${missing} homework missing`] : []), ...(avg !== null && avg !== undefined && avg < 55 ? [`Average ${Math.round(avg)}%`] : []), ...topics.filter((t) => t.student?.state === "catchup").map((t) => `Catch up: ${t.title}`)];
       return { ...s, attendance: att, average: avg === null || avg === undefined ? null : Math.round(avg), flags, topics };
