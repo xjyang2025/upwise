@@ -143,8 +143,9 @@ assignments.post("/assignments/:id/publish", staff, h(async (req) => {
     if (k?.status !== "confirmed") throw badRequest("The answer key must be reviewed and confirmed before students can submit.");
   }
   if (a.kind === "activity") {
-    const act = await one<any>("SELECT status FROM activities WHERE id=?", [a.activity_id]);
+    const act = await one<any>("SELECT status, content_json FROM activities WHERE id=?", [a.activity_id]);
     if (!act || !["draft", "published"].includes(act.status)) throw badRequest("Choose a reviewed activity for this assignment.");
+    if (!parseJson<any>(act.content_json, { items: [] }).items?.length) throw badRequest("The activity has no questions yet. Add some before publishing.");
   }
   if (a.kind === "essay" && !a.rubric_id && !a.max_marks) throw badRequest("Add a rubric or a maximum mark for this essay.");
   if (!(await recipientsOf(a.id)).length) throw badRequest("No students would receive this — check the classes.");
