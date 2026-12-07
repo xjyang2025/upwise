@@ -20,7 +20,7 @@ export default function AssignmentEditor() {
   const { id } = useParams(); const [sp] = useSearchParams();
   const existing = useQuery({ queryKey: ["t-assignment", id], queryFn: () => api.get(`/assignments/${id}`), enabled: !!id });
   if (id && !existing.data) return <Spinner />;
-  return <Editor a={existing.data} preset={{ answer_key_id: sp.get("key"), activity_id: sp.get("activity"), course_id: sp.get("course") }} />;
+  return <Editor a={existing.data} preset={{ answer_key_id: sp.get("key"), activity_id: sp.get("activity"), course_id: sp.get("course"), class_id: sp.get("class"), lesson_id: sp.get("lesson"), topic_id: sp.get("topic") }} />;
 }
 
 function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> }) {
@@ -35,7 +35,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     ...a, class_ids: a.classes.map((k: any) => k.id), due_at: local(a.due_at), available_from: local(a.available_from), late_cutoff_at: local(a.late_cutoff_at),
     essay: a.essay ?? {}, submission_modes: a.submission_modes ?? ["online"], allow_late: !!a.allow_late, show_answers: !!a.show_answers, instructions: a.instructions ?? "",
   } : {
-    course_id: preset.course_id ?? "", class_ids: [], topic_id: "", title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
+    course_id: preset.course_id ?? "", class_ids: preset.class_id ? [preset.class_id] : [], topic_id: preset.topic_id ?? "", lesson_id: preset.lesson_id ?? null, title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
     answer_key_id: preset.answer_key_id ?? "", activity_id: preset.activity_id ?? "", rubric_id: "", max_marks: 10, due_at: isoLocalInput(due), available_from: "",
     allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", max_attempts: 1, show_answers: true, submission_modes: ["online"],
     essay: { prompt: "", min_words: 250, max_words: 600, time_limit_min: 60, grace_min: 2, auto_submit: true, allow_pause: false, formats: ["online"] },
@@ -58,7 +58,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const save = async () => {
     setBusy(true);
     const body: any = {
-      course_id: f.course_id, topic_id: f.topic_id || null, title: f.title, kind: f.kind, category: f.kind === "essay" ? "essay" : f.category, instructions: f.instructions || null,
+      course_id: f.course_id, topic_id: f.topic_id || null, ...(a ? {} : { lesson_id: f.lesson_id || null }), title: f.title, kind: f.kind, category: f.kind === "essay" ? "essay" : f.category, instructions: f.instructions || null,
       due_at: toIso(f.due_at), available_from: toIso(f.available_from), late_cutoff_at: f.allow_late ? toIso(f.late_cutoff_at) : null, allow_late: f.allow_late, late_penalty_pct: Number(f.late_penalty_pct) || 0,
       max_attempts: Number(f.max_attempts) || 1, show_answers: f.show_answers, class_ids: f.class_ids,
       answer_key_id: f.kind === "questions" ? f.answer_key_id || null : null, activity_id: f.kind === "activity" ? f.activity_id || null : null,
@@ -80,8 +80,8 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
-        <div className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
-          <button key={k} type="button" disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm">{l}</b><span className="text-[11px] text-muted">{d}</span></button>))}</div>
+        <div role="group" aria-label="Kind of work" className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
+          <button key={k} type="button" aria-pressed={f.kind === k} aria-label={l} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{l}</b><span id={`kind-${k}`} className="text-[11px] text-muted">{d}</span></button>))}</div>
         {submitted && <p className="mt-2 text-xs text-muted">Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.</p>}
       </Section>
       <Section title="Basics" icon="note" tone="peach">

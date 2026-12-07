@@ -32,14 +32,14 @@ NAV.admin = [
 const MOBILE: Record<string, Item[]> = {
   student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
   teacher: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Marking", icon: "check" }, { to: "/calendar", label: "Calendar", icon: "calendar" }],
-  admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }],
+  admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach/assignments", label: "Marking", icon: "check" }],
 };
 
 function NavItem({ it, onClick }: { it: Item; onClick?: () => void }) {
   const t = useT();
   return (
-    <NavLink to={it.to} end={it.end} onClick={onClick} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
-      <span className="nav-ico"><Icon name={it.icon} size={16} /></span><span className="truncate">{t(it.label)}</span>
+    <NavLink to={it.to} end={it.end} onClick={onClick} aria-label={t(it.label)} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
+      <span className="nav-ico" aria-hidden="true"><Icon name={it.icon} size={16} /></span><span className="truncate">{t(it.label)}</span>
     </NavLink>
   );
 }
@@ -192,7 +192,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-plum/40 backdrop-blur-[2px]" />
-          <aside className="absolute inset-y-2 left-2 flex w-[min(20rem,85vw)] flex-col rounded-[24px] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
+          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className="absolute inset-y-2 left-2 flex w-[min(20rem,85vw)] flex-col rounded-[24px] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4"><Logo size={30} /><button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={14} /></button></div>
             <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}{user.role === "student" && <div className="mt-4"><LevelCard /></div>}</div>
           </aside>
@@ -216,7 +216,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
       <nav aria-label="Quick" data-tour="nav" className="fixed inset-x-2 bottom-2 z-30 grid grid-cols-5 rounded-[22px] bg-surface lg:hidden" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
         {MOBILE[user.role].map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
             {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span>{t(it.label)}</>}
           </NavLink>
         ))}

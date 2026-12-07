@@ -24,6 +24,9 @@ admin.get("/admin/overview", h(async () => {
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   return {
     users: await all<any>("SELECT role, status, COUNT(*) n FROM users GROUP BY role, status"),
+    // Everyone who teaches: teacher accounts plus administrators who have a class of their own.
+    teaching: await n("SELECT COUNT(*) n FROM users u WHERE u.status='active' AND (u.role='teacher' OR (u.role='admin' AND EXISTS (SELECT 1 FROM classes k WHERE k.teacher_id=u.id AND k.archived=0)))"),
+    teaching_admins: await n("SELECT COUNT(*) n FROM users u WHERE u.status='active' AND u.role='admin' AND EXISTS (SELECT 1 FROM classes k WHERE k.teacher_id=u.id AND k.archived=0)"),
     classes: await n("SELECT COUNT(*) n FROM classes WHERE archived=0"), courses: await n("SELECT COUNT(*) n FROM courses WHERE archived=0"),
     lessons_week: await n("SELECT COUNT(*) n FROM lessons WHERE starts_at >= ? AND starts_at < ? AND status!='cancelled'", [weekAgo, nowIso()]),
     submissions_week: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),

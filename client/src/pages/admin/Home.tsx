@@ -25,7 +25,7 @@ export default function AdminHome() {
         </div>
         <Cols cols={{ xs: 1, sm: 2, xl: 4 }} className="shrink-0" tour="a-stats">
           <Stat label="Students" value={count("student")} icon="users" />
-          <Stat label="Teachers" value={count("teacher")} icon="school" tone="lilac" />
+          <Stat label="Teaching" value={o.teaching ?? count("teacher")} sub={o.teaching_admins ? `incl. ${o.teaching_admins} admin${o.teaching_admins > 1 ? "s" : ""} with classes` : "teacher accounts"} icon="school" tone="lilac" />
           <Stat label="Classes" value={o.classes} sub={`${o.courses} courses`} icon="book" tone="info" />
           <Stat label="Attendance (30 days)" value={o.attendance_rate !== null ? `${o.attendance_rate}%` : "—"} icon="check" tone="success" />
           <Stat label="Lessons this week" value={o.lessons_week} icon="calendar" tone="info" />

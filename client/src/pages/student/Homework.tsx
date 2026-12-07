@@ -92,14 +92,24 @@ export function HomeworkDetail() {
   return <Query q={q}>{(a: any) => <Detail a={a} />}</Query>;
 }
 
-function Detail({ a }: { a: any }) {
+/** Teacher's "Preview as student": the real student page, with nothing saved or handed in. */
+export function HomeworkPreview() {
+  const { id } = useParams();
+  const q = useQuery({ queryKey: ["assignment-preview", id], queryFn: () => api.get(`/assignments/${id}/preview`) });
+  return <Query q={q}>{(a: any) => <div className="space-y-3">
+    <div role="status" className="card flex flex-wrap items-center gap-2 bg-info-soft p-3 text-sm font-semibold"><Icon name="eye" size={16} /><span className="flex-1">Preview: this is what your students see. You can try the questions, but nothing is saved or handed in.</span><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}`}>Back to the assignment</Link></div>
+    <Detail a={a} preview />
+  </div>}</Query>;
+}
+
+function Detail({ a, preview }: { a: any; preview?: boolean }) {
   const latest = a.submissions[0];
   const released = a.submissions.find((s: any) => s.status === "released");
   const returned = latest?.status === "returned";
   const showForm = a.can_submit && (!latest?.submitted_at || returned);
   return (
     <div className="space-y-4">
-      <PageHeader back="/homework" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
+      <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
       <div className="row g-4 items-start">
       <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
@@ -118,11 +128,13 @@ function Detail({ a }: { a: any }) {
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending s={latest} />}
       <div data-tour="hw-submit" className="space-y-4">
-      {a.kind === "questions" && showForm && <QuestionForm a={a} draft={latest?.status === "draft" ? latest.answers : undefined} />}
-      {a.kind === "file" && showForm && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
-      {a.kind === "essay" && showForm && <EssayStart a={a} />}
+      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} />}
+      {a.kind === "questions" && preview && !a.questions.length && <Notice tone="warn" icon="alert">No questions yet: attach an answer key with questions so students have something to answer online.</Notice>}
+      {preview && a.kind !== "questions" && a.kind !== "offline" && <Notice tone="info" icon="eye">{a.kind === "essay" ? "Students start a writing session here (with your timer and word limits)." : a.kind === "activity" ? `Students open the activity${a.activity ? ` "${a.activity.title}"` : ""} from here.` : "Students upload their file here."} The preview stops before anything is saved.</Notice>}
+      {a.kind === "file" && showForm && !preview && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
+      {a.kind === "essay" && showForm && !preview && <EssayStart a={a} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
-      {a.kind === "activity" && a.activity && showForm && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
+      {a.kind === "activity" && a.activity && showForm && !preview && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
       </div>
       </div>
@@ -179,7 +191,7 @@ function Results({ a, s }: { a: any; s: any }) {
   );
 }
 
-function QuestionForm({ a, draft }: { a: any; draft?: Record<string, string> }) {
+function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, string>; preview?: boolean }) {
   const [answers, setAnswers] = useState<Record<string, string>>(draft ?? {});
   const [saved, setSaved] = useState<string | null>(null);
   const [saveErr, setSaveErr] = useState(false);
@@ -188,10 +200,11 @@ function QuestionForm({ a, draft }: { a: any; draft?: Record<string, string> }) 
   const dirty = useRef(false); const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
   const backupKey = `upwise:hw:${a.id}`;
   useEffect(() => { // restore a newer local backup (e.g. after going offline)
+    if (preview) return;
     try { const b = JSON.parse(localStorage.getItem(backupKey) ?? "null"); if (b && Object.keys(b.answers ?? {}).length && JSON.stringify(b.answers) !== JSON.stringify(draft ?? {})) { setAnswers(b.answers); dirty.current = true; t.info("Restored answers saved on this device."); } } catch { /* ignore */ }
   }, []);
   useEffect(() => {
-    if (!dirty.current) return;
+    if (!dirty.current || preview) return;
     localStorage.setItem(backupKey, JSON.stringify({ answers, at: Date.now() }));
     const h = window.setTimeout(async () => {
       try { await api.put(`/assignments/${a.id}/draft`, { answers }); setSaved(new Date().toISOString()); setSaveErr(false); }
@@ -213,8 +226,8 @@ function QuestionForm({ a, draft }: { a: any; draft?: Record<string, string> }) 
   };
   const canUpload = a.submission_modes.includes("upload");
   return (
-    <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : "Answers save automatically"}</span>}>
-      {canUpload && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
+    <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : preview ? "Preview: nothing is saved" : "Answers save automatically"}</span>}>
+      {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
       {mode === "upload" ? <UploadForm a={a} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
           <ol className="space-y-4">{a.questions.map((qq: any) => (
@@ -235,7 +248,7 @@ function QuestionForm({ a, draft }: { a: any; draft?: Record<string, string> }) 
             </li>))}</ol>
           <div className="sticky bottom-[72px] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
             <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="font-pixel text-lg whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
-            <button className="btn btn-primary" disabled={!answered} onClick={() => setConfirm(true)}>Hand in</button>
+            <button className="btn btn-primary" disabled={!answered || preview} title={preview ? "Students hand in here. Disabled in preview." : undefined} onClick={() => setConfirm(true)}>Hand in</button>
           </div>
         </>
       )}
