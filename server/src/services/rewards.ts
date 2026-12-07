@@ -56,12 +56,15 @@ export async function bump(studentId: string, key: string, n = 1) {
 
 export async function missions(studentId: string) {
   const d = today(), defs = (await getSettings()).missions;
-  const c = async (k: string) => (await one<{ n: number }>("SELECT n FROM daily_counters WHERE student_id=? AND day=? AND key=?", [studentId, d, k]))?.n ?? 0;
-  return await mapAsync(defs, async (m: any) => {
-      const progress = Math.min(m.target, await c(m.code));
-      const claimed = !!await one("SELECT 1 FROM reward_ledger WHERE student_id=? AND source_key=?", [studentId, `mission:${m.code}:${d}`]);
-      return { ...m, progress, done: progress >= m.target, claimed };
-    });
+  const [counters, claims] = await Promise.all([
+    all<{ key: string; n: number }>("SELECT key, n FROM daily_counters WHERE student_id=? AND day=?", [studentId, d]),
+    all<{ source_key: string }>("SELECT source_key FROM reward_ledger WHERE student_id=? AND source_key LIKE ?", [studentId, `mission:%:${d}`]),
+  ]);
+  const claimed = new Set(claims.map((r) => r.source_key));
+  return defs.map((m: any) => {
+    const progress = Math.min(m.target, counters.find((r) => r.key === m.code)?.n ?? 0);
+    return { ...m, progress, done: progress >= m.target, claimed: claimed.has(`mission:${m.code}:${d}`) };
+  });
 }
 export async function claimMission(studentId: string, code: string) {
   const m = (await missions(studentId)).find((x) => x.code === code);

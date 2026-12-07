@@ -58,7 +58,7 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
       <div className="space-y-4">
         <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>Due {fmtDateTime(a.due_at)}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
-            <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> Edit</Link>
+            <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> Edit</Link><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/preview`}><Icon name="eye" size={12} /> Preview as student</Link>
             <button className="btn btn-soft btn-sm" onClick={dup}>Duplicate</button>
             <a className="btn btn-soft btn-sm" href={`/api/assignments/${a.id}/export.csv`}>Export CSV</a>
             {a.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setConfirm("publish")}>Publish</button>}

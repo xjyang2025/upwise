@@ -40,6 +40,10 @@ async function validateRefs(req: any, b: Partial<z.infer<typeof AsgBody>>, cours
     const c = await one<any>("SELECT course_id FROM classes WHERE id=?", [k]);
     if (!c || c.course_id !== courseId || !await teachesClass(u, k)) throw badRequest("Choose classes from this course that you teach.");
   }
+  if (b.lesson_id) {
+    const l = await one<any>("SELECT l.class_id, k.course_id FROM lessons l JOIN classes k ON k.id=l.class_id WHERE l.id=?", [b.lesson_id]);
+    if (!l || l.course_id !== courseId || !await teachesClass(u, l.class_id)) throw badRequest("That lesson isn't in this course.");
+  }
   if (b.answer_key_id) {
     const k = await one<any>("SELECT * FROM answer_keys WHERE id=?", [b.answer_key_id]);
     if (!k || !(u.role === "admin" || k.owner_id === u.id || (k.course_id && await teachesCourse(u, k.course_id)))) throw badRequest("Answer key not found.");
@@ -201,6 +205,20 @@ assignments.get("/assignments/:id", h(async (req) => {
     return { ...base, essay_json: undefined, questions: a.answer_key_id && a.kind === "questions" ? await studentQuestions(a.answer_key_id) : [], submissions: subs, writing: ws ? sessionState(await getSession(ws.id)) : null, can_submit: (await canSubmit(a, u.id)).ok, submit_block: (await canSubmit(a, u.id)).reason };
   }
   return { ...await summary(a), ...base, questions: a.answer_key_id ? await keyItems(a.answer_key_id) : [], key: a.answer_key_id ? await one<any>("SELECT id, title, status FROM answer_keys WHERE id=?", [a.answer_key_id]) : null, students: await studentTable(a) };
+}));
+
+// What a student will see, for the teacher to check before publishing. Same fields as the student view, no answers.
+assignments.get("/assignments/:id/preview", staff, h(async (req) => {
+  const a = await assignmentFor(req.user!, req.params.id);
+  const course = await one<any>("SELECT id, name, colour FROM courses WHERE id=?", [a.course_id]);
+  const rubric = a.rubric_id ? await one<any>("SELECT id, title, criteria_json FROM rubrics WHERE id=?", [a.rubric_id]) : null;
+  const { essay_json, answer_key_id, ...rest } = a;
+  return {
+    ...rest, course, essay: a.kind === "essay" ? essayCfg(a) : null, submission_modes: parseJson(a.submission_modes_json, ["online"]),
+    rubric: rubric ? { id: rubric.id, title: rubric.title, criteria: JSON.parse(rubric.criteria_json) } : null,
+    activity: a.activity_id ? await one<any>("SELECT id, title, type FROM activities WHERE id=?", [a.activity_id]) : null,
+    questions: a.answer_key_id && a.kind === "questions" ? await studentQuestions(a.answer_key_id) : [], submissions: [], writing: null, can_submit: true, preview: true, server_now: nowIso(),
+  };
 }));
 
 async function studentTable(a: any) {

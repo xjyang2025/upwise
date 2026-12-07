@@ -39,6 +39,7 @@ const Courses = L(() => import("./pages/student/Courses"), "Courses");
 const CourseDetail = L(() => import("./pages/student/Courses"), "CourseDetail");
 const Homework = L(() => import("./pages/student/Homework"), "HomeworkList");
 const HomeworkDetail = L(() => import("./pages/student/Homework"), "HomeworkDetail");
+const HomeworkPreview = L(() => import("./pages/student/Homework"), "HomeworkPreview");
 const Write = L(() => import("./pages/student/Write"));
 const Activities = L(() => import("./pages/student/Activities"));
 const Play = L(() => import("./pages/student/Play"));
@@ -151,6 +152,7 @@ function App() {
         {r("/teach/assignments/new", <AssignmentEditor />, T)}
         {r("/teach/assignments/:id", <AssignmentDetail />, T)}
         {r("/teach/assignments/:id/edit", <AssignmentEditor />, T)}
+        {r("/teach/assignments/:id/preview", <HomeworkPreview />, T)}
         {r("/teach/assignments/:id/marking", <AssignmentDetail initialTab="students" />, T)}
         {r("/teach/submissions/:id", <Marking />, T)}
         {r("/teach/activities", <TActivities />, T)}

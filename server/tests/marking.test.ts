@@ -11,7 +11,7 @@ const item = (p: Partial<KeyItem>): KeyItem => ({ id: "i", label: "1", qtype: "s
 test("parses a typical answer key", () => {
   const { items } = parseAnswerKey(page("Answer key - Worksheet 3\n1. B\n2. x = 4\n3. 12 cm² (2 marks)\n4. True\n5. photosynthesis (accept photo-synthesis)\nQ6) 3.5 ± 0.1 kg\n7(a) Paris\n(b) Lyon / Lyons"));
   const by = Object.fromEntries(items.map((i) => [i.label, i]));
-  assert.equal(by["1"].qtype, "mcq"); assert.equal(by["1"].answer, "B");
+  assert.equal(by["1"].qtype, "short"); assert.equal(by["1"].answer, "B");
   assert.equal(by["2"].qtype, "math");
   assert.equal(by["3"].qtype, "numeric"); assert.equal(by["3"].unit, "cm^2"); assert.equal(by["3"].marks, 2);
   assert.equal(by["4"].qtype, "truefalse");

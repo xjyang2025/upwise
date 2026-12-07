@@ -28,19 +28,19 @@ export default function AdminCourses() {
             action={<div className="flex gap-1"><button className="btn btn-ghost btn-sm" onClick={() => setTopics(c)}>Topics ({c.topics.length})</button><button className="btn btn-ghost btn-sm" onClick={() => setCourse(c)}>Edit</button><button className="btn btn-soft btn-sm" onClick={() => setKlass({ course_id: c.id })}>+ Class</button></div>}>
             <p className="mb-2 text-sm text-muted">{c.subject}{c.level ? ` · ${c.level}` : ""} · weights: {Object.entries(c.grading).map(([k, v]) => `${k} ${v}%`).join(", ")}</p>
             {!c.classes.length ? <p className="text-sm text-muted">No classes yet.</p> : (
-              <table className="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Location</th><th>Students</th><th>Fee</th><th>Code</th><th /></tr></thead><tbody>
+              <div className="-mx-1 overflow-x-auto px-1"><table className="tbl min-w-[46rem]"><thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Location</th><th>Students</th><th>Fee</th><th>Code</th><th /></tr></thead><tbody>
                 {c.classes.map((k: any) => (
                   <tr key={k.id}>
                     <td className="font-semibold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
                     <td>{k.teacher_name ?? <Chip tone="warn">Unassigned</Chip>}</td>
-                    <td className="text-sm">{k.schedule ?? "—"}</td>
+                    <td className="min-w-[10rem] text-sm">{k.schedule ?? "—"}</td>
                     <td className="text-sm">{k.room ?? "—"}</td>
                     <td>{k.students}</td>
                     <td className="text-sm">{k.fee_cents ? money(k.fee_cents) : "—"}</td>
                     <td><code className="text-xs">{k.join_code}</code></td>
                     <td className="whitespace-nowrap"><button className="btn btn-ghost btn-sm" onClick={() => setEnrol(k)}>Enrol</button><button className="btn btn-ghost btn-sm" onClick={() => setKlass(k)}>Edit</button></td>
                   </tr>))}
-              </tbody></table>)}
+              </tbody></table></div>)}
           </Section>))}</div>)}</Query>
       <Archived />
       {course && <CourseModal c={course} onClose={() => setCourse(null)} />}

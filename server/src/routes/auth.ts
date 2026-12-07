@@ -59,7 +59,8 @@ auth.post("/login", limiter, h(async (req, res) => {
 
 auth.post("/logout", h(async (req, res) => { await destroySession(req, res); return { ok: true }; }));
 
-auth.get("/me", requireAuth, h(async (req) => ({ user: await publicUser(req.user!.id) })));
+// Signed out is a normal answer here ({ user: null }), not an error: the app asks this on every first visit.
+auth.get("/me", h(async (req) => ({ user: req.user ? await publicUser(req.user.id) : null })));
 
 auth.post("/register", limiter, h(async (req, res) => {
   const b = parse(z.object({

@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { linkProblem } from "../../components/Schedule";
-import { Chip, COLOUR_BG, Cols, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, COLOUR_BG, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
 
 
 export function Classes() {
@@ -34,7 +34,7 @@ export function ClassDetail() {
     <Query q={q}>{(k: any) => (
       <div className="space-y-4">
         <PageHeader icon="users" tone="pink" back="/teach/classes" title={k.name} sub={<span className="flex flex-wrap items-center gap-x-2">{k.course_name} · {k.teacher_name}{k.room ? ` · ${k.room}` : ""}{k.schedule ? ` · ${k.schedule}` : ""}{k.link_url && <a className="link inline-flex items-center gap-1" href={k.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} />Class link</a>}</span>}
-          actions={<><Link className="btn btn-soft" to={`/teach/gradebook/${k.id}`}><Icon name="chart" size={14} /> Gradebook</Link><JoinCode k={k} /></>} />
+          actions={<><Link className="btn btn-primary" to={`/teach/assignments/new?course=${k.course_id}&class=${k.id}`}><Icon name="plus" size={14} /> Set work</Link><Link className="btn btn-soft" to={`/teach/gradebook/${k.id}`}><Icon name="chart" size={14} /> Gradebook</Link><JoinCode k={k} /></>} />
         <Tabs tabs={[["roster", `Students (${k.roster.length})`], ["lessons", "Lessons"], ["register", "Register"], ["progress", "Topic progress"]]} value={tab} onChange={setTab} />
         {tab === "roster" && <Roster k={k} />}
         {tab === "lessons" && <Lessons k={k} />}
@@ -53,9 +53,12 @@ export function ClassDetail() {
 }
 
 function JoinCode({ k }: { k: any }) {
-  const t = useToast(); const qc = useQueryClient();
-  const regen = async () => { if (!confirm("Make a new join code? The old one will stop working.")) return; try { await api.post(`/classes/${k.id}/join-code`); qc.invalidateQueries({ queryKey: ["class", k.id] }); t.ok("New code created."); } catch (e) { t.err(e); } };
-  return <span className="chip bg-sunken border border-edge text-sm">Join code <code className="font-semibold">{k.join_code}</code><button className="link text-xs" onClick={() => { navigator.clipboard?.writeText(k.join_code); t.ok("Copied."); }}>Copy</button><button className="link text-xs" onClick={regen}>New</button></span>;
+  const t = useToast(); const qc = useQueryClient(); const [ask, setAsk] = useState(false);
+  const regen = async () => { try { await api.post(`/classes/${k.id}/join-code`); await qc.invalidateQueries({ queryKey: ["class", k.id] }); qc.invalidateQueries({ queryKey: ["classes"] }); setAsk(false); t.ok("New join code made. The old one no longer works."); } catch (e) { t.err(e); } };
+  return <span className="chip bg-sunken border border-edge text-sm">Join code <code className="font-semibold">{k.join_code}</code>
+    <button className="link text-xs" aria-label={`Copy join code ${k.join_code}`} onClick={() => { navigator.clipboard?.writeText(k.join_code); t.ok("Copied."); }}>Copy</button>
+    <button className="link text-xs" aria-label="Make a new join code" onClick={() => setAsk(true)}>New code</button>
+    <Confirm open={ask} title="Replace the join code?" confirmLabel="Make new code" onClose={() => setAsk(false)} onConfirm={regen}>Students who haven't joined yet will need the new code. <b>{k.join_code}</b> will stop working. Students already in the class aren't affected.</Confirm></span>;
 }
 
 function Roster({ k }: { k: any }) {

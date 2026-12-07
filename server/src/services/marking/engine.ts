@@ -8,6 +8,8 @@ export interface KeyItem {
   answer: string | null; alternatives: string[]; marks: number; unit: string | null; unit_required: boolean | number;
   tolerance: number | null; tolerance_pct: number | null; case_sensitive: boolean | number; accept_spelling: boolean | number;
   manual_only: boolean | number; options?: { id: string; text: string }[] | null;
+  /** Answers to the other questions in the same key: a spelling slip must not turn one into another. */
+  siblings?: string[];
 }
 export type Suggested = "correct" | "incorrect" | "partial" | "uncertain" | "subjective" | "blank" | "manual";
 export interface Verdict { result: Suggested; marks: number | null; confidence: number; reason: string }
@@ -136,10 +138,13 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
   if (accepted.some((a) => { const an = nums(a); return an.length > 0 && an.every((n) => rn.includes(n) || rn.includes(n.replace(/^-/, ""))); }) && /[a-z]{3,}/i.test(raw))
     return unsure(`Uses the right numbers but is written in words — check it against "${accepted[0]}".`, 0.5);
   const target = normText(best.a, cs);
-  const allowed = target.length >= 9 ? 2 : target.length >= 5 ? 1 : 0;
+  const allowed = spellingAllowance(target);
   if (best.d <= allowed) {
-    return item.accept_spelling ? ok(item, `Accepted with a minor spelling difference ("${raw}" vs "${best.a}").`, 0.84)
-      : unsure(`Close to "${best.a}" but spelled differently, and spelling must be exact.`, 0.5);
+    if (!item.accept_spelling) return unsure(`Close to "${best.a}" but spelled differently, and spelling must be exact.`, 0.5);
+    // Another answer in this key is just as close (e.g. "formal" / "normal"): a slip could be a different answer.
+    const clash = (item.siblings ?? []).find((sb) => { const n = normText(sb, cs).replace(ARTICLES, ""); return n !== target && (levenshtein(n, target) <= allowed || levenshtein(n, g) <= allowed); });
+    if (clash) return unsure(`Close to "${best.a}", but also close to "${clash}" (another answer in this key), so spelling tolerance isn't used.`, 0.5);
+    return ok(item, `Accepted with a minor spelling difference ("${raw}" vs "${best.a}").`, 0.84);
   }
   if (!cs && normText(raw, true) !== normText(raw, false) && accepted.some((a) => normText(a) === normText(raw))) return ok(item, "Matches (ignoring capitals).");
   const gw = g.split(" ").length, aw = target.split(" ").length;
@@ -150,6 +155,8 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
   // Short and different is wrong; longer differing answers stay below the auto-final threshold for a teacher look.
   return no(`"${raw}" doesn't match "${accepted[0]}".`, gw <= 3 ? 0.9 : 0.7);
 }
+/** Letters of difference allowed by "accept small spelling mistakes". None for short answers (a/b/c, "yes", "cat"). */
+export const spellingAllowance = (normalised: string) => (normalised.length >= 9 ? 2 : normalised.length >= 5 ? 1 : 0);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A verdict can be finalised without a teacher when it's a definite result above the threshold. */

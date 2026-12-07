@@ -63,7 +63,7 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
       const r = await aiJson({ purpose: "answer_key", userId, schema: AiKey, parts, effort: "medium", system: "You extract answer keys for teachers. Accuracy matters more than completeness; teachers review everything you return." });
       if (r.data.items.length >= items.length) {
         items = r.data.items.map((a, i) => ({
-          label: a.label.replace(/^q/i, "").replace(/[().\s]/g, "").toLowerCase() || String(i + 1), position: i, prompt: a.prompt, qtype: a.qtype, answer: a.answer,
+          label: a.label.replace(/^q/i, "").replace(/[().\s]/g, "").toLowerCase() || String(i + 1), position: i, prompt: a.prompt, qtype: a.qtype === "mcq" ? "short" : a.qtype, answer: a.answer,
           alternatives: a.alternatives, marks: a.marks || 1, unit: a.unit, unit_required: !!a.unit, tolerance: a.tolerance, tolerance_pct: null,
           explanation: a.explanation, instructions: a.instructions, confidence: Math.max(0, Math.min(1, a.confidence)),
           review_status: a.confidence < 0.8 || a.qtype === "subjective" ? "needs_review" : "ready",
@@ -85,7 +85,7 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
             let label = it.label; let k = 2; while (used.has(label)) label = `${it.label}#${k++}`; used.add(label);
             await insert("key_items", {
               id: uid("ki_"), answer_key_id: keyId, position: i, label, prompt: it.prompt, qtype: it.qtype, answer: it.answer,
-              alternatives_json: JSON.stringify(it.alternatives), marks: it.marks, unit: it.unit, unit_required: it.unit_required, tolerance: it.tolerance,
+              alternatives_json: JSON.stringify(it.alternatives), options_json: it.options?.length ? JSON.stringify(it.options) : null, marks: it.marks, unit: it.unit, unit_required: it.unit_required, tolerance: it.tolerance,
               tolerance_pct: it.tolerance_pct, explanation: it.explanation, instructions: it.instructions, review_status: it.review_status, review_reason: it.review_reason,
               confidence: it.confidence, source_page: it.source_page, source_text: it.source_text?.slice(0, 500) ?? null, manual_only: it.manual_only, rubric: it.rubric,
             });
@@ -144,6 +144,8 @@ export async function processSubmission(submissionId: string, ex: any) {
     return;
   }
   const items = await keyItems(a.answer_key_id);
+  const answersOf = (it: any) => it.qtype === "short" ? [it.answer ?? "", ...(it.alternatives ?? [])].filter((x: string) => x.trim()) : [];
+  for (const it of items) it.siblings = items.filter((o: any) => o.id !== it.id).flatMap(answersOf);
   const typed = parseJson<Record<string, any>>(s.answers_json, {});
   const fromFile = ex && !ex.failed ? readStudentAnswers(ex.pages) : null;
   let needs = 0;
