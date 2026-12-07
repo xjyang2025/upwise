@@ -103,7 +103,11 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           </div>
         </Section>
       )}
-      {f.kind === "activity" && <Section title="Activity" icon="puzzle" tone="lilac"><Field label="Which activity?"><select className="input" value={f.activity_id ?? ""} onChange={(e) => set("activity_id", e.target.value)}><option value="">Choose…</option>{courseActs.map((x: any) => <option key={x.id} value={x.id}>{x.title} ({x.label}{x.status === "draft" ? ", draft" : ""})</option>)}</select></Field><p className="mt-2 text-xs text-muted">Publishing the assignment also publishes the activity to these classes.</p></Section>}
+      {f.kind === "activity" && <Section title="Activity" icon="puzzle" tone="lilac">{!f.course_id ? <p className="text-sm text-muted">Choose a course under Basics first. The activities for that course are listed here.</p> : <>
+        <Field label="Which activity?"><select className="input" value={f.activity_id ?? ""} disabled={!courseActs.length} onChange={(e) => set("activity_id", e.target.value)}><option value="">{courseActs.length ? "Choose…" : "No activities in this course yet"}</option>{courseActs.map((x: any) => <option key={x.id} value={x.id}>{x.title} ({x.label}{x.status === "draft" ? ", draft" : ""})</option>)}</select></Field>
+        {!courseActs.length && <div className="mt-3 pxc bg-sunken p-3 text-sm"><p>You haven't made an activity for {course?.name ?? "this course"} yet. Make one, then use <b>Set as homework</b> on it (or come back here and pick it).</p>
+          <div className="mt-2 flex flex-wrap gap-2"><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=write&course=${f.course_id}`}>Write my own questions</Link><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=material&course=${f.course_id}`}>Make from an uploaded material</Link></div></div>}
+        <p className="mt-2 text-xs text-muted">Publishing the assignment also publishes the activity to these classes.</p></>}</Section>}
       {f.kind === "essay" && (
         <Section title="Writing settings" icon="pencil" tone="peach">
           <Field label="Prompt (shown at the top of the editor)"><textarea className="input" value={f.essay.prompt ?? ""} onChange={(e) => setE("prompt", e.target.value)} /></Field>

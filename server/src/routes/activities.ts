@@ -48,6 +48,20 @@ activities.post("/activities/generate", staff, h(async (req) => {
   return { id };
 }));
 
+// Teacher writes the questions themselves: an empty draft they fill in the editor.
+activities.post("/activities", staff, h(async (req) => {
+  const b = parse(z.object({ course_id: z.string(), topic_id: z.string().nullable().optional(), type: z.enum(ACTIVITY_TYPES), title: z.string().trim().max(160).optional(),
+    difficulty: z.enum(["easy", "medium", "hard"]).default("medium"), purpose: z.enum(["practice", "revision", "challenge", "homework"]).default("homework") }), req.body);
+  if (!await teachesCourse(req.user!, b.course_id)) throw forbidden("Choose a course you teach.");
+  const id = uid("x_");
+  await insert("activities", {
+    id, course_id: b.course_id, topic_id: b.topic_id ?? null, material_id: null, title: b.title || TYPE_LABEL[b.type], type: b.type, purpose: b.purpose, difficulty: b.difficulty,
+    status: "draft", content_json: JSON.stringify({ items: [] }), settings_json: JSON.stringify(b.type === "practice" ? { feedback: "end" } : {}), generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
+  });
+  await audit(req, "activity.create", "activity", id, { type: b.type, manual: true });
+  return { id };
+}));
+
 registerJob("activity.generate", async ({ activityId, text, userId, seed }) => {
   const x = await one<any>("SELECT * FROM activities WHERE id=?", [activityId]);
   if (!x) return;
@@ -180,6 +194,7 @@ activities.post("/activities/:id/regenerate", staff, h(async (req) => {
 activities.post("/activities/:id/publish", staff, h(async (req) => {
   const x = await actFor(req, true);
   if (!["draft", "published"].includes(x.status)) throw badRequest("Only reviewed activities can be published.");
+  if (!parseJson<any>(x.content_json, { items: [] }).items?.length) throw badRequest("Add at least one question first.");
   const b = parse(z.object({ classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1) }), req.body);
   for (const c of b.classes) { const k = await one<any>("SELECT course_id FROM classes WHERE id=?", [c.class_id]); if (!k || k.course_id !== x.course_id || !await teachesClass(req.user!, c.class_id)) throw badRequest("Choose classes from this course that you teach."); }
   await tx(async () => {
@@ -218,6 +233,7 @@ activities.post("/activities/:id/to-assignment", staff, h(async (req) => {
   for (const k of b.class_ids) if (!await teachesClass(req.user!, k)) throw forbidden();
   const id = uid("a_");
   const max = parseJson<any>(x.content_json, { items: [] }).items.length;
+  if (!max) throw badRequest("Add at least one question first.");
   await tx(async () => {
     await insert("assignments", { id, course_id: x.course_id, topic_id: x.topic_id, title: x.title, kind: "activity", category: b.category, activity_id: x.id, max_marks: max, due_at: b.due_at, status: "draft", created_by: req.user!.id, created_at: nowIso(), show_answers: true });
     for (const k of b.class_ids) await insert("assignment_classes", { assignment_id: id, class_id: k });

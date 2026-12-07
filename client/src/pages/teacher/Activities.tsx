@@ -14,7 +14,7 @@ export function TeacherActivities() {
   const [sp, setSp] = useSearchParams();
   const [status, setStatus] = useState<string>("all");
   const q = useQuery({ queryKey: ["t-activities"], queryFn: () => api.get("/activities"), refetchInterval: (qq) => ((qq.state.data as any[])?.some((x) => x.status === "generating") ? 3000 : false) });
-  const [gen, setGen] = useState(!!sp.get("material"));
+  const [gen, setGen] = useState(!!sp.get("material") || !!sp.get("new"));
   return (
     <div className="fit flex flex-col gap-4">
       <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> New activity</button>} />
@@ -22,7 +22,7 @@ export function TeacherActivities() {
         actions={<div className="font-sans"><Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} /></div>}>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((x) => status === "all" || x.status === status || (status === "draft" && x.status === "generating"));
-        if (!rows.length) return <Empty title="No activities here" action={<button className="btn btn-primary" onClick={() => setGen(true)}>Make one from a material</button>}>Pick a material and an activity type — Upwise builds it only from what's in the material.</Empty>;
+        if (!rows.length) return <Empty title="No activities here" action={<button className="btn btn-primary" onClick={() => setGen(true)}>New activity</button>}>Write your own questions (multiple choice, fill in the blanks and more), or let Upwise build them from a material you upload.</Empty>;
         return (
           <Cols cols={{ xs: 1, sm: 2, xl: 3, xxl: 4 }}>
             {rows.map((x) => (
@@ -31,7 +31,7 @@ export function TeacherActivities() {
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
                   {x.status === "generating" ? <Chip tone="info">Generating…</Chip> : <StatusChip s={x.status} />}
                   <Chip>{x.difficulty}</Chip>
-                  {x.generated_by && <span className="text-muted">{x.generated_by === "ai" ? "AI-assisted" : "Built from text"}</span>}
+                  {x.generated_by && <span className="text-muted">{x.generated_by === "ai" ? "AI-assisted" : x.generated_by === "manual" ? "Written by you" : "Built from text"}</span>}
                   {x.status === "published" && <span className="ml-auto font-semibold">{x.players} played</span>}
                 </div>
                 {x.status === "failed" && <p className="text-xs text-danger">{x.error}</p>}
@@ -41,41 +41,62 @@ export function TeacherActivities() {
         );
       }}</Query>
       </Window>
-      <GenerateModal open={gen} materialId={sp.get("material")} onClose={() => { setGen(false); if (sp.get("material")) { sp.delete("material"); setSp(sp, { replace: true }); } }} />
+      <GenerateModal open={gen} materialId={sp.get("material")} preset={{ source: sp.get("new"), course_id: sp.get("course") }} onClose={() => { setGen(false); if (sp.get("material") || sp.get("new")) { ["material", "new", "course"].forEach((k) => sp.delete(k)); setSp(sp, { replace: true }); } }} />
     </div>
   );
 }
 
-function GenerateModal({ open, onClose, materialId }: { open: boolean; onClose: () => void; materialId: string | null }) {
+// Types a teacher can sensibly write by hand. "Mini practice test" mixes question kinds.
+const WRITE_TYPES = ["practice", "mcq", "fill", "truefalse", "short", "matching", "flashcards", "ordering", "categorise", "crossword", "wordsearch"];
+const PRACTICE_KINDS: [string, string][] = [["mcq", "Multiple choice"], ["fill", "Fill in the blank"], ["truefalse", "True or false"], ["short", "Short answer"]];
+
+function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; onClose: () => void; materialId: string | null; preset?: { source?: string | null; course_id?: string | null } }) {
   const types = useQuery({ queryKey: ["activity-types"], queryFn: () => api.get("/activities/types"), enabled: open });
   const mats = useQuery({ queryKey: ["materials"], queryFn: () => api.get("/materials"), enabled: open });
   const courses = useMyCourses();
-  const [f, setF] = useState<any>({ source: "material", material_id: materialId ?? "", text: "", course_id: "", type: "flashcards", count: 10, difficulty: "medium", purpose: "practice", engine: "auto", focus: "", title: "" });
+  const startSource = materialId ? "material" : preset?.source === "material" || preset?.source === "text" ? preset.source : "write";
+  const [f, setF] = useState<any>({ source: startSource, material_id: materialId ?? "", text: "", course_id: preset?.course_id ?? "", type: startSource === "write" ? "practice" : "flashcards", count: 10, difficulty: "medium", purpose: "practice", engine: "auto", focus: "", title: "" });
   useEffect(() => { if (materialId) setF((x: any) => ({ ...x, material_id: materialId, source: "material" })); }, [materialId]);
+  useEffect(() => { if (open && (preset?.source || preset?.course_id)) setF((x: any) => ({ ...x, source: preset?.source === "material" || preset?.source === "text" ? preset.source : preset?.source ? "write" : x.source, course_id: preset?.course_id ?? x.course_id, type: preset?.source && !["material", "text"].includes(preset.source) ? "practice" : x.type })); }, [open, preset?.source, preset?.course_id]);
   const [busy, setBusy] = useState(false); const t = useToast(); const nav = useNavigate(); const qc = useQueryClient();
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
   const ai = types.data?.ai;
   const go = async () => {
     setBusy(true);
     try {
+      if (f.source === "write") {
+        const r = await api.post("/activities", { course_id: f.course_id, type: f.type, title: f.title || undefined, difficulty: f.difficulty, purpose: f.purpose });
+        qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`); return;
+      }
       const body: any = { type: f.type, count: f.count, difficulty: f.difficulty, purpose: f.purpose, engine: f.engine, focus: f.focus || undefined, title: f.title || undefined };
       if (f.source === "material") body.material_id = f.material_id; else { body.text = f.text; body.course_id = f.course_id; }
       const r = await api.post("/activities/generate", body);
       qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`);
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
-  const ok = f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
+  const ok = f.source === "write" ? !!f.course_id : f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
+  const write = f.source === "write";
+  const typeList = (types.data?.types ?? []).filter((ty: any) => !write || WRITE_TYPES.includes(ty.type)).sort((a: any, b: any) => (write ? WRITE_TYPES.indexOf(a.type) - WRITE_TYPES.indexOf(b.type) : 0));
   return (
-    <Modal open={open} onClose={onClose} wide title="New activity" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!ok || busy} onClick={go}>{busy ? "Starting…" : "Create draft"}</button></>}>
+    <Modal open={open} onClose={onClose} wide title="New activity" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!ok || busy} onClick={go}>{busy ? "Starting…" : write ? "Start writing" : "Create draft"}</button></>}>
       <div className="space-y-3">
-        <Tabs tabs={[["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v })} />
-        {f.source === "material" ? (
-          <Field label="Material"><select className="input" value={f.material_id} onChange={set("material_id")}><option value="">Choose…</option>{(mats.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.course_name} · {m.title}</option>)}</select></Field>
-        ) : (<>
+        <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type })} />
+        {write ? (<>
+          <p className="text-sm text-muted">Start with an empty draft and type the questions yourself. Pick <b>Mini practice test</b> to mix multiple choice, fill in the blanks, true or false and short answers in one set.</p>
+          <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        </>) : f.source === "material" ? (<>
+          <Field label="Material" hint="Uploaded worksheets, notes and slides are turned into questions."><select className="input" value={f.material_id} onChange={set("material_id")}><option value="">Choose…</option>{(mats.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.course_name} · {m.title}</option>)}</select></Field>
+          <p className="text-xs text-muted">Not uploaded yet? <Link className="link" to="/teach/materials" onClick={onClose}>Upload a material</Link>, then come back here.</p>
+        </>) : (<>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Text" hint="Definitions like “Term: meaning”, numbered steps and headed lists work best."><textarea className="input min-h-[140px]" value={f.text} onChange={set("text")} /></Field>
         </>)}
-        <Field label="Activity type"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(types.data?.types ?? []).map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {ty.label}</button>)}</div></Field>
+        <Field label="Activity type"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{typeList.map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {ty.label}</button>)}</div></Field>
+        {write ? <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Title (optional)"><input className="input" value={f.title} onChange={set("title")} /></Field>
+          <Field label="Difficulty"><select className="input" value={f.difficulty} onChange={set("difficulty")}>{["easy", "medium", "hard"].map((d) => <option key={d}>{d}</option>)}</select></Field>
+          <Field label="Purpose"><select className="input" value={f.purpose} onChange={set("purpose")}>{["practice", "revision", "challenge", "homework"].map((d) => <option key={d}>{d}</option>)}</select></Field>
+        </div> : <>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="How many"><input className="input" type="number" min={1} max={30} value={f.count} onChange={set("count")} /></Field>
           <Field label="Difficulty"><select className="input" value={f.difficulty} onChange={set("difficulty")}>{["easy", "medium", "hard"].map((d) => <option key={d}>{d}</option>)}</select></Field>
@@ -87,6 +108,7 @@ function GenerateModal({ open, onClose, materialId }: { open: boolean; onClose: 
           <Field label="Focus (optional)" hint="e.g. “only the reflexive verbs”"><input className="input" value={f.focus} onChange={set("focus")} /></Field>
         </div>
         <p className="text-xs text-muted">Every question links back to the sentence it came from. Nothing is published until you review it.{!ai?.configured && " AI-assisted generation needs an API key (see README)."}</p>
+        </>}
       </div>
     </Modal>
   );
@@ -156,6 +178,7 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const addKind = x.type === "practice" ? null : x.type;
+  const add = (kind: string) => { setItems([...items, { id: `q${Date.now().toString(36)}`, ...(x.type === "practice" ? { kind } : {}), ...blank(kind) }]); setDirty(true); };
   return (
     <div className="space-y-4">
       <Section title="Settings" icon="gear" tone="lilac">
@@ -167,14 +190,15 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
         </div>
       </Section>
       <Section title={`Questions (${items.length})`} action={!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}>
-        <p className="mb-3 text-sm text-muted">Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</p>
+        <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? "Type your questions below, then save." : <>Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</>}</p>
+        {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one.</p>}
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
         <ol className="space-y-3">
           {items.map((it, i) => {
             const kind = x.type === "practice" ? it.kind : x.type;
             return (
               <li key={it.id ?? i} className="pxc border-2 border-edge p-3">
-                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{kind}</Chip>}
+                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind}</Chip>}
                   {!locked && <button className="btn btn-ghost btn-sm ml-auto text-danger" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove item ${i + 1}`}>Remove</button>}</div>
                 {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
                   <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
@@ -183,7 +207,8 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
             );
           })}
         </ol>
-        {!locked && addKind && FIELDS[addKind] && <button className="btn btn-soft btn-sm mt-3" onClick={() => { setItems([...items, { id: `q${Date.now().toString(36)}`, ...blank(addKind) }]); setDirty(true); }}>+ Add item</button>}
+        {!locked && addKind && (FIELDS[addKind] || addKind === "categorise") && <button className="btn btn-soft btn-sm mt-3" onClick={() => add(addKind)}>+ Add item</button>}
+        {!locked && x.type === "practice" && <div className="mt-3 flex flex-wrap gap-2">{PRACTICE_KINDS.map(([k, l]) => <button key={k} className="btn btn-soft btn-sm" onClick={() => add(k)}>+ {l}</button>)}</div>}
       </Section>
       <div className="sticky bottom-2 flex justify-end"><button className="btn btn-primary shadow-lg" disabled={busy} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Save settings"}</button></div>
     </div>
