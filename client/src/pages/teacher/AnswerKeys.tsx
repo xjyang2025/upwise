@@ -1,10 +1,10 @@
 // Answer keys: upload → automatic reading → teacher review/edit → confirm. Only confirmed keys mark homework.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDateTime, relTime } from "../../lib/format";
-import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, PxDots, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, PxDots, Query, Section, Spinner, StatusChip, Tabs, useToast } from "../../components/ui";
 import { FilePreview } from "../common/MaterialView";
 import { useMyCourses } from "./Materials";
 
@@ -59,17 +59,7 @@ function NewKey({ open, onClose }: { open: boolean; onClose: () => void }) {
         {mode === "file" && <><FileDrop accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.txt,.csv" onFile={(f) => { setFile(f); if (!title) setTitle(f.name.replace(/\.[^.]+$/, "")); }} hint="PDF, Word, a photo or scan (read with OCR), text, or a CSV spreadsheet with Number, Question, Answer and Marks columns." />{file && <p className="text-sm font-semibold">{file.name}</p>}</>}
         {mode === "text" && <>
           <textarea className="input min-h-[220px] font-mono text-sm" aria-label="Questions and answers" value={text} onChange={(e) => setText(e.target.value)} placeholder={"Task 2\n1. What is the capital of France? => Paris [2]\n2. Which is a mammal? A) shark B) whale C) trout => B\n3. I ___ (not understand). => don't understand | do not understand\n4. x = 3\n\nTask 3\n1. colour / color [1]"} />
-          <details className="text-sm text-muted"><summary className="cursor-pointer font-semibold">How to write it</summary><ul className="mt-1 list-disc space-y-0.5 pl-5">
-            <li>One question per line, starting with its number. Answers alone (<code>1. Paris</code>) work too.</li>
-            <li>Add the question with <code>=&gt;</code>: <code>1. Capital of France? =&gt; Paris</code></li>
-            <li>Marks go at the end in square brackets: <code>[2]</code>. That number always wins.</li>
-            <li>Other accepted answers: <code>don't | do not</code> or <code>colour / color</code>.</li>
-            <li>Multiple choice: list the options (<code>A) … B) … C) …</code>, any number up to H) on the line or on the lines below, then <code>=&gt; B</code>.</li>
-            <li>Numbering can restart under a heading like <code>Task 3</code> or <code>Part B</code>; those questions become 3.1, 3.2 … or B.1, B.2 …</li>
-            <li>Gap-fill with several blanks: put each answer in curly brackets, <code>4. I {"{was walking}"} (walk) home when it {"{started}"} (start) to rain.</code> Each blank becomes 4a, 4b … Or use <code>___</code> and list the answers after <code>=&gt;</code> separated by <code>;</code>.</li>
-            <li>Word box: a line <code>Word box: went | saw | had</code>, then the questions. Students pick from the box; it's shown once. End it with <code>End box</code>.</li>
-            <li>Matching: a line <code>Match:</code>, the list <code>a) … b) …</code>, then <code>1. bedroom =&gt; a</code>.</li>
-          </ul></details>
+          <PasteHelp />
         </>}
         {mode === "manual" && <p className="text-sm text-muted">You'll add each question and answer yourself on the next screen.</p>}
       </div>
@@ -86,6 +76,7 @@ export function AnswerKeyReview() {
   const [edit, setEdit] = useState<any>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const [groupEdit, setGroupEdit] = useState<string | null>(null);
+  const [editText, setEditText] = useState(false);
   const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
   const refresh = () => { qc.invalidateQueries({ queryKey: ["answer-key", id] }); qc.invalidateQueries({ queryKey: ["answer-keys"] }); };
   const act = async (path: string, ok: string) => { try { const r = await api.post(`/answer-keys/${id}/${path}`); t.ok(ok); refresh(); if (path === "duplicate") nav(`/teach/answer-keys/${r.id}`); } catch (e) { t.err(e); } };
@@ -101,9 +92,9 @@ export function AnswerKeyReview() {
           <PageHeader icon="key" tone="butter" back="/teach/answer-keys" title={k.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={k.status === "processing" ? "reading" : k.status} />{k.extraction_method && <span className="text-xs">Read with: {k.extraction_method}</span>}{k.confirmed_at && <span className="text-xs">Confirmed {fmtDateTime(k.confirmed_at)}</span>}</span>}
             actions={<>
               {k.file && <button className="btn btn-ghost btn-sm" onClick={() => setShowSource(!showSource)}>{showSource ? "Hide" : "Show"} original</button>}
-              {k.file && !locked && <button className="btn btn-soft btn-sm" onClick={() => act("reprocess", "Reading the file again…")}>Read again</button>}
+              {!locked && k.status !== "processing" && <button className="btn btn-soft btn-sm" onClick={() => setEditText(true)}><Icon name="edit" size={12} /> Edit text & read again</button>}
+              {k.file && !locked && k.file.ext !== "txt" && <button className="btn btn-soft btn-sm" onClick={() => act("reprocess", "Reading the file again…")}>Read again</button>}
               <button className="btn btn-soft btn-sm" onClick={() => act("duplicate", "Copied.")}>Duplicate</button>
-              {!k.used_by.length && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirmDel(true)}>Delete</button>}
               {k.status !== "confirmed" && k.status !== "processing" && <button className="btn btn-success" disabled={!!flagged.length || !k.items.length} title={flagged.length ? "Check the flagged answers first" : undefined} onClick={() => act("confirm", "Confirmed — this key can now mark homework.")}><Icon name="check" size={14} /> Confirm key</button>}
             </>} />
           {k.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-4 font-semibold"><PxDots className="bg-plum" /> Reading your answer key… this page updates by itself.</div>}
@@ -112,7 +103,7 @@ export function AnswerKeyReview() {
           {k.status === "review" && <div className={`card p-3 text-sm font-semibold ${flagged.length ? "bg-warn-soft" : "bg-success-soft"}`}>{flagged.length ? `${flagged.length} answer${flagged.length > 1 ? "s" : ""} flagged — check ${flagged.length > 1 ? "them" : "it"} against the original, then confirm.` : "Everything looks readable. Check the answers, then confirm the key."}</div>}
           {locked && <div className="card bg-sunken p-3 text-sm">This key is used by published homework, so it's locked. Duplicate it to make changes.</div>}
           <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
-            {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><div className="max-h-[75vh] overflow-auto"><FilePreview fileId={k.file.id} /></div></Section>}
+            {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><OriginalView file={k.file} /></Section>}
             <Section title={`Answers (${k.items.length} · ${k.items.reduce((a: number, i: any) => a + i.marks, 0)} marks)`} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> Add question</button>}>
               {k.items.length === 0 ? <Empty title="No answers yet" /> : (
                 <ul className="space-y-2">{k.items.map((it: any, ix: number) => (<React.Fragment key={it.id}>
@@ -122,6 +113,7 @@ export function AnswerKeyReview() {
                       <span className="grid h-7 min-w-[28px] place-items-center bg-primary-soft px-1 text-sm font-semibold">{it.label}</span>
                       <div className="min-w-0 flex-1">
                         {it.prompt && <div className="text-sm text-muted">{it.prompt}</div>}
+                        {it.image_file_id && <img src={`/api/files/${it.image_file_id}`} alt={`Picture for question ${it.label}`} className="my-1 max-h-24 rounded-md border border-edge" loading="lazy" />}
                         {it.options?.length > 0 && <div className="text-xs text-muted">{it.options.map((o: any) => `${o.id}) ${o.text}`).join("   ")}</div>}
                         <div className="font-mono font-semibold">{it.manual_only || it.qtype === "subjective" ? <span className="font-sans italic text-muted">Teacher marks by hand{it.answer ? ` · model answer: ${it.answer}` : ""}</span> : it.answer || <span className="text-danger">No answer</span>}{it.unit ? ` ${it.unit}` : ""}</div>
                         <div className="mt-1 flex flex-wrap gap-1 text-xs"><Chip>{QTYPES.find(([q]) => q === it.qtype)?.[1] ?? it.qtype}</Chip><Chip>{it.marks} mark{it.marks === 1 ? "" : "s"}</Chip>{it.alternatives?.length > 0 && <Chip tone="info">Also accepts: {it.alternatives.join(" · ")}</Chip>}{it.tolerance !== null && <Chip>±{it.tolerance}</Chip>}{it.confidence < 0.8 && <Chip tone="warn">Read confidence {Math.round(it.confidence * 100)}%</Chip>}</div>
@@ -134,6 +126,8 @@ export function AnswerKeyReview() {
             </Section>
           </div>
           {k.used_by.length > 0 && <Section title="Used by" icon="link" tone="lilac">{k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}</Section>}
+          {!k.used_by.length && <div className="flex justify-end border-t border-edge/60 pt-3"><button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirmDel(true)}><Icon name="trash" size={12} /> Delete this key</button></div>}
+          {editText && <EditKeyText k={k} onClose={() => setEditText(false)} onDone={refresh} />}
           {edit && (() => { const item = edit.id ? k.items.find((i: any) => i.id === edit.id) : edit; const at = edit.id ? order.indexOf(edit.id) : -1;
             return item && <ItemEditor key={edit.id ?? "new"} keyId={k.id} item={item} position={at >= 0 ? `${at + 1} of ${order.length}` : null}
               onGo={at >= 0 ? (d: number) => { const nx = order[at + d]; if (nx) setEdit({ id: nx }); else setEdit(null); return !!nx; } : undefined}
@@ -154,7 +148,13 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
   useEffect(() => { setF(formFor(item)); }, [item.id]);
   const [busy, setBusy] = useState(false);
   const t = useToast();
-  const dirty = JSON.stringify(f) !== JSON.stringify(formFor(item));
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const preview = useMemo(() => (pendingImage ? URL.createObjectURL(pendingImage) : null), [pendingImage]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const imageSrc = preview ?? (!removeImage && item.image_file_id ? `/api/files/${item.image_file_id}` : null);
+  const takeImage = (file?: File | null) => { if (!file) return; if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { t.err(new Error("Use a PNG, JPG or WebP picture.")); return; } setPendingImage(file); setRemoveImage(false); };
+  const dirty = JSON.stringify(f) !== JSON.stringify(formFor(item)) || !!pendingImage || removeImage;
   const g = item.group_key ? item.group : null;
   // Save, then close or move to the previous/next question (moving without changes doesn't save).
   const save = async (go?: number) => {
@@ -168,7 +168,10 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
     };
     setBusy(true);
     try {
-      if (item.id) await api.patch(`/answer-keys/${keyId}/items/${item.id}`, body); else await api.post(`/answer-keys/${keyId}/items`, body);
+      let itemId = item.id;
+      if (item.id) await api.patch(`/answer-keys/${keyId}/items/${item.id}`, body); else itemId = (await api.post(`/answer-keys/${keyId}/items`, body)).id;
+      if (pendingImage && itemId) { const fd = new FormData(); fd.append("file", pendingImage); await api.upload(`/answer-keys/${keyId}/items/${itemId}/image`, fd); }
+      else if (removeImage && itemId) await api.del(`/answer-keys/${keyId}/items/${itemId}/image`);
       await onSaved();
       if (go && onGo) { t.ok(`Saved question ${f.label}.`); onGo(go); } else onClose();
     }
@@ -187,7 +190,7 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
       <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
       {onGo && hasNext && <button className="btn btn-soft" disabled={busy} onClick={() => save(1)}>{dirty ? "Save & next" : "Next"}</button>}
       <button className="btn btn-primary" disabled={busy} onClick={() => save()}>{busy ? "Saving…" : "Save"}</button></>}>
-      <div className="space-y-3" onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && onGo && hasNext) { e.preventDefault(); save(1); } }}>
+      <div className="space-y-3" onPaste={(e) => { const img = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (img) { e.preventDefault(); takeImage(img); } }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && onGo && hasNext) { e.preventDefault(); save(1); } }}>
         {g && <p className="rounded-xl bg-sky-soft p-2.5 text-sm text-sky-ink"><Icon name="link" size={12} /> {g.kind === "gapfill" ? "A blank in a gap-fill passage. Edit the passage with “Edit” above the group." : g.kind === "match" ? "Part of a matching exercise: the answer is a letter from the list." : "Part of a word box: the answer is one of the words in the box."}</p>}
         <div className="grid grid-cols-3 gap-3">
           <Field label="Number"><input className="input" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
@@ -195,6 +198,13 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
           <Field label="Marks"><input className="input" type="number" min={0} step={0.5} value={f.marks} onChange={(e) => setF({ ...f, marks: e.target.value })} /></Field>
         </div>
         <Field label={g?.kind === "gapfill" ? "Context (shown on marking screens)" : "Question (shown to students)"}><textarea className="input min-h-[60px]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
+        <Field label="Picture (optional)" hint="A diagram, graph or photo shown with the question. You can also paste a screenshot here (Ctrl+V).">
+          <div className="flex flex-wrap items-center gap-3">
+            {imageSrc && <img src={imageSrc} alt={`Picture for question ${f.label}`} className="max-h-32 max-w-[240px] rounded-lg border-2 border-edge object-contain" />}
+            <label className="btn btn-soft btn-sm cursor-pointer"><Icon name="image" size={12} /> {imageSrc ? "Replace" : "Add picture"}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => takeImage(e.target.files?.[0])} /></label>
+            {imageSrc && <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => { setPendingImage(null); setRemoveImage(!!item.image_file_id); }}>Remove</button>}
+          </div>
+        </Field>
         {f.qtype === "mcq" && <Field label="Options">
           {f.options.map((o: any, i: number) => <div key={i} className="mb-1 flex gap-2">
             <input className="input w-14" aria-label={`Letter for option ${i + 1}`} value={o.id} onChange={(e) => setOpt(i, { id: e.target.value.toUpperCase() })} />
@@ -212,7 +222,7 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
         {f.qtype === "short" && <div className="flex flex-wrap gap-4 text-sm font-semibold"><label className="flex items-center gap-2"><input type="checkbox" checked={!!f.accept_spelling} onChange={(e) => setF({ ...f, accept_spelling: e.target.checked })} /> Accept small spelling mistakes</label>{f.accept_spelling && short && <span className="w-full text-xs font-normal text-muted">Not used for this answer: answers of 4 letters or fewer must be exact. It's also skipped when another answer in this key is only a letter or two different.</span>}<label className="flex items-center gap-2"><input type="checkbox" checked={!!f.case_sensitive} onChange={(e) => setF({ ...f, case_sensitive: e.target.checked })} /> Capitals matter</label></div>}
         {f.qtype !== "subjective" && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.manual_only} onChange={(e) => setF({ ...f, manual_only: e.target.checked })} /> Always let me mark this one by hand</label>}
         {(f.qtype === "subjective" || f.manual_only) && <Field label="Marking guidance"><textarea className="input" value={f.rubric ?? ""} onChange={(e) => setF({ ...f, rubric: e.target.value })} placeholder="e.g. 1 mark for the method, 1 for the conclusion" /></Field>}
-        <Field label="Explanation (shown after release, if you allow answers)"><input className="input" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} /></Field>
+        <Field label="Working / explanation" hint="Shown to students after you send marks, if the assignment shows answers."><textarea className="input min-h-[70px] font-mono text-sm" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} placeholder="e.g. 10x − 15 − 12 + 3x = 13x − 27" /></Field>
       </div>
     </Modal>
   );
@@ -259,5 +269,61 @@ function GroupEditor({ keyId, groupKey, g, items, onClose, onSaved }: { keyId: s
         <p className="text-xs text-muted">Answers stay on each question. If you rename a word here, update the answers that use it.</p>
       </div>
     </Modal>
+  );
+}
+
+/** Edit the key's text — what was pasted, or what was read from the file — and read it again. */
+function EditKeyText({ k, onClose, onDone }: { k: any; onClose: () => void; onDone: () => void }) {
+  const src = useQuery({ queryKey: ["key-text", k.file?.id], queryFn: () => api.get(`/files/${k.file.id}/text`), enabled: !!k.file, staleTime: 0 });
+  const [text, setText] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const t = useToast();
+  // A key typed in by hand has no text yet: start from its questions in the paste format.
+  const fromItems = () => k.items.map((i: any) => `${i.label}. ${i.prompt ? `${i.prompt} => ` : ""}${i.answer ?? ""}${i.alternatives?.length ? ` | ${i.alternatives.join(" | ")}` : ""} [${i.marks}]`).join("\n");
+  const value = text ?? (k.file ? (src.data ? src.data.text : "") : fromItems());
+  const save = async () => {
+    setBusy(true);
+    try { await api.put(`/answer-keys/${k.id}/text`, { text: value }); t.ok("Reading your key…"); onDone(); onClose(); } catch (e) { t.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open onClose={onClose} wide title="Edit text & read again" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !value.trim() || (!!k.file && src.isLoading && text === null)} onClick={save}>{busy ? "Saving…" : "Read again"}</button></>}>
+      <div className="space-y-2">
+        <p className="text-sm text-muted">{k.file?.ext === "txt" ? "This is the text you pasted." : k.file ? `This is the text read from ${k.file.name}. Fix anything misread.` : "Your questions, written in the paste format."} Reading again replaces the questions below{k.items.length ? `, including changes you made to them one by one` : ""}.</p>
+        {k.file && src.isLoading && text === null ? <Spinner label="Loading the text…" /> :
+          <textarea className="input min-h-[320px] font-mono text-sm" aria-label="Answer key text" value={value} onChange={(e) => setText(e.target.value)} />}
+        <PasteHelp />
+      </div>
+    </Modal>
+  );
+}
+
+function PasteHelp() {
+  return (
+<details className="text-sm text-muted"><summary className="cursor-pointer font-semibold">How to write it</summary><ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>One question per line, starting with its number. Answers alone (<code>1. Paris</code>) work too.</li>
+            <li>Add the question with <code>=&gt;</code>: <code>1. Capital of France? =&gt; Paris</code></li>
+            <li>Marks go at the end in square brackets: <code>[2]</code>. That number always wins.</li>
+            <li>Working: add it after the answer, <code>=&gt; 13x − 27 working: 10x − 15 − 12 + 3x</code>, or on the next line starting <code>Working:</code>. Students see it after you send marks.</li>
+            <li>Maths answers are checked for equivalence, so <code>13x − 27</code> also accepts <code>-27 + 13x</code> and <code>x²</code> accepts <code>x^2</code>. An answer in a different form (expanded instead of factorised, not simplified) is left for you to check.</li>
+            <li>Other accepted answers: <code>don't | do not</code> or <code>colour / color</code>.</li>
+            <li>Multiple choice: list the options (<code>A) … B) … C) …</code>, any number up to H) on the line or on the lines below, then <code>=&gt; B</code>.</li>
+            <li>Numbering can restart under a heading like <code>Task 3</code> or <code>Part B</code>; those questions become 3.1, 3.2 … or B.1, B.2 …</li>
+            <li>Gap-fill with several blanks: put each answer in curly brackets, <code>4. I {"{was walking}"} (walk) home when it {"{started}"} (start) to rain.</code> Each blank becomes 4a, 4b … Or use <code>___</code> and list the answers after <code>=&gt;</code> separated by <code>;</code>.</li>
+            <li>Word box: a line <code>Word box: went | saw | had</code>, then the questions. Students pick from the box; it's shown once. End it with <code>End box</code>.</li>
+            <li>Matching: a line <code>Match:</code>, the list <code>a) … b) …</code>, then <code>1. bedroom =&gt; a</code>.</li>
+          </ul></details>
+  );
+}
+
+/** The uploaded file, or the text read from it (handy on a phone, and to spot what was misread). */
+function OriginalView({ file }: { file: any }) {
+  const [tab, setTab] = useState<"file" | "text">("file");
+  const text = useQuery({ queryKey: ["key-text", file.id], queryFn: () => api.get(`/files/${file.id}/text`), enabled: tab === "text" });
+  return (
+    <div className="space-y-2">
+      {file.ext !== "txt" && <Tabs tabs={[["file", "File"], ["text", "Text read from it"]]} value={tab} onChange={setTab} />}
+      <div className="max-h-[75vh] overflow-auto">
+        {tab === "file" ? <FilePreview fileId={file.id} /> : <Query q={text} label="Loading the text…">{(d: any) => <pre className="whitespace-pre-wrap font-mono text-sm">{d.text || "No text could be read from this file."}</pre>}</Query>}
+      </div>
+    </div>
   );
 }

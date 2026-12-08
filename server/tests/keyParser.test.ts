@@ -113,3 +113,23 @@ test("a gap-fill line inside a word box uses the box", () => {
   assert.equal(k["1a"].group?.kind, "gapfill"); assert.deepEqual(k["1a"].group?.bank?.map((b) => b.text), ["went", "had"]);
   assert.equal(k["1b"].answer, "had");
 });
+
+test("brackets inside maths never start a new question; only a number at the start of a line does", () => {
+  const r = parseAnswerKey(page("1. Expand and simplify 5(2x − 3) − 3(4 − x) => 13x − 27\n2. Simplify 3(4 − x) + 2(x + 1) => 14 − x\n3. 3(x + 2) − 2(x − 1)\n=> x + 8\n4. B  5. C  6. A"));
+  assert.deepEqual(r.items.map((i) => i.label), ["1", "2", "3", "4", "5", "6"]);
+  assert.equal(r.items[2].answer, "x + 8"); assert.equal(r.items[2].prompt, "3(x + 2) − 2(x − 1)");
+});
+
+test("letters with numbers are algebra, not a number with a unit", () => {
+  const k = byLabel("1. nth term of 4, 8, 12 => 4n\n2. => 12 cm\n3. Factorise x² + 5x + 6 => (x + 2)(x + 3)\n4. The nth term is {3n + 2} and the 10th is {32}\n5. => 4 N");
+  assert.equal(k["1"].qtype, "math"); assert.equal(k["1"].answer, "4n");
+  assert.equal(k["2"].qtype, "numeric"); assert.equal(k["2"].unit, "cm");
+  assert.equal(k["3"].qtype, "math");
+  assert.equal(k["4a"].qtype, "math", "a gap-fill blank gets the type its answer needs"); assert.equal(k["4b"].qtype, "numeric");
+  assert.equal(k["5"].qtype, "numeric", "an SI unit written as its symbol is still a unit");
+});
+
+test("working on the same line goes to the working field", () => {
+  const k = byLabel("1. Expand 5(2x − 3) − 3(4 − x) => 13x − 27 working: 10x − 15 − 12 + 3x");
+  assert.equal(k["1"].answer, "13x − 27"); assert.equal(k["1"].explanation, "10x − 15 − 12 + 3x");
+});

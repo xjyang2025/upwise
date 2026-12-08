@@ -1,7 +1,7 @@
 // Marks one answer against one confirmed key item. Pure function, no I/O.
 // Golden rule: when unsure, return "uncertain" — never guess "incorrect".
-import { levenshtein, normText, normUnit, parseQuantity, TF } from "./normalize.js";
-import { mathEquivalent } from "./math.js";
+import { levenshtein, looksMath, normText, normUnit, parseQuantity, TF } from "./normalize.js";
+import { formDifference, mathEquivalent } from "./math.js";
 
 export interface KeyItem {
   id: string; label: string; qtype: "mcq" | "truefalse" | "short" | "numeric" | "math" | "subjective";
@@ -106,7 +106,12 @@ function mathItem(item: KeyItem, raw: string, accepted: string[]): Verdict {
   let lastNote = "";
   for (const a of accepted) {
     const r = mathEquivalent(a, raw.replace(new RegExp(`\\s*${item.unit ?? "\\b\\B"}$`), ""));
-    if (r.equal) return ok(item, `${r.note}`, r.confident ? 0.95 : 0.7);
+    if (r.equal) {
+      // Same value but a different form (e.g. not factorised): the teacher decides whether the form mattered.
+      const form = formDifference(a, raw);
+      if (form && !accepted.some((x) => normText(x).replace(/\s+/g, "") === normText(raw).replace(/\s+/g, ""))) return unsure(`${form} Check whether the question asked for a particular form.`, 0.55);
+      return ok(item, `${r.note}`, r.confident ? 0.95 : 0.7);
+    }
     if (!r.confident) lastNote = r.note;
   }
   if (lastNote) return unsure(`${lastNote} Student wrote "${raw}".`);
@@ -137,6 +142,13 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
   const rn = nums(raw);
   if (accepted.some((a) => { const an = nums(a); return an.length > 0 && an.every((n) => rn.includes(n) || rn.includes(n.replace(/^-/, ""))); }) && /[a-z]{3,}/i.test(raw))
     return unsure(`Uses the right numbers but is written in words — check it against "${accepted[0]}".`, 0.5);
+  // Algebra typed as a short answer: "13x − 27" and "-27 + 13x" are the same answer.
+  if (accepted.some((a) => looksMath(a)) && looksMath(raw)) {
+    for (const a of accepted) {
+      const m = mathEquivalent(a, raw);
+      if (m.equal && m.confident) { const form = formDifference(a, raw); return form ? unsure(`${form} Check whether the question asked for a particular form.`, 0.55) : ok(item, `Equivalent to "${a}".`, 0.92); }
+    }
+  }
   const target = normText(best.a, cs);
   const allowed = spellingAllowance(target);
   if (best.d <= allowed) {

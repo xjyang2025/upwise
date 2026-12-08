@@ -3,7 +3,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { Field, Icon, PageHeader, Section, useToast } from "../../components/ui";
 import { useTour } from "../../components/Tour";
-import { useT } from "../../lib/i18n";
+import { useLang, useT } from "../../lib/i18n";
 import { LangCards } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
 
@@ -11,6 +11,7 @@ export default function Settings() {
   const { user, refresh } = useAuth();
   const t = useToast();
   const tr = useT();
+  const { lang } = useLang();
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
@@ -39,7 +40,7 @@ export default function Settings() {
           </label>
         ))}
       </Section>
-      <Section title="Language" icon="globe" tone="lilac" ><LangCards /></Section>
+      <Section title="Language" icon="globe" tone="lilac" ><LangCards />{user && user.role !== "student" && lang === "zh" && <p className="mt-3 text-sm text-muted">教师和管理员页面目前只有部分翻译，部分内容会显示为英文。Teacher and admin screens are only partly translated, so some text stays in English.</p>}</Section>
       <Section title="Guides & help" icon="help" tone="butter" sub="Walkthroughs show the first time you open each page.">
         <div className="flex flex-wrap gap-2">
           {available && <button className="btn btn-soft btn-sm" onClick={() => start(available.id)}><Icon name="play" size={13} />{tr("Replay this page's guide")}</button>}

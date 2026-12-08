@@ -112,3 +112,17 @@ test("spacing and symbol variants are not marked wrong; rewritten inequalities g
   assert.equal(markAnswer(it, { text: "x = 7", source: "typed" }).result !== "correct", true);
   assert.equal(markAnswer(item({ answer: "Paris" }), { text: "London", source: "typed" }).result, "incorrect");
 });
+
+test("maths answers: any equivalent form, but a different form goes to the teacher", () => {
+  const it = (answer: string, qtype: any = "math"): KeyItem => ({ id: "1", label: "1", qtype, answer, alternatives: [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: true, manual_only: false });
+  const r = (a: string, g: string, q?: any) => markAnswer(it(a, q), { text: g, source: "typed" }).result;
+  assert.equal(r("13x − 27", "13x-27"), "correct");
+  assert.equal(r("13x − 27", "-27 + 13x"), "correct");
+  assert.equal(r("x² + 1", "x^2+1"), "correct");
+  assert.equal(r("½x", "x/2"), "correct");
+  assert.equal(r("(x + 2)(x + 3)", "(x+3)(x+2)"), "correct");
+  assert.equal(r("(x + 2)(x + 3)", "x²+5x+6"), "uncertain", "expanded where factorised was expected");
+  assert.equal(r("13x − 27", "10x − 15 − 12 + 3x"), "uncertain", "not simplified");
+  assert.equal(r("4n", "4n+1"), "incorrect");
+  assert.equal(r("13x − 27", "-27+13x", "short"), "correct", "algebra typed as a short answer is still compared as algebra");
+});

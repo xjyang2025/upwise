@@ -27,6 +27,16 @@ async function canReadFile(u: AuthUser, fileId: string): Promise<boolean> {
   if (u.role === "admin" || f.owner_id === u.id) return true;
   const mat = await all<any>("SELECT id, course_id, visible FROM materials WHERE file_id=?", [fileId]);
   if (await someAsync(mat, async (m) => (u.role === "teacher" ? await teachesCourse(u, m.course_id) : (m.visible || await attachedForStudent(m.id, u.id)) && await canViewCourse(u, m.course_id)))) return true;
+  // A question's picture: staff who can see the key, and students set work that uses it.
+  const keysWithImage = await all<any>("SELECT DISTINCT k.id, k.course_id, k.owner_id FROM key_items i JOIN answer_keys k ON k.id=i.answer_key_id WHERE i.image_file_id=?", [fileId]);
+  if (keysWithImage.length) {
+    if (u.role !== "student" && await someAsync(keysWithImage, async (k) => k.owner_id === u.id || (k.course_id && await teachesCourse(u, k.course_id)))) return true;
+    if (u.role === "teacher" && await someAsync(keysWithImage, async (k) => !!await one("SELECT 1 FROM assignments WHERE answer_key_id=? AND created_by=?", [k.id, u.id]))) return true;
+    if (u.role === "student") {
+      const asg = await all<any>(`SELECT a.id FROM assignments a WHERE a.answer_key_id IN (${keysWithImage.map(() => "?").join(",")}) AND a.status!='draft' AND a.kind='questions'`, keysWithImage.map((k) => k.id));
+      if (await someAsync(asg, async (a) => (await recipientsOf(a.id)).some((r: any) => r.id === u.id))) return true;
+    }
+  }
   if (u.role === "teacher") {
     const subs = await all<any>("SELECT student_id FROM submissions WHERE file_id=?", [fileId]);
     if (await someAsync(subs, async (s) => await canViewStudent(u, s.student_id))) return true;
@@ -221,6 +231,18 @@ content.get("/answer-keys/:id", staff, h(async (req) => {
   const f = k.source_file_id ? await fileRow(k.source_file_id) : null;
   return { ...k, notes: parseJson(k.error, []), file: f ? { id: f.id, name: f.original_name, ext: f.ext, kind: KIND_LABEL[f.ext] } : null, items: await keyItems(k.id), used_by: await all("SELECT id, title, status FROM assignments WHERE answer_key_id=?", [k.id]) };
 }));
+// Fix a misread key by editing its text (the pasted text, or what was read from the file) and reading it again.
+content.put("/answer-keys/:id/text", staff, h(async (req) => {
+  const k = await keyFor(req);
+  if (await one("SELECT 1 FROM assignments WHERE answer_key_id=? AND status!='draft'", [k.id])) throw badRequest("This key is used by published homework. Duplicate it to make changes.");
+  const b = parse(z.object({ text: z.string().max(100_000) }), req.body);
+  if (!b.text.trim()) throw badRequest("Paste or type the questions and answers first.");
+  const f = await storeFile(Buffer.from(b.text, "utf8"), `${k.title}.txt`, req.user!.id, "answer_key", ["txt"]);
+  await run("UPDATE answer_keys SET source_file_id=?, status='processing', confirmed_at=NULL, confirmed_by=NULL, updated_at=? WHERE id=?", [f.id, nowIso(), k.id]);
+  await startAnswerKeyProcessing(k.id, req.user!.id, true);
+  await audit(req, "answer_key.edit_text", "answer_key", k.id, { chars: b.text.length });
+  return { ok: true };
+}));
 content.post("/answer-keys/:id/reprocess", staff, h(async (req) => {
   const k = await keyFor(req);
   if (k.status === "confirmed" && await one("SELECT 1 FROM assignments WHERE answer_key_id=? AND status!='draft'", [k.id])) throw badRequest("This key is used by published homework. Duplicate it to make changes.");
@@ -265,6 +287,21 @@ content.patch("/answer-keys/:id/items/:itemId", staff, h(async (req) => {
   // Editing an item counts as the teacher reviewing it unless they explicitly leave it flagged.
   await update("key_items", it.id, { ...itemRow(b), review_status: b.review_status ?? "ready", review_reason: b.review_status === "needs_review" ? it.review_reason : null });
   await run("UPDATE answer_keys SET status=CASE WHEN status='confirmed' THEN 'review' ELSE status END, updated_at=? WHERE id=?", [nowIso(), k.id]);
+  return { ok: true };
+}));
+// A picture for a question (diagram, graph, photo). Students see it with the question.
+content.post("/answer-keys/:id/items/:itemId/image", staff, upload.single("file"), h(async (req) => {
+  const k = await editableKey(req);
+  const it = await one<any>("SELECT id FROM key_items WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
+  if (!it) throw notFound();
+  if (!req.file) throw badRequest("Choose an image.");
+  const f = await storeFile(req.file.buffer, req.file.originalname || "image.png", req.user!.id, "question_image", ["png", "jpg", "webp"]);
+  await run("UPDATE key_items SET image_file_id=? WHERE id=?", [f.id, it.id]);
+  return { file_id: f.id };
+}));
+content.delete("/answer-keys/:id/items/:itemId/image", staff, h(async (req) => {
+  const k = await editableKey(req);
+  await run("UPDATE key_items SET image_file_id=NULL WHERE id=? AND answer_key_id=?", [req.params.itemId, k.id]);
   return { ok: true };
 }));
 // A gap-fill passage, word box or matching list shared by several questions.

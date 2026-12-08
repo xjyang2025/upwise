@@ -14,9 +14,16 @@ export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; 
       <div>
         {p.kind === "html" && <div className="prose-essay" dangerouslySetInnerHTML={{ __html: p.html }} />}
         {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed">{p.text || "This file has no readable text."}</pre>}
-        {p.kind === "pdf" && <iframe title={p.name} src={p.url} className="h-[75vh] w-full pxc border-2 border-edge bg-white" />}
-        {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] pxc border-2 border-edge" />}
-        <a className="btn btn-soft btn-sm mt-3" href={`/api/files/${fileId}`} download={p.name}><Icon name="file" size={14} /> Download {p.name}</a>
+        {/* Phone browsers don't show a PDF inside a page (the frame stays blank), so they get a button instead. */}
+        {p.kind === "pdf" && <>
+          <iframe title={p.name} src={p.url} className="hidden h-[75vh] w-full pxc border-2 border-edge bg-white md:block" />
+          <div className="rounded-2xl bg-sunken p-4 text-sm md:hidden"><p className="mb-2 text-muted">PDFs open in your phone's viewer.</p><a className="btn btn-primary btn-sm" href={p.url} target="_blank" rel="noopener noreferrer"><Icon name="file" size={14} /> Open the PDF</a></div>
+        </>}
+        {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] max-w-full pxc border-2 border-edge" />}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(p.kind === "pdf" || p.kind === "image") && <a className="btn btn-soft btn-sm hidden md:inline-flex" href={p.url} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={14} /> Open in new tab</a>}
+          <a className="btn btn-soft btn-sm" href={`/api/files/${fileId}`} download={p.name}><Icon name="file" size={14} /> Download {p.name}</a>
+        </div>
       </div>
     )}</Query>
   );

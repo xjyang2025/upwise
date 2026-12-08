@@ -181,9 +181,10 @@ function Results({ a, s }: { a: any; s: any }) {
         <ul className="space-y-2">{s.results.map((r: any) => (
           <li key={r.item_id} className={`pxc border-2 p-3 ${r.final_result === "correct" ? "border-success/50 bg-success-soft/40" : r.final_result === "partial" ? "border-warn/60 bg-warn-soft/40" : "border-danger/50 bg-danger-soft/30"}`}>
             <div className="flex items-start justify-between gap-2"><div className="flex items-start gap-2 font-semibold"><span className={`mt-0.5 ${r.final_result === "correct" ? "text-success" : r.final_result === "partial" ? "text-warn" : "text-danger"}`}><Icon name={r.final_result === "correct" ? "check" : r.final_result === "partial" ? "star" : "close"} size={14} label={r.final_result} /></span>Q{r.label}. {r.prompt}</div><span className="whitespace-nowrap font-pixel text-lg">{r.final_marks}/{r.marks}</span></div>
+            {r.image_file_id && <div className="mt-1.5"><QuestionImage id={r.image_file_id} label={r.label} /></div>}
             <div className="mt-1 text-sm">Your answer: <span className="font-mono">{r.student_answer || <i className="text-muted">blank</i>}</span></div>
             {r.answer && r.final_result !== "correct" && <div className="text-sm">Expected: <span className="font-mono">{r.answer}{r.unit ? ` ${r.unit}` : ""}</span></div>}
-            {r.explanation && <div className="text-sm text-muted">{r.explanation}</div>}
+            {r.explanation && <div className="mt-1 whitespace-pre-wrap rounded-lg bg-sunken/70 px-2 py-1 text-sm text-muted"><b className="text-ink">Working:</b> {r.explanation}</div>}
             {r.feedback && <div className="mt-1 text-sm"><b>Teacher:</b> {r.feedback}</div>}
           </li>))}</ul>
       )}
@@ -230,6 +231,7 @@ function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, st
             <li key={qq.id} className="card-flat p-3.5 sm:p-4">
               <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 font-pixel text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-white" : "bg-surface text-ink"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{qq.marks} mark{qq.marks === 1 ? "" : "s"}</Chip></div>
               {qq.instructions && <p className="mb-2 text-sm text-muted">{qq.instructions}</p>}
+              {qq.image_file_id && <QuestionImage id={qq.image_file_id} label={qq.label} />}
               {qq.qtype === "mcq" && qq.options?.length ? (
                 <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">{qq.options.map((o: any) => (
                   <label key={o.id} className={`flex cursor-pointer items-center gap-2 pxc border-2 bg-surface p-2.5 transition ${answers[qq.label] === o.id ? "border-primary bg-primary-soft" : "border-edge hover:border-primary/50"}`}>
@@ -367,6 +369,7 @@ function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers:
       ) : (
         <ol className="space-y-2">{items.map((q) => (
           <li key={q.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {q.image_file_id && <div className="w-full"><QuestionImage id={q.image_file_id} label={q.label} /></div>}
             <span className="min-w-[2rem] font-semibold">{q.label}.</span>
             {q.prompt && <span className="min-w-[8rem] flex-1">{q.prompt}</span>}
             <GroupAnswer g={g} q={q} value={answers[q.label]} set={set} />
@@ -374,4 +377,9 @@ function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers:
       )}
     </div>
   );
+}
+
+/** A question's picture: tap to open it full size. */
+function QuestionImage({ id, label }: { id: string; label: string }) {
+  return <a href={`/api/files/${id}`} target="_blank" rel="noopener noreferrer" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={`Picture for question ${label}`} className="max-h-72 max-w-full rounded-xl border-2 border-edge bg-white object-contain" loading="lazy" /></a>;
 }

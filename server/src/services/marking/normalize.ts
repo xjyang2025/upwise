@@ -33,6 +33,8 @@ export function parseQuantity(raw: string): { value: number; unit: string } | nu
   if (!Number.isFinite(v)) return null;
   const unit = (m[4] ?? "").trim();
   if (unit && !/^(%|[a-zA-Z°µ$][a-zA-Z°µ$/²³^0-9 .]*)$/.test(unit)) return null;
+  // "4n", "3x", "2ab" are algebra, not a number with a unit: only real units count.
+  if (unit && unit !== "%" && !isUnit(unit)) return null;
   return { value: v, unit: dollar ? "$" : normUnit(unit) };
 }
 
@@ -56,4 +58,19 @@ export const TF = (s: string): boolean | null => {
   if (["f", "false", "no", "n", "incorrect", "wrong", "✗"].includes(t)) return false;
   return null;
 };
-export const looksMath = (s: string) => /[a-zA-Z]\s*[=+\-*/^]|[=+*/^]\s*[a-zA-Z]|√|π|\bsqrt\(|\d[a-zA-Z]\b|[a-zA-Z]\^|\bx\b|=/.test(s) && !/^[a-zA-Z]+(\s+[a-zA-Z]+){2,}$/.test(s.trim());
+export const looksMath = (s: string) => /[a-zA-Z]\s*[=+\-*/^]|[=+*/^]\s*[a-zA-Z]|√|π|\bsqrt\(|\d[a-zA-Z]{1,3}\b|\)\s*\(|\d\s*\(|[a-zA-Z]\^|\bx\b|=/.test(s) && !/^[a-zA-Z]+(\s+[a-zA-Z]+){2,}$/.test(s.trim());
+
+// Units a quantity may carry. Single letters that are usually variables (n, x, t …) are not in the list.
+const UNITS = new Set(["m", "cm", "mm", "km", "um", "µm", "nm", "in", "ft", "yd", "mi", "g", "kg", "mg", "lb", "lbs", "oz", "tonne", "tonnes", "s", "ms", "min", "h", "day", "days",
+  "week", "weeks", "year", "years", "yr", "yrs", "l", "ml", "cl", "dl", "$", "deg", "degc", "degf", "k", "n", "kn", "j", "kj", "w", "kw", "v", "mv", "a", "ma", "ohm", "ω", "pa", "kpa", "hz", "khz",
+  "mol", "cal", "kcal", "rad", "kwh", "mph", "kmh", "km/h", "m/s", "cm/s", "m/s^2", "g/cm^3", "kg/m^3", "kg/m3", "g/ml", "n/m^2", "rpm", "bytes", "kb", "mb", "gb", "cents", "pence", "p", "rm", "s$"]);
+const CASE_SENSITIVE_UNITS = new Set(["N", "J", "W", "V", "A", "K", "Pa", "Hz", "kN", "kJ", "kW", "mA", "mV"]);
+const LOWER_VARIABLES = new Set(["n", "a", "k", "p", "v", "w", "j"]);
+export function isUnit(raw: string): boolean {
+  const u = raw.trim();
+  if (CASE_SENSITIVE_UNITS.has(u)) return true;
+  if (LOWER_VARIABLES.has(u)) return false; // "4n", "3a", "2k": variables unless written as the SI symbol (N, A, K)
+  const n = normUnit(u);
+  return UNITS.has(n) || UNITS.has(u.toLowerCase()) || /^(?:sq\.?\s*|square\s+|cubic\s+)/i.test(u) || /^[a-z]+(\^[23])$/i.test(n) && UNITS.has(n.replace(/\^[23]$/, ""))
+    || /^(?:[a-z]+\/[a-z]+)$/i.test(n) && n.split("/").every((x) => UNITS.has(x));
+}
