@@ -38,7 +38,7 @@ async function canReadFile(u: AuthUser, fileId: string): Promise<boolean> {
     }
   }
   if (u.role === "teacher") {
-    const subs = await all<any>("SELECT student_id FROM submissions WHERE file_id=?", [fileId]);
+    const subs = await all<any>("SELECT s.student_id FROM submissions s WHERE s.file_id=? OR EXISTS (SELECT 1 FROM submission_files sf WHERE sf.submission_id=s.id AND sf.file_id=?)", [fileId, fileId]);
     if (await someAsync(subs, async (s) => await canViewStudent(u, s.student_id))) return true;
     const keys = await all<any>("SELECT course_id, owner_id FROM answer_keys WHERE source_file_id=?", [fileId]);
     if (await someAsync(keys, async (k) => k.owner_id === u.id || (k.course_id && await teachesCourse(u, k.course_id)))) return true;

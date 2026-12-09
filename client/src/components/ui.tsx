@@ -317,18 +317,21 @@ export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: str
   </div>
 ); };
 
-export function FileDrop({ accept, onFile, label = "Choose a file or drop it here", hint, disabled }: { accept: string; onFile: (f: File) => void; label?: string; hint?: string; disabled?: boolean }) {
+export function FileDrop({ accept, onFile, onFiles, label, hint, disabled }: { accept: string; onFile?: (f: File) => void; onFiles?: (f: File[]) => void; label?: string; hint?: string; disabled?: boolean }) {
+  const many = !!onFiles;
+  const take = (list: FileList | null | undefined) => { const fs = Array.from(list ?? []); if (!fs.length) return; if (onFiles) onFiles(fs); else onFile?.(fs[0]); };
+  label ??= many ? "Choose files or drop them here" : "Choose a file or drop it here";
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f && !disabled) onFile(f); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files); }}
       className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge-strong bg-sunken"}`}>
       <IconTile name="upload" tone={over ? "primary" : "sky"} size={44} className={over ? "sticker" : ""} />
       <p className="mt-2 font-semibold">{label}</p>
       {hint && <p className="text-xs text-muted mt-1">{hint}</p>}
       <button type="button" className="btn btn-soft btn-sm mt-3" disabled={disabled} onClick={() => input.current?.click()}>Browse…</button>
-      <input ref={input} type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+      <input ref={input} type="file" accept={accept} multiple={many} className="hidden" onChange={(e) => { take(e.target.files); e.target.value = ""; }} />
     </div>
   );
 }

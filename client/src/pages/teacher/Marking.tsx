@@ -41,7 +41,7 @@ function MarkingView({ s }: { s: any }) {
       {s.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-3 font-semibold"><PxDots className="bg-plum" /> Reading and marking… this updates by itself.</div>}
       {s.extraction_note && <div className="card bg-info-soft p-3 text-sm">{s.extraction_note}</div>}
       <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : ""}`}>
-        {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
+        {s.file && <StudentFiles files={s.files?.length ? s.files : [s.file]} />}
         <div className="space-y-4">
           {isQuestions && (
             <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title="Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.">Accept the sure auto-marks</button>}>
@@ -189,4 +189,16 @@ function GuardianModal({ open, onClose, s }: { open: boolean; onClose: () => voi
   const [m, setM] = useState(""); const t = useToast();
   const go = async () => { try { const r = await api.post(`/submissions/${s.id}/email-guardian`, { message: m }); t.ok(r.status === "sent" ? "Email sent." : "Logged. Email isn't configured, so it wasn't sent — see Admin › System."); onClose(); } catch (e) { t.err(e); } };
   return <Modal open={open} onClose={onClose} title={`Email ${s.student.name}'s guardian`} footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={m.trim().length < 5} onClick={go}>Send</button></>}><Field label="Message"><textarea className="input min-h-[140px]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
+}
+
+/** The student's files, one at a time, with tabs when there are several (e.g. one photo per page). */
+function StudentFiles({ files }: { files: any[] }) {
+  const [i, setI] = useState(0);
+  const f = files[Math.min(i, files.length - 1)];
+  return (
+    <Section title={files.length > 1 ? `Student's files (${files.length})` : "Student's file"} icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start">
+      {files.length > 1 && <div className="mb-3 flex flex-wrap gap-1.5">{files.map((x, k) => <button key={x.id} className={`btn btn-sm ${k === i ? "btn-primary" : "btn-soft"}`} title={x.name} onClick={() => setI(k)}>{k + 1}. <span className="max-w-[10rem] truncate">{x.name}</span></button>)}</div>}
+      <div className="max-h-[80vh] overflow-auto"><FilePreview key={f.id} fileId={f.id} /></div>
+    </Section>
+  );
 }

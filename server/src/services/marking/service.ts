@@ -125,15 +125,26 @@ registerJob("submission.process:failed", async ({ submissionId }) => {
 
 async function readUploaded(submissionId: string) {
   const s = await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]);
-  if (!s?.file_id) return null;
-  try {
-    const ex = await extractFile(s.file_id);
-    await run("UPDATE submissions SET extracted_text = ?, extraction_note = ? WHERE id = ?", [ex.text.slice(0, 200_000), ex.warnings.join(" ") || null, submissionId]);
-    return ex;
-  } catch (e: any) {
-    await run("UPDATE submissions SET extraction_note = ? WHERE id = ?", [`The uploaded file couldn't be read automatically: ${e.message}. Please mark from the original file.`, submissionId]);
+  const ids = (await all<any>("SELECT file_id FROM submission_files WHERE submission_id=? ORDER BY position, created_at", [submissionId])).map((r) => r.file_id);
+  if (!ids.length && s?.file_id) ids.push(s.file_id);
+  if (!ids.length) return null;
+  // Several files (e.g. one photo per page) are read in order as one document.
+  const pages: any[] = [], texts: string[] = [], warnings: string[] = [], methods = new Set<string>(), failed: string[] = [];
+  let conf = 0;
+  for (const [i, id] of ids.entries()) {
+    try {
+      const ex = await extractFile(id);
+      for (const pg of ex.pages) pages.push({ ...pg, page: pages.length + 1 });
+      texts.push(ex.text); warnings.push(...ex.warnings); methods.add(ex.method); conf += ex.confidence;
+    } catch (e: any) { failed.push(`file ${i + 1} (${e.message})`); }
+  }
+  if (failed.length === ids.length) {
+    await run("UPDATE submissions SET extraction_note = ? WHERE id = ?", [`The uploaded file${ids.length > 1 ? "s" : ""} couldn't be read automatically: ${failed.join("; ")}. Please mark from the original.`, submissionId]);
     return { failed: true } as any;
   }
+  if (failed.length) warnings.push(`Couldn't read ${failed.join("; ")}; please check it by eye.`);
+  await run("UPDATE submissions SET extracted_text = ?, extraction_note = ? WHERE id = ?", [texts.join("\n\n").slice(0, 200_000), warnings.join(" ") || null, submissionId]);
+  return { text: texts.join("\n\n"), pages, method: [...methods].join("+"), confidence: conf / Math.max(1, ids.length - failed.length), warnings };
 }
 
 /** Mark every question. Auto-final verdicts get final marks; the rest wait for the teacher. */
@@ -141,8 +152,9 @@ export async function processSubmission(submissionId: string, ex: any) {
   const s = (await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]))!;
   const a = (await one<any>("SELECT * FROM assignments WHERE id = ?", [s.assignment_id]))!;
   const threshold = (await getSettings()).marking.defaultConfidenceThreshold;
+  if (s.status === "draft") return; // taken back to edit while queued
   if (a.kind === "essay" || a.kind === "file" && !a.answer_key_id || a.kind === "offline") {
-    await run("UPDATE submissions SET status='needs_review', updated_at=? WHERE id=?", [nowIso(), submissionId]);
+    await run("UPDATE submissions SET status='needs_review', updated_at=? WHERE id=? AND status!='draft'", [nowIso(), submissionId]);
     if (a.kind === "essay" && aiAvailable()) await enqueue("essay.ai_suggest", { submissionId }, { dedupeKey: `essayai:${submissionId}` });
     return;
   }
@@ -152,8 +164,11 @@ export async function processSubmission(submissionId: string, ex: any) {
   const typed = parseJson<Record<string, any>>(s.answers_json, {});
   const fromFile = ex && !ex.failed ? readStudentAnswers(ex.pages) : null;
   let needs = 0;
+  let skipped = false;
   await tx(async () => {
     await lock(`sub:${submissionId}`);
+    // The student may have taken it back to edit while it was queued.
+    if ((await one<any>("SELECT status FROM submissions WHERE id=?", [submissionId]))?.status === "draft") { skipped = true; return; }
     for (const it of items) {
       const prior = await one<any>("SELECT * FROM answer_results WHERE submission_id = ? AND item_id = ?", [submissionId, it.id]);
       if (prior?.reviewed_by) continue; // never overwrite a teacher's decision
@@ -180,6 +195,7 @@ export async function processSubmission(submissionId: string, ex: any) {
     const maxScore = items.reduce((t, i) => t + i.marks, 0);
     await run("UPDATE submissions SET status=?, max_score=?, updated_at=? WHERE id=?", [needs ? "needs_review" : "ready", maxScore, nowIso(), submissionId]);
   });
+  if (skipped) return;
   const subjective = await all<any>("SELECT ar.id FROM answer_results ar WHERE ar.submission_id=? AND ar.suggested IN ('subjective','uncertain') AND ar.ai_json IS NULL AND ar.student_answer IS NOT NULL", [submissionId]);
   if (subjective.length && aiAvailable()) await enqueue("answers.ai_suggest", { submissionId }, { dedupeKey: `ansai:${submissionId}` });
   if (!needs && (await getSettings()).marking.autoReleaseWhenNoReview) await releaseSubmission(submissionId, null);
