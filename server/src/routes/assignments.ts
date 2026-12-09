@@ -266,6 +266,7 @@ async function studentSubmission(s: any, a: any) {
   const out: any = {
     id: s.id, attempt: s.attempt, status: s.status, submitted_at: s.submitted_at, is_late: !!s.is_late, auto_submitted: !!s.auto_submitted, submit_reason: s.submit_reason,
     word_count: s.word_count, text_html: s.text_html, answers: parseJson(s.answers_json, {}), file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name } : null,
+    take_back: s.submitted_at ? await takeBackBlock(s, a) : null,
     released_at: s.released_at, score: released ? s.score : null, max_score: released ? s.max_score : null, penalty_pct: released ? s.penalty_pct : null, feedback: released || s.status === "returned" ? s.feedback : null,
   };
   if (released) {
@@ -278,6 +279,40 @@ async function studentSubmission(s: any, a: any) {
 }
 
 // ───────────────────────── student: answers & files
+/** Why a handed-in attempt can't be taken back to edit, or "" when it can. */
+async function takeBackBlock(s: any, a: any): Promise<string> {
+  if (!["processing", "submitted", "needs_review", "ready"].includes(s.status)) return s.status === "released" ? "Your marks are out." : "This can't be changed now.";
+  if (s.auto_submitted) return "This was handed in automatically when the time ran out.";
+  if (a.kind === "essay" && await one("SELECT 1 FROM writing_sessions WHERE submission_id=?", [s.id])) return "Timed writing can't be reopened.";
+  if (!["questions", "file", "essay"].includes(a.kind)) return "This can't be changed now.";
+  if (a.status !== "published") return "This assignment is closed.";
+  const now = new Date();
+  if (new Date(a.due_at) < now && (!a.allow_late || (a.late_cutoff_at && new Date(a.late_cutoff_at) < now))) return "The deadline has passed.";
+  if (s.feedback || s.marked_by || (s.score !== null && s.score !== undefined)) return "Your teacher has started marking it.";
+  if (await one("SELECT 1 FROM answer_results WHERE submission_id=? AND reviewed_by IS NOT NULL", [s.id])) return "Your teacher has started marking it.";
+  if (await one("SELECT 1 FROM submission_comments WHERE submission_id=?", [s.id])) return "Your teacher has started marking it.";
+  return "";
+}
+
+/** Take a hand-in back to edit. Allowed until the teacher starts marking, and only while hand-ins are still open. */
+assignments.post("/submissions/:id/take-back", student, h(async (req) => {
+  const s0 = await one<any>("SELECT * FROM submissions WHERE id=? AND student_id=?", [req.params.id, req.user!.id]);
+  if (!s0) throw notFound("Submission not found.");
+  const a = await assignmentFor(req.user!, s0.assignment_id);
+  await tx(async () => {
+    await lock(`sub:${s0.id}`);
+    const s = (await one<any>("SELECT * FROM submissions WHERE id=?", [s0.id]))!;
+    const newer = await one("SELECT 1 FROM submissions WHERE assignment_id=? AND student_id=? AND attempt>?", [a.id, s.student_id, s.attempt]);
+    const why = newer ? "Only your latest attempt can be taken back." : await takeBackBlock(s, a);
+    if (why) throw badRequest(why);
+    await run("DELETE FROM answer_results WHERE submission_id=?", [s.id]);
+    await run(`UPDATE submissions SET status='draft', submitted_at=NULL, is_late=0, submit_reason=NULL, score=NULL, extracted_text=NULL, extraction_note=NULL,
+      ai_suggestion_json=NULL, updated_at=? WHERE id=?`, [nowIso(), s.id]);
+  });
+  await audit(req, "submission.take_back", "submission", s0.id, { assignment: a.id });
+  return { ok: true };
+}));
+
 assignments.put("/assignments/:id/draft", student, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
   const b = parse(z.object({ answers: z.record(z.string(), z.union([z.string().max(5000), z.array(z.string().max(500))])) }), req.body);
@@ -302,6 +337,10 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
   if (req.file) {
     if (!modes.includes("upload") && a.kind !== "file") throw badRequest("File uploads aren't accepted for this assignment.");
     fileId = (await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", a.kind === "essay" ? ["pdf", "docx", "doc", "txt"] : ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"])).id;
+  } else if (req.body?.keep_file) {
+    const d = await one<any>("SELECT file_id FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
+    if (!d?.file_id) throw badRequest("Attach your file to submit.");
+    fileId = d.file_id;
   } else if (a.kind === "file") throw badRequest("Attach your file to submit.");
   else if (a.kind === "essay") {
     if (!modes.includes("online") && !req.file) throw badRequest("Upload your essay file.");

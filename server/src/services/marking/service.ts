@@ -141,8 +141,9 @@ export async function processSubmission(submissionId: string, ex: any) {
   const s = (await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]))!;
   const a = (await one<any>("SELECT * FROM assignments WHERE id = ?", [s.assignment_id]))!;
   const threshold = (await getSettings()).marking.defaultConfidenceThreshold;
+  if (s.status === "draft") return; // taken back to edit while queued
   if (a.kind === "essay" || a.kind === "file" && !a.answer_key_id || a.kind === "offline") {
-    await run("UPDATE submissions SET status='needs_review', updated_at=? WHERE id=?", [nowIso(), submissionId]);
+    await run("UPDATE submissions SET status='needs_review', updated_at=? WHERE id=? AND status!='draft'", [nowIso(), submissionId]);
     if (a.kind === "essay" && aiAvailable()) await enqueue("essay.ai_suggest", { submissionId }, { dedupeKey: `essayai:${submissionId}` });
     return;
   }
@@ -152,8 +153,11 @@ export async function processSubmission(submissionId: string, ex: any) {
   const typed = parseJson<Record<string, any>>(s.answers_json, {});
   const fromFile = ex && !ex.failed ? readStudentAnswers(ex.pages) : null;
   let needs = 0;
+  let skipped = false;
   await tx(async () => {
     await lock(`sub:${submissionId}`);
+    // The student may have taken it back to edit while it was queued.
+    if ((await one<any>("SELECT status FROM submissions WHERE id=?", [submissionId]))?.status === "draft") { skipped = true; return; }
     for (const it of items) {
       const prior = await one<any>("SELECT * FROM answer_results WHERE submission_id = ? AND item_id = ?", [submissionId, it.id]);
       if (prior?.reviewed_by) continue; // never overwrite a teacher's decision
@@ -180,6 +184,7 @@ export async function processSubmission(submissionId: string, ex: any) {
     const maxScore = items.reduce((t, i) => t + i.marks, 0);
     await run("UPDATE submissions SET status=?, max_score=?, updated_at=? WHERE id=?", [needs ? "needs_review" : "ready", maxScore, nowIso(), submissionId]);
   });
+  if (skipped) return;
   const subjective = await all<any>("SELECT ar.id FROM answer_results ar WHERE ar.submission_id=? AND ar.suggested IN ('subjective','uncertain') AND ar.ai_json IS NULL AND ar.student_answer IS NOT NULL", [submissionId]);
   if (subjective.length && aiAvailable()) await enqueue("answers.ai_suggest", { submissionId }, { dedupeKey: `ansai:${submissionId}` });
   if (!needs && (await getSettings()).marking.autoReleaseWhenNoReview) await releaseSubmission(submissionId, null);

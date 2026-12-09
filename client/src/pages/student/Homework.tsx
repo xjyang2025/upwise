@@ -107,6 +107,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
   const released = a.submissions.find((s: any) => s.status === "released");
   const returned = latest?.status === "returned";
   const showForm = a.can_submit && (!latest?.submitted_at || returned);
+  const keptFile = latest?.status === "draft" ? latest.file : null; // a file handed in, then taken back
   return (
     <div className="space-y-4">
       <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
@@ -127,13 +128,13 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
       </aside>
       <div className="col-lg-8 space-y-4">
       {released && <Results a={a} s={released} />}
-      {latest?.submitted_at && !released && !returned && <Pending s={latest} />}
+      {latest?.submitted_at && !released && !returned && <Pending a={a} s={latest} preview={preview} />}
       <div data-tour="hw-submit" className="space-y-4">
-      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} />}
+      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} kept={keptFile} />}
       {a.kind === "questions" && preview && !a.questions.length && <Notice tone="warn" icon="alert">No questions yet: attach an answer key with questions so students have something to answer online.</Notice>}
       {preview && a.kind !== "questions" && a.kind !== "offline" && <Notice tone="info" icon="eye">{a.kind === "essay" ? "Students start a writing session here (with your timer and word limits)." : a.kind === "activity" ? `Students open the activity${a.activity ? ` "${a.activity.title}"` : ""} from here.` : "Students upload their file here."} The preview stops before anything is saved.</Notice>}
-      {a.kind === "file" && showForm && !preview && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
-      {a.kind === "essay" && showForm && !preview && <EssayStart a={a} />}
+      {a.kind === "file" && showForm && !preview && <UploadForm a={a} kept={keptFile} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
+      {a.kind === "essay" && showForm && !preview && <EssayStart a={a} kept={keptFile} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
       {a.kind === "activity" && a.activity && showForm && !preview && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
@@ -145,18 +146,40 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
 }
 
 
-function Pending({ s }: { s: any }) {
+function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) {
+  const [ask, setAsk] = useState(false); const [busy, setBusy] = useState(false);
+  const qc = useQueryClient(); const t = useToast();
+  const takeBack = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/submissions/${s.id}/take-back`);
+      t.ok("Taken back. Make your changes, then hand it in again.");
+      setAsk(false);
+      qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch (e) { t.err(e); } finally { setBusy(false); }
+  };
+  const late = new Date(a.due_at) < new Date();
   return (
     <Section>
       <div className="flex flex-wrap items-start gap-4">
         <Vignette seed="handed-in" pick={0} size={76} />
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl font-semibold">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${s.submit_reason}. ` : ""}Your teacher checks every mark before you see it, so results appear once they release them.</p>
           {s.file && <a className="link text-sm" href={`/api/files/${s.file.id}`}>{s.file.name}</a>}
           {s.word_count ? <p className="text-sm">{s.word_count} words</p> : null}
+          {!preview && (s.take_back === "" ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button className="btn btn-soft btn-sm" onClick={() => setAsk(true)}><Icon name="replay" size={14} /> Take back to edit</button>
+              <span className="text-xs text-muted">Handed in by mistake or want to change something? You can until your teacher starts marking.</span>
+            </div>
+          ) : s.take_back && <p className="mt-2 text-xs text-muted">{s.take_back} It can't be taken back now.</p>)}
         </div>
       </div>
+      <Confirm open={ask} title="Take this back to edit?" confirmLabel="Take back" busy={busy} onConfirm={takeBack} onClose={() => setAsk(false)}>
+        <p>Your {s.file ? "file stays" : "answers stay"} as {s.file ? "it is" : "they are"}. Change what you need, then hand it in again.</p>
+        <p className="mt-1 text-sm text-muted">It won't count as handed in until you do{late ? ", and handing in again now counts as late" : ""}.</p>
+      </Confirm>
     </Section>
   );
 }
@@ -193,12 +216,12 @@ function Results({ a, s }: { a: any; s: any }) {
   );
 }
 
-function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, string>; preview?: boolean }) {
+function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<string, string>; preview?: boolean; kept?: any }) {
   const [answers, setAnswers] = useState<Record<string, string>>(draft ?? {});
   const [saved, setSaved] = useState<string | null>(null);
   const [saveErr, setSaveErr] = useState(false);
   const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"online" | "upload">("online");
+  const [mode, setMode] = useState<"online" | "upload">(kept ? "upload" : "online");
   const dirty = useRef(false); const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
   const backupKey = `upwise:hw:${a.id}`;
   useEffect(() => { // restore a newer local backup (e.g. after going offline)
@@ -247,7 +270,7 @@ function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, st
   return (
     <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : preview ? "Preview: nothing is saved" : "Answers save automatically"}</span>}>
       {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
-      {mode === "upload" ? <UploadForm a={a} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
+      {mode === "upload" ? <UploadForm a={a} kept={kept} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
           <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
             <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} /></li>
@@ -261,37 +284,44 @@ function QuestionForm({ a, draft, preview }: { a: any; draft?: Record<string, st
       <Confirm open={confirm} title="Hand in your answers?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirm(false)}>
         {answered < a.questions.length ? <p className="font-semibold text-warn">You've left {a.questions.length - answered} question{a.questions.length - answered === 1 ? "" : "s"} blank.</p> : <p>All questions answered.</p>}
         {a.max_attempts === 1 && <p className="text-sm text-muted mt-1">You only get one attempt at this.</p>}
+        <TakeBackNote />
       </Confirm>
     </Section>
   );
 }
 
-function UploadForm({ a, accept, inline, hint }: { a: any; accept: string; inline?: boolean; hint?: string }) {
+function TakeBackNote() {
+  return <p className="mt-1 text-sm text-muted">If you change your mind, you can take it back to edit until your teacher starts marking it.</p>;
+}
+
+function UploadForm({ a, accept, inline, hint, kept }: { a: any; accept: string; inline?: boolean; hint?: string; kept?: any }) {
   const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   const qc = useQueryClient(); const t = useToast();
   const send = async () => {
-    if (!file) return;
+    if (!file && !kept) return;
     setBusy(true);
     try {
-      const fd = new FormData(); fd.append("file", file);
-      const r = await api.upload(`/assignments/${a.id}/submit`, fd);
-      t.ok(r.late ? "Uploaded (late)." : "Uploaded and handed in.");
+      let r;
+      if (file) { const fd = new FormData(); fd.append("file", file); r = await api.upload(`/assignments/${a.id}/submit`, fd); }
+      else r = await api.post(`/assignments/${a.id}/submit`, { keep_file: true });
+      t.ok(r.late ? "Handed in (late)." : "Handed in.");
       qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const body = (
     <div className="space-y-3">
-      <FileDrop accept={accept} onFile={setFile} hint={hint ?? `Accepted: ${accept.replaceAll(".", " ").trim()}`} disabled={busy} />
+      {kept && !file && <div className="flex flex-wrap items-center justify-between gap-2 pxc bg-info-soft p-2.5 text-sm"><span>Your file: <a className="link font-semibold" href={`/api/files/${kept.id}`} target="_blank" rel="noopener noreferrer">{kept.name}</a>. Hand it in again as it is, or choose a different file below.</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? "Handing in…" : "Hand in this file"}</button></div>}
+      <FileDrop accept={accept} onFile={setFile} label={kept ? "Or choose a different file" : undefined} hint={hint ?? `Accepted: ${accept.replaceAll(".", " ").trim()}`} disabled={busy} />
       {file && <div className="flex items-center justify-between gap-2 card-flat p-2.5 text-sm"><span className="truncate font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? "Uploading…" : "Hand in this file"}</button></div>}
     </div>
   );
   return inline ? body : <Section title="Upload your work">{body}</Section>;
 }
 
-function EssayStart({ a }: { a: any }) {
+function EssayStart({ a, kept }: { a: any; kept?: any }) {
   const e = a.essay ?? {};
   const formats: string[] = e.formats ?? ["online"];
-  const [mode, setMode] = useState<"online" | "upload">(formats.includes("online") ? "online" : "upload");
+  const [mode, setMode] = useState<"online" | "upload">(formats.includes("online") && !kept ? "online" : "upload");
   return (
     <Section title="Writing task" icon="pencil" tone="lilac">
       {e.prompt && <blockquote className="mb-3 pxc border-l-4 border-primary bg-primary-soft p-3 font-semibold">{e.prompt}</blockquote>}
@@ -308,7 +338,7 @@ function EssayStart({ a }: { a: any }) {
             : e.time_limit_min ? <p className="mb-2 text-sm"><b>The timer starts when you press Start</b> and keeps running even if you close the page. When it ends, your work is handed in automatically{e.grace_min ? ` after a ${e.grace_min}-minute grace period` : ""}.</p> : null}
           <Link to={`/write/${a.id}`} className="btn btn-primary"><Icon name="edit" size={14} /> {a.writing ? "Continue writing" : "Start writing"}</Link>
         </div>
-      ) : <UploadForm a={a} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}
+      ) : <UploadForm a={a} kept={kept} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}
     </Section>
   );
 }
