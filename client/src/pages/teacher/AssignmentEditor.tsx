@@ -70,6 +70,28 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const [dueTouched, setDueTouched] = useState(!!a);
   const nextLesson = useMemo(() => (classes.data ?? []).filter((k: any) => f.class_ids.includes(k.id) && k.next_lesson_at).map((k: any) => k.next_lesson_at).sort()[0] ?? null, [classes.data, f.class_ids]);
   useEffect(() => { if (!dueTouched && nextLesson) set("due_at", isoLocalInput(new Date(nextLesson))); }, [nextLesson, dueTouched]);
+  // Set from a lesson: class, topic, a title and a due time (the class's next lesson after it), in one go.
+  const t0 = useMemo(() => Date.now(), []);
+  const lessons = useQuery({ queryKey: ["lessons-near", Math.floor(t0 / 36e5)], enabled: !a, queryFn: () => api.get(`/lessons?from=${new Date(t0 - 14 * 864e5).toISOString()}&to=${new Date(t0 + 14 * 864e5).toISOString()}`) });
+  const [fromLesson, setFromLesson] = useState<string>("");
+  const applyLesson = async (l: any) => {
+    setFromLesson(l.id);
+    let due: string | null = null;
+    try {
+      const after: any[] = await api.get(`/lessons?class_id=${l.class_id}&from=${encodeURIComponent(new Date(new Date(l.starts_at).getTime() + 60_000).toISOString())}&to=${encodeURIComponent(new Date(new Date(l.starts_at).getTime() + 60 * 864e5).toISOString())}`);
+      due = after.find((x) => x.status !== "cancelled")?.starts_at ?? null;
+    } catch { /* keep the current due date */ }
+    setF((x: any) => ({ ...x, course_id: l.course_id, class_ids: [l.class_id], topic_id: l.topic_id ?? x.topic_id ?? "", lesson_id: l.id,
+      title: x.title && x.title !== titleFor(x.lessonRef) ? x.title : titleFor(l), lessonRef: l,
+      ...(due ? { due_at: isoLocalInput(new Date(due)) } : {}) }));
+    if (due) setDueTouched(true);
+  };
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (a || presetDone.current || !preset.lesson_id) return;
+    presetDone.current = true;
+    api.get(`/lessons/${preset.lesson_id}`).then(applyLesson).catch(() => {});
+  }, []);
   const weightOf = (cat: string) => course?.grading?.[cat];
   const countsLabel = (cat: string) => { const w = weightOf(cat); return course ? `${cat} (${w ? `${w}% of the grade` : "not counted in the grade"})` : cat; };
   const submitted = a && a.counts?.submitted > 0;
@@ -95,6 +117,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const confirmedKeys = (keys.data ?? []).filter((k: any) => (!f.course_id || !k.course_id || k.course_id === f.course_id));
   const courseActs = (acts.data ?? []).filter((x: any) => x.course_id === f.course_id && ["draft", "published"].includes(x.status));
   const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (f.kind !== "questions" || f.answer_key_id) && (f.kind !== "activity" || f.activity_id);
+  if (!courses.data || !classes.data) return <Spinner label="Loading your courses and classes…" />;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
@@ -103,12 +126,19 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           <button key={k} type="button" aria-pressed={f.kind === k} aria-label={l} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{l}</b><span id={`kind-${k}`} className="text-[11px] text-muted">{d}</span></button>))}</div>
         {submitted && <p className="mt-2 text-xs text-muted">Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.</p>}
       </Section>
+      {!a && (lessons.data?.length ?? 0) > 0 && <Section title="Set from a lesson" icon="calendar" tone="sky" sub="Fills in the class, topic, a title and the due time (the start of that class's next lesson).">
+        <select className="input" aria-label="Set from a lesson" value={fromLesson} onChange={(e) => { const l = lessons.data.find((x: any) => x.id === e.target.value); if (l) applyLesson(l); else setFromLesson(""); }}>
+          <option value="">Choose a lesson…</option>
+          {(["Recent lessons", "Coming up"] as const).map((g) => { const now = new Date().toISOString(); const ls = lessons.data.filter((l: any) => l.status !== "cancelled" && (g === "Recent lessons" ? l.starts_at <= now : l.starts_at > now)); const list = g === "Recent lessons" ? [...ls].reverse() : ls;
+            return list.length ? <optgroup key={g} label={g}>{list.map((l: any) => <option key={l.id} value={l.id}>{fmtDateTime(l.starts_at)} · {l.class_name} · {l.title}</option>)}</optgroup> : null; })}
+        </select>
+      </Section>}
       <Section title="Basics" icon="note" tone="peach">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Title"><input className="input" value={f.title} onChange={(e) => set("title", e.target.value)} /></Field>
           <Field label="Course"><select className="input" value={f.course_id} disabled={!!submitted} onChange={(e) => setF({ ...f, course_id: e.target.value, class_ids: [], topic_id: "" })}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Classes">{myClasses.length ? <div className="flex flex-wrap gap-2">{myClasses.map((k: any) => <label key={k.id} className={`chip cursor-pointer border-2 ${f.class_ids.includes(k.id) ? "border-primary bg-primary-soft" : "border-edge"}`}><input type="checkbox" className="sr-only" checked={f.class_ids.includes(k.id)} onChange={(e) => set("class_ids", e.target.checked ? [...f.class_ids, k.id] : f.class_ids.filter((x: string) => x !== k.id))} />{k.name} ({k.students})</label>)}</div> : <p className="text-sm text-muted">{f.course_id ? "You don't teach a class in this course." : "Choose a course first."}</p>}</Field>
-          <Field label="Topic"><TopicPicker topics={course?.topics ?? []} value={f.topic_id ?? ""} onChange={(v) => set("topic_id", v)} /></Field>
+          <Field label="Topic"><TopicPicker courseId={f.course_id} topics={course?.topics ?? []} value={f.topic_id ?? ""} onChange={(v) => set("topic_id", v)} /></Field>
           {f.kind !== "essay" ? <Field label="Counts as" hint={course ? `Grade weights for ${course.name}: ${Object.entries(course.grading ?? {}).map(([k, v]) => `${k} ${v}%`).join(", ") || "none set"}.` : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
             : course && <p className="self-end pb-2 text-sm text-muted">Counts as {countsLabel("essay")}.</p>}
         </div>
@@ -180,8 +210,16 @@ function RubricMaker({ onDone, onCancel }: { onDone: (id: string) => void; onCan
 }
 
 /** Topics grouped by their prefix ("Grammar: …" → Grammar), with a search box once the list gets long. */
-function TopicPicker({ topics, value, onChange }: { topics: any[]; value: string; onChange: (v: string) => void }) {
+function TopicPicker({ courseId, topics, value, onChange }: { courseId?: string; topics: any[]; value: string; onChange: (v: string) => void }) {
   const [q, setQ] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
+  const qc = useQueryClient(); const toast = useToast();
+  const add = async () => {
+    try {
+      const r = await api.post(`/courses/${courseId}/topics`, { title: adding!.trim() });
+      await qc.refetchQueries({ queryKey: ["courses"] }); onChange(r.id); setAdding(null); toast.ok("Topic added to the course.");
+    } catch (e) { toast.err(e); }
+  };
   const groups = useMemo(() => {
     const m = new Map<string, { id: string; label: string; title: string }[]>();
     for (const t of topics) {
@@ -199,6 +237,12 @@ function TopicPicker({ topics, value, onChange }: { topics: any[]; value: string
       {grouped ? groups.map(([g, ts]) => <optgroup key={g} label={g}>{ts.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</optgroup>)
         : groups.flatMap(([, ts]) => ts).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
     </select>
+    {courseId && (adding === null ? <button type="button" className="btn-quiet !px-0 text-xs" onClick={() => setAdding(q)}><Icon name="plus" size={11} /> New topic</button> : (
+      <div className="flex gap-1.5">
+        <input className="input h-9 flex-1" autoFocus aria-label="New topic title" placeholder="e.g. Algebra: foundations" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (adding.trim()) add(); } if (e.key === "Escape") setAdding(null); }} />
+        <button type="button" className="btn btn-soft btn-sm" disabled={!adding.trim()} onClick={add}>Add</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(null)}>Cancel</button>
+      </div>))}
   </div>;
 }
 
@@ -233,3 +277,5 @@ function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: str
     </Field>
   );
 }
+
+const titleFor = (l?: any) => (l ? `${l.title} – homework` : "");

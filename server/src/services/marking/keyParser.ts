@@ -39,6 +39,7 @@ const BOX_RE = /^(?:word\s*(?:box|bank)|words?\s+to\s+use|choose\s+from(?:\s+the
 // "Match:" or "Matching: match 1–6 to a–f", then "a) …" lines, then "1. bedroom => a".
 const MATCH_RE = /^match(?:ing)?\b[^=]{0,80}$/i;
 const END_RE = /^end(?:\s+of)?(?:\s+the)?\s+(?:word\s*)?(?:box|bank|match(?:ing)?|gap[\s-]?fill)\b/i;
+const SEP_RE = /^\s*(?:q(?:uestion)?\s*\.?\s*)?\d{1,3}\s*(?:\(?(?:[a-h]|i{1,3}|iv|v)\))?\s*[.):\-–]/i;
 const MATCH_OPT = /(?:^|\s)\(?([a-z])[).]\s+/gi;
 const OCR_SUSPECT = /[?�¿|]|\b[il1]{3,}\b|[^\x20-\x7E -ɏΑ-ω²³°±×÷√π–—‘’“”€£¥µ]/;
 
@@ -52,6 +53,7 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
   // Sections: numbering that restarts under "Task 3" / "Part B" (or simply restarts at 1) is kept apart as 3.1, 3.2 …
   let section: string | null = null, autoSection = 0, sectionNote = false;
   const sectionOf = new Map<ParsedItem, string | null>();
+  const restOf = new Map<ParsedItem, string>();
 
   // An open word box or matching list: the questions that follow share it until "End box", a new heading or a new box.
   let open: ItemGroup | null = null, groups = 0;
@@ -87,7 +89,9 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
         const optionLine = !!(current as ParsedItem | null)?.options && OPTION_LINE.test(seg) && !LINE_RE.test(seg);
         const sub = optionLine ? null : seg.match(SUB_RE);
         const m = sub || optionLine ? null : seg.match(LINE_RE);
-        if (m && m[3] !== undefined && isPlausibleLabel(m[1], lastNum)) {
+        // A bare number with no "." ")" or ":" after it ("4 − x = 2") only starts a question when it's the next number.
+        const bare = m && !SEP_RE.test(seg) && current && lastNum && Number(m[1]) !== Number(lastNum) + 1;
+        if (m && m[3] !== undefined && !bare && isPlausibleLabel(m[1], lastNum)) {
           // Numbering went back to 1 without a heading: treat it as a new section.
           if (lastNum && Number(m[1]) === 1 && Number(lastNum) >= 2 && !m[2]) {
             if (section === null) { autoSection = 1; for (const it of items) if (sectionOf.get(it) === null) sectionOf.set(it, "1"); }
@@ -97,13 +101,18 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
           const label = m[1] + (m[2] ? m[2].toLowerCase() : "");
           const blanks = gapFill(label, m[3], page, conf, items.length, seg, `g${groups + 1}`, open);
           if (blanks) { groups++; for (const b of blanks) push(b); }
-          else push(makeItem(label, m[3], page, conf, items.length, seg));
+          else { const it = makeItem(label, m[3], page, conf, items.length, seg); restOf.set(it, m[3]); push(it); }
         } else if (sub && lastNum) {
           push(makeItem(lastNum + sub[1].toLowerCase(), sub[2], page, conf, items.length, seg));
         } else if (optionLine && current) {
           // An option under a "question => answer" line.
           const o = seg.match(OPTION_LINE)!; const c: ParsedItem = current;
           c.options!.push({ id: o[1].toUpperCase(), text: o[2].trim() }); c.source_text += "\n" + seg; settleChoice(c);
+        } else if (current && /^=>/.test(seg) && !(current as ParsedItem).source_text.includes("=>") && restOf.has(current)) {
+          // The question on one line, "=> answer" on the next: read them as one line.
+          const c: ParsedItem = current;
+          const again = makeItem(c.label, `${restOf.get(c)} ${seg}`, page, conf, c.position, `${c.source_text}\n${seg}`);
+          again.group = c.group; Object.assign(c, again); if (c.group && c.group.kind !== "gapfill") joinGroup(c, c.group);
         } else if (current) {
           // Continuation line: accepted alternatives, explanation, or more of a subjective answer.
           const c: ParsedItem = current;
@@ -149,12 +158,17 @@ function isPlausibleLabel(num: string, last: string | null) {
 }
 
 function splitMulti(line: string): string[] {
-  // Split only when we see at least two "N." / "N)" markers separated by whitespace.
-  const marks = [...line.matchAll(/(?:^|\s{2,}|\s(?=\d{1,3}[.)]\s))(?:q\s*)?\d{1,3}[a-h]?[.)]\s/gi)];
+  // Several answers on one line ("1. B  2. C  3. A") only when the line starts with a number, every marker uses the
+  // same style, the numbers count up one at a time, and nothing was written with "=>" (a typed question).
+  // Brackets inside maths ("5(2x − 3) − 3(4 − x)") never split a line.
+  if (line.includes("=>") || !/^\s*(?:q\s*)?\d{1,3}[a-h]?[.)]\s/i.test(line)) return [line];
+  const marks = [...line.matchAll(/(?:^|\s)(?:q\s*)?(\d{1,3})[a-h]?([.)])\s/gi)];
   if (marks.length < 2) return [line];
-  const out: string[] = [];
-  for (let i = 0; i < marks.length; i++) out.push(line.slice(marks[i].index, marks[i + 1]?.index).trim());
-  return out.filter(Boolean);
+  for (let i = 1; i < marks.length; i++) if (Number(marks[i][1]) !== Number(marks[i - 1][1]) + 1 || marks[i][2] !== marks[0][2]) return [line];
+  // Each answer must be short; a long piece is a question with brackets in it.
+  const pieces = marks.map((m, i) => line.slice(m.index, marks[i + 1]?.index).trim());
+  if (pieces.some((p) => p.replace(/^\S+\s*/, "").split(/\s+/).length > 4)) return [line];
+  return pieces.filter(Boolean);
 }
 
 /** Alternatives: "|" always separates; so do ";", " / " and " or " with spaces round them. Commas only inside an explicit "accept …" list. */
@@ -245,6 +259,9 @@ function makeItem(label: string, rest: string, page: PageText, conf: number, pos
     }
     it.prompt = q || null;
   }
+  // Model working on the same line: "=> 13x − 27  working: 10x − 15 − 12 + 3x" (shown to students after release).
+  const work = text.match(/(?:^|\s|;|\|)\s*(?:working|method|solution|steps)\s*[:\-–]\s*(.+)$/i);
+  if (work && work.index! > 0) { it.explanation = work[1].trim(); text = text.slice(0, work.index).replace(/[;|,\s]+$/, "").trim(); }
   // Accepted alternatives inline: "colour (accept color)", "colour or color", "colour | color"
   // (" or " only splits short answers: in longer marking guidance it's part of the sentence.)
   const acc = text.match(/\(?\b(?:also accept|accept|allow)\b[\s:\-]+([^)]+)\)?\s*$/i) ?? (text.split(/\s+/).length <= 8 ? text.match(/\s+or\s+()([^)]+)$/i) : null);
@@ -361,7 +378,15 @@ function gapFill(label: string, rest: string, page: PageText, conf: number, posi
       review_status: "ready", review_reason: null, source_page: page.page, source_text: source, manual_only: false, rubric: null, options: null, group,
     };
     if (!it.answer) flag(it, `Blank ${i + 1} has no answer.`);
+    else typeBlank(it);
     if (box?.bank?.length) joinGroup(it, { ...group, kind: "bank" }), (it.group = group);
     return it;
   });
+}
+
+/** A gap-fill blank takes the same type a whole answer would: a number, a maths expression, or words. */
+function typeBlank(it: ParsedItem) {
+  const q = parseQuantity(it.answer);
+  if (q) { it.qtype = "numeric"; it.answer = String(q.value); if (q.unit && q.unit !== "%") { it.unit = q.unit; it.unit_required = true; } }
+  else if (looksMath(it.answer) && it.answer.split(/\s+/).length <= 8) it.qtype = "math";
 }

@@ -198,7 +198,7 @@ assignments.delete("/assignments/:id", staff, h(async (req) => {
 }));
 
 // ───────────────────────── detail
-const studentQuestions = async (keyId: string) => (await keyItems(keyId)).map((i) => ({ id: i.id, label: i.label, prompt: i.prompt, qtype: i.qtype, options: i.options, marks: i.marks, unit: i.unit, instructions: i.instructions, group_key: i.group_key ?? null, group: i.group ?? null }));
+const studentQuestions = async (keyId: string) => (await keyItems(keyId)).map((i) => ({ id: i.id, label: i.label, prompt: i.prompt, qtype: i.qtype, options: i.options, marks: i.marks, unit: i.unit, instructions: i.instructions, group_key: i.group_key ?? null, group: i.group ?? null, image_file_id: i.image_file_id ?? null }));
 
 assignments.get("/assignments/:id", h(async (req) => {
   const u = req.user!;
@@ -269,7 +269,7 @@ async function studentSubmission(s: any, a: any) {
     released_at: s.released_at, score: released ? s.score : null, max_score: released ? s.max_score : null, penalty_pct: released ? s.penalty_pct : null, feedback: released || s.status === "returned" ? s.feedback : null,
   };
   if (released) {
-    out.results = (await all<any>(`SELECT ar.item_id, ar.student_answer, ar.final_marks, ar.final_result, ar.feedback, k.label, k.prompt, k.marks, k.answer, k.alternatives_json, k.explanation, k.unit FROM answer_results ar JOIN key_items k ON k.id=ar.item_id
+    out.results = (await all<any>(`SELECT ar.item_id, ar.student_answer, ar.final_marks, ar.final_result, ar.feedback, k.label, k.prompt, k.marks, k.answer, k.alternatives_json, k.explanation, k.unit, k.image_file_id FROM answer_results ar JOIN key_items k ON k.id=ar.item_id
       WHERE ar.submission_id=? ORDER BY k.position`, [s.id])).map((r) => ({ ...r, answer: a.show_answers ? r.answer : null, alternatives_json: undefined, explanation: a.show_answers ? r.explanation : null }));
     out.rubric_scores = parseJson(s.rubric_scores_json, null);
   }

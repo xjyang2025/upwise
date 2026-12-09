@@ -1,6 +1,8 @@
 // App shell: role-aware navigation (sidebar on desktop, bottom bar on mobile), notifications, quick stats.
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import { useIsFetching, useIsMutating } from "@tanstack/react-query";
+import { LangPicker } from "./LangPicker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
@@ -135,6 +137,8 @@ function AccountMenu() {
         <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
           <div className="px-2.5 py-2 text-xs text-muted">{t("Signed in as")}<br /><b className="text-ink text-sm">{user.name}</b></div>
           <div className="px-divider my-1" />
+          <div className="px-2.5 py-1.5"><div className="mb-1 text-xs text-muted">{t("Language")}</div><LangPicker /></div>
+          <div className="px-divider my-1" />
           <button className="menu-item" onClick={() => { setOpen(false); openHelp(); }}><span className="icon-tile !h-7 !w-7 bg-butter-soft text-butter-ink"><Icon name="help" size={16} /></span>{t("Guides & help")}</button>
           <button className="menu-item" onClick={() => { setOpen(false); nav("/settings"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="gear" size={16} /></span>{t("Settings")}</button>
           <button className="menu-item" onClick={async () => { await signOut(); nav("/login"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="logout" size={16} /></span>{t("Sign out")}</button>
@@ -156,6 +160,16 @@ function StairWipe() {
 }
 
 const GREET = (h: number) => (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+
+/** A thin bar at the top while anything is still loading (after a short delay, so fast pages don't flicker). */
+function LoadingBar() {
+  // First loads and saves only: background refreshes (polling) stay silent.
+  const busy = useIsFetching({ predicate: (q) => q.state.data === undefined }) + useIsMutating() > 0;
+  const [show, setShow] = useState(false);
+  useEffect(() => { if (!busy) { setShow(false); return; } const h = window.setTimeout(() => setShow(true), 350); return () => window.clearTimeout(h); }, [busy]);
+  if (!show) return null;
+  return <div className="loading-bar fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden" role="progressbar" aria-label="Loading"><span /></div>;
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const t = useT();
@@ -217,6 +231,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Notifications />
           <AccountMenu />
         </header>
+        <LoadingBar />
         <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
       </div>
       <nav aria-label="Quick" data-tour="nav" className={`fixed inset-x-2 bottom-2 z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[22px] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>

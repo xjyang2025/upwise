@@ -76,9 +76,13 @@ academics.get("/courses/:id", h(async (req) => {
 
 // ───────────────────────── topics
 const TopicBody = z.object({ title: z.string().trim().min(1).max(120), description: z.string().max(2000).optional().nullable(), objectives: z.string().max(2000).optional().nullable() });
+/** Another topic in the course with the same title, ignoring case and spacing. */
+const sameTitle = async (courseId: string, title: string, except?: string) =>
+  !!await one("SELECT 1 FROM topics WHERE course_id=? AND lower(regexp_replace(trim(title), '\\s+', ' ', 'g')) = lower(regexp_replace(trim(?), '\\s+', ' ', 'g')) AND id != ?", [courseId, title, except ?? ""]);
 academics.post("/courses/:id/topics", staff, h(async (req) => {
   if (!await teachesCourse(req.user!, req.params.id)) throw forbidden();
   const b = parse(TopicBody, req.body);
+  if (await sameTitle(req.params.id, b.title)) throw badRequest(`This course already has a topic called "${b.title}".`);
   const pos = (await one<{ p: number }>("SELECT COALESCE(MAX(position), -1) + 1 p FROM topics WHERE course_id=?", [req.params.id]))!.p;
   const id = uid("t_");
   await insert("topics", { id, course_id: req.params.id, ...b, position: pos });
@@ -88,7 +92,9 @@ academics.patch("/topics/:id", staff, h(async (req) => {
   const t = await one<any>("SELECT * FROM topics WHERE id=?", [req.params.id]);
   if (!t) throw notFound();
   if (!await teachesCourse(req.user!, t.course_id)) throw forbidden();
-  await update("topics", t.id, parse(TopicBody.partial(), req.body));
+  const b = parse(TopicBody.partial(), req.body);
+  if (b.title && await sameTitle(t.course_id, b.title, t.id)) throw badRequest(`This course already has a topic called "${b.title}".`);
+  await update("topics", t.id, b);
   return { ok: true };
 }));
 academics.post("/courses/:id/topics/order", staff, h(async (req) => {

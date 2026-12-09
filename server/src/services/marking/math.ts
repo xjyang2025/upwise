@@ -2,8 +2,12 @@
 import { create, all } from "mathjs";
 
 const math = create(all, {});
-const prep = (s: string) => s.normalize("NFKC").replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/").replace(/√\s*\(/g, "sqrt(").replace(/√\s*([\d.a-z]+)/gi, "sqrt($1)")
-  .replace(/π/g, "pi").replace(/[²]/g, "^2").replace(/[³]/g, "^3").replace(/\*\*/g, "^").trim();
+// Superscripts and vulgar fractions are converted before NFKC, which would turn "x²" into "x2" and "½" into "1⁄2".
+const SUP: Record<string, string> = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-" };
+const FRAC: Record<string, string> = { "½": "(1/2)", "⅓": "(1/3)", "⅔": "(2/3)", "¼": "(1/4)", "¾": "(3/4)", "⅕": "(1/5)", "⅛": "(1/8)" };
+const prep = (s: string) => s.replace(/[⁻⁰¹²³⁴-⁹]+/g, (m) => `^(${[...m].map((c) => SUP[c]).join("")})`).replace(/[½⅓⅔¼¾⅕⅛]/g, (c) => FRAC[c])
+  .normalize("NFKC").replace(/[−–]/g, "-").replace(/[·⋅]/g, "*").replace(/⁄/g, "/").replace(/×/g, "*").replace(/÷/g, "/").replace(/√\s*\(/g, "sqrt(").replace(/√\s*([\d.a-z]+)/gi, "sqrt($1)")
+  .replace(/π/g, "pi").replace(/\*\*/g, "^").trim();
 
 /** Split "x = 4" → {lhs:"x", rhs:"4"}. Handles "x=4, y=2" by returning null (handled as set). */
 function sides(s: string) {
@@ -55,4 +59,31 @@ function compareExpr(a: string, b: string, scaleFree: boolean): MathVerdict {
     } else if (Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va))) return { equal: false, confident: true, note: "Not equivalent." };
   }
   return { equal: true, confident: true, note: vars.size ? "Algebraically equivalent." : "Same value." };
+}
+
+/** Terms at the top level: "10x − 15 − 12 + 3x" has 4, "13x − 27" has 2, "(x+2)(x+3)" has 1. */
+function topTerms(s: string) {
+  const t = prep(s).replace(/\s+/g, "").replace(/^[-+]/, "");
+  let depth = 0, n = 1;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "(") depth++; else if (c === ")") depth--;
+    else if ((c === "+" || c === "-") && depth === 0 && i > 0 && !/[*/^(eE]/.test(t[i - 1])) n++;
+  }
+  return n;
+}
+const bracketed = (s: string) => /[(\[]/.test(s);
+
+/**
+ * Equivalent answers can still miss the point of the question: "x² + 5x + 6" for "factorise", or
+ * "10x − 15 − 12 + 3x" for "simplify". Returns why the form differs from the key's answer, or null if it's the same kind.
+ */
+export function formDifference(expected: string, given: string): string | null {
+  const sides = (x: string) => x.split("=").pop()!.trim();
+  const e = sides(expected), g = sides(given);
+  if (!/[a-z]/i.test(e)) return null; // a value: any form of the number is fine
+  if (bracketed(e) && !bracketed(g)) return "It's equivalent, but expanded where the answer is factorised.";
+  if (!bracketed(e) && bracketed(g)) return "It's equivalent, but still has brackets where the answer is expanded.";
+  if (topTerms(g) > topTerms(e)) return "It's equivalent, but not fully simplified (like terms not collected).";
+  return null;
 }
