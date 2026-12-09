@@ -263,10 +263,9 @@ async function canSubmit(a: any, studentId: string): Promise<{ ok: boolean; reas
 
 async function studentSubmission(s: any, a: any) {
   const released = s.status === "released";
-  const files = await subFiles(s.id);
   const out: any = {
     id: s.id, attempt: s.attempt, status: s.status, submitted_at: s.submitted_at, is_late: !!s.is_late, auto_submitted: !!s.auto_submitted, submit_reason: s.submit_reason,
-    word_count: s.word_count, text_html: s.text_html, answers: parseJson(s.answers_json, {}), file: files[0] ?? null, files,
+    word_count: s.word_count, text_html: s.text_html, answers: parseJson(s.answers_json, {}), file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name } : null,
     take_back: s.submitted_at ? await takeBackBlock(s, a) : null,
     released_at: s.released_at, score: released ? s.score : null, max_score: released ? s.max_score : null, penalty_pct: released ? s.penalty_pct : null, feedback: released || s.status === "returned" ? s.feedback : null,
   };
@@ -280,36 +279,6 @@ async function studentSubmission(s: any, a: any) {
 }
 
 // ───────────────────────── student: answers & files
-const MAX_FILES = 10;
-const UPLOAD_EXT = (a: any) => (a.kind === "essay" ? ["pdf", "docx", "doc", "txt"] : ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"]) as any;
-export async function subFiles(subId: string) {
-  return await all<any>("SELECT f.id, f.original_name name, f.ext, f.size FROM submission_files sf JOIN files f ON f.id=sf.file_id WHERE sf.submission_id=? ORDER BY sf.position, sf.created_at", [subId]);
-}
-async function syncFirstFile(subId: string) {
-  const first = await one<any>("SELECT file_id FROM submission_files WHERE submission_id=? ORDER BY position, created_at LIMIT 1", [subId]);
-  await run("UPDATE submissions SET file_id=? WHERE id=?", [first?.file_id ?? null, subId]);
-}
-async function addFile(subId: string, fileId: string) {
-  const n = (await one<{ n: number }>("SELECT COUNT(*) n FROM submission_files WHERE submission_id=?", [subId]))!.n;
-  if (Number(n) >= MAX_FILES) throw badRequest(`You can attach up to ${MAX_FILES} files.`);
-  const pos = (await one<{ p: number }>("SELECT COALESCE(MAX(position),-1)+1 p FROM submission_files WHERE submission_id=?", [subId]))!.p;
-  await run("INSERT INTO submission_files (submission_id, file_id, position, created_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING", [subId, fileId, pos, nowIso()]);
-  await syncFirstFile(subId);
-}
-const uploadModes = (a: any): string[] => a.kind === "essay" ? essayCfg(a).formats ?? ["online"] : parseJson(a.submission_modes_json, ["online"]);
-const takesFiles = (a: any) => a.kind === "file" || ((a.kind === "questions" || a.kind === "essay") && uploadModes(a).includes("upload"));
-
-/** The student's current draft, made if needed. A new attempt starts from the last one's answers. */
-async function draftFor(a: any, studentId: string) {
-  const latest = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, studentId]);
-  if (latest?.status === "draft") return latest;
-  const chk = await canSubmit(a, studentId);
-  if (!chk.ok) throw badRequest(chk.reason!);
-  const id = uid("sub_");
-  await insert("submissions", { id, assignment_id: a.id, student_id: studentId, attempt: (latest?.attempt ?? 0) + 1, status: "draft", answers_json: latest?.answers_json ?? "{}", created_at: nowIso(), updated_at: nowIso() });
-  return (await one<any>("SELECT * FROM submissions WHERE id=?", [id]))!;
-}
-
 /** Why a handed-in attempt can't be taken back to edit, or "" when it can. */
 async function takeBackBlock(s: any, a: any): Promise<string> {
   if (!["processing", "submitted", "needs_review", "ready"].includes(s.status)) return s.status === "released" ? "Your marks are out." : "This can't be changed now.";
@@ -319,7 +288,7 @@ async function takeBackBlock(s: any, a: any): Promise<string> {
   if (a.status !== "published") return "This assignment is closed.";
   const now = new Date();
   if (new Date(a.due_at) < now && (!a.allow_late || (a.late_cutoff_at && new Date(a.late_cutoff_at) < now))) return "The deadline has passed.";
-  if (s.feedback || s.marked_by || s.score !== null && s.score !== undefined) return "Your teacher has started marking it.";
+  if (s.feedback || s.marked_by || (s.score !== null && s.score !== undefined)) return "Your teacher has started marking it.";
   if (await one("SELECT 1 FROM answer_results WHERE submission_id=? AND reviewed_by IS NOT NULL", [s.id])) return "Your teacher has started marking it.";
   if (await one("SELECT 1 FROM submission_comments WHERE submission_id=?", [s.id])) return "Your teacher has started marking it.";
   return "";
@@ -344,38 +313,15 @@ assignments.post("/submissions/:id/take-back", student, h(async (req) => {
   return { ok: true };
 }));
 
-assignments.post("/assignments/:id/draft/files", student, upload.single("file"), h(async (req) => {
-  const a = await assignmentFor(req.user!, req.params.id);
-  if (!takesFiles(a)) throw badRequest("File uploads aren't accepted for this assignment.");
-  if (!req.file) throw badRequest("Choose a file to upload.");
-  const d = await draftFor(a, req.user!.id);
-  const f = await storeFile(req.file.buffer, req.file.originalname, req.user!.id, "submission", UPLOAD_EXT(a));
-  await addFile(d.id, f.id);
-  return { files: await subFiles(d.id) };
-}));
-// Start a new attempt with the files handed in last time.
-assignments.post("/assignments/:id/draft/reuse-files", student, h(async (req) => {
-  const a = await assignmentFor(req.user!, req.params.id);
-  const last = await one<any>("SELECT id FROM submissions WHERE assignment_id=? AND student_id=? AND submitted_at IS NOT NULL ORDER BY attempt DESC LIMIT 1", [a.id, req.user!.id]);
-  if (!last) throw notFound("No earlier files.");
-  const d = await draftFor(a, req.user!.id);
-  for (const f of await subFiles(last.id)) await addFile(d.id, f.id);
-  return { files: await subFiles(d.id) };
-}));
-assignments.delete("/assignments/:id/draft/files/:fileId", student, h(async (req) => {
-  const a = await assignmentFor(req.user!, req.params.id);
-  const d = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, req.user!.id]);
-  if (!d) throw notFound("Nothing to remove.");
-  await run("DELETE FROM submission_files WHERE submission_id=? AND file_id=?", [d.id, req.params.fileId]);
-  await syncFirstFile(d.id);
-  return { files: await subFiles(d.id) };
-}));
 assignments.put("/assignments/:id/draft", student, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
   const b = parse(z.object({ answers: z.record(z.string(), z.union([z.string().max(5000), z.array(z.string().max(500))])) }), req.body);
-  const d = await draftFor(a, req.user!.id);
-  await run("UPDATE submissions SET answers_json=?, updated_at=? WHERE id=?", [JSON.stringify(b.answers), nowIso(), d.id]);
-  return { id: d.id, saved_at: nowIso() };
+  const latest = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, req.user!.id]);
+  if (latest?.status === "draft") { await run("UPDATE submissions SET answers_json=?, updated_at=? WHERE id=?", [JSON.stringify(b.answers), nowIso(), latest.id]); return { id: latest.id, saved_at: nowIso() }; }
+  if (!(await canSubmit(a, req.user!.id)).ok) throw badRequest((await canSubmit(a, req.user!.id)).reason!);
+  const id = uid("sub_");
+  await insert("submissions", { id, assignment_id: a.id, student_id: req.user!.id, attempt: (latest?.attempt ?? 0) + 1, status: "draft", answers_json: JSON.stringify(b.answers), created_at: nowIso(), updated_at: nowIso() });
+  return { id, saved_at: nowIso() };
 }));
 
 assignments.post("/assignments/:id/submit", student, upload.single("file"), h(async (req) => {
@@ -385,19 +331,20 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
   if (!chk.ok) throw badRequest(chk.reason!);
   if (a.kind === "activity") throw badRequest("Complete the activity to hand this in.");
   if (a.kind === "offline") throw badRequest("This work is handed in on paper in class.");
+  const modes: string[] = a.kind === "essay" ? essayCfg(a).formats ?? ["online"] : parseJson(a.submission_modes_json, ["online"]);
   let answers: Record<string, unknown> = {};
-  const html: string | null = null;
-  const withFiles = req.body?.with_files === "1" || req.body?.with_files === true || !!req.file;
+  let fileId: string | null = null, html: string | null = null;
   if (req.file) {
-    if (!takesFiles(a)) throw badRequest("File uploads aren't accepted for this assignment.");
-    const f = await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", UPLOAD_EXT(a));
-    await addFile((await draftFor(a, u.id)).id, f.id);
-  }
-  const draftNow = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
-  const staged = draftNow ? await subFiles(draftNow.id) : [];
-  if (withFiles || a.kind === "file" || a.kind === "essay") {
-    if (!staged.length) throw badRequest(a.kind === "essay" ? (uploadModes(a).includes("upload") ? "Upload your essay file." : "Use the writing page to submit online essays.") : "Attach your file to submit.");
-    if (!takesFiles(a)) throw badRequest("File uploads aren't accepted for this assignment.");
+    if (!modes.includes("upload") && a.kind !== "file") throw badRequest("File uploads aren't accepted for this assignment.");
+    fileId = (await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", a.kind === "essay" ? ["pdf", "docx", "doc", "txt"] : ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"])).id;
+  } else if (req.body?.keep_file) {
+    const d = await one<any>("SELECT file_id FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
+    if (!d?.file_id) throw badRequest("Attach your file to submit.");
+    fileId = d.file_id;
+  } else if (a.kind === "file") throw badRequest("Attach your file to submit.");
+  else if (a.kind === "essay") {
+    if (!modes.includes("online") && !req.file) throw badRequest("Upload your essay file.");
+    throw badRequest("Use the writing page to submit online essays.");
   } else {
     answers = parse(z.object({ answers: z.record(z.string(), z.any()) }), typeof req.body.answers === "string" ? { answers: JSON.parse(req.body.answers) } : req.body).answers;
     const items = await keyItems(a.answer_key_id);
@@ -405,22 +352,19 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
     for (const k of Object.keys(answers)) if (!items.some((i) => i.label === k)) delete answers[k];
   }
   const now = nowIso(), late = new Date(now) > new Date(a.due_at);
-  const useFiles = staged.length > 0 && (withFiles || a.kind === "file" || a.kind === "essay");
   const sub = await tx(async () => {
     await lock(`submit:${a.id}:${u.id}`);
     const latest = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
+    const text = fileId && a.kind === "essay" ? null : null;
     if (latest?.status === "draft") {
-      if (!useFiles) await run("DELETE FROM submission_files WHERE submission_id=?", [latest.id]);
-      await run("UPDATE submissions SET status='submitted', answers_json=?, text_html=?, submitted_at=?, is_late=?, submit_reason='Submitted by student', max_score=?, updated_at=? WHERE id=? AND status='draft'",
-        [JSON.stringify(useFiles ? {} : answers), html, now, late ? 1 : 0, a.max_marks, now, latest.id]);
-      await syncFirstFile(latest.id);
+      await run("UPDATE submissions SET status='submitted', answers_json=?, file_id=?, text_html=?, submitted_at=?, is_late=?, submit_reason='Submitted by student', max_score=?, updated_at=? WHERE id=? AND status='draft'",
+        [JSON.stringify(answers), fileId, html, now, late ? 1 : 0, a.max_marks, now, latest.id]);
       return latest.id;
     }
     const id = uid("sub_");
-    await insert("submissions", { id, assignment_id: a.id, student_id: u.id, attempt: (latest?.attempt ?? 0) + 1, status: "submitted", answers_json: JSON.stringify(answers), submitted_at: now, is_late: late, submit_reason: "Submitted by student", max_score: a.max_marks, created_at: now, updated_at: now });
+    await insert("submissions", { id, assignment_id: a.id, student_id: u.id, attempt: (latest?.attempt ?? 0) + 1, status: "submitted", answers_json: JSON.stringify(answers), file_id: fileId, text_plain: text, submitted_at: now, is_late: late, submit_reason: "Submitted by student", max_score: a.max_marks, created_at: now, updated_at: now });
     return id;
   });
-  const fileCount = useFiles ? staged.length : 0;
   await queueSubmission(sub);
   await notifyHandIn(a, u.name, late);
   const R = (await getSettings()).rewards;
@@ -429,7 +373,7 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
   await grant(u.id, `hw:${a.id}`, isEssay ? R.essaySubmit.xp : R.homeworkSubmit.xp, isEssay ? R.essaySubmit.coins : R.homeworkSubmit.coins, `Submitted: ${a.title}`, 5);
   if (!late) await grant(u.id, `hw-ontime:${a.id}`, R.homeworkOnTime.xp, R.homeworkOnTime.coins, "On time!");
   await checkAchievements(u.id);
-  await audit(req, "submission.create", "submission", sub, { assignment: a.id, late, files: fileCount });
+  await audit(req, "submission.create", "submission", sub, { assignment: a.id, late, file: !!fileId });
   return { id: sub, late };
 }));
 
@@ -503,7 +447,7 @@ assignments.get("/submissions/:id", h(async (req) => {
   return {
     ...s, answers: parseJson(s.answers_json, {}), rubric_scores: parseJson(s.rubric_scores_json, null), ai_suggestion: parseJson(s.ai_suggestion_json, null),
     student: studentRow, assignment: { id: a.id, title: a.title, kind: a.kind, due_at: a.due_at, late_penalty_pct: a.late_penalty_pct, show_answers: a.show_answers, essay: a.kind === "essay" ? essayCfg(a) : null, course_id: a.course_id },
-    file: (await subFiles(s.id))[0] ?? null, files: await subFiles(s.id), results, rubric, writing: ws,
+    file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name, ext: (await fileRow(s.file_id))?.ext } : null, results, rubric, writing: ws,
     time_taken_sec: ws?.submitted_at ? Math.round((new Date(ws.submitted_at).getTime() - new Date(ws.started_at).getTime()) / 1000) - (ws.paused_total_sec ?? 0) : null,
     totals, history: await all<any>("SELECT h.*, u.name by_name FROM mark_history h JOIN users u ON u.id=h.changed_by WHERE h.submission_id=? ORDER BY h.created_at DESC", [s.id]),
     comments: await all<any>("SELECT c.*, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]),

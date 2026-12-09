@@ -106,16 +106,8 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
   const latest = a.submissions[0];
   const released = a.submissions.find((s: any) => s.status === "released");
   const returned = latest?.status === "returned";
-  // After marks are out, a further attempt opens with a button so the results stay the focus.
-  const [retry, setRetry] = useState(false);
-  const attemptsLeft = a.max_attempts - a.submissions.filter((x: any) => x.submitted_at).length;
-  const canRetry = a.can_submit && latest?.status === "released" && attemptsLeft > 0;
-  const showForm = a.can_submit && (!latest?.submitted_at || returned || (canRetry && retry));
-  // A new attempt starts from the last one: answers are filled in, and earlier files can be reused.
-  const lastHanded = a.submissions.find((s: any) => s.submitted_at);
-  const draft = latest?.status === "draft" ? latest : null;
-  const startAnswers = draft ? draft.answers : lastHanded?.answers;
-  const fromLast = !draft && !!lastHanded && Object.keys(lastHanded.answers ?? {}).length > 0;
+  const showForm = a.can_submit && (!latest?.submitted_at || returned);
+  const keptFile = latest?.status === "draft" ? latest.file : null; // a file handed in, then taken back
   return (
     <div className="space-y-4">
       <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">Late work accepted{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">No late work</span>}</span>} />
@@ -138,12 +130,11 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending a={a} s={latest} preview={preview} />}
       <div data-tour="hw-submit" className="space-y-4">
-      {canRetry && !retry && !preview && <Section><div className="flex flex-wrap items-center gap-3"><p className="flex-1 text-sm"><b>You can try again.</b> {attemptsLeft} more attempt{attemptsLeft === 1 ? "" : "s"} left. Your last answers are filled in, so you only change what you want to fix.</p><button className="btn btn-primary" onClick={() => setRetry(true)}><Icon name="replay" size={14} /> Start attempt {a.submissions.filter((x: any) => x.submitted_at).length + 1}</button></div></Section>}
-      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={startAnswers} fromLast={fromLast ? lastHanded.attempt : 0} files={draft?.files ?? []} lastFiles={draft ? [] : lastHanded?.files ?? []} />}
+      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} kept={keptFile} />}
       {a.kind === "questions" && preview && !a.questions.length && <Notice tone="warn" icon="alert">No questions yet: attach an answer key with questions so students have something to answer online.</Notice>}
       {preview && a.kind !== "questions" && a.kind !== "offline" && <Notice tone="info" icon="eye">{a.kind === "essay" ? "Students start a writing session here (with your timer and word limits)." : a.kind === "activity" ? `Students open the activity${a.activity ? ` "${a.activity.title}"` : ""} from here.` : "Students upload their file here."} The preview stops before anything is saved.</Notice>}
-      {a.kind === "file" && showForm && !preview && <UploadForm a={a} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" files={draft?.files ?? []} lastFiles={draft ? [] : lastHanded?.files ?? []} />}
-      {a.kind === "essay" && showForm && !preview && <EssayStart a={a} files={draft?.files ?? []} lastFiles={draft ? [] : lastHanded?.files ?? []} />}
+      {a.kind === "file" && showForm && !preview && <UploadForm a={a} kept={keptFile} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
+      {a.kind === "essay" && showForm && !preview && <EssayStart a={a} kept={keptFile} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
       {a.kind === "activity" && a.activity && showForm && !preview && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
@@ -167,7 +158,6 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) {
       qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
-  const files: any[] = s.files ?? (s.file ? [s.file] : []);
   const late = new Date(a.due_at) < new Date();
   return (
     <Section>
@@ -176,7 +166,7 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) {
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl font-semibold">Handed in {relTime(s.submitted_at)}{s.is_late && <span className="ml-2"><Chip tone="warn">Late</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${s.submit_reason}. ` : ""}Your teacher checks every mark before you see it, so results appear once they release them.</p>
-          {files.length > 0 && <ul className="mt-1 space-y-0.5">{files.map((f) => <li key={f.id}><a className="link text-sm" href={`/api/files/${f.id}`} target="_blank" rel="noopener noreferrer">{f.name}</a></li>)}</ul>}
+          {s.file && <a className="link text-sm" href={`/api/files/${s.file.id}`}>{s.file.name}</a>}
           {s.word_count ? <p className="text-sm">{s.word_count} words</p> : null}
           {!preview && (s.take_back === "" ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -187,7 +177,7 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) {
         </div>
       </div>
       <Confirm open={ask} title="Take this back to edit?" confirmLabel="Take back" busy={busy} onConfirm={takeBack} onClose={() => setAsk(false)}>
-        <p>Your {a.kind === "questions" && !files.length ? "answers stay" : "files stay"} as they are. Change what you need, then press Hand in again.</p>
+        <p>Your {s.file ? "file stays" : "answers stay"} as {s.file ? "it is" : "they are"}. Change what you need, then hand it in again.</p>
         <p className="mt-1 text-sm text-muted">It won't count as handed in until you do{late ? ", and handing in again now counts as late" : ""}.</p>
       </Confirm>
     </Section>
@@ -226,12 +216,12 @@ function Results({ a, s }: { a: any; s: any }) {
   );
 }
 
-function QuestionForm({ a, draft, preview, fromLast, files, lastFiles }: { a: any; draft?: Record<string, string>; preview?: boolean; fromLast?: number; files: any[]; lastFiles: any[] }) {
+function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<string, string>; preview?: boolean; kept?: any }) {
   const [answers, setAnswers] = useState<Record<string, string>>(draft ?? {});
   const [saved, setSaved] = useState<string | null>(null);
   const [saveErr, setSaveErr] = useState(false);
   const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"online" | "upload">(files.length || (!Object.keys(draft ?? {}).length && lastFiles.length) ? "upload" : "online");
+  const [mode, setMode] = useState<"online" | "upload">(kept ? "upload" : "online");
   const dirty = useRef(false); const qc = useQueryClient(); const t = useToast(); const nav = useNavigate();
   const backupKey = `upwise:hw:${a.id}`;
   useEffect(() => { // restore a newer local backup (e.g. after going offline)
@@ -280,9 +270,8 @@ function QuestionForm({ a, draft, preview, fromLast, files, lastFiles }: { a: an
   return (
     <Section title="Your answers" icon="pencil" tone="primary" action={<span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted" aria-live="polite">{saveErr ? <Chip tone="danger"><Icon name="alert" size={12} />Not saved to the server, kept on this device</Chip> : saved ? <Chip tone="success"><Icon name="check" size={12} />Draft saved {relTime(saved)}</Chip> : preview ? "Preview: nothing is saved" : "Answers save automatically"}</span>}>
       {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
-      {mode === "upload" ? <UploadForm a={a} files={files} lastFiles={lastFiles} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine: add one per page. We'll read your answers and your teacher checks anything unclear." /> : (
+      {mode === "upload" ? <UploadForm a={a} kept={kept} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
-          {fromLast ? <p className="mb-3 pxc bg-info-soft p-2.5 text-sm font-semibold">Your answers from attempt {fromLast} are filled in. Change what you need, then hand in again.</p> : null}
           <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
             <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} /></li>
           ) : renderOne(b.items[0]))}</ol>
@@ -294,73 +283,45 @@ function QuestionForm({ a, draft, preview, fromLast, files, lastFiles }: { a: an
       )}
       <Confirm open={confirm} title="Hand in your answers?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirm(false)}>
         {answered < a.questions.length ? <p className="font-semibold text-warn">You've left {a.questions.length - answered} question{a.questions.length - answered === 1 ? "" : "s"} blank.</p> : <p>All questions answered.</p>}
-        <TakeBackNote a={a} />
+        {a.max_attempts === 1 && <p className="text-sm text-muted mt-1">You only get one attempt at this.</p>}
+        <TakeBackNote />
       </Confirm>
     </Section>
   );
 }
 
-function TakeBackNote({ a }: { a: any }) {
-  return <p className="mt-1 text-sm text-muted">You can take it back to edit until your teacher starts marking it.{a.max_attempts === 1 ? " After that, this is your only attempt." : ""}</p>;
+function TakeBackNote() {
+  return <p className="mt-1 text-sm text-muted">If you change your mind, you can take it back to edit until your teacher starts marking it.</p>;
 }
 
-/** Files are added one by one (or several at once) and kept until hand-in, so a new upload never replaces the others. */
-function UploadForm({ a, accept, inline, hint, files: initial, lastFiles }: { a: any; accept: string; inline?: boolean; hint?: string; files: any[]; lastFiles: any[] }) {
-  const [files, setFiles] = useState<any[]>(initial);
-  const [adding, setAdding] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState(false);
+function UploadForm({ a, accept, inline, hint, kept }: { a: any; accept: string; inline?: boolean; hint?: string; kept?: any }) {
+  const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   const qc = useQueryClient(); const t = useToast();
-  useEffect(() => { setFiles(initial); }, [initial.map((f) => f.id).join()]);
-  const add = async (list: File[]) => {
-    for (const file of list) {
-      setAdding((x) => [...x, file.name]);
-      try { const fd = new FormData(); fd.append("file", file); const r = await api.upload(`/assignments/${a.id}/draft/files`, fd); setFiles(r.files); }
-      catch (e) { t.err(e); } finally { setAdding((x) => x.filter((n) => n !== file.name)); }
-    }
-  };
-  const remove = async (id: string) => { try { const r = await api.del(`/assignments/${a.id}/draft/files/${id}`); setFiles(r.files); } catch (e) { t.err(e); } };
-  const reuse = async () => { try { const r = await api.post(`/assignments/${a.id}/draft/reuse-files`); setFiles(r.files); } catch (e) { t.err(e); } };
   const send = async () => {
+    if (!file && !kept) return;
     setBusy(true);
     try {
-      const r = await api.post(`/assignments/${a.id}/submit`, { with_files: true });
-      t.ok(r.late ? "Handed in (late)." : "Handed in! Your teacher will check it soon.");
-      setAsk(false);
+      let r;
+      if (file) { const fd = new FormData(); fd.append("file", file); r = await api.upload(`/assignments/${a.id}/submit`, fd); }
+      else r = await api.post(`/assignments/${a.id}/submit`, { keep_file: true });
+      t.ok(r.late ? "Handed in (late)." : "Handed in.");
       qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
   const body = (
     <div className="space-y-3">
-      {lastFiles.length > 0 && !files.length && <div className="flex flex-wrap items-center gap-2 pxc bg-info-soft p-2.5 text-sm"><span className="flex-1 font-semibold">Last time you handed in {lastFiles.map((f) => f.name).join(", ")}.</span><button className="btn btn-soft btn-sm" onClick={reuse}>Use those again</button></div>}
-      <FileDrop accept={accept} onFiles={add} hint={hint ?? `Accepted: ${accept.replaceAll(".", " ").trim()}. Add as many as you need.`} disabled={busy} />
-      {(files.length > 0 || adding.length > 0) && (
-        <ul className="space-y-1.5" aria-live="polite">
-          {files.map((f, i) => (
-            <li key={f.id} className="flex items-center gap-2 card-flat p-2.5 text-sm">
-              <span className="font-pixel text-xs text-muted">{i + 1}</span>
-              <a className="link min-w-0 flex-1 truncate font-semibold" href={`/api/files/${f.id}`} target="_blank" rel="noopener noreferrer">{f.name}</a>
-              {f.size ? <span className="text-xs text-muted">{(f.size / 1024).toFixed(0)} KB</span> : null}
-              <button className="btn btn-ghost btn-sm" aria-label={`Remove ${f.name}`} disabled={busy} onClick={() => remove(f.id)}><Icon name="trash" size={14} /></button>
-            </li>))}
-          {adding.map((n) => <li key={n} className="card-flat p-2.5 text-sm text-muted">Uploading {n}…</li>)}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted">{files.length ? "Files are kept here until you hand in. Nothing is sent to your teacher yet." : ""}</span>
-        <button className="btn btn-primary" disabled={!files.length || busy || adding.length > 0} onClick={() => setAsk(true)}>Hand in {files.length > 1 ? `${files.length} files` : "my file"}</button>
-      </div>
-      <Confirm open={ask} title={`Hand in ${files.length} file${files.length === 1 ? "" : "s"}?`} confirmLabel="Hand in" busy={busy} onConfirm={send} onClose={() => setAsk(false)}>
-        <ul className="list-disc pl-5 text-sm">{files.map((f) => <li key={f.id}>{f.name}</li>)}</ul>
-        <TakeBackNote a={a} />
-      </Confirm>
+      {kept && !file && <div className="flex flex-wrap items-center justify-between gap-2 pxc bg-info-soft p-2.5 text-sm"><span>Your file: <a className="link font-semibold" href={`/api/files/${kept.id}`} target="_blank" rel="noopener noreferrer">{kept.name}</a>. Hand it in again as it is, or choose a different file below.</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? "Handing in…" : "Hand in this file"}</button></div>}
+      <FileDrop accept={accept} onFile={setFile} label={kept ? "Or choose a different file" : undefined} hint={hint ?? `Accepted: ${accept.replaceAll(".", " ").trim()}`} disabled={busy} />
+      {file && <div className="flex items-center justify-between gap-2 card-flat p-2.5 text-sm"><span className="truncate font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? "Uploading…" : "Hand in this file"}</button></div>}
     </div>
   );
-  return inline ? body : <Section title="Upload your work" icon="upload" tone="sky">{body}</Section>;
+  return inline ? body : <Section title="Upload your work">{body}</Section>;
 }
 
-function EssayStart({ a, files, lastFiles }: { a: any; files: any[]; lastFiles: any[] }) {
+function EssayStart({ a, kept }: { a: any; kept?: any }) {
   const e = a.essay ?? {};
   const formats: string[] = e.formats ?? ["online"];
-  const [mode, setMode] = useState<"online" | "upload">(formats.includes("online") ? "online" : "upload");
+  const [mode, setMode] = useState<"online" | "upload">(formats.includes("online") && !kept ? "online" : "upload");
   return (
     <Section title="Writing task" icon="pencil" tone="lilac">
       {e.prompt && <blockquote className="mb-3 pxc border-l-4 border-primary bg-primary-soft p-3 font-semibold">{e.prompt}</blockquote>}
@@ -377,7 +338,7 @@ function EssayStart({ a, files, lastFiles }: { a: any; files: any[]; lastFiles: 
             : e.time_limit_min ? <p className="mb-2 text-sm"><b>The timer starts when you press Start</b> and keeps running even if you close the page. When it ends, your work is handed in automatically{e.grace_min ? ` after a ${e.grace_min}-minute grace period` : ""}.</p> : null}
           <Link to={`/write/${a.id}`} className="btn btn-primary"><Icon name="edit" size={14} /> {a.writing ? "Continue writing" : "Start writing"}</Link>
         </div>
-      ) : <UploadForm a={a} files={files} lastFiles={lastFiles} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}
+      ) : <UploadForm a={a} kept={kept} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}
     </Section>
   );
 }

@@ -125,26 +125,15 @@ registerJob("submission.process:failed", async ({ submissionId }) => {
 
 async function readUploaded(submissionId: string) {
   const s = await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]);
-  const ids = (await all<any>("SELECT file_id FROM submission_files WHERE submission_id=? ORDER BY position, created_at", [submissionId])).map((r) => r.file_id);
-  if (!ids.length && s?.file_id) ids.push(s.file_id);
-  if (!ids.length) return null;
-  // Several files (e.g. one photo per page) are read in order as one document.
-  const pages: any[] = [], texts: string[] = [], warnings: string[] = [], methods = new Set<string>(), failed: string[] = [];
-  let conf = 0;
-  for (const [i, id] of ids.entries()) {
-    try {
-      const ex = await extractFile(id);
-      for (const pg of ex.pages) pages.push({ ...pg, page: pages.length + 1 });
-      texts.push(ex.text); warnings.push(...ex.warnings); methods.add(ex.method); conf += ex.confidence;
-    } catch (e: any) { failed.push(`file ${i + 1} (${e.message})`); }
-  }
-  if (failed.length === ids.length) {
-    await run("UPDATE submissions SET extraction_note = ? WHERE id = ?", [`The uploaded file${ids.length > 1 ? "s" : ""} couldn't be read automatically: ${failed.join("; ")}. Please mark from the original.`, submissionId]);
+  if (!s?.file_id) return null;
+  try {
+    const ex = await extractFile(s.file_id);
+    await run("UPDATE submissions SET extracted_text = ?, extraction_note = ? WHERE id = ?", [ex.text.slice(0, 200_000), ex.warnings.join(" ") || null, submissionId]);
+    return ex;
+  } catch (e: any) {
+    await run("UPDATE submissions SET extraction_note = ? WHERE id = ?", [`The uploaded file couldn't be read automatically: ${e.message}. Please mark from the original file.`, submissionId]);
     return { failed: true } as any;
   }
-  if (failed.length) warnings.push(`Couldn't read ${failed.join("; ")}; please check it by eye.`);
-  await run("UPDATE submissions SET extracted_text = ?, extraction_note = ? WHERE id = ?", [texts.join("\n\n").slice(0, 200_000), warnings.join(" ") || null, submissionId]);
-  return { text: texts.join("\n\n"), pages, method: [...methods].join("+"), confidence: conf / Math.max(1, ids.length - failed.length), warnings };
 }
 
 /** Mark every question. Auto-final verdicts get final marks; the rest wait for the teacher. */
