@@ -8,7 +8,7 @@ import { logoMarkSvg } from "../brand/logo.js";
 import { sceneSvg, propSvg } from "../pixel/scenes.js";
 import { renderPet } from "../pixel/pet.js";
 import { ApiError } from "../lib/api";
-import { useT } from "../lib/i18n";
+import { tr, useT } from "../lib/i18n";
 const TrText = ({ s }: { s: string }) => <>{useT()(s)}</>;
 /** Translate a node if it is a plain string (subscribes the component to language changes). */
 function useTn() { const t = useT(); return (n: React.ReactNode) => (typeof n === "string" ? t(n) : n); }
@@ -18,8 +18,10 @@ export type IconName = "help" | "home" | "map" | "sword" | "calendar" | "bag" | 
 /** Inline trusted SVG produced by our own pixel renderers (never user content). */
 export const Svg = ({ html, className, style, title }: { html: string; className?: string; style?: React.CSSProperties; title?: string }) =>
   <span className={className} style={style} title={title} dangerouslySetInnerHTML={{ __html: html }} />;
-export const Icon = ({ name, size = 18, className = "", label }: { name: IconName | string; size?: number; className?: string; label?: string }) =>
-  <Svg html={iconSvg(name, size, label)} className={`inline-flex shrink-0 ${className}`} />;
+export const Icon = ({ name, size = 18, className = "", label }: { name: IconName | string; size?: number; className?: string; label?: string }) => {
+  const t = useT();
+  return <Svg html={iconSvg(name, size, label ? t(label) : label)} className={`inline-flex shrink-0 ${className}`} />;
+};
 
 /** Coloured pixel tile holding an icon: the main way colour enters the interface. */
 export const TONE_TILE: Record<string, string> = {
@@ -34,12 +36,12 @@ export const IconTile = ({ name, tone = "primary", size = 36, className = "", st
 );
 
 /** The Upwise sticker mark and wordmark. `light` sets the word in white for dark backgrounds. */
-export const Logo = ({ size = 36, withText = true, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => (
+export const Logo = ({ size = 36, withText = true, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => { const t = useT(); return (
   <span className="inline-flex items-center gap-2.5">
     <Svg html={logoMarkSvg(size, !withText)} className="inline-flex drop-shadow-sm" />
-    {withText && <span className={`font-display font-bold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>Upwise</span>}
+    {withText && <span className={`font-display font-bold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>{t("Upwise")}</span>}
   </span>
-);
+); };
 /** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
 export function WordChips({ words, className = "", size = "text-2xl" }: { words: (string | [string, string])[]; className?: string; size?: string }) {
   return <div className={`wchips ${className}`}>{words.map((w, i) => { const [t, tone] = Array.isArray(w) ? w : [w, ""]; return <span key={i} className={`wchip ${tone} ${size}`}>{t}</span>; })}</div>;
@@ -73,7 +75,7 @@ export function Scene({ kind, className = "", night }: { kind: "garden" | "class
 }
 
 const VIGNETTES: [string, string, string][] = [["cat_calico", "sleep", "cushion"], ["dog_beagle", "idle", "basket"], ["rabbit_snow", "idle", "books"], ["cat_grey", "idle", "books"], ["rabbit_cinnamon", "sleep", "cushion"], ["dog_shiba", "sleep", "basket"]];
-const hash = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const hash = (tp: string) => [...tp].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** A little resting pet: the shared illustration for empty and success states. */
 export function Vignette({ seed = "", size = 84, pick }: { seed?: string; size?: number; pick?: number }) {
   const [skin, action, prop] = VIGNETTES[(pick ?? hash(seed)) % VIGNETTES.length];
@@ -104,7 +106,7 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
 }
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   const t = useT();
-  const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : t("Something went wrong");
+  const msg = t(error instanceof ApiError ? error.message : error instanceof Error ? error.message : "Something went wrong");
   return (
     <div className="card p-5 flex flex-wrap items-center gap-4 bg-danger-soft/50" role="alert">
       <IconTile name="alert" tone="danger" size={44} />
@@ -184,15 +186,15 @@ export const STATUS: Record<string, [string, string]> = {
 const DOT: Record<string, string> = { info: "bg-info", muted: "bg-faint", lilac: "bg-lilac", primary: "bg-primary", warn: "bg-warn", success: "bg-success", danger: "bg-danger" };
 export const StatusChip = ({ s }: { s: string }) => { const tr = useT(); const [l, t] = STATUS[s] ?? [s, "muted"]; return <Chip tone={t}><i className={`inline-block h-[6px] w-[6px] ${DOT[t] ?? "bg-faint"}`} aria-hidden="true" />{tr(l)}</Chip>; };
 
-export const ProgressBar = ({ value, max = 100, tone = "primary", label }: { value: number; max?: number; tone?: string; label?: string }) => (
-  <div className="bar" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max} aria-label={label}>
+export const ProgressBar = ({ value, max = 100, tone = "primary", label }: { value: number; max?: number; tone?: string; label?: string }) => { const t = useT(); return (
+  <div className="bar" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max} aria-label={label ? t(label) : undefined}>
     <span className={`bg-${tone}`} style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }} />
   </div>
-);
+); };
 export const COLOUR_BG: Record<string, string> = { primary: "bg-primary", lilac: "bg-lilac", success: "bg-success", warn: "bg-warn", info: "bg-info", danger: "bg-danger", pink: "bg-pink", sage: "bg-sage", sky: "bg-sky", peach: "bg-peach", butter: "bg-butter" };
 export const COLOUR_SOFT: Record<string, string> = { primary: "bg-primary-soft", lilac: "bg-lilac-soft", success: "bg-success-soft", warn: "bg-warn-soft", info: "bg-info-soft", danger: "bg-danger-soft", pink: "bg-pink-soft", sage: "bg-sage-soft", sky: "bg-sky-soft", peach: "bg-peach-soft", butter: "bg-butter-soft" };
 
-export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: React.ReactNode; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
+export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: React.ReactNode; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) { const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   // Keep the latest onClose without re-running the open effect: callers often pass a new arrow function
   // each render, and re-running would move focus back to the first field while someone is typing.
@@ -216,7 +218,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
         <div className="window-bar justify-between !py-2 !px-4 rounded-t-[18px]">
           <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
           <h2 className="flex-1 font-display text-[17px] font-semibold">{typeof title === "string" ? <TrText s={title} /> : title}</h2>
-          <button data-close className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={14} /></button>
+          <button data-close className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label={t("Close")}><Icon name="close" size={14} /></button>
         </div>
         <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60 rounded-b-[18px]" style={{ borderTop: "1.5px solid rgb(var(--line))" }}>{footer}</div>}
@@ -239,12 +241,12 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, Re
 }
 
 /** A search input with a pixel magnifier. */
-export const SearchBox = ({ value, onChange, label = "Search", placeholder = "Search…", className = "" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; className?: string }) => (
+export const SearchBox = ({ value, onChange, label = "Search", placeholder = "Search…", className = "" }: { value: string; onChange: (v: string) => void; label?: string; placeholder?: string; className?: string }) => { const t = useT(); return (
   <label className={`relative block w-full sm:w-64 ${className}`}>
     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"><Icon name="search" size={15} /></span>
-    <input type="search" className="input pl-9" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} />
+    <input type="search" className="input pl-9" placeholder={t(placeholder)} value={value} onChange={(e) => onChange(e.target.value)} aria-label={t(label)} />
   </label>
-);
+); };
 
 /** Course colour → icon tile tone. */
 export const TILE: Record<string, string> = { primary: "primary", lilac: "lilac", success: "sage", warn: "peach", info: "sky", danger: "pink" };
@@ -279,16 +281,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const push = useCallback((kind: Toast["kind"], text: string) => {
     const id = Math.random();
     setItems((x) => [...x.slice(-3), { id, kind, text }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), kind === "err" ? 7000 : 4000);
+    setTimeout(() => setItems((x) => x.filter((tp) => tp.id !== id)), kind === "err" ? 7000 : 4000);
   }, []);
   return (
     <ToastCtx.Provider value={{ push }}>
       {children}
       <div className="fixed bottom-20 sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
-        {items.map((t) => (
-          <div key={t.id} role={t.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium !rounded-2xl">
-            <IconTile name={t.kind === "err" ? "alert" : t.kind === "ok" ? "check" : "bell"} tone={t.kind === "err" ? "danger" : t.kind === "ok" ? "success" : "primary"} size={28} />
-            <span className="pt-1">{t.text}</span>
+        {items.map((tp) => (
+          <div key={tp.id} role={tp.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium !rounded-2xl">
+            <IconTile name={tp.kind === "err" ? "alert" : tp.kind === "ok" ? "check" : "bell"} tone={tp.kind === "err" ? "danger" : tp.kind === "ok" ? "success" : "primary"} size={28} />
+            <span className="pt-1">{tp.text}</span>
           </div>
         ))}
       </div>
@@ -297,7 +299,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 export function useToast() {
   const { push } = useContext(ToastCtx);
-  return { ok: (t: string) => push("ok", t), err: (e: unknown) => push("err", e instanceof Error ? e.message : String(e)), info: (t: string) => push("info", t) };
+  // Messages are translated here, so callers pass plain English (or a server message, which falls back to itself).
+  return { ok: (m: string) => push("ok", tr(m)), err: (e: unknown) => push("err", tr(e instanceof Error ? e.message : String(e))), info: (m: string) => push("info", tr(m)) };
 }
 
 export function Confirm({ open, title, children, confirmLabel = "Confirm", danger, onConfirm, onClose, busy }: { open: boolean; title: string; children?: React.ReactNode; confirmLabel?: string; danger?: boolean; onConfirm: () => void; onClose: () => void; busy?: boolean }) {
@@ -313,11 +316,11 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
   <div className="card p-4 flex items-center gap-3.5 lift">
     {icon && <IconTile name={icon} tone={tone} size={46} style={{ borderRadius: 14 }} />}
-    <div className="min-w-0"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{value}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
+    <div className="min-w-0"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{tn(value)}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
   </div>
 ); };
 
-export function FileDrop({ accept, onFile, label = "Choose a file or drop it here", hint, disabled }: { accept: string; onFile: (f: File) => void; label?: string; hint?: string; disabled?: boolean }) {
+export function FileDrop({ accept, onFile, label = "Choose a file or drop it here", hint, disabled }: { accept: string; onFile: (f: File) => void; label?: string; hint?: string; disabled?: boolean }) { const t = useT();
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -325,9 +328,9 @@ export function FileDrop({ accept, onFile, label = "Choose a file or drop it her
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f && !disabled) onFile(f); }}
       className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${over ? "border-primary bg-primary-soft" : "border-edge-strong bg-sunken"}`}>
       <IconTile name="upload" tone={over ? "primary" : "sky"} size={44} className={over ? "sticker" : ""} />
-      <p className="mt-2 font-semibold">{label}</p>
-      {hint && <p className="text-xs text-muted mt-1">{hint}</p>}
-      <button type="button" className="btn btn-soft btn-sm mt-3" disabled={disabled} onClick={() => input.current?.click()}>Browse…</button>
+      <p className="mt-2 font-semibold">{t(label)}</p>
+      {hint && <p className="text-xs text-muted mt-1">{t(hint)}</p>}
+      <button type="button" className="btn btn-soft btn-sm mt-3" disabled={disabled} onClick={() => input.current?.click()}>{t("Browse…")}</button>
       <input ref={input} type="file" accept={accept} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
     </div>
   );
@@ -374,11 +377,11 @@ export function Linkify({ text }: { text: string }) {
 }
 
 /** Materials attached to an assignment, as links to the material page. */
-export function AttachedMaterials({ items }: { items?: { id: string; title: string; file_id?: string | null; original_name?: string | null }[] }) {
+export function AttachedMaterials({ items }: { items?: { id: string; title: string; file_id?: string | null; original_name?: string | null }[] }) { const t = useT();
   if (!items?.length) return null;
   return (
     <div>
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Materials</div>
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t("Materials")}</div>
       <ul className="space-y-1">{items.map((m) => <li key={m.id}><a href={`/materials/${m.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-sky-soft px-2.5 py-1.5 text-sm font-semibold text-sky-ink hover:underline">
         <Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[11px] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</a></li>)}</ul>
     </div>

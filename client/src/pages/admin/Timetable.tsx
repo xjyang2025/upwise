@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
+import { dateLocale } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { Icon, PageHeader, Query, Tabs } from "../../components/ui";
 import { addDays, Agenda, CozyCorner, lessonItem, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, type CalItem } from "../../components/CalendarKit";
@@ -18,8 +19,8 @@ export default function Timetable() {
   const [start, end] = useMemo<[Date, Date]>(() => view === "week" ? [startOfWeek(cursor), addDays(startOfWeek(cursor), 7)] : monthRange(cursor), [view, cursor]);
   const q = useQuery({ queryKey: ["timetable", start.toISOString(), end.toISOString()], queryFn: () => api.get<any>(`/timetable?from=${start.toISOString()}&to=${end.toISOString()}`) });
   const shift = (n: number) => { setSelected(null); setCursor(view === "week" ? addDays(cursor, 7 * n) : new Date(cursor.getFullYear(), cursor.getMonth() + n, 1)); };
-  const title = view === "month" ? cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-    : `${start.toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${addDays(end, -1).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+  const title = view === "month" ? cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })
+    : `${start.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${addDays(end, -1).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
   return (
     <div className="cal-fit space-y-4">
       <PageHeader icon="calendar" tone="sky" title="Timetable" sub="Every class in the centre. Click a lesson to move or cancel just that date." />
@@ -67,7 +68,7 @@ function Body({ d, view, cursor, start, selected, onSelect }: { d: any; view: Vi
             <p className="flex items-center gap-1.5 font-semibold text-danger-ink"><Icon name="alert" size={14} />{reasons.length} {t(reasons.length > 1 ? "clashes" : "clash")}</p>
             <ul className="mt-1 list-disc pl-5">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>)}
-        <Agenda title={selected ? selected.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
+        <Agenda title={selected ? selected.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
           empty={selected ? "No class on this day." : "Nothing else in this view."}
           action={selected && <button className="link text-xs" onClick={() => onSelect(selected)}>{t("Show coming up")}</button>} />
         <CozyCorner caption="Little lessons, every week" />

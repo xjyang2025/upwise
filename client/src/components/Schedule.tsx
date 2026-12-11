@@ -2,6 +2,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { dateLocale } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { Field } from "./ui";
 
@@ -76,7 +77,7 @@ export function ScheduleFields({ s, onChange }: { s: Sched; onChange: (s: Sched)
     queryFn: () => api.post<any>("/schedule/preview", { repeat: rule, start: s.start_date, end: s.ends === "on" ? s.end_date || null : null }),
     enabled: !!s.start_date && (rule.freq === "none" || rule.ends !== "on" || !!s.end_date),
   });
-  const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
   const startDay = s.start_date ? t(WEEKDAYS[dowOf(s.start_date)]) : "";
   return (
     <div className="space-y-3">
@@ -129,7 +130,7 @@ export function ScheduleFields({ s, onChange }: { s: Sched; onChange: (s: Sched)
         </p>)}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Location" hint="A room, an address, or “Online”."><input className="input" value={s.room} maxLength={120} onChange={(e) => set("room", e.target.value)} /></Field>
-        <Field label="Link (optional)" hint="Meeting or class page, e.g. a Zoom or Teams link." error={linkProblem(s.link_url)}><input className="input" type="url" inputMode="url" placeholder="https://" value={s.link_url} maxLength={500} onChange={(e) => set("link_url", e.target.value)} /></Field>
+        <Field label="Link (optional)" hint="Meeting or class page, e.g. a Zoom or Teams link." error={linkProblem(s.link_url)}><input className="input" type="url" inputMode="url" placeholder={t("https://")} value={s.link_url} maxLength={500} onChange={(e) => set("link_url", e.target.value)} /></Field>
       </div>
       <Field label="Alert" hint="Teacher and enrolled students get a notification (and an email, if email is set up).">
         <select className="input" value={s.alert_min} onChange={(e) => set("alert_min", e.target.value)}>{ALERTS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>

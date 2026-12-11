@@ -1,5 +1,13 @@
 // Simplified Chinese interface strings, keyed by the English text. Untranslated strings fall back to English.
-export const ZH: Record<string, string> = {
+// Screen-specific strings live in zh-*.ts; this file keeps the shell and shared strings and merges the rest.
+import { ZH_ADMIN } from "./zh-admin";
+import { ZH_CATALOG } from "./zh-catalog";
+import { ZH_COMMON } from "./zh-common";
+import { ZH_STUDENT } from "./zh-student";
+import { ZH_TEACHER } from "./zh-teacher";
+import { ZH_TOURS } from "./zh-tours";
+
+const BASE: Record<string, string> = {
   // ── navigation and shell
   "Home": "首页", "Homework": "作业", "Practice": "练习", "Courses": "课程", "Calendar": "日历", "My learning": "我的学习", "Planner": "学习计划",
   "Mistake notebook": "错题本", "Grades": "成绩", "Journey": "学习之旅", "Materials": "资料", "Fun": "乐趣", "My pet": "我的宠物", "Shop": "商店", "Pet": "宠物",
@@ -207,3 +215,5 @@ export const ZH: Record<string, string> = {
   "Update lessons to match (adds missing ones, removes untouched upcoming ones that no longer fit, flags clashes)": "按新安排更新课程（补上缺少的，删除不再符合且未改动的未来课程，并标记冲突）",
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
+
+export const ZH: Record<string, string> = { ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE };

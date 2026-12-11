@@ -6,7 +6,7 @@ import { LangPicker } from "./LangPicker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
-import { relTime } from "../lib/format";
+import { dateLocale, relTime } from "../lib/format";
 import { Coin, Icon, Logo, ProgressBar, Scene, Vignette } from "./ui";
 import { useT } from "../lib/i18n";
 import { GuideButton, useTour } from "./Tour";
@@ -91,14 +91,15 @@ function Notifications() {
 }
 
 function StudentHud() {
+  const t = useT();
   const q = useQuery({ queryKey: ["rewards"], queryFn: () => api.get("/me/rewards"), staleTime: 30_000 });
   const s = q.data?.stats;
   if (!s) return null;
   return (
     <div className="flex items-center gap-1.5" data-tour="hud">
-      <Link to="/journey" className="hud bg-peach-soft max-[380px]:!hidden" title={`${s.streak}-day streak`} aria-label={`${s.streak}-day streak`}><span className="text-streak"><Icon name="flame" size={16} /></span>{s.streak}</Link>
-      <Link to="/pet/shop" className="hud bg-butter-soft" title={`${s.coins} coins`} aria-label={`${s.coins} coins`}><Coin size={15} />{s.coins}</Link>
-      <Link to="/journey" className="hud bg-lilac-soft max-sm:!hidden" title={`Level ${s.level}`} aria-label={`Level ${s.level}`}><span className="text-lilac-ink"><Icon name="star" size={15} /></span>Lv {s.level}</Link>
+      <Link to="/journey" className="hud bg-peach-soft max-[380px]:!hidden" title={t("{n}-day streak", { n: s.streak })} aria-label={t("{n}-day streak", { n: s.streak })}><span className="text-streak"><Icon name="flame" size={16} /></span>{s.streak}</Link>
+      <Link to="/pet/shop" className="hud bg-butter-soft" title={t("{n} coins", { n: s.coins })} aria-label={t("{n} coins", { n: s.coins })}><Coin size={15} />{s.coins}</Link>
+      <Link to="/journey" className="hud bg-lilac-soft max-sm:!hidden" title={t("Level {n}", { n: s.level })} aria-label={t("Level {n}", { n: s.level })}><span className="text-lilac-ink"><Icon name="star" size={15} /></span>Lv {s.level}</Link>
     </div>
   );
 }
@@ -111,7 +112,7 @@ function LevelCard() {
   const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
   return (
     <Link to="/journey" className="block rounded-2xl bg-butter-soft p-3 transition hover:-translate-y-0.5" style={{ border: "1.5px solid rgb(var(--butter) / .6)" }}>
-      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 font-pixel text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} XP</span></div>
+      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 font-pixel text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} {t("XP")}</span></div>
       <div className="mt-1.5"><ProgressBar value={into} max={span} tone="butter" label={t("Progress to next level")} /></div>
     </Link>
   );
@@ -131,7 +132,7 @@ function AccountMenu() {
     <div className="relative" ref={ref} data-tour="account">
       <button className="btn btn-ghost btn-sm gap-2 px-1.5" onClick={() => setOpen(!open)} aria-label={t("Account")} aria-expanded={open}>
         <span className="grid h-8 w-8 place-items-center rounded-full bg-pink-soft font-pixel text-sm text-pink-ink" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
-        <span className="hidden md:block text-left leading-tight"><span className="block text-[13px] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[11px] capitalize text-muted">{user.role}</span></span>
+        <span className="hidden md:block text-left leading-tight"><span className="block text-[13px] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[11px] capitalize text-muted">{t(user.role)}</span></span>
       </button>
       {open && (
         <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
@@ -162,13 +163,13 @@ function StairWipe() {
 const GREET = (h: number) => (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
 
 /** A thin bar at the top while anything is still loading (after a short delay, so fast pages don't flicker). */
-function LoadingBar() {
+function LoadingBar() { const t = useT();
   // First loads and saves only: background refreshes (polling) stay silent.
   const busy = useIsFetching({ predicate: (q) => q.state.data === undefined }) + useIsMutating() > 0;
   const [show, setShow] = useState(false);
   useEffect(() => { if (!busy) { setShow(false); return; } const h = window.setTimeout(() => setShow(true), 350); return () => window.clearTimeout(h); }, [busy]);
   if (!show) return null;
-  return <div className="loading-bar fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden" role="progressbar" aria-label="Loading"><span /></div>;
+  return <div className="loading-bar fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden" role="progressbar" aria-label={t("Loading")}><span /></div>;
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -184,7 +185,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const night = !!user.prefs?.night;
   const toggleNight = async () => { await api.patch("/auth/prefs", { night: !night }); await (window as any).__refreshMe?.(); };
   const sidebar = (
-    <nav aria-label="Main" className="flex flex-col gap-3">
+    <nav aria-label={t("Main")} className="flex flex-col gap-3">
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-0.5">
           {g.group && <div className="nav-group">{t(g.group)}</div>}
@@ -194,7 +195,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </nav>
   );
   const home = user.role === "student" ? "/" : user.role === "teacher" ? "/teach" : "/admin";
-  const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
   return (
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">{t("Skip to content")}</a>
@@ -234,7 +235,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <LoadingBar />
         <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
       </div>
-      <nav aria-label="Quick" data-tour="nav" className={`fixed inset-x-2 bottom-2 z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[22px] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-2 bottom-2 z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[22px] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
         {mobile.map((it) => (
           <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 ${mobile.length > 4 ? "text-[10px]" : "text-[11px]"} font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
             {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span><span className="max-w-full truncate">{t(it.label)}</span></>}
