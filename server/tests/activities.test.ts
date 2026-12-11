@@ -80,3 +80,43 @@ test("a document title line is not treated as a definition", () => {
   assert.ok(!terms.includes("vocabulaire"));
   assert.ok(terms.includes("se réveiller") && terms.includes("se lever"));
 });
+
+import { contentProblems, isMulti } from "../src/services/activities/validate.js";
+import { scoreItem } from "../src/services/activities/play.js";
+
+const mcq = (o: any = {}) => ({ id: "q1", prompt: "Capital of France?", options: [{ id: "a", text: "Paris" }, { id: "b", text: "Rome" }, { id: "c", text: "Oslo" }, { id: "d", text: "Bern" }], correct: ["a"], multi: false, ...o });
+
+test("multiple choice: refuses no answer, blank options and extra ticks on single-answer questions", () => {
+  assert.deepEqual(contentProblems("mcq", { items: [mcq()] }), []);
+  assert.match(contentProblems("mcq", { items: [mcq({ correct: [] })] })[0], /Question 1: no correct answer/);
+  assert.match(contentProblems("mcq", { items: [mcq({ options: [{ id: "a", text: "Paris" }, { id: "b", text: "  " }] })] }).join(), /option b is empty/);
+  assert.match(contentProblems("mcq", { items: [mcq({ correct: ["a", "b"] })] }).join(), /2 answers are ticked/);
+  assert.deepEqual(contentProblems("mcq", { items: [mcq({ correct: ["a", "b"], multi: true })] }), []);
+  assert.match(contentProblems("mcq", { items: [mcq({ prompt: "" })] }).join(), /question is empty/);
+  // Mixed practice tests are numbered the way the teacher sees them.
+  assert.match(contentProblems("practice", { items: [{ kind: "truefalse", id: "t", statement: "Sky is blue", answer: true }, { kind: "mcq", ...mcq({ correct: [] }) }] })[0], /^Question 2:/);
+});
+
+test("older questions without the multiple-answers flag keep working", () => {
+  assert.equal(isMulti({ correct: ["a", "b"] }), true);
+  assert.equal(isMulti({ correct: ["a"] }), false);
+  assert.equal(isMulti({ correct: ["a"], multi: true }), true);
+  assert.deepEqual(contentProblems("mcq", { items: [mcq({ multi: undefined, correct: ["a", "b"] })] }), []);
+  const v = studentView("mcq", { items: [mcq({ multi: true })] }, "s");
+  assert.equal(v.items[0].multi, true);
+});
+
+test("blank lines in accepted answers are dropped before saving", () => {
+  const c = { items: [{ id: "f", text: "I like ___.", answers: ["bananas", "", "  "] }] };
+  assert.deepEqual(contentProblems("fill", c), []);
+  assert.deepEqual(c.items[0].answers, ["bananas"]);
+  assert.match(contentProblems("fill", { items: [{ id: "f", text: "I like ___.", answers: ["", " "] }] }).join(), /accepted answer/);
+});
+
+test("fill in the blank ignores capitals and extra spaces", () => {
+  const item = { id: "f", text: "I like ___.", answers: ["bananas"] };
+  for (const a of ["Bananas", "BANANAS", "  bananas  ", "bananas "]) assert.equal(scoreItem("fill", item, [a]).correct, true, a);
+  const two = { id: "g", text: "___ is the capital of ___.", answers: ["Paris", "France"] };
+  assert.equal(scoreItem("fill", two, [" paris", "FRANCE  "]).score, 1);
+  assert.equal(scoreItem("fill", item, ["apples"]).correct, false);
+});

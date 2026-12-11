@@ -3,6 +3,7 @@ import { markAnswer } from "../marking/engine.js";
 import { cwAnswer } from "./crossword.js";
 import { verifyFind } from "./wordsearch.js";
 import { normText } from "../marking/normalize.js";
+import { isMulti } from "./validate.js";
 
 function rng(seed: number) { return () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }; }
 const shuffle = <T,>(a: T[], r: () => number) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -34,7 +35,7 @@ export function studentView(type: string, content: any, seedKey: string): any {
   const r = rng(hashSeed(seedKey));
   const items: any[] = content.items ?? [];
   switch (type) {
-    case "mcq": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, options: shuffle(i.options, r), multi: i.correct.length > 1 })) };
+    case "mcq": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, options: shuffle(i.options, r), multi: isMulti(i) })) };
     case "truefalse": return { items: items.map((i) => ({ id: i.id, statement: i.statement })) };
     case "fill": return { items: items.map((i) => ({ id: i.id, text: i.text, blanks: (i.text.match(/___/g) ?? []).length || 1 })), wordBank: content.wordBank ? shuffle(content.wordBank, r) : null };
     case "short": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt })) };

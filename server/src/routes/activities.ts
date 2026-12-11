@@ -9,6 +9,7 @@ import { canViewCourse, studentClassIds, teachesClass, teachesCourse } from "../
 import { audit } from "../lib/audit.js";
 import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
 import { studentView, scoreAttempt, itemQuestion, decodeAnswers } from "../services/activities/play.js";
+import { contentProblems } from "../services/activities/validate.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { materialText } from "./content.js";
 import { notify } from "../services/notify.js";
@@ -157,26 +158,8 @@ activities.patch("/activities/:id", staff, h(async (req) => {
 }));
 
 function validateContent(type: string, c: any) {
-  const items: any[] = c.items;
-  if (!items.length) throw badRequest("Keep at least one question.");
-  const req = (cond: boolean, msg: string) => { if (!cond) throw badRequest(msg); };
-  for (const [n, i] of items.entries()) {
-    const at = `Item ${n + 1}: `;
-    const kind = type === "practice" ? i.kind : type;
-    if (!i.id) i.id = uid("q");
-    switch (kind) {
-      case "mcq": req(typeof i.prompt === "string" && i.prompt.trim() && Array.isArray(i.options) && i.options.length >= 2 && Array.isArray(i.correct) && i.correct.length >= 1 && i.correct.every((c: string) => i.options.some((o: any) => o.id === c)), `${at}needs a question, at least two options and a correct answer.`); break;
-      case "truefalse": req(typeof i.statement === "string" && i.statement.trim() && typeof i.answer === "boolean", `${at}needs a statement and true/false answer.`); break;
-      case "fill": req(typeof i.text === "string" && i.text.includes("___") && Array.isArray(i.answers) && i.answers.length >= 1, `${at}needs a sentence with ___ and the answer.`); break;
-      case "short": req(typeof i.prompt === "string" && i.prompt.trim() && typeof i.answer === "string" && i.answer.trim(), `${at}needs a question and answer.`); break;
-      case "flashcards": req(i.front?.trim() && i.back?.trim(), `${at}needs a front and back.`); break;
-      case "matching": req(i.left?.trim() && i.right?.trim(), `${at}needs both sides.`); break;
-      case "ordering": req(i.prompt?.trim() && Array.isArray(i.steps) && i.steps.length >= 2, `${at}needs at least two steps.`); break;
-      case "categorise": req(Array.isArray(i.categories) && i.categories.length >= 2 && i.categories.every((c: any) => c.name?.trim() && c.members?.length), `${at}needs at least two groups with items.`); break;
-      case "crossword": req(/[a-z]{2,}/i.test(i.answer ?? "") && i.clue?.trim(), `${at}needs an answer and a clue.`); break;
-      case "wordsearch": req(/^[a-z]{3,}$/i.test(String(i.word ?? "").replace(/[^a-z]/gi, "")), `${at}words need 3+ letters.`); break;
-    }
-  }
+  const problems = contentProblems(type, c);
+  if (problems.length) throw badRequest(problems.length > 3 ? `${problems.slice(0, 3).join(" ")} (${problems.length - 3} more problems.)` : problems.join(" "), { problems });
 }
 
 activities.post("/activities/:id/regenerate", staff, h(async (req) => {
@@ -241,6 +224,40 @@ activities.post("/activities/:id/to-assignment", staff, h(async (req) => {
   return { id };
 }));
 
+
+/** Score one item for instant feedback. */
+function checkItem(type: string, content: any, item: any, answer: unknown, seed: string) {
+  const kind = type === "practice" ? item.kind : type;
+  const single = decodeAnswers(kind, { items: [item] }, kind === "matching" ? { pairs: { [item.id]: answer } } : { [item.id]: answer }, seed);
+  return scoreAttempt(kind, { ...content, items: [item] }, single as any).results[0];
+}
+
+// ───────────────────────── teacher preview: plays exactly like a student, but nothing is saved
+const previewSeed = (actId: string, userId: string, token: string) => `pv_${actId}_${userId}_${token}`;
+const playView = (x: any, attemptId: string, seed: string) => ({ attempt_id: attemptId, started_at: nowIso(), view: studentView(x.type, parseJson<any>(x.content_json, { items: [] }), seed), type: x.type, title: x.title, settings: { timeLimitMin: parseJson<any>(x.settings_json, {}).timeLimitMin ?? null }, preview: true });
+activities.post("/activities/:id/preview/start", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const token = uid("pv");
+  return playView(x, token, previewSeed(x.id, req.user!.id, token));
+}));
+activities.post("/activities/:id/preview/check", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const b = parse(z.object({ attempt_id: z.string().max(80), item_id: z.string(), answer: z.any() }), req.body);
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const item = content.items.find((i: any) => i.id === b.item_id);
+  if (!item) throw notFound();
+  return checkItem(x.type, content, item, b.answer, previewSeed(x.id, req.user!.id, b.attempt_id));
+}));
+activities.post("/activities/:id/preview/finish", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const b = parse(z.object({ attempt_id: z.string().max(80), answers: z.record(z.string(), z.any()), started_at: z.string().optional() }), req.body);
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const scored = scoreAttempt(x.type, content, decodeAnswers(x.type, content, b.answers, previewSeed(x.id, req.user!.id, b.attempt_id)));
+  const results = scored.results.map((r) => ({ ...r, ...(x.type === "flashcards" ? {} : { question: itemQuestion(x.type, content.items.find((i: any) => i.id === r.id)).question }) }));
+  const spent = b.started_at ? Math.max(0, Math.round((Date.now() - new Date(b.started_at).getTime()) / 1000)) : 0;
+  return { results, score: scored.score, max: scored.max, time_spent_sec: spent, rewards: [], preview: true };
+}));
+
 // ───────────────────────── play
 activities.post("/activities/:id/start", requireRole("student"), h(async (req) => {
   const x = await actFor(req);
@@ -260,9 +277,7 @@ activities.post("/activities/:id/check", requireRole("student"), h(async (req) =
   const content = parseJson<any>(x.content_json, { items: [] });
   const item = content.items.find((i: any) => i.id === b.item_id);
   if (!item) throw notFound();
-  const kind = x.type === "practice" ? item.kind : x.type;
-  const single = decodeAnswers(kind, { items: [item] }, kind === "matching" ? { pairs: { [item.id]: b.answer } } : { [item.id]: b.answer }, at.id);
-  const r = scoreAttempt(kind === "matching" || kind === "ordering" || kind === "categorise" ? kind : x.type === "practice" ? kind : x.type, { ...content, items: [item] }, single as any).results[0];
+  const r = checkItem(x.type, content, item, b.answer, at.id);
   const answers = parseJson<any>(at.answers_json, {}); answers[b.item_id] = b.answer;
   await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify(answers), at.id]);
   return r;

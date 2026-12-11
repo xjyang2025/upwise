@@ -10,22 +10,24 @@ type Ans = Record<string, any>;
 interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null } }
 const INSTANT = new Set(["mcq", "truefalse", "fill", "short"]);
 const HOW: Record<string, string> = {
-  mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank.", short: "Type a short answer.",
+  mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
   flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",
   categorise: "Drag each card into the right group (or tap a card, then a group).", crossword: "Fill in the grid using the clues.", wordsearch: "Find the words: tap the first letter, then the last.", practice: "Answer every question, then finish to see your score.",
 };
 
-export default function Play() {
+/** `preview`: a teacher trying the activity exactly as a student sees it. Answers are checked by the server but nothing is saved. */
+export default function Play({ preview = false }: { preview?: boolean }) {
   const { id } = useParams();
   const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState<unknown>(null);
   const [key, setKey] = useState(0);
-  useEffect(() => { setS(null); api.post(`/activities/${id}/start`).then(setS, setErr); }, [id, key]);
+  useEffect(() => { setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, preview]);
   if (err) return <ErrorBox error={err} />;
   if (!s) return <Spinner label="Getting the activity ready…" />;
-  return <Player key={s.attempt_id} id={id!} s={s} again={() => setKey((k) => k + 1)} />;
+  return <Player key={s.attempt_id} id={id!} s={s} preview={preview} again={() => setKey((k) => k + 1)} />;
 }
 
-function Player({ id, s, again }: { id: string; s: Session; again: () => void }) {
+function Player({ id, s, again, preview }: { id: string; s: Session; again: () => void; preview: boolean }) {
+  const base = `/activities/${id}/${preview ? "preview/" : ""}`;
   const [answers, setAnswers] = useState<Ans>({});
   const [feedback, setFeedback] = useState<Record<string, any>>({});
   const [result, setResult] = useState<any>(null);
@@ -36,7 +38,7 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
   useEffect(() => { const h = window.setInterval(() => setElapsed(Math.round((Date.now() - start.current) / 1000)), 1000); return () => window.clearInterval(h); }, []);
   const set = (k: string, v: any) => setAnswers((a) => ({ ...a, [k]: v }));
   const check = async (itemId: string, answer: any) => {
-    try { const r = await api.post(`/activities/${id}/check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
+    try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
     catch (e) { t.err(e); }
   };
   const total = s.type === "matching" ? s.view.left.length : s.view.items.length;
@@ -46,16 +48,17 @@ function Player({ id, s, again }: { id: string; s: Session; again: () => void })
     setBusy(true);
     try {
       const difficult = s.type === "flashcards" ? Object.entries(answers).filter(([, v]) => v === "again").map(([k]) => k) : undefined;
-      const r = await api.post(`/activities/${id}/finish`, { attempt_id: s.attempt_id, answers, difficult });
+      const r = await api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, difficult, ...(preview ? { started_at: new Date(start.current).toISOString() } : {}) });
       setResult(r); setConfirm(false);
-      ["activities", "dashboard", "me", "mistakes", "pet"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      if (!preview) ["activities", "dashboard", "me", "mistakes", "pet"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
-  if (result) return <Result s={s} r={result} again={again} />;
+  if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} />;
   const fb = s.type === "practice" ? {} : feedback;
   return (
     <div className="mx-auto max-w-4xl" data-tour="play-stage">
-      <PageHeader back="/activities" title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      {preview && <PreviewBanner id={id} />}
+      <PageHeader back={preview ? `/teach/activities/${id}` : "/activities"} title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
       <div className="px-card p-4 sm:p-6">
         {s.type === "mcq" && s.view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
@@ -298,10 +301,17 @@ function WordSearch({ view, found, set }: { view: any; found: Record<string, [nu
   );
 }
 
-function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
+const PreviewBanner = ({ id }: { id: string }) => (
+  <div className="mb-4 flex flex-wrap items-center gap-2 pxc border-2 border-info bg-info-soft p-3 text-sm" role="note">
+    <Icon name="eye" size={16} /><span className="flex-1"><b>Student preview.</b> This is exactly what students see. Answers are checked, but nothing is saved and no rewards are given.</span>
+    <Link className="btn btn-soft btn-sm" to={`/teach/activities/${id}`}>Back to editing</Link>
+  </div>);
+
+function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () => void; preview?: boolean; id?: string }) {
   const p = r.max ? Math.round((r.score / r.max) * 100) : null;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {preview && id && <PreviewBanner id={id} />}
       <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
         <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
         <div className="relative mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
@@ -309,7 +319,7 @@ function Result({ s, r, again }: { s: Session; r: any; again: () => void }) {
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">This attempt was already finished.</p>}
-        <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</div>
+        <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button>{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>Back to editing</Link> : <><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</>}</div>
       </div>
       {s.type !== "flashcards" && (
         <ul className="space-y-2">{r.results.map((x: any, i: number) => (

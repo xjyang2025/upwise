@@ -38,7 +38,7 @@ export default function AdminHome() {
             <ul className="space-y-2 text-sm">
               <li className="flex items-center justify-between"><span>AI provider</span>{o.ai.configured ? <Chip tone="success">{o.ai.provider} · {o.ai.model}</Chip> : <Chip tone="muted">Off — local engines in use</Chip>}</li>
               <li className="flex items-center justify-between"><span>Email (SMTP)</span>{o.email ? <Chip tone="success">Configured</Chip> : <Chip tone="muted">Not configured — emails are logged only</Chip>}</li>
-              <li className="flex items-center justify-between"><span>Background jobs</span>{failed ? <Chip tone="danger">{failed} failed</Chip> : <Chip tone="success">Healthy</Chip>}</li>
+              <li className="flex items-center justify-between"><span>Background jobs</span>{failed ? <Link to="/admin/audit" title="See the error under System status"><Chip tone="danger">{failed} failed this week</Chip></Link> : <Chip tone="success">Healthy</Chip>}</li>
             </ul>
             {!o.ai.configured && <p className="mt-3 text-xs text-muted">{o.ai.reason} Handwriting reading, AI-suggested essay marks and the teaching assistant need a key; see README › AI features.</p>}
           </Window></div>

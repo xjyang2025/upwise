@@ -1,6 +1,7 @@
 // Activities from materials: generated from the teacher's own content (never invented facts),
 // always land as drafts, and only reach students when the teacher publishes them.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { isMulti, itemProblems, itemSummary, optionLetter } from "../../lib/activityChecks";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -125,12 +126,16 @@ function EditorView({ x }: { x: any }) {
   const refresh = () => { qc.invalidateQueries({ queryKey: ["t-activity", x.id] }); qc.invalidateQueries({ queryKey: ["t-activities"] }); };
   const [tab, setTab] = useState<"content" | "publish" | "analytics">(x.status === "published" ? "analytics" : "content");
   const [del, setDel] = useState(false); const [hw, setHw] = useState(false);
+  const editor = useRef<EditorHandle | null>(null);
+  // Preview shows the saved version, so save first (a save with problems stops here and points at them).
+  const preview = async () => { if (editor.current?.dirty() && !(await editor.current.save())) { setTab("content"); return; } nav(`/teach/activities/${x.id}/preview`); };
   const act = async (path: string, body?: any, msg?: string) => { try { const r = await api.post(`/activities/${x.id}/${path}`, body); if (msg) t.ok(msg); refresh(); return r; } catch (e) { t.err(e); } };
   if (x.status === "generating") return <div className="space-y-4"><PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} /><div className="card flex items-center gap-3 p-6 font-semibold"><PxDots className="bg-primary" /> Building your {x.label.toLowerCase()} from the material…</div></div>;
   return (
     <div className="space-y-4">
       <PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {x.label} · {x.difficulty}{x.material && <> · from <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}</span>}
         actions={<>
+          {x.status !== "failed" && x.content?.items?.length > 0 && <button className="btn btn-soft btn-sm" onClick={() => void preview()}><Icon name="eye" size={14} /> Preview as student</button>}
           {x.status !== "failed" && <button className="btn btn-soft btn-sm" onClick={() => setHw(true)}>Set as homework</button>}
           <button className="btn btn-ghost btn-sm" onClick={async () => { const r = await act("duplicate", undefined, "Copied as a new draft."); if (r) nav(`/teach/activities/${r.id}`); }}>Duplicate</button>
           <button className="btn btn-ghost btn-sm text-danger" onClick={() => setDel(true)}>Delete</button>
@@ -139,7 +144,8 @@ function EditorView({ x }: { x: any }) {
       {x.notes?.length > 0 && <div className="card bg-info-soft p-3 text-sm"><ul className="list-disc pl-5">{x.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul></div>}
       {x.status !== "failed" && <>
         <Tabs tabs={[["content", "Review & edit"], ["publish", "Publish"], ["analytics", "Results"]]} value={tab} onChange={setTab} />
-        {tab === "content" && <ContentEditor x={x} onSaved={refresh} onRegenerate={(b: any) => act("regenerate", b, "Regenerating…")} />}
+        {/* Kept mounted on other tabs so unsaved edits survive a look at Publish or Results. */}
+        <div hidden={tab !== "content"}><ContentEditor x={x} handle={editor} onSaved={refresh} onRegenerate={(b: any) => act("regenerate", b, "Regenerating…")} /></div>
         {tab === "publish" && <PublishPanel x={x} onDone={refresh} />}
         {tab === "analytics" && <ActivityAnalytics id={x.id} />}
       </>}
@@ -150,37 +156,97 @@ function EditorView({ x }: { x: any }) {
 }
 
 // Field layouts per item kind: [key, label, kind]
-const FIELDS: Record<string, [string, string, "text" | "area" | "list" | "bool" | "options"][]> = {
+const MARKING_HINT = "Marking ignores capitals and extra spaces, and allows a small spelling slip in longer words.";
+const FIELDS: Record<string, [string, string, "text" | "area" | "list" | "bool" | "options", string?][]> = {
   flashcards: [["front", "Front", "text"], ["back", "Back", "area"]],
   matching: [["left", "Left", "text"], ["right", "Matches", "area"]],
   mcq: [["prompt", "Question", "area"], ["options", "Options", "options"], ["explanation", "Explanation", "area"]],
   truefalse: [["statement", "Statement", "area"], ["answer", "Answer", "bool"], ["explanation", "Explanation", "area"]],
-  fill: [["text", "Sentence (use ___ for the gap)", "area"], ["answers", "Accepted answers (one per line)", "list"], ["explanation", "Explanation", "area"]],
-  short: [["prompt", "Question", "area"], ["answer", "Answer", "text"], ["alternatives", "Also accept (one per line)", "list"], ["explanation", "Explanation", "area"]],
+  fill: [["text", "Sentence (use ___ for the gap)", "area"], ["answers", "Accepted answers (one per line)", "list", MARKING_HINT], ["explanation", "Explanation", "area"]],
+  short: [["prompt", "Question", "area"], ["answer", "Answer", "text", MARKING_HINT], ["alternatives", "Also accept (one per line)", "list"], ["explanation", "Explanation", "area"]],
   ordering: [["prompt", "Title", "text"], ["steps", "Steps in the right order (one per line)", "list"]],
   crossword: [["answer", "Answer", "text"], ["clue", "Clue", "area"]],
   wordsearch: [["word", "Word", "text"], ["clue", "Clue (optional)", "area"]],
 };
-const blank = (kind: string): any => ({ flashcards: { front: "", back: "" }, matching: { left: "", right: "" }, mcq: { prompt: "", options: [{ id: "a", text: "" }, { id: "b", text: "" }], correct: ["a"] }, truefalse: { statement: "", answer: true }, fill: { text: "", answers: [] }, short: { prompt: "", answer: "", alternatives: [] }, ordering: { prompt: "", steps: ["", ""] }, crossword: { answer: "", clue: "" }, wordsearch: { word: "", clue: "" }, categorise: { prompt: "Drag each item into the right group.", categories: [{ name: "", members: [] }, { name: "", members: [] }] } } as any)[kind];
+// New multiple-choice questions start with four empty options and nothing ticked, so a forgotten tick can't mark a wrong answer right.
+const blank = (kind: string): any => ({ flashcards: { front: "", back: "" }, matching: { left: "", right: "" }, mcq: { prompt: "", options: ["a", "b", "c", "d"].map((id) => ({ id, text: "" })), correct: [], multi: false }, truefalse: { statement: "", answer: true }, fill: { text: "", answers: [] }, short: { prompt: "", answer: "", alternatives: [] }, ordering: { prompt: "", steps: ["", ""] }, crossword: { answer: "", clue: "" }, wordsearch: { word: "", clue: "" }, categorise: { prompt: "Drag each item into the right group.", categories: [{ name: "", members: [] }, { name: "", members: [] }] } } as any)[kind];
+const newId = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/** Gives every item an id (keys, jump links) and an explicit multiple-answers flag. */
+const prepare = (items: any[]) => structuredClone(items).map((it: any) => ({ ...it, id: it.id ?? newId(), ...((it.kind ?? "") === "mcq" || Array.isArray(it.options) ? { multi: isMulti(it) } : {}) }));
+const draftKey = (id: string) => `upwise.activityDraft.${id}`;
+type Draft = { items: any[]; meta: any; base: string; at: number };
+const readDraft = (id: string): Draft | null => { try { return JSON.parse(localStorage.getItem(draftKey(id)) ?? "null"); } catch { return null; } };
 
-function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => void; onRegenerate: (b: any) => void }) {
-  const [items, setItems] = useState<any[]>(() => structuredClone(x.content.items));
-  const [meta, setMeta] = useState({ title: x.title, difficulty: x.difficulty, purpose: x.purpose, timeLimitMin: x.settings?.timeLimitMin ?? "" });
+export type EditorHandle = { dirty: () => boolean; save: () => Promise<boolean> };
+
+function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: () => void; onRegenerate: (b: any) => void; handle: React.MutableRefObject<EditorHandle | null> }) {
+  const metaOf = (y: any) => ({ title: y.title, difficulty: y.difficulty, purpose: y.purpose, timeLimitMin: y.settings?.timeLimitMin ?? "" });
+  const [items, setItemsRaw] = useState<any[]>(() => prepare(x.content.items));
+  const [meta, setMetaRaw] = useState(() => metaOf(x));
   const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const t = useToast();
-  useEffect(() => { setItems(structuredClone(x.content.items)); setDirty(false); }, [x.updated_at]);
+  const [tried, setTried] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(x.content.items.length <= 8 ? prepare(x.content.items).map((i: any) => i.id) : []));
+  const [draft, setDraft] = useState<Draft | null>(() => { const d = readDraft(x.id); return d && (JSON.stringify(d.items) !== JSON.stringify(prepare(x.content.items).map((i: any) => ({ ...i }))) || JSON.stringify(d.meta) !== JSON.stringify(metaOf(x))) ? d : null; });
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null); const [armed, setArmed] = useState<string | null>(null);
+  const refs = useRef<Record<string, HTMLLIElement | null>>({});
+  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); } }, [x.updated_at]);
+  const setItems = (v: any[]) => { setItemsRaw(v); setDirty(true); };
+  const setMeta = (v: any) => { setMetaRaw(v); setDirty(true); };
   const locked = x.players > 0 || x.locked;
-  const upd = (i: number, patch: any) => { setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it))); setDirty(true); };
-  const save = async () => {
+  const kindOf = (it: any) => (x.type === "practice" ? it.kind : x.type);
+  const problems = useMemo(() => items.map((it) => itemProblems(kindOf(it), it)), [items]);
+  const bad = problems.map((p, i) => (p.length ? i : -1)).filter((i) => i >= 0);
+
+  // Keep a copy of unsaved work on this device, so a closed tab or a failed save loses nothing.
+  useEffect(() => {
+    if (!dirty) return;
+    const h = window.setTimeout(() => { try { localStorage.setItem(draftKey(x.id), JSON.stringify({ items, meta, base: x.updated_at, at: Date.now() })); } catch { /* storage full: the leave warning still protects the work */ } }, 600);
+    return () => window.clearTimeout(h);
+  }, [items, meta, dirty]);
+  // Warn before leaving with unsaved edits: closing or reloading the tab, and links inside the app.
+  useEffect(() => {
+    if (!dirty) return;
+    const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const click = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+      if (!window.confirm("You have unsaved changes to these questions. Leave without saving?\n\nA copy stays on this device and you can restore it when you come back.")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", unload); document.addEventListener("click", click, true);
+    return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); };
+  }, [dirty]);
+
+  const jump = (i: number) => { const id = items[i]?.id; if (!id) return; setOpen((o) => new Set(o).add(id)); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
+  const save = async (): Promise<boolean> => {
+    if (dirty && bad.length) {
+      setTried(true); jump(bad[0]);
+      t.err(`${bad.length === 1 ? "Question" : "Questions"} ${bad.slice(0, 8).map((i) => i + 1).join(", ")}${bad.length > 8 ? "…" : ""} ${bad.length === 1 ? "needs" : "need"} fixing before you can save.`);
+      return false;
+    }
     setBusy(true);
     try {
       const r = await api.patch(`/activities/${x.id}`, { title: meta.title, difficulty: meta.difficulty, purpose: meta.purpose, timeLimitMin: meta.timeLimitMin === "" ? null : Number(meta.timeLimitMin), ...(dirty ? { content: { ...x.content, items } } : {}) });
-      t.ok(r.dropped?.length ? `Saved. ${r.dropped.length} item(s) couldn't fit the grid: ${r.dropped.join(", ")}` : "Saved."); setDirty(false); onSaved();
-    } catch (e) { t.err(e); } finally { setBusy(false); }
+      t.ok(r.dropped?.length ? `Saved. ${r.dropped.length} item(s) couldn't fit the grid: ${r.dropped.join(", ")}` : "Saved.");
+      setDirty(false); setTried(false); localStorage.removeItem(draftKey(x.id)); setDraft(null); onSaved(); return true;
+    } catch (e) { t.err(e); setTried(true); return false; } finally { setBusy(false); }
   };
+  handle.current = { dirty: () => dirty, save };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!busy) void save(); } };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  });
+  const upd = (i: number, patch: any) => setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  const move = (from: number, to: number) => { if (to < 0 || to >= items.length || from === to) return; const c = [...items]; const [m] = c.splice(from, 1); c.splice(to, 0, m); setItems(c); };
   const addKind = x.type === "practice" ? null : x.type;
-  const add = (kind: string) => { setItems([...items, { id: `q${Date.now().toString(36)}`, ...(x.type === "practice" ? { kind } : {}), ...blank(kind) }]); setDirty(true); };
+  const add = (kind: string) => { const id = newId(); setItems([...items, { id, ...(x.type === "practice" ? { kind } : {}), ...blank(kind) }]); setOpen((o) => new Set(o).add(id)); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  const allOpen = items.length > 0 && items.every((it) => open.has(it.id));
   return (
     <div className="space-y-4">
+      {draft && <div className="card flex flex-wrap items-center gap-2 bg-warn-soft p-3 text-sm" role="alert">
+        <Icon name="alert" size={16} /><span className="flex-1"><b>Unsaved changes found</b> from {relTime(new Date(draft.at).toISOString())} on this device.{draft.base !== x.updated_at && " The activity has been saved since then, so check before you restore."}</span>
+        <button className="btn btn-primary btn-sm" onClick={() => { setItemsRaw(prepare(draft.items)); setMetaRaw(draft.meta); setDirty(true); setDraft(null); setOpen(new Set()); t.info("Restored. Save to keep these changes."); }}>Restore</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(draftKey(x.id)); setDraft(null); }}>Discard</button>
+      </div>}
       <Section title="Settings" icon="gear" tone="lilac">
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Title"><input className="input" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
@@ -189,20 +255,43 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
           <Field label="Time limit (min, optional)"><input className="input" type="number" min={1} max={180} value={meta.timeLimitMin} onChange={(e) => setMeta({ ...meta, timeLimitMin: e.target.value })} /></Field>
         </div>
       </Section>
-      <Section title={`Questions (${items.length})`} action={!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}>
-        <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? "Type your questions below, then save." : <>Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</>}</p>
+      <Section title={`Questions (${items.length})`} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? "Collapse all" : "Expand all"}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}</div>}>
+        <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? "Type your questions below, then save." : <>Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</>}{!locked && items.length > 1 && " Drag ⠿ or use the arrows to reorder."}</p>
         {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one.</p>}
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
         <ol className="space-y-3">
           {items.map((it, i) => {
-            const kind = x.type === "practice" ? it.kind : x.type;
+            const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
+            const showProbs = probs.length > 0 && (tried || !isOpen);
             return (
-              <li key={it.id ?? i} className="pxc border-2 border-edge p-3">
-                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind}</Chip>}
-                  {!locked && <button className="btn btn-ghost btn-sm ml-auto text-danger" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove item ${i + 1}`}>Remove</button>}</div>
-                {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
-                  <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
-                {it.source && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer font-semibold">Source in material</summary><blockquote className="mt-1 whitespace-pre-wrap border-l-4 border-edge pl-2">{it.source}</blockquote></details>}
+              <li key={it.id} ref={(el) => { refs.current[it.id] = el; }} data-testid={`question-${i + 1}`} style={{ scrollMarginTop: 80 }}
+                className={`pxc border-2 p-3 ${drag && drag.over === i && drag.from !== i ? "border-primary" : showProbs && tried ? "border-danger" : "border-edge"} ${drag?.from === i ? "opacity-50" : ""}`}
+                draggable={!locked && armed === it.id}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ from: i, over: i }); }}
+                onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.over !== i) setDrag({ ...drag, over: i }); }}
+                onDrop={(e) => { e.preventDefault(); if (drag) move(drag.from, i); setDrag(null); setArmed(null); }}
+                onDragEnd={() => { setDrag(null); setArmed(null); }}>
+                <div className="flex items-center gap-2">
+                  {!locked && items.length > 1 && <span className="cursor-grab select-none px-1 text-muted" title="Drag to reorder" aria-hidden onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)}>⠿</span>}
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((o) => { const n = new Set(o); n.has(it.id) ? n.delete(it.id) : n.add(it.id); return n; })} aria-expanded={isOpen}>
+                    <span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
+                    {x.type === "practice" && <Chip>{PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind}</Chip>}
+                    {!isOpen && <span className="truncate text-sm">{itemSummary(kind, it)}</span>}
+                    {probs.length > 0 && <span className="shrink-0 text-xs font-semibold text-danger">Needs fixing</span>}
+                    <span className={`ml-auto shrink-0 text-muted transition ${isOpen ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>
+                  </button>
+                  {!locked && <>
+                    <button className="btn btn-ghost btn-sm px-2" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move question ${i + 1} up`}>↑</button>
+                    <button className="btn btn-ghost btn-sm px-2" disabled={i === items.length - 1} onClick={() => move(i, i + 1)} aria-label={`Move question ${i + 1} down`}>↓</button>
+                    <button className="btn btn-ghost btn-sm text-danger" onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label={`Remove item ${i + 1}`}>Remove</button>
+                  </>}
+                </div>
+                {showProbs && <ul className="mt-2 list-disc pl-6 text-sm text-danger" role="alert">{probs.map((p) => <li key={p}>{p}</li>)}</ul>}
+                {isOpen && <div className="mt-2">
+                  {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
+                    <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty, hint]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} hint={hint} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
+                  {it.source && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer font-semibold">Source in material</summary><blockquote className="mt-1 whitespace-pre-wrap border-l-4 border-edge pl-2">{it.source}</blockquote></details>}
+                </div>}
               </li>
             );
           })}
@@ -210,26 +299,41 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
         {!locked && addKind && (FIELDS[addKind] || addKind === "categorise") && <button className="btn btn-soft btn-sm mt-3" onClick={() => add(addKind)}>+ Add item</button>}
         {!locked && x.type === "practice" && <div className="mt-3 flex flex-wrap gap-2">{PRACTICE_KINDS.map(([k, l]) => <button key={k} className="btn btn-soft btn-sm" onClick={() => add(k)}>+ {l}</button>)}</div>}
       </Section>
-      <div className="sticky bottom-2 flex justify-end"><button className="btn btn-primary shadow-lg" disabled={busy} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Save settings"}</button></div>
+      <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border-2 border-edge bg-surface p-2 shadow-lg">
+        {items.length > 3 && <nav aria-label="Jump to question" className="flex w-full gap-1 overflow-x-auto pb-1">
+          {items.map((it, i) => <button key={it.id} type="button" onClick={() => jump(i)} title={problems[i].length ? problems[i].join(" ") : itemSummary(kindOf(it), it)} aria-label={`Go to question ${i + 1}${problems[i].length ? " (needs fixing)" : ""}`}
+            className={`h-7 min-w-[28px] shrink-0 px-1 text-xs font-semibold pxc border-2 ${problems[i].length ? "border-danger bg-danger-soft text-danger-ink" : "border-edge hover:bg-sunken"}`}>{i + 1}</button>)}
+        </nav>}
+        <span className="mr-auto text-sm text-muted" aria-live="polite">{dirty ? <><b className="text-warn-ink">Unsaved changes</b> · a copy is kept on this device{bad.length ? ` · ${bad.length} to fix` : ""}</> : "All changes saved"}</span>
+        <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : dirty ? "Save changes" : "Save settings"}</button>
+      </div>
     </div>
   );
 }
 
-function ItemField({ it, k, label, ty, disabled, onChange }: { it: any; k: string; label: string; ty: string; disabled: boolean; onChange: (p: any) => void }) {
+function ItemField({ it, k, label, ty, hint, disabled, onChange }: { it: any; k: string; label: string; ty: string; hint?: string; disabled: boolean; onChange: (p: any) => void }) {
   if (ty === "bool") return <Field label={label}><select className="input" disabled={disabled} value={String(it[k])} onChange={(e) => onChange({ [k]: e.target.value === "true" })}><option value="true">True</option><option value="false">False</option></select></Field>;
-  if (ty === "list") return <Field label={label}><textarea className="input min-h-[70px]" disabled={disabled} value={(it[k] ?? []).join("\n")} onChange={(e) => onChange({ [k]: e.target.value.split("\n") })} onBlur={(e) => onChange({ [k]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></Field>;
-  if (ty === "options") return (
-    <div className="sm:col-span-2"><p className="mb-1 text-sm font-semibold">{label} <span className="font-normal text-muted">(tick the correct one{it.correct?.length > 1 ? "s" : ""})</span></p>
-      <ul className="space-y-1">{(it.options ?? []).map((o: any, j: number) => (
-        <li key={o.id} className="flex items-center gap-2">
-          <input type="checkbox" disabled={disabled} checked={it.correct?.includes(o.id)} aria-label={`Option ${o.id} correct`} onChange={(e) => onChange({ correct: e.target.checked ? [...(it.correct ?? []), o.id] : it.correct.filter((c: string) => c !== o.id) })} />
-          <span className="w-5 font-semibold">{o.id}</span>
-          <input className="input h-8" disabled={disabled} value={o.text} onChange={(e) => onChange({ options: it.options.map((p: any, m: number) => (m === j ? { ...p, text: e.target.value } : p)) })} />
-          {!disabled && it.options.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ options: it.options.filter((_: any, m: number) => m !== j), correct: it.correct.filter((c: string) => c !== o.id) })} aria-label="Remove option"><Icon name="close" size={12} /></button>}
-        </li>))}</ul>
-      {!disabled && it.options.length < 6 && <button className="btn btn-ghost btn-sm mt-1" onClick={() => { const nid = "abcdef".split("").find((c) => !it.options.some((o: any) => o.id === c))!; onChange({ options: [...it.options, { id: nid, text: "" }] }); }}>+ Option</button>}
-    </div>);
-  return <Field label={label}>{ty === "area" ? <textarea className="input min-h-[60px]" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} /> : <input className="input" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} />}</Field>;
+  if (ty === "list") return <Field label={label} hint={hint}><textarea className="input min-h-[70px]" disabled={disabled} value={(it[k] ?? []).join("\n")} onChange={(e) => onChange({ [k]: e.target.value.split("\n") })} onBlur={(e) => onChange({ [k]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></Field>;
+  if (ty === "options") {
+    const multi = isMulti(it); const correct: string[] = it.correct ?? []; const opts: any[] = it.options ?? [];
+    const tick = (id: string, on: boolean) => onChange({ correct: multi ? (on ? [...correct.filter((c) => c !== id), id] : correct.filter((c) => c !== id)) : [id] });
+    return (
+      <div className="sm:col-span-2">
+        <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <p className="text-sm font-semibold">{label} <span className="font-normal text-muted">({multi ? "tick every correct answer" : "choose the correct answer"})</span></p>
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" role="switch" disabled={disabled} checked={multi} onChange={(e) => onChange({ multi: e.target.checked })} />Allow multiple answers</label>
+        </div>
+        <ul className="space-y-1" role={multi ? "group" : "radiogroup"} aria-label="Correct answer">{opts.map((o: any, j: number) => (
+          <li key={o.id} className="flex items-center gap-2">
+            <input type={multi ? "checkbox" : "radio"} name={`correct-${it.id}`} disabled={disabled} checked={correct.includes(o.id)} aria-label={`Option ${optionLetter(j)} is correct`} onChange={(e) => tick(o.id, e.target.checked)} />
+            <span className="w-5 font-semibold">{optionLetter(j)}</span>
+            <input className="input h-8" disabled={disabled} placeholder={`Option ${optionLetter(j)}`} value={o.text} onChange={(e) => onChange({ options: opts.map((p: any, m: number) => (m === j ? { ...p, text: e.target.value } : p)) })} />
+            {!disabled && opts.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ options: opts.filter((_: any, m: number) => m !== j), correct: correct.filter((c: string) => c !== o.id) })} aria-label={`Remove option ${optionLetter(j)}`}><Icon name="close" size={12} /></button>}
+          </li>))}</ul>
+        {!disabled && opts.length < 6 && <button className="btn btn-ghost btn-sm mt-1" onClick={() => { const nid = "abcdefghij".split("").find((c) => !opts.some((o: any) => o.id === c))!; onChange({ options: [...opts, { id: nid, text: "" }] }); }}>+ Option</button>}
+      </div>);
+  }
+  return <Field label={label} hint={hint}>{ty === "area" ? <textarea className="input min-h-[60px]" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} /> : <input className="input" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} />}</Field>;
 }
 
 function CategoriseEdit({ it, disabled, onChange }: { it: any; disabled: boolean; onChange: (p: any) => void }) {

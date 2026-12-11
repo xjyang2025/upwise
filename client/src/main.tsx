@@ -160,6 +160,7 @@ function App() {
         {r("/teach/submissions/:id", <Marking />, T)}
         {r("/teach/activities", <TActivities />, T)}
         {r("/teach/activities/:id", <ActivityEditor />, T)}
+        {r("/teach/activities/:id/preview", <Play preview />, T)}
         {r("/teach/gradebook", <Gradebook />, T)}
         {r("/teach/gradebook/:classId", <Gradebook />, T)}
         {r("/teach/students/:id", <StudentProfile />, T)}
