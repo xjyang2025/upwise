@@ -3,7 +3,7 @@
 # so nothing is lost when Render restarts, sleeps or redeploys the service. Works on the free plan.
 services:
   - type: web
-    name: upwise
+    name: upwise-lms
     runtime: docker
     plan: free
     region: singapore

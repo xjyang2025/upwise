@@ -2,7 +2,7 @@
 # and lesson reminders and essay time-outs run on time.
 #
 # Turn it on: Settings › Secrets and variables › Actions › Variables › New repository variable
-#   Name: UPWISE_URL   Value: your site address, e.g. https://upwise.onrender.com
+#   Name: UPWISE_URL   Value: your site address, e.g. https://upwise-lms.onrender.com
 # Without that variable every run skips itself.
 #
 # Hours (UTC): 23:00–14:59 = 07:00–22:59 Singapore time. Outside those hours the service may sleep,
