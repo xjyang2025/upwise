@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, isoLocalInput, relTime } from "../../lib/format";
 import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useMyCourses } from "./Materials";
+import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
 
 const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle" };
 
@@ -82,7 +83,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
       <div className="space-y-3">
         <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type })} />
         {write ? (<>
-          <p className="text-sm text-muted">Start with an empty draft and type the questions yourself. Pick <b>Mini practice test</b> to mix multiple choice, fill in the blanks, true or false and short answers in one set.</p>
+          <p className="text-sm text-muted">Start with an empty draft and type the questions yourself. Pick <b>Mini practice test</b> to mix multiple choice, fill in the blanks, true or false and short answers in one set. Already have a list? On the next screen, <b>Import questions</b> reads pasted text or a CSV, no AI needed.</p>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         </>) : f.source === "material" ? (<>
           <Field label="Material" hint="Uploaded worksheets, notes and slides are turned into questions."><select className="input" value={f.material_id} onChange={set("material_id")}><option value="">Choose…</option>{(mats.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.course_name} · {m.title}</option>)}</select></Field>
@@ -167,7 +168,9 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
   const [items, setItems] = useState<any[]>(() => structuredClone(x.content.items));
   const [meta, setMeta] = useState({ title: x.title, difficulty: x.difficulty, purpose: x.purpose, timeLimitMin: x.settings?.timeLimitMin ?? "" });
   const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const t = useToast();
-  useEffect(() => { setItems(structuredClone(x.content.items)); setDirty(false); }, [x.updated_at]);
+  const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false);
+  useEffect(() => { setItems(structuredClone(x.content.items)); setDirty(false); setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id))); }, [x.updated_at]);
+  const saved = new Set(x.content.items.map((i: any) => i.id));
   const locked = x.players > 0 || x.locked;
   const upd = (i: number, patch: any) => { setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it))); setDirty(true); };
   const save = async () => {
@@ -191,14 +194,20 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
       </Section>
       <Section title={`Questions (${items.length})`} action={!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}>
         <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? "Type your questions below, then save." : <>Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</>}</p>
-        {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one.</p>}
+        {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one{canImport(x.type) ? <>, or <b>Import questions</b> to paste or upload a whole list</> : null}.</p>}
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {!locked && canImport(x.type) && <button className="btn btn-soft btn-sm" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import questions</button>}
+          {items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(sel.length ? [] : items.filter((i) => saved.has(i.id)).map((i) => i.id))}>{sel.length ? "Clear selection" : "Select all"}</button>}
+          {sel.length > 0 && <button className="btn btn-soft btn-sm" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => setXfer(true)}>Copy or move {sel.length} selected…</button>}
+          {sel.length > 0 && dirty && <span className="text-xs text-muted">Save your changes first, then copy or move.</span>}
+        </div>
         <ol className="space-y-3">
           {items.map((it, i) => {
             const kind = x.type === "practice" ? it.kind : x.type;
             return (
               <li key={it.id ?? i} className="pxc border-2 border-edge p-3">
-                <div className="mb-2 flex items-center gap-2"><span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind}</Chip>}
+                <div className="mb-2 flex items-center gap-2">{saved.has(it.id) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={`Select item ${i + 1}`} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}<span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>{x.type === "practice" && <Chip>{PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind}</Chip>}
                   {!locked && <button className="btn btn-ghost btn-sm ml-auto text-danger" onClick={() => { setItems(items.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove item ${i + 1}`}>Remove</button>}</div>
                 {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
                   <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
@@ -211,6 +220,8 @@ function ContentEditor({ x, onSaved, onRegenerate }: { x: any; onSaved: () => vo
         {!locked && x.type === "practice" && <div className="mt-3 flex flex-wrap gap-2">{PRACTICE_KINDS.map(([k, l]) => <button key={k} className="btn btn-soft btn-sm" onClick={() => add(k)}>+ {l}</button>)}</div>}
       </Section>
       <div className="sticky bottom-2 flex justify-end"><button className="btn btn-primary shadow-lg" disabled={busy} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Save settings"}</button></div>
+      <ImportQuestionsModal open={imp} onClose={() => setImp(false)} x={x} current={items.length} onImport={(more) => { setItems([...items, ...more]); setDirty(true); }} />
+      <TransferModal open={xfer} onClose={() => setXfer(false)} x={x} selected={sel} locked={locked} onDone={({ mode }) => { setSel([]); if (mode === "move") onSaved(); }} />
     </div>
   );
 }
