@@ -52,7 +52,7 @@ Open http://localhost:4000 and sign in. Then, as the administrator:
 2. **Courses & classes:** create classes. Each class gets its own join code for students.
 3. **People:** add teachers and students, or let them sign up with the codes.
 
-To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers **Netlify** (`netlify.toml` is included) and Render, each with a free Neon database, so your data is kept across every deploy.
+To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers **Render** (recommended: `render.yaml`, `Dockerfile` and a keep-awake workflow are included) and Netlify (`netlify.toml`), each with a free Neon database, so your data is kept across every deploy.
 
 ### Sample data (local development only)
 

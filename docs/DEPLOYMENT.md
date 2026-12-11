@@ -6,8 +6,8 @@ The server refuses to start without `DATABASE_URL`, so it can never quietly fall
 
 Pick one host:
 
-- **Option A: Netlify + Neon.** Free to start, nothing to manage. Uploads are limited to 4 MB each.
-- **Option B: Render + Neon.** One Docker service. Uploads up to 25 MB; the free plan sleeps when idle.
+- **Option B: Render + Neon (recommended).** One Docker service on Render's free plan. Uploads up to 25 MB; the free plan sleeps when idle, which the included keep-awake workflow avoids during the day. Coming from Netlify? See [Moving from Netlify to Render](#moving-from-netlify-to-render).
+- **Option A: Netlify + Neon.** Nothing to manage, but Netlify's free plan is a monthly credit allowance and each production deploy uses some of it, so frequent deploys can run it out and stop the site updating. Uploads are limited to 4 MB each.
 - **Option C: your own server.**
 
 ## Step 0: create the database (free, all options)
@@ -111,7 +111,20 @@ To use your own domain, add it under **Settings › Custom Domains**. Render pro
 
 Keep `numInstances: 1`: the background job worker and timers run inside the process.
 
-**About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. For reminders that always arrive on time, use a paid instance (Starter), which never sleeps.
+### Moving from Netlify to Render
+
+Your data is in Neon, not on Netlify, so moving keeps every account, class and upload. You reuse the same database.
+
+1. **Copy the database address.** In Netlify, open **Site configuration › Environment variables** and copy `DATABASE_URL`. The pooled address (with `-pooler`) works on Render too; the direct one is also fine.
+2. **Create the Render service** as in [Step 2b](#step-2b-a-new-render-service), pasting that `DATABASE_URL`. Your administrator already exists, so `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` can be left empty (nothing is created while an admin exists). Copy `AI_PROVIDER`, `ANTHROPIC_API_KEY`, the `SMTP_*` settings and `CENTRE_TIMEZONE` across if you set them on Netlify.
+3. **Check it.** Open the `.onrender.com` address and sign in with your usual account.
+4. **Turn on keep-awake** (optional, free). In GitHub: **Settings › Secrets and variables › Actions › Variables › New repository variable**, name `UPWISE_URL`, value your Render address (e.g. `https://upwise.onrender.com`). The `Keep Render awake` workflow then visits the site every 10 minutes from 07:00 to 23:00 Singapore time. Change the hours in `.github/workflows/keep-awake.yml` if your centre keeps different ones. Keeping it awake all day and night would use about 744 of Render's 750 free hours a month, which leaves no room for a second free service, so the night is left to sleep.
+5. **Move your domain** if you used one: add it under the Render service's **Settings › Custom Domains** and point the DNS record to Render, as Render shows you. Remove it from Netlify afterwards.
+6. **Stop Netlify.** Once Render works, in Netlify open **Site configuration › Build & deploy › Continuous deployment** and open **Build settings › Configure** and choose **Stop builds**, or delete the site. `netlify.toml` stays in the repository so you can go back later; it does nothing on Render.
+
+Render rebuilds the service on every push to `main`.
+
+**About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. The keep-awake workflow above keeps it awake during the day. For reminders that always arrive on time, day and night, use a paid instance (Starter), which never sleeps.
 
 The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
