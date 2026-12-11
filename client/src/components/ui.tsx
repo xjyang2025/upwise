@@ -373,6 +373,80 @@ export function Linkify({ text }: { text: string }) {
     : <React.Fragment key={i}>{p}</React.Fragment>)}</>;
 }
 
+/** Inline formatting: **bold**, *italic*, [text](https://link) and bare web links. Builds elements, never HTML. */
+function inline(text: string, key: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const re = /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(((?:https?:\/\/|www\.|mailto:)[^\s)]+)\)/g;
+  let last = 0, m: RegExpExecArray | null, n = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(<Linkify key={`${key}t${n++}`} text={text.slice(last, m.index)} />);
+    if (m[1] !== undefined) out.push(<strong key={`${key}b${n++}`}>{inline(m[1], `${key}b${n}`)}</strong>);
+    else if (m[2] !== undefined) out.push(<em key={`${key}i${n++}`}>{inline(m[2], `${key}i${n}`)}</em>);
+    else out.push(<a key={`${key}a${n++}`} href={/^www\./i.test(m[4]) ? `https://${m[4]}` : m[4]} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-ink underline">{m[3]}</a>);
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(<Linkify key={`${key}t${n++}`} text={text.slice(last)} />);
+  return out;
+}
+
+/** Teacher notes and instructions with light formatting: "## Heading", "- bullet", "1. step", **bold**, *italic*, [links](https://…). Plain text shows as typed. */
+export function RichText({ text, className = "" }: { text: string; className?: string }) {
+  const blocks: React.ReactNode[] = [];
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    const h = /^(#{1,3})\s+(.*)$/.exec(l);
+    if (h) { blocks.push(<p key={i} className={`font-semibold ${h[1].length === 1 ? "text-lg" : "text-base"}`}>{inline(h[2], `h${i}`)}</p>); i++; continue; }
+    const list = (re: RegExp) => { const items: React.ReactNode[] = []; while (i < lines.length && re.test(lines[i])) { items.push(<li key={i}>{inline(lines[i].replace(re, ""), `l${i}`)}</li>); i++; } return items; };
+    if (/^\s*[-*•]\s+/.test(l)) { blocks.push(<ul key={i} className="list-disc space-y-0.5 pl-5">{list(/^\s*[-*•]\s+/)}</ul>); continue; }
+    if (/^\s*\d+[.)]\s+/.test(l)) { blocks.push(<ol key={i} className="list-decimal space-y-0.5 pl-5">{list(/^\s*\d+[.)]\s+/)}</ol>); continue; }
+    const para: string[] = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|\s*[-*•]\s|\s*\d+[.)]\s)/.test(lines[i])) { para.push(lines[i]); i++; }
+    blocks.push(<p key={i} className="whitespace-pre-wrap">{inline(para.join("\n"), `p${i}`)}</p>);
+  }
+  return <div className={`space-y-2 break-words ${className}`}>{blocks}</div>;
+}
+
+/** A notes box with buttons for bold, italic, bullets and links, and a preview of what students see. */
+export function NotesEditor({ label, hint, value, onChange, disabled, placeholder, minRows = 5 }: { label: string; hint?: string; value: string; onChange: (v: string) => void; disabled?: boolean; placeholder?: string; minRows?: number }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState(false);
+  const id = useRef(`notes-${Math.random().toString(36).slice(2)}`).current;
+  const wrap = (before: string, after = before, fallback = "text") => {
+    const el = ref.current; if (!el) return;
+    const a = el.selectionStart, b = el.selectionEnd, sel = value.slice(a, b) || fallback;
+    onChange(value.slice(0, a) + before + sel + after + value.slice(b));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + before.length, a + before.length + sel.length); });
+  };
+  const bullets = () => {
+    const el = ref.current; if (!el) return;
+    const a = value.lastIndexOf("\n", el.selectionStart - 1) + 1, b = el.selectionEnd;
+    const block = value.slice(a, b) || "";
+    const next = (block || "Point").split("\n").map((l) => (/^\s*[-*•]\s+/.test(l) ? l : `- ${l}`)).join("\n");
+    onChange(value.slice(0, a) + next + value.slice(b));
+    requestAnimationFrame(() => el.focus());
+  };
+  return (
+    <div>
+      <div className="mb-1 flex flex-wrap items-center gap-1">
+        <label htmlFor={id} className="label mb-0 mr-auto">{label}</label>
+        {!disabled && !preview && <>
+          <button type="button" className="btn btn-ghost btn-sm font-bold" onClick={() => wrap("**")} aria-label="Bold" title="Bold">B</button>
+          <button type="button" className="btn btn-ghost btn-sm italic" onClick={() => wrap("*")} aria-label="Italic" title="Italic">I</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={bullets} aria-label="Bulleted list" title="Bulleted list">• List</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => wrap("[", "](https://)", "link text")} aria-label="Link" title="Link">Link</button>
+        </>}
+        <button type="button" className="btn btn-ghost btn-sm" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</button>
+      </div>
+      {preview ? <div className="input min-h-[90px] h-auto">{value.trim() ? <RichText text={value} /> : <span className="text-muted">Nothing yet.</span>}</div>
+        : <textarea id={id} ref={ref} className="input" style={{ minHeight: `${minRows * 1.5 + 1}rem` }} disabled={disabled} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />}
+      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
 /** Materials attached to an assignment, as links to the material page. */
 export function AttachedMaterials({ items }: { items?: { id: string; title: string; file_id?: string | null; original_name?: string | null }[] }) {
   if (!items?.length) return null;

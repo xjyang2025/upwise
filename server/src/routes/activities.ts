@@ -9,6 +9,7 @@ import { canViewCourse, studentClassIds, teachesClass, teachesCourse } from "../
 import { audit } from "../lib/audit.js";
 import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
 import { studentView, scoreAttempt, itemQuestion, decodeAnswers } from "../services/activities/play.js";
+import { lockedItemIds, normaliseSections, passPctOf, scoreSection, sectionMeta, sectionsOf, unlockedIds } from "../services/activities/sections.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { materialText } from "./content.js";
 import { notify } from "../services/notify.js";
@@ -128,7 +129,9 @@ activities.get("/activities/:id", h(async (req) => {
   const u = req.user!;
   if (u.role === "student") {
     const attempts = await all<any>("SELECT id, started_at, finished_at, score, max_score, time_spent_sec FROM activity_attempts WHERE activity_id=? AND student_id=? ORDER BY started_at DESC LIMIT 10", [x.id, u.id]);
-    return { id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: parseJson<any>(x.settings_json, {}).timeLimitMin ?? null }, attempts };
+    const s = parseJson<any>(x.settings_json, {}), content = parseJson<any>(x.content_json, { items: [] });
+    return { id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: s.timeLimitMin ?? null },
+      instructions: s.instructions ?? null, count: content.items?.length ?? 0, sections: sectionMeta(x.type, content, []).map(({ locked: _l, passed: _p, ...m }) => m), passPct: passPctOf(x.type, content), attempts };
   }
   const settings = parseJson<any>(x.settings_json, {});
   return { ...x, label: TYPE_LABEL[x.type as ActivityType], content: parseJson(x.content_json, { items: [] }), settings, notes: settings.notes ?? [],
@@ -142,15 +145,18 @@ activities.get("/activities/:id", h(async (req) => {
 activities.patch("/activities/:id", staff, h(async (req) => {
   const x = await actFor(req, true);
   const b = parse(z.object({ title: z.string().trim().min(1).max(160).optional(), purpose: z.enum(["practice", "revision", "challenge", "homework"]).optional(), difficulty: z.enum(["easy", "medium", "hard"]).optional(),
-    content: z.object({ items: z.array(z.any()).max(60) }).passthrough().optional(), timeLimitMin: z.number().min(1).max(180).nullable().optional() }), req.body);
+    content: z.object({ items: z.array(z.any()).max(60) }).passthrough().optional(), timeLimitMin: z.number().min(1).max(180).nullable().optional(),
+    instructions: z.string().max(20_000).nullable().optional() }), req.body);
   if (b.content && await one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [x.id])) throw badRequest("Students have already played this activity. Duplicate it to change the questions.");
   let content = b.content, dropped: string[] = [];
   if (content) {
     validateContent(x.type, content);
+    try { content = normaliseSections(x.type, content, () => uid("s")); } catch (e: any) { throw badRequest(e.message); }
     const r = rebuildDerived(x.type, content, b.difficulty ?? x.difficulty); content = r.content; dropped = r.dropped;
   }
   const settings = parseJson<any>(x.settings_json, {});
   if (b.timeLimitMin !== undefined) settings.timeLimitMin = b.timeLimitMin;
+  if (b.instructions !== undefined) settings.instructions = b.instructions?.trim() || null;
   await update("activities", x.id, { ...(b.title ? { title: b.title } : {}), ...(b.purpose ? { purpose: b.purpose } : {}), ...(b.difficulty ? { difficulty: b.difficulty } : {}),
     ...(content ? { content_json: JSON.stringify(content) } : {}), settings_json: JSON.stringify(settings), updated_at: nowIso() });
   return { ok: true, dropped };
@@ -229,13 +235,14 @@ activities.delete("/activities/:id", staff, h(async (req) => {
 // Convert to homework: creates a draft assignment linked to this activity.
 activities.post("/activities/:id/to-assignment", staff, h(async (req) => {
   const x = await actFor(req, true);
-  const b = parse(z.object({ class_ids: z.array(z.string()).min(1), due_at: zDate, category: z.enum(["homework", "quiz"]).default("homework") }), req.body);
+  const b = parse(z.object({ class_ids: z.array(z.string()).min(1), due_at: zDate, category: z.enum(["homework", "quiz"]).default("homework"),
+    instructions: z.string().max(20_000).nullable().optional(), max_attempts: z.number().int().min(1).max(10).default(1) }), req.body);
   for (const k of b.class_ids) if (!await teachesClass(req.user!, k)) throw forbidden();
   const id = uid("a_");
   const max = parseJson<any>(x.content_json, { items: [] }).items.length;
   if (!max) throw badRequest("Add at least one question first.");
   await tx(async () => {
-    await insert("assignments", { id, course_id: x.course_id, topic_id: x.topic_id, title: x.title, kind: "activity", category: b.category, activity_id: x.id, max_marks: max, due_at: b.due_at, status: "draft", created_by: req.user!.id, created_at: nowIso(), show_answers: true });
+    await insert("assignments", { id, course_id: x.course_id, topic_id: x.topic_id, title: x.title, instructions: b.instructions?.trim() || null, kind: "activity", category: b.category, activity_id: x.id, max_marks: max, max_attempts: b.max_attempts, due_at: b.due_at, status: "draft", created_by: req.user!.id, created_at: nowIso(), show_answers: true });
     for (const k of b.class_ids) await insert("assignment_classes", { assignment_id: id, class_id: k });
   });
   return { id };
@@ -248,7 +255,47 @@ activities.post("/activities/:id/start", requireRole("student"), h(async (req) =
   const attemptId = open?.id ?? uid("at_");
   if (!open) await insert("activity_attempts", { id: attemptId, activity_id: x.id, student_id: req.user!.id, started_at: nowIso() });
   const content = parseJson<any>(x.content_json, { items: [] });
-  return { attempt_id: attemptId, started_at: open?.started_at ?? nowIso(), view: studentView(x.type, content, attemptId), type: x.type, title: x.title, settings: { timeLimitMin: parseJson<any>(x.settings_json, {}).timeLimitMin ?? null } };
+  const saved = open ? parseJson<any>((await one<any>("SELECT answers_json FROM activity_attempts WHERE id=?", [attemptId]))?.answers_json, {}) : {};
+  const passed: string[] = saved.__passed ?? [];
+  const s = parseJson<any>(x.settings_json, {});
+  return { attempt_id: attemptId, started_at: open?.started_at ?? nowIso(), view: playView(x.type, content, attemptId, passed), type: x.type, title: x.title,
+    settings: { timeLimitMin: s.timeLimitMin ?? null }, instructions: s.instructions ?? null, saved: open ? stripMeta(saved) : null };
+}));
+
+/** The student's view of the questions they can reach, with the level each sits in. */
+function playView(type: string, content: any, seedKey: string, passed: string[]) {
+  const secs = sectionsOf(type, content);
+  if (!secs.length) return studentView(type, content, seedKey);
+  const locked = lockedItemIds(type, content, passed);
+  const items = content.items.filter((i: any) => !locked.has(i.id));
+  const view = studentView(type, { ...content, items }, seedKey);
+  const where = new Map(items.map((i: any) => [i.id, i.section]));
+  return { ...view, items: view.items.map((v: any) => ({ ...v, section: where.get(v.id) })), sections: sectionMeta(type, content, passed), passPct: passPctOf(type, content), total: content.items.length };
+}
+const stripMeta = (a: any) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !k.startsWith("__")));
+
+// A level's score, to open the next one. Only the score comes back, not which answers were wrong, so students rethink rather than copy.
+activities.post("/activities/:id/section", requireRole("student"), h(async (req) => {
+  const x = await actFor(req);
+  const b = parse(z.object({ attempt_id: z.string(), section_id: z.string(), answers: z.record(z.string(), z.any()) }), req.body);
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const pass = passPctOf(x.type, content);
+  if (pass === null) throw badRequest("This activity has no pass mark between levels.");
+  return await tx(async () => {
+    await lock(`attempt:${b.attempt_id}`);
+    const at = await one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, req.user!.id, x.id]);
+    if (!at || at.finished_at) throw badRequest("This attempt has finished. Start again to keep practising.");
+    const saved = parseJson<any>(at.answers_json, {});
+    const passed: string[] = saved.__passed ?? [];
+    if (!unlockedIds(x.type, content, passed).has(b.section_id)) throw badRequest("That level is still locked.");
+    const mine = new Set(content.items.filter((i: any) => i.section === b.section_id).map((i: any) => i.id));
+    const answers = Object.fromEntries(Object.entries(b.answers).filter(([k]) => mine.has(k)));
+    const r = scoreSection(x.type, content, b.section_id, answers);
+    const ok = r.pct >= pass;
+    const nowPassed = ok && !passed.includes(b.section_id) ? [...passed, b.section_id] : passed;
+    await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify({ ...saved, ...answers, __passed: nowPassed }), at.id]);
+    return { ...r, pass_pct: pass, passed: ok, view: playView(x.type, content, at.id, nowPassed) };
+  });
 }));
 
 // Instant feedback on one item (does not finish the attempt).
@@ -260,6 +307,8 @@ activities.post("/activities/:id/check", requireRole("student"), h(async (req) =
   const content = parseJson<any>(x.content_json, { items: [] });
   const item = content.items.find((i: any) => i.id === b.item_id);
   if (!item) throw notFound();
+  // With a pass mark between levels, answers are only checked level by level (instant feedback would give them away).
+  if (passPctOf(x.type, content) !== null) throw badRequest("Check your answers for the whole level instead.");
   const kind = x.type === "practice" ? item.kind : x.type;
   const single = decodeAnswers(kind, { items: [item] }, kind === "matching" ? { pairs: { [item.id]: b.answer } } : { [item.id]: b.answer }, at.id);
   const r = scoreAttempt(kind === "matching" || kind === "ordering" || kind === "categorise" ? kind : x.type === "practice" ? kind : x.type, { ...content, items: [item] }, single as any).results[0];
@@ -276,18 +325,22 @@ activities.post("/activities/:id/finish", requireRole("student"), h(async (req) 
   if (!at) throw notFound("Attempt not found.");
   if (at.finished_at) return { ...JSON.parse(at.results_json), already: true };
   const content = parseJson<any>(x.content_json, { items: [] });
-  b.answers = decodeAnswers(x.type, content, b.answers, at.id);
+  // Questions in levels the student hasn't opened count as unanswered, and their answers stay hidden.
+  const locked = lockedItemIds(x.type, content, parseJson<any>(at.answers_json, {}).__passed ?? []);
+  b.answers = decodeAnswers(x.type, content, stripMeta(Object.fromEntries(Object.entries(b.answers).filter(([k]) => !locked.has(k)))), at.id);
   const scored = scoreAttempt(x.type, content, b.answers);
   const spent = Math.round((Date.now() - new Date(at.started_at).getTime()) / 1000);
   const R = (await getSettings()).rewards;
-  const results = scored.results.map((r) => ({ ...r, ...(x.type === "flashcards" ? {} : { question: itemQuestion(x.type, content.items.find((i: any) => i.id === r.id)).question }) }));
-  const payload = { results, score: scored.score, max: scored.max, time_spent_sec: spent };
+  const sectionOf = new Map(content.items.map((i: any) => [i.id, i.section]));
+  const results = scored.results.filter((r) => !locked.has(r.id)).map((r) => ({ ...r, ...(sectionOf.get(r.id) ? { section: sectionOf.get(r.id) } : {}), ...(x.type === "flashcards" ? {} : { question: itemQuestion(x.type, content.items.find((i: any) => i.id === r.id)).question }) }));
+  const secs = sectionsOf(x.type, content);
+  const payload = { results, score: scored.score, max: scored.max, time_spent_sec: spent, ...(secs.length ? { sections: secs, locked_count: locked.size } : {}) };
   await tx(async () => {
     await lock(`attempt:${at.id}`);
     if ((await one<any>("SELECT finished_at FROM activity_attempts WHERE id=?", [at.id]))?.finished_at) throw conflict("This attempt was already finished.");
     await run("UPDATE activity_attempts SET finished_at=?, score=?, max_score=?, time_spent_sec=?, answers_json=?, results_json=? WHERE id=? AND finished_at IS NULL", [nowIso(), scored.score, scored.max, spent, JSON.stringify(b.answers), JSON.stringify(payload), at.id]);
     // Mistakes → notebook (flashcards: the ones marked "again" / difficult).
-    const wrong = x.type === "flashcards" ? content.items.filter((i: any) => b.answers[i.id] === "again" || b.difficult?.includes(i.id)) : scored.results.filter((r) => !r.correct && !r.review && r.max > 0).map((r) => content.items.find((i: any) => i.id === r.id));
+    const wrong = x.type === "flashcards" ? content.items.filter((i: any) => b.answers[i.id] === "again" || b.difficult?.includes(i.id)) : scored.results.filter((r) => !r.correct && !r.review && r.max > 0 && !locked.has(r.id)).map((r) => content.items.find((i: any) => i.id === r.id));
     for (const item of wrong.filter(Boolean)) {
       const qa = itemQuestion(x.type, item);
       await run(`INSERT INTO mistakes (id, student_id, source_type, source_id, item_ref, course_id, topic_id, question, my_answer, correct_answer, explanation, due_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -307,10 +360,12 @@ activities.post("/activities/:id/finish", requireRole("student"), h(async (req) 
   } else if (spent < minTime) rewards.push("Take your time — rewards are given for careful practice.");
   await checkAchievements(u.id);
   // Homework linked to this activity → submission (auto-scored; teacher releases).
+  // Each finished play is one attempt, up to the assignment's attempt limit ("students may retry"). The gradebook uses the latest.
   for (const a of await all<any>(`SELECT a.* FROM assignments a WHERE a.activity_id=? AND a.status='published'`, [x.id])) {
-    if (!await one("SELECT 1 FROM submissions WHERE assignment_id=? AND student_id=?", [a.id, u.id]) && await isRecipientSafe(a.id, u.id)) {
+    const used = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM submissions WHERE assignment_id=? AND student_id=?", [a.id, u.id]))!.n);
+    if (used < Number(a.max_attempts ?? 1) && await isRecipientSafe(a.id, u.id)) {
       const needs = scored.results.some((r) => r.review);
-      await insert("submissions", { id: uid("sub_"), assignment_id: a.id, student_id: u.id, status: needs ? "needs_review" : "ready", answers_json: JSON.stringify(b.answers), submitted_at: nowIso(), is_late: new Date() > new Date(a.due_at), score: scored.score, max_score: scored.max, submit_reason: "Activity completed", created_at: nowIso(), updated_at: nowIso() });
+      await insert("submissions", { id: uid("sub_"), assignment_id: a.id, student_id: u.id, attempt: used + 1, status: needs ? "needs_review" : "ready", answers_json: JSON.stringify(b.answers), submitted_at: nowIso(), is_late: new Date() > new Date(a.due_at), score: scored.score, max_score: scored.max, submit_reason: "Activity completed", created_at: nowIso(), updated_at: nowIso() });
     }
   }
   return { ...payload, rewards };
@@ -333,7 +388,7 @@ activities.get("/activities/:id/analytics", staff, h(async (req) => {
     assigned, completed: players.size, attempts: attempts.length,
     average: attempts.length && attempts[0].max_score ? Math.round(attempts.reduce((t, a) => t + (a.score / Math.max(1, a.max_score)) * 100, 0) / attempts.length) : null,
     avg_time_sec: attempts.length ? Math.round(attempts.reduce((t, a) => t + (a.time_spent_sec ?? 0), 0) / attempts.length) : null,
-    items: content.items.map((i: any) => ({ id: i.id, question: itemQuestion(x.type, i).question, right: per[i.id]?.right ?? 0, total: per[i.id]?.total ?? 0 })).sort((a: any, b: any) => (a.total ? a.right / a.total : 1) - (b.total ? b.right / b.total : 1)),
+    items: content.items.map((i: any) => ({ id: i.id, question: itemQuestion(x.type, i).question, section: sectionsOf(x.type, content).find((s) => s.id === i.section)?.title ?? null, right: per[i.id]?.right ?? 0, total: per[i.id]?.total ?? 0 })).sort((a: any, b: any) => (a.total ? a.right / a.total : 1) - (b.total ? b.right / b.total : 1)),
     recent: attempts.slice(0, 20).map((a) => ({ name: a.name, score: a.score, max: a.max_score, finished_at: a.finished_at, time_spent_sec: a.time_spent_sec })),
   };
 }));

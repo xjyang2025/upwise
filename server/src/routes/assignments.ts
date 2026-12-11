@@ -257,7 +257,8 @@ async function canSubmit(a: any, studentId: string): Promise<{ ok: boolean; reas
   const latest = subs[0];
   if (latest?.status === "returned") return { ok: true };
   if (used >= a.max_attempts) return { ok: false, reason: used ? "You've already handed this in." : "No attempts left." };
-  if (latest && latest.submitted_at && !["released", "returned"].includes(latest.status) && a.max_attempts > 1) return { ok: false, reason: "Wait for your last attempt to be marked." };
+  // Activities are scored automatically, so a retry needn't wait for the teacher.
+  if (latest && latest.submitted_at && !["released", "returned"].includes(latest.status) && a.max_attempts > 1 && a.kind !== "activity") return { ok: false, reason: "Wait for your last attempt to be marked." };
   return { ok: true };
 }
 
