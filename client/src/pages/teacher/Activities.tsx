@@ -8,6 +8,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, isoLocalInput, relTime } from "../../lib/format";
 import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useMyCourses } from "./Materials";
+import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
 
 const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle" };
 
@@ -83,7 +84,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
       <div className="space-y-3">
         <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type })} />
         {write ? (<>
-          <p className="text-sm text-muted">Start with an empty draft and type the questions yourself. Pick <b>Mini practice test</b> to mix multiple choice, fill in the blanks, true or false and short answers in one set.</p>
+          <p className="text-sm text-muted">Start with an empty draft and type the questions yourself. Pick <b>Mini practice test</b> to mix multiple choice, fill in the blanks, true or false and short answers in one set. Already have a list? On the next screen, <b>Import questions</b> reads pasted text or a CSV, no AI needed.</p>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         </>) : f.source === "material" ? (<>
           <Field label="Material" hint="Uploaded worksheets, notes and slides are turned into questions."><select className="input" value={f.material_id} onChange={set("material_id")}><option value="">Choose…</option>{(mats.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.course_name} · {m.title}</option>)}</select></Field>
@@ -198,10 +199,12 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const t = useToast();
   const [tried, setTried] = useState(false);
   const [open, setOpen] = useState<Set<string>>(() => new Set(x.content.items.length <= 8 ? prepare(x.content.items).map((i: any) => i.id) : []));
+  const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false);
+  const saved = new Set(x.content.items.map((i: any) => i.id));
   const [draft, setDraft] = useState<Draft | null>(() => { const d = readDraft(x.id); return d && (JSON.stringify(d.items) !== JSON.stringify(prepare(x.content.items).map((i: any) => ({ ...i }))) || JSON.stringify(d.meta) !== JSON.stringify(metaOf(x)) || JSON.stringify(d.sections ?? []) !== JSON.stringify(x.content.sections ?? [])) ? d : null; });
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null); const [armed, setArmed] = useState<string | null>(null);
   const refs = useRef<Record<string, HTMLLIElement | null>>({});
-  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } }, [x.updated_at]);
+  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id))); }, [x.updated_at]);
   const setItems = (v: any[]) => { setItemsRaw(v); setDirty(true); };
   const setMeta = (v: any) => { setMetaRaw(v); setDirty(true); };
   const locked = x.players > 0 || x.locked;
@@ -311,8 +314,20 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
       </Section>}
       <Section title={`Questions (${items.length})`} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? "Collapse all" : "Expand all"}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>Regenerate from material</button>}</div>}>
         <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? "Type your questions below, then save." : <>Check each item against its source. Edit anything that isn't quite right{locked ? "" : ", or remove it"}.</>}{!locked && items.length > 1 && " Drag ⠿ or use the arrows to reorder."}</p>
-        {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one.</p>}
+        {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">No questions yet. Use the button{x.type === "practice" ? "s" : ""} below to add one{canImport(x.type) ? <>, or <b>Import questions</b> to paste or upload a whole list</> : null}.</p>}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {!locked && canImport(x.type) && <button className="btn btn-soft btn-sm" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import questions</button>}
+          {items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(sel.length ? [] : items.filter((i) => saved.has(i.id)).map((i) => i.id))}>{sel.length ? "Clear selection" : "Select all"}</button>}
+          {sel.length > 0 && <button className="btn btn-soft btn-sm" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => setXfer(true)}>Copy or move {sel.length} selected…</button>}
+          {sel.length > 0 && dirty && <span className="text-xs text-muted">Save your changes first, then copy or move.</span>}
+        </div>
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">Students have played this activity, so the questions are locked. Duplicate it to make changes.</p>}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {!locked && canImport(x.type) && <button className="btn btn-soft btn-sm" onClick={() => setImp(true)}><Icon name="upload" size={14} /> Import questions</button>}
+          {items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(sel.length ? [] : items.filter((i) => saved.has(i.id)).map((i) => i.id))}>{sel.length ? "Clear selection" : "Select all"}</button>}
+          {sel.length > 0 && <button className="btn btn-soft btn-sm" disabled={dirty} title={dirty ? "Save your changes first" : undefined} onClick={() => setXfer(true)}>Copy or move {sel.length} selected…</button>}
+          {sel.length > 0 && dirty && <span className="text-xs text-muted">Save your changes first, then copy or move.</span>}
+        </div>
         <ol className="space-y-3">
           {items.map((it, i) => {
             const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
@@ -330,6 +345,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
                 onDrop={(e) => { e.preventDefault(); if (drag) move(drag.from, i); setDrag(null); setArmed(null); }}
                 onDragEnd={() => { setDrag(null); setArmed(null); }}>
                 <div className="flex items-center gap-2">
+                  {saved.has(it.id) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={`Select item ${i + 1}`} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}
                   {!locked && items.length > 1 && <span className="cursor-grab select-none px-1 text-muted" title="Drag to reorder" aria-hidden onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)}>⠿</span>}
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((o) => { const n = new Set(o); n.has(it.id) ? n.delete(it.id) : n.add(it.id); return n; })} aria-expanded={isOpen}>
                     <span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
@@ -367,6 +383,8 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         <span className="mr-auto text-sm text-muted" aria-live="polite">{dirty ? <><b className="text-warn-ink">Unsaved changes</b> · a copy is kept on this device{bad.length ? ` · ${bad.length} to fix` : ""}</> : "All changes saved"}</span>
         <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : dirty ? "Save changes" : "Save settings"}</button>
       </div>
+      <ImportQuestionsModal open={imp} onClose={() => setImp(false)} x={x} current={items.length} onImport={(more) => { const add = prepare(more).map((q: any) => (sections.length ? { ...q, section: sections[sections.length - 1].id } : q)); setItems([...items, ...add]); setOpen((o) => { const n = new Set(o); add.forEach((q: any) => n.add(q.id)); return n; }); }} />
+      <TransferModal open={xfer} onClose={() => setXfer(false)} x={x} selected={sel} locked={locked} onDone={({ mode }) => { setSel([]); if (mode === "move") onSaved(); }} />
     </div>
   );
 }

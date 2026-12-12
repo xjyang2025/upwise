@@ -74,6 +74,43 @@ test.describe("teacher", () => {
     await expect.poll(async () => (await api(page, "GET", `/activities/${x.id}`)).body.status).toBe("published");
   });
 
+  test("imports questions from pasted text, then copies and moves them between activities", async ({ page }) => {
+    const course = ((await api(page, "GET", "/activities")).body as any[])[0]?.course_id ?? ((await api(page, "GET", "/classes")).body as any[])[0].course_id;
+    const a = (await api(page, "POST", "/activities", { course_id: course, type: "practice", title: "E2E import" })).body.id;
+    await page.goto(`/teach/activities/${a}`);
+    await page.getByRole("button", { name: "Import questions" }).click();
+    await page.locator("textarea").last().fill("1. Capital of France?\na) Berlin\nb) Paris *\n\n2. The sun is a star.\nAnswer: True\n\n3. Water boils at ___ °C.\nAnswer: 100\n\n4. No answer here");
+    await page.getByRole("button", { name: "Check" }).click();
+    await expect(page.getByText("3 questions ready to add, 1 needs fixing")).toBeVisible();
+    await expect(page.getByText(/Question 4 \(line 11\)/)).toBeVisible();
+    await page.getByRole("button", { name: "Add 3 questions" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(async () => (await api(page, "GET", `/activities/${a}`)).body.content.items.length).toBe(3);
+    await noErrors(page);
+    // Copy two of them into a new draft through the editor.
+    await page.getByLabel("Select item 1").check();
+    await page.getByLabel("Select item 2").check();
+    await page.getByRole("button", { name: /Copy or move 2 selected/ }).click();
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await page.getByRole("link", { name: "Open the new activity" }).click();
+    await expect(page).not.toHaveURL(new RegExp(a));
+    const b = page.url().split("/").pop()!;
+    const copied = (await api(page, "GET", `/activities/${b}`)).body;
+    expect(copied.content.items.map((i: any) => i.kind)).toEqual(["mcq", "truefalse"]);
+    expect((await api(page, "GET", `/activities/${a}`)).body.content.items.length).toBe(3);
+    // Move one back; a short answer can't go into a multiple-choice activity.
+    const fill = (await api(page, "GET", `/activities/${a}`)).body.content.items[2].id;
+    const r = await api(page, "POST", `/activities/${a}/items/transfer`, { item_ids: [fill], mode: "move", target_id: b });
+    expect(r.status).toBe(200);
+    expect((await api(page, "GET", `/activities/${a}`)).body.content.items.length).toBe(2);
+    expect((await api(page, "GET", `/activities/${b}`)).body.content.items.length).toBe(3);
+    const m = (await api(page, "POST", "/activities", { course_id: course, type: "mcq", title: "E2E mcq" })).body.id;
+    const bad = await api(page, "POST", `/activities/${b}/items/transfer`, { item_ids: [copied.content.items[1].id], mode: "copy", target_id: m });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toMatch(/true or false/);
+    for (const id of [a, b, m]) await api(page, "DELETE", `/activities/${id}`);
+  });
+
   test("records attendance for a lesson", async ({ page }) => {
     const ls = (await api(page, "GET", `/lessons?from=${new Date(Date.now() - 30 * 864e5).toISOString()}`)).body as any[];
     const l = ls.find((x) => x.status !== "cancelled" && new Date(x.ends_at) < new Date());

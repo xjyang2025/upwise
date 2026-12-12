@@ -18,6 +18,7 @@ import { grant, touchStreak, bump, checkAchievements, today } from "../services/
 import { getSettings } from "../lib/settings.js";
 import { petEvent } from "../services/pets.js";
 import { AiError, aiStatus } from "../services/ai/index.js";
+import { importQuestions, adaptItem, kindLabel } from "../services/activities/importer.js";
 
 export const activities = Router();
 const staff = requireRole("teacher", "admin");
@@ -208,6 +209,67 @@ activities.post("/activities/:id/duplicate", staff, h(async (req) => {
   const id = uid("x_");
   await insert("activities", { ...x, id, title: `${x.title} (copy)`, status: "draft", published_at: null, created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso() });
   return { id };
+}));
+// Bulk import without AI: parse pasted text or a CSV into items for the editor. Nothing is saved;
+// the teacher reviews the questions in the editor and saves as usual.
+activities.post("/activities/:id/import/preview", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const b = parse(z.object({ text: z.string().max(400_000), format: z.enum(["auto", "text", "csv"]).default("auto") }), req.body);
+  return importQuestions(x.type, b.text, b.format);
+}));
+
+// Copy or move saved questions into another activity (or a new draft). Questions keep their answers and explanations.
+const MAX_ITEMS = 60;
+activities.post("/activities/:id/items/transfer", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const b = parse(z.object({ item_ids: z.array(z.string()).min(1).max(MAX_ITEMS), mode: z.enum(["copy", "move"]), target_id: z.string().optional(), title: z.string().trim().max(160).optional() }), req.body);
+  const played = async (id: string) => !!await one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [id]);
+  const src = parseJson<any>(x.content_json, { items: [] });
+  const chosen = src.items.filter((i: any) => b.item_ids.includes(i.id));
+  if (chosen.length !== new Set(b.item_ids).size) throw badRequest("Some of the selected questions have changed. Reload the page and try again.");
+  if (b.mode === "move") {
+    if (await played(x.id)) throw badRequest("Students have already played this activity, so its questions can only be copied.");
+    if (chosen.length === src.items.length) throw badRequest("Moving every question would leave this activity empty. Copy them instead, then delete this activity if you no longer need it.");
+  }
+  let target: any;
+  if (b.target_id) {
+    if (b.target_id === x.id) throw badRequest("Choose a different activity.");
+    target = await one<any>("SELECT * FROM activities WHERE id=?", [b.target_id]);
+    if (!target || target.status === "archived" || !await teachesCourse(req.user!, target.course_id)) throw notFound("Activity not found.");
+    if (target.status === "generating") throw badRequest("That activity is still being generated.");
+    if (await played(target.id)) throw badRequest(`Students have already played “${target.title}”, so questions can't be added to it. Duplicate it first.`);
+  }
+  const toType = target?.type ?? x.type;
+  const adapted = chosen.map((i: any) => adaptItem(x.type, toType, i));
+  const misfit = adapted.filter((a: any) => !a.item);
+  if (misfit.length) {
+    const kinds = [...new Set(misfit.map((a: any) => kindLabel(a.kind)))].join(" and ");
+    throw badRequest(`${misfit.length} of the selected questions ${misfit.length === 1 ? "is" : "are"} ${kinds}, which a ${TYPE_LABEL[toType as ActivityType]} activity can't hold. Choose a Mini practice test, or an activity of the same type.`);
+  }
+  const targetContent = target ? parseJson<any>(target.content_json, { items: [] }) : { items: [] };
+  const existing = targetContent.items ?? [];
+  // Levels belong to one activity: copied questions join the target's last level, or none.
+  const lastLevel = sectionsOf(toType, targetContent).at(-1)?.id;
+  for (const a of adapted) if (a.item) { const { section: _s, ...rest } = a.item; a.item = lastLevel ? { ...rest, section: lastLevel } : rest; }
+  if (existing.length + adapted.length > MAX_ITEMS) throw badRequest(`An activity holds up to ${MAX_ITEMS} questions. “${target.title}” has ${existing.length}, so only ${MAX_ITEMS - existing.length} more fit.`);
+  const merged = rebuildDerived(toType, { ...(target ? parseJson<any>(target.content_json, {}) : {}), items: [...existing, ...adapted.map((a: any) => a.item)] }, target?.difficulty ?? x.difficulty);
+  const targetId = target?.id ?? uid("x_");
+  await tx(async () => {
+    if (target) await run("UPDATE activities SET content_json=?, updated_at=? WHERE id=?", [JSON.stringify(merged.content), nowIso(), target.id]);
+    else await insert("activities", {
+      id: targetId, course_id: x.course_id, topic_id: x.topic_id, material_id: null, title: b.title || `${x.title} (selected questions)`, type: x.type, purpose: x.purpose, difficulty: x.difficulty,
+      status: "draft", content_json: JSON.stringify(merged.content), settings_json: JSON.stringify(x.type === "practice" ? { feedback: "end" } : {}), generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
+    });
+    if (b.mode === "move") {
+      const remaining = src.items.filter((i: any) => !b.item_ids.includes(i.id));
+      // A level left without questions is dropped, so the activity can still be saved and played.
+      const kept = Array.isArray(src.sections) ? src.sections.filter((sec: any) => remaining.some((i: any) => i.section === sec.id)) : src.sections;
+      const left = rebuildDerived(x.type, { ...src, items: remaining, ...(Array.isArray(src.sections) ? { sections: kept.length ? kept : null, ...(kept.length < 2 ? { passPct: null } : {}) } : {}) }, x.difficulty);
+      await run("UPDATE activities SET content_json=?, updated_at=? WHERE id=?", [JSON.stringify(left.content), nowIso(), x.id]);
+    }
+  });
+  await audit(req, `activity.items.${b.mode}`, "activity", x.id, { target: targetId, count: adapted.length });
+  return { target_id: targetId, created: !target, count: adapted.length, dropped: merged.dropped };
 }));
 activities.delete("/activities/:id", staff, h(async (req) => {
   const x = await actFor(req);
