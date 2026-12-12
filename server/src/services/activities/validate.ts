@@ -8,6 +8,17 @@ const cleanList = (v: unknown) => (Array.isArray(v) ? v.map((s) => String(s ?? "
 /** Whether a multiple-choice item takes more than one answer. Older and generated items have no flag: two or more ticks meant "multiple". */
 export const isMulti = (i: any) => (typeof i.multi === "boolean" ? i.multi : Array.isArray(i.correct) && i.correct.length > 1);
 
+const letter = (j: number) => String.fromCharCode(65 + j);
+/**
+ * Options with the same text, as groups of letters ([["A", "C"]]). Capitals count, so stress and spelling questions
+ * can offer "RE-cord" and "re-CORD"; only spacing is ignored.
+ */
+export function sameOptions(opts: any[]): string[][] {
+  const at = new Map<string, string[]>();
+  opts.forEach((o, j) => { const t = String(o?.text ?? "").trim().replace(/\s+/g, " "); if (t) at.set(t, [...(at.get(t) ?? []), letter(j)]); });
+  return [...at.values()].filter((g) => g.length > 1);
+}
+
 /** Problems with one item, as short sentences. Empty when the item is ready. */
 export function itemProblems(kind: string, i: any): string[] {
   const p: string[] = [];
@@ -19,8 +30,7 @@ export function itemProblems(kind: string, i: any): string[] {
       if (opts.length < 2) p.push("it needs at least two options");
       const blank = opts.filter((o) => !filled(o?.text)).map((o) => o?.id ?? "?");
       if (blank.length) p.push(`option${blank.length > 1 ? "s" : ""} ${blank.join(", ")} ${blank.length > 1 ? "are" : "is"} empty`);
-      const texts = opts.map((o) => String(o?.text ?? "").trim().toLowerCase()).filter(Boolean);
-      if (new Set(texts).size < texts.length) p.push("two options are the same");
+      for (const same of sameOptions(opts)) p.push(`options ${same.join(" and ")} are the same`);
       const valid = correct.filter((c) => opts.some((o) => o?.id === c));
       if (!valid.length) p.push("no correct answer is ticked");
       else if (valid.length > 1 && i.multi === false) p.push(`${valid.length} answers are ticked but "Allow multiple answers" is off`);

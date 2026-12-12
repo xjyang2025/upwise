@@ -3,7 +3,7 @@ import { z } from "zod";
 import { all, insert, one, run, tx, lock } from "../../lib/db.js";
 import { nowIso, parseJson, uid, htmlToText, forEachAsync } from "../../lib/util.js";
 import { extractFile } from "../extract/cached.js";
-import { parseAnswerKey, type ParsedItem } from "./keyParser.js";
+import { answerType, parseAnswerKey, type ParsedItem, type QType } from "./keyParser.js";
 import { markAnswer, isAutoFinal, type KeyItem } from "./engine.js";
 import { readStudentAnswers } from "./studentAnswers.js";
 import { aiAvailable, aiJson, aiStatus, AiError, type AiPart } from "../ai/index.js";
@@ -34,6 +34,12 @@ const AiKey = z.object({
   notes: z.array(z.string()),
 });
 
+/** A number type only fits a plain number ("12", "3.5 cm"); "4n" or "x = 4" is a maths expression. */
+export function checkedType(qtype: QType, answer: string): QType {
+  if (qtype === "numeric" || qtype === "math") { const seen = answerType(answer); if (seen === "numeric" || seen === "math") return seen; return qtype === "numeric" ? "short" : qtype; }
+  return qtype;
+}
+
 export async function startAnswerKeyProcessing(keyId: string, userId: string, force = false) {
   await run("UPDATE answer_keys SET status='processing', error=NULL, updated_at=? WHERE id=?", [nowIso(), keyId]);
   return await enqueue("answer_key.extract", { keyId, userId }, { dedupeKey: `ak:${keyId}`, createdBy: userId, force });
@@ -53,7 +59,10 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
   }
   // AI document understanding, when configured: better on handwriting, tables and worked solutions.
   const st = aiStatus();
-  if (st.configured) {
+  // Pasted or typed text in the built-in format is read exactly as written. AI reading is for files, and for pasted
+  // text the built-in reader couldn't make sense of.
+  const typed = f.ext === "txt" && items.length > 0;
+  if (st.configured && !typed) {
     try {
       const parts: AiPart[] = [];
       if (f.ext === "pdf" && (st as any).pdf) parts.push({ type: "pdf", data: await readFileBytes(f) });
@@ -64,7 +73,7 @@ registerJob("answer_key.extract", async ({ keyId, userId }) => {
       // Gap-fill passages and word boxes written in the built-in format are kept as read: the AI's flat list would lose them.
       if (r.data.items.length >= items.length && !items.some((i) => i.group)) {
         items = r.data.items.map((a, i) => ({
-          label: a.label.replace(/^q/i, "").replace(/[().\s]/g, "").toLowerCase() || String(i + 1), position: i, prompt: a.prompt, qtype: a.qtype === "mcq" ? "short" : a.qtype, answer: a.answer,
+          label: a.label.replace(/^q/i, "").replace(/[().\s]/g, "").toLowerCase() || String(i + 1), position: i, prompt: a.prompt, qtype: checkedType(a.qtype === "mcq" ? "short" : a.qtype, a.answer), answer: a.answer,
           alternatives: a.alternatives, marks: a.marks || 1, unit: a.unit, unit_required: !!a.unit, tolerance: a.tolerance, tolerance_pct: null,
           explanation: a.explanation, instructions: a.instructions, confidence: Math.max(0, Math.min(1, a.confidence)),
           review_status: a.confidence < 0.8 || a.qtype === "subjective" ? "needs_review" : "ready",

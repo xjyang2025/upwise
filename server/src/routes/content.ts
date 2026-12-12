@@ -15,6 +15,7 @@ import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { keyItems, startAnswerKeyProcessing } from "../services/marking/service.js";
 import { notify } from "../services/notify.js";
 import { aiStatus } from "../services/ai/index.js";
+import { keyToActivityItems } from "../services/activities/convert.js";
 
 export const content = Router();
 const staff = requireRole("teacher", "admin");
@@ -229,7 +230,42 @@ content.post("/answer-keys/manual", staff, h(async (req) => {
 content.get("/answer-keys/:id", staff, h(async (req) => {
   const k = await keyFor(req);
   const f = k.source_file_id ? await fileRow(k.source_file_id) : null;
-  return { ...k, notes: parseJson(k.error, []), file: f ? { id: f.id, name: f.original_name, ext: f.ext, kind: KIND_LABEL[f.ext] } : null, items: await keyItems(k.id), used_by: await all("SELECT id, title, status FROM assignments WHERE answer_key_id=?", [k.id]) };
+  return { ...k, notes: parseJson(k.error, []), file: f ? { id: f.id, name: f.original_name, ext: f.ext, kind: KIND_LABEL[f.ext] } : null, items: await keyItems(k.id), used_by: await all("SELECT id, title, status FROM assignments WHERE answer_key_id=?", [k.id]),
+    activities: await linkedActivities(k.id) };
+}));
+/** Activities made from this key, or that this key was made from. */
+const linkedActivities = async (keyId: string) => await all<any>("SELECT id, title, status FROM activities WHERE status!='archived' AND (settings_json::jsonb)->>'answer_key_id' = ? ORDER BY created_at", [keyId]);
+// Renaming is always allowed, even once the key is used by published homework: the title isn't used for marking.
+content.patch("/answer-keys/:id", staff, h(async (req) => {
+  const k = await keyFor(req);
+  const b = parse(z.object({ title: z.string().trim().min(1).max(160), rename_linked: z.boolean().optional() }), req.body);
+  await run("UPDATE answer_keys SET title=?, updated_at=? WHERE id=?", [b.title, nowIso(), k.id]);
+  let renamed = 0;
+  if (b.rename_linked) for (const x of await linkedActivities(k.id)) {
+    if (await teachesCourse(req.user!, (await one<any>("SELECT course_id FROM activities WHERE id=?", [x.id]))!.course_id)) { await run("UPDATE activities SET title=?, updated_at=? WHERE id=?", [b.title, nowIso(), x.id]); renamed++; }
+  }
+  await audit(req, "answer_key.rename", "answer_key", k.id, { from: k.title, to: b.title, activities: renamed });
+  return { ok: true, renamed };
+}));
+// Make a practice activity from the key's questions, so the same questions don't have to be typed twice.
+content.post("/answer-keys/:id/to-activity", staff, h(async (req) => {
+  const k = await keyFor(req);
+  const b = parse(z.object({ course_id: z.string().optional() }), req.body ?? {});
+  const courseId = b.course_id ?? k.course_id;
+  if (!courseId) throw badRequest("Choose the course for the activity.");
+  if (!await teachesCourse(req.user!, courseId)) throw forbidden("Choose a course you teach.");
+  if (k.status === "processing") throw badRequest("The key is still being read. Try again in a moment.");
+  const r = keyToActivityItems(await keyItems(k.id));
+  if (!r.items.length) throw badRequest(r.skipped.length ? `None of the questions could go into an activity: ${r.skipped.slice(0, 3).map((x) => `question ${x.label} (${x.reason})`).join("; ")}${r.skipped.length > 3 ? "…" : ""}.` : "This key has no questions yet.");
+  const id = uid("x_");
+  const notes = [...r.notes, ...(r.skipped.length ? [`Not copied: ${r.skipped.map((x) => `question ${x.label} (${x.reason})`).join("; ")}.`] : [])];
+  await insert("activities", {
+    id, course_id: courseId, topic_id: null, material_id: null, title: k.title, type: "practice", purpose: "homework", difficulty: "medium", status: "draft",
+    content_json: JSON.stringify({ items: r.items }), settings_json: JSON.stringify({ feedback: "end", answer_key_id: k.id, ...(notes.length ? { notes } : {}) }),
+    generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
+  });
+  await audit(req, "activity.from_key", "activity", id, { answer_key_id: k.id, items: r.items.length, skipped: r.skipped.length });
+  return { id, items: r.items.length, skipped: r.skipped };
 }));
 // Fix a misread key by editing its text (the pasted text, or what was read from the file) and reading it again.
 content.put("/answer-keys/:id/text", staff, h(async (req) => {

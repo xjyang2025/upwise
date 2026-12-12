@@ -63,8 +63,8 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
     const lineConf = new Map<string, number>();
     for (const l of page.lines ?? []) lineConf.set(l.text.trim(), l.confidence);
     const rawLines = page.text.split(/\r?\n/);
-    for (let raw of rawLines) {
-      raw = raw.replace(/\t/g, " ").trim();
+    for (const [ln, line] of rawLines.entries()) {
+      let raw = line.replace(/\t/g, " ").trim();
       if (!raw) continue;
       if (/^(answer\s*key|answers|mark\s*scheme|marking\s*scheme|solutions?|worksheet|name\s*:|class\s*:|date\s*:)\b/i.test(raw) && !LINE_RE.test(raw.replace(/^\D+/, ""))) continue;
       const conf = page.method === "ocr" ? (lineConf.get(raw) ?? page.confidence) : page.confidence;
@@ -84,7 +84,7 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
         continue;
       }
       // Several answers on one line: "1. B  2. C  3. A"
-      const multi = splitMulti(raw);
+      const multi = splitMulti(raw, /^\s*=>/.test(rawLines.slice(ln + 1).find((l) => l.trim()) ?? ""));
       for (const seg of multi) {
         const optionLine = !!(current as ParsedItem | null)?.options && OPTION_LINE.test(seg) && !LINE_RE.test(seg);
         const sub = optionLine ? null : seg.match(SUB_RE);
@@ -108,8 +108,8 @@ export function parseAnswerKey(pages: PageText[]): { items: ParsedItem[]; notes:
           // An option under a "question => answer" line.
           const o = seg.match(OPTION_LINE)!; const c: ParsedItem = current;
           c.options!.push({ id: o[1].toUpperCase(), text: o[2].trim() }); c.source_text += "\n" + seg; settleChoice(c);
-        } else if (current && /^=>/.test(seg) && !(current as ParsedItem).source_text.includes("=>") && restOf.has(current)) {
-          // The question on one line, "=> answer" on the next: read them as one line.
+        } else if (current && seg.includes("=>") && !(current as ParsedItem).source_text.includes("=>") && restOf.has(current)) {
+          // The question on one line, "=> answer" on the next (or a long question that carries on, "(2x + 5) => 13"): read them as one line.
           const c: ParsedItem = current;
           const again = makeItem(c.label, `${restOf.get(c)} ${seg}`, page, conf, c.position, `${c.source_text}\n${seg}`);
           again.group = c.group; Object.assign(c, again); if (c.group && c.group.kind !== "gapfill") joinGroup(c, c.group);
@@ -157,12 +157,19 @@ function isPlausibleLabel(num: string, last: string | null) {
   return true;
 }
 
-function splitMulti(line: string): string[] {
+function splitMulti(line: string, questionNext = false): string[] {
   // Several answers on one line ("1. B  2. C  3. A") only when the line starts with a number, every marker uses the
-  // same style, the numbers count up one at a time, and nothing was written with "=>" (a typed question).
-  // Brackets inside maths ("5(2x − 3) − 3(4 − x)") never split a line.
-  if (line.includes("=>") || !/^\s*(?:q\s*)?\d{1,3}[a-h]?[.)]\s/i.test(line)) return [line];
-  const marks = [...line.matchAll(/(?:^|\s)(?:q\s*)?(\d{1,3})[a-h]?([.)])\s/gi)];
+  // same style, the numbers count up one at a time, and nothing was written with "=>" (a typed question, on this
+  // line or the next). Brackets inside maths ("5(2x − 3) − 3(4 − x)") never split a line, and nor does a number
+  // that ends a sum or sentence: in "x = 4. Find y" and "2(x + 5) twice" the 4 and 5 are values, not questions.
+  if (questionNext || line.includes("=>") || !/^\s*(?:q\s*)?\d{1,3}[a-h]?[.)]\s/i.test(line)) return [line];
+  const marks = [...line.matchAll(/(?:^|\s)(?:q\s*)?(\d{1,3})[a-h]?([.)])(?=\s)/gi)].filter((m, i) => {
+    if (i === 0 && m.index === 0) return true;
+    const before = line.slice(0, m.index).trimEnd();
+    if (/[=+\-−–×÷*/^<>≤≥(,]$/.test(before)) return false; // the end of a sum: "x = 4." or "(x + 5)"
+    if (m[2] === ")" && (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)) return false; // closes a bracket
+    return true;
+  });
   if (marks.length < 2) return [line];
   for (let i = 1; i < marks.length; i++) if (Number(marks[i][1]) !== Number(marks[i - 1][1]) + 1 || marks[i][2] !== marks[0][2]) return [line];
   // Each answer must be short; a long piece is a question with brackets in it.
@@ -314,6 +321,20 @@ function makeItem(label: string, rest: string, page: PageText, conf: number, pos
   if (it.qtype === "subjective") flag(it, "Open-ended answer: confirm the marking guidance, or keep it for manual marking.");
   if (it.qtype === "short" && /\d/.test(text) && /[a-z]/i.test(text) && !q) flag(it, "Mixed text and numbers — check how this should be marked.");
   return it;
+}
+
+/**
+ * The answer type the reader would give this answer on its own. Used to check types decided elsewhere (the AI reader,
+ * questions copied from an activity), so "4n" or "x = 4" is never stored as a plain number.
+ */
+export function answerType(answer: string): QType {
+  const text = String(answer ?? "").trim();
+  if (!text) return "short";
+  if (TF(text) !== null && text.length <= 5) return "truefalse";
+  if (parseQuantity(text)) return "numeric";
+  if (looksMath(text) && text.split(/\s+/).length <= 8) return "math";
+  if (text.split(/\s+/).length > 10 || SUBJECTIVE_HINT.test(text)) return "subjective";
+  return "short";
 }
 
 /** Words in a box: "went | saw | had", "went, saw, had" or "went / saw / had". */

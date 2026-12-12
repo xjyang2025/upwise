@@ -45,14 +45,14 @@ test.describe("teacher", () => {
     // Release is blocked while anything is undecided.
     if (pending.length) {
       expect((await api(page, "POST", `/submissions/${target}/release`)).status).toBe(400);
-      await expect(page.getByRole("button", { name: /Release to student/ })).toBeDisabled();
+      await expect(page.getByRole("button", { name: /Send marks to student/ })).toBeDisabled();
       for (const r of pending) {
         const row = page.locator("li", { has: page.getByLabel(`Marks for question ${r.label}`) });
         await row.getByRole("button", { name: /Full/ }).click();
       }
     }
     await expect(page.getByText("All answers have a mark.")).toBeVisible();
-    await page.getByRole("button", { name: /Release to student/ }).click();
+    await page.getByRole("button", { name: /Send marks to student/ }).click();
     await expect.poll(async () => (await api(page, "GET", `/submissions/${target}`)).body.status).toBe("released");
   });
 

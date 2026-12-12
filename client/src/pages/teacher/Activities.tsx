@@ -51,6 +51,7 @@ export function TeacherActivities() { const t = useT();
 
 // Types a teacher can sensibly write by hand. "Mini practice test" mixes question kinds.
 const WRITE_TYPES = ["practice", "mcq", "fill", "truefalse", "short", "matching", "flashcards", "ordering", "categorise", "crossword", "wordsearch"];
+const KEY_TYPES = ["practice", "mcq", "fill", "truefalse", "short"];
 const PRACTICE_KINDS: [string, string][] = [["mcq", "Multiple choice"], ["fill", "Fill in the blank"], ["truefalse", "True or false"], ["short", "Short answer"]];
 
 function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; onClose: () => void; materialId: string | null; preset?: { source?: string | null; course_id?: string | null } }) { const t = useT();
@@ -131,14 +132,22 @@ function EditorView({ x }: { x: any }) { const t = useT();
   const editor = useRef<EditorHandle | null>(null);
   // Preview shows the saved version, so save first (a save with problems stops here and points at them).
   const preview = async () => { if (editor.current?.dirty() && !(await editor.current.save())) { setTab("content"); return; } nav(`/teach/activities/${x.id}/preview`); };
+  // An answer key with the same questions, for online homework marked against a key.
+  const toKey = async () => {
+    if (editor.current?.dirty() && !(await editor.current.save())) { setTab("content"); return; }
+    if (x.answer_key && !window.confirm(t("This activity is already linked to the answer key “{title}”. Make another one?", { title: x.answer_key.title }))) return;
+    try { const r = await api.post(`/activities/${x.id}/to-answer-key`); toast.ok(r.skipped.length ? t("Made an answer key with {n} questions ({m} left out). Check it, then confirm it.", { n: r.items, m: r.skipped.length }) : t("Made an answer key with {n} questions. Check it, then confirm it.", { n: r.items })); refresh(); qc.invalidateQueries({ queryKey: ["answer-keys"] }); nav(`/teach/answer-keys/${r.id}`); }
+    catch (e) { toast.err(e); }
+  };
   const act = async (path: string, body?: any, msg?: string) => { try { const r = await api.post(`/activities/${x.id}/${path}`, body); if (msg) toast.ok(msg); refresh(); return r; } catch (e) { toast.err(e); } };
   if (x.status === "generating") return <div className="space-y-4"><PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} /><div className="card flex items-center gap-3 p-6 font-semibold"><PxDots className="bg-primary" /> {t("Building your {kind} from the material…", { kind: t(x.label).toLowerCase() })}</div></div>;
   return (
     <div className="space-y-4">
-      <PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {t(x.label)} · {t(x.difficulty)}{x.material && <> {t("· from")} <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}</span>}
+      <PageHeader icon="puzzle" tone="lilac" back="/teach/activities" title={x.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={x.status} /> {t(x.label)}{x.content?.sections?.length ? ` · ${t(x.content.sections.length === 1 ? "{n} level" : "{n} levels", { n: x.content.sections.length })}` : ` · ${t(x.difficulty)}`}{x.material && <> {t("· from")} <Link className="link" to={`/materials/${x.material.id}`}>{x.material.title}</Link></>}{x.answer_key && <> · <Link className="link" to={`/teach/answer-keys/${x.answer_key.id}`}><Icon name="key" size={12} /> {t("Answer key: {title}", { title: x.answer_key.title })}</Link></>}</span>}
         actions={<>
           {x.status !== "failed" && x.content?.items?.length > 0 && <button className="btn btn-soft btn-sm" onClick={() => void preview()}><Icon name="eye" size={14} /> {t("Preview as student")}</button>}
           {x.status !== "failed" && <button className="btn btn-soft btn-sm" onClick={() => setHw(true)}>{t("Set as homework")}</button>}
+          {x.status !== "failed" && KEY_TYPES.includes(x.type) && x.content?.items?.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => void toKey()}><Icon name="key" size={14} /> {t("Make an answer key")}</button>}
           <button className="btn btn-ghost btn-sm" onClick={async () => { const r = await act("duplicate", undefined, "Copied as a new draft."); if (r) nav(`/teach/activities/${r.id}`); }}>{t("Duplicate")}</button>
           <button className="btn btn-ghost btn-sm text-danger" onClick={() => setDel(true)}>{t("Delete")}</button>
         </>} />
@@ -200,20 +209,26 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const toast = useToast();
   const [tried, setTried] = useState(false);
   const [open, setOpen] = useState<Set<string>>(() => new Set(x.content.items.length <= 8 ? prepare(x.content.items).map((i: any) => i.id) : []));
-  const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false);
+  const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false); const [bulkDel, setBulkDel] = useState(false);
   const saved = new Set(x.content.items.map((i: any) => i.id));
   const [draft, setDraft] = useState<Draft | null>(() => { const d = readDraft(x.id); return d && (JSON.stringify(d.items) !== JSON.stringify(prepare(x.content.items).map((i: any) => ({ ...i }))) || JSON.stringify(d.meta) !== JSON.stringify(metaOf(x)) || JSON.stringify(d.sections ?? []) !== JSON.stringify(x.content.sections ?? [])) ? d : null; });
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null); const [armed, setArmed] = useState<string | null>(null);
   const refs = useRef<Record<string, HTMLLIElement | null>>({});
-  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id))); }, [x.updated_at]);
+  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id) || items.some((i) => i.id === id))); }, [x.updated_at]);
   const setItems = (v: any[]) => { setItemsRaw(v); setDirty(true); };
   const setMeta = (v: any) => { setMetaRaw(v); setDirty(true); };
   const locked = x.players > 0 || x.locked;
   const canLevel = LEVEL_TYPES.includes(x.type);
   const setSections = (next: any[], nextItems = items) => { setSectionsRaw(next); setItems(byLevel(nextItems, next)); };
   const setPassPct = (v: string) => { setPassPctRaw(v); setDirty(true); };
-  const startLevels = () => { const s0 = { id: newSectionId(), title: "Level 1", difficulty: meta.difficulty }; setSections([s0], items.map((it) => ({ ...it, section: s0.id }))); };
-  const addLevel = () => setSections([...sections, { id: newSectionId(), title: `Level ${sections.length + 1}`, difficulty: (["easy", "medium", "hard"] as const)[Math.min(2, sections.length)] }]);
+  // New levels start with no difficulty: "Easy → hard" below steps them up in one go.
+  const startLevels = () => { const s0 = { id: newSectionId(), title: "Level 1", difficulty: null }; setSections([s0], items.map((it) => ({ ...it, section: s0.id }))); };
+  const addLevel = () => setSections([...sections, { id: newSectionId(), title: `Level ${sections.length + 1}`, difficulty: null }]);
+  /** easy, medium, hard spread over the levels in order (2 levels: easy, hard; 4: easy, medium, medium, hard …). */
+  const stepUp = () => setSections(sections.map((s, j) => ({ ...s, difficulty: sections.length === 1 ? s.difficulty : (["easy", "medium", "hard"] as const)[Math.round((j / (sections.length - 1)) * 2)] })));
+  /** Levels follow question order: the first questions go in Level 1, the next in Level 2 …, as evenly as possible. */
+  const splitEvenly = () => { const per = items.length / sections.length; setSections(sections, items.map((it, i) => ({ ...it, section: sections[Math.min(sections.length - 1, Math.floor(i / per))].id }))); };
+  const toLevel = (sid: string, ids: string[]) => { const set = new Set(ids); setItems(byLevel(items.map((q) => (set.has(q.id) ? { ...q, section: sid } : q)), sections)); };
   const removeLevel = (j: number) => {
     const gone = sections[j].id; const rest = sections.filter((_, m) => m !== j);
     if (!rest.length) { setPassPctRaw(""); setSections([], items.map(({ section: _s, ...it }) => it)); return; }
@@ -244,7 +259,11 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
     return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); };
   }, [dirty]);
 
-  const jump = (i: number) => { const id = items[i]?.id; if (!id) return; setOpen((o) => new Set(o).add(id)); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
+  // Long lists stay light: opening a question closes the others (Expand all still opens everything).
+  const single = items.length > 8;
+  const openOnly = (id: string) => setOpen((o) => (single ? new Set([id]) : new Set(o).add(id)));
+  const toggle = (id: string) => setOpen((o) => { if (o.has(id)) { const n = new Set(o); n.delete(id); return n; } return single ? new Set([id]) : new Set(o).add(id); });
+  const jump = (i: number) => { const id = items[i]?.id; if (!id) return; openOnly(id); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
   const save = async (): Promise<boolean> => {
     if (dirty && bad.length) {
       setTried(true); jump(bad[0]);
@@ -268,7 +287,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   // Moving a question past a level heading puts it in that level.
   const move = (from: number, to: number) => { if (to < 0 || to >= items.length || from === to) return; const c = [...items]; const [m] = c.splice(from, 1); c.splice(to, 0, sections.length ? { ...m, section: items[to].section } : m); setItems(byLevel(c, sections)); };
   const addKind = x.type === "practice" ? null : x.type;
-  const add = (kind: string) => { const id = newId(); setItems([...items, { id, ...(x.type === "practice" ? { kind } : {}), ...(sections.length ? { section: sections[sections.length - 1].id } : {}), ...blank(kind) }]); setOpen((o) => new Set(o).add(id)); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  const add = (kind: string) => { const id = newId(); setItems([...items, { id, ...(x.type === "practice" ? { kind } : {}), ...(sections.length ? { section: sections[sections.length - 1].id } : {}), ...blank(kind) }]); openOnly(id); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
   const allOpen = items.length > 0 && items.every((it) => open.has(it.id));
   return (
     <div className="space-y-4">
@@ -280,7 +299,8 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
       <Section title="Settings" icon="gear" tone="lilac">
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Title"><input className="input" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
-          <Field label="Difficulty"><select className="input" value={meta.difficulty} onChange={(e) => setMeta({ ...meta, difficulty: e.target.value })}>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>
+          {sections.length ? <Field label="Difficulty"><p className="pt-2 text-sm text-muted">{t("Set for each level below.")}</p></Field>
+            : <Field label="Difficulty"><select className="input" value={meta.difficulty} onChange={(e) => setMeta({ ...meta, difficulty: e.target.value })}>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>}
           <Field label="Purpose"><select className="input" value={meta.purpose} onChange={(e) => setMeta({ ...meta, purpose: e.target.value })}>{["practice", "revision", "challenge", "homework"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>
           <Field label="Time limit (min, optional)"><input className="input" type="number" min={1} max={180} value={meta.timeLimitMin} onChange={(e) => setMeta({ ...meta, timeLimitMin: e.target.value })} /></Field>
         </div>
@@ -305,12 +325,16 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
                 <button className="btn btn-ghost btn-sm text-danger" onClick={() => removeLevel(j)} aria-label={t("Remove {name}", { name: sec.title })}>{t("Remove")}</button>
               </span>}
             </li>))}</ul>
-          {!locked && sections.length < 10 && <button className="btn btn-soft btn-sm mt-2" onClick={addLevel}>{t("+ Level")}</button>}
+          {!locked && <div className="mt-2 flex flex-wrap gap-2">
+            {sections.length < 10 && <button className="btn btn-soft btn-sm" onClick={addLevel}>{t("+ Level")}</button>}
+            {sections.length > 1 && items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={splitEvenly} title={t("The first questions go in Level 1, the next in Level 2, and so on.")}>{t("Split questions evenly, in order")}</button>}
+            {sections.length > 1 && <button className="btn btn-ghost btn-sm" onClick={stepUp}>{t("Set difficulty easy → hard")}</button>}
+          </div>}
           {sections.length > 1 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <label className="flex items-center gap-2 font-semibold"><input type="checkbox" disabled={locked} checked={passPct !== ""} onChange={(e) => setPassPct(e.target.checked ? "80" : "")} /> {t("Only open the next level after a pass mark of")}</label>
             <input className="input h-8 w-20" type="number" min={1} max={100} disabled={locked || passPct === ""} aria-label={t("Pass mark (%)")} value={passPct} onChange={(e) => setPassPct(e.target.value)} /> %
           </div>}
-          <p className="mt-2 text-xs text-muted">{t(passPct !== "" && sections.length > 1 ? "Students check each level when they've answered it. They see their score but not which answers were wrong, and can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered." : "Use the level picker on each question to move it. Removing a level moves its questions into the level above.")}</p>
+          <p className="mt-2 text-xs text-muted">{t(passPct !== "" && sections.length > 1 ? "Students check each level when they've answered it. They see their score but not which answers were wrong, and can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered." : "Use the level picker on each question to move it, or tick several questions and use “Move to”. Removing a level moves its questions into the level above.")}</p>
         </>}
       </Section>}
       <Section title={t("Questions ({n})", { n: items.length })} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? t("Collapse all") : t("Expand all")}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>{t("Regenerate from material")}</button>}</div>}>
@@ -318,15 +342,20 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">{t(x.type === "practice" ? "No questions yet. Use the buttons below to add one." : "No questions yet. Use the button below to add one.")}{canImport(x.type) && ` ${t("Or use Import questions to paste or upload a whole list.")}`}</p>}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {!locked && canImport(x.type) && <button className="btn btn-soft btn-sm" onClick={() => setImp(true)}><Icon name="upload" size={14} /> {t("Import questions")}</button>}
-          {items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(sel.length ? [] : items.filter((i) => saved.has(i.id)).map((i) => i.id))}>{sel.length ? t("Clear selection") : t("Select all")}</button>}
-          {sel.length > 0 && <button className="btn btn-soft btn-sm" disabled={dirty} title={dirty ? t("Save your changes first") : undefined} onClick={() => setXfer(true)}>{t("Copy or move {n} selected…", { n: sel.length })}</button>}
+          {items.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setSel(sel.length ? [] : items.filter((i) => !locked || saved.has(i.id)).map((i) => i.id))}>{sel.length ? t("Clear selection") : t("Select all")}</button>}
+          {sel.length > 0 && <button className="btn btn-soft btn-sm" disabled={dirty || sel.some((id) => !saved.has(id))} title={dirty ? t("Save your changes first") : undefined} onClick={() => setXfer(true)}>{t("Copy or move {n} selected…", { n: sel.length })}</button>}
+          {sel.length > 0 && !locked && sections.length > 1 && <label className="flex items-center gap-1 text-sm">{t("Move to")}
+            <select className="input h-8 w-auto" aria-label={t("Move selected questions to a level")} value="" onChange={(e) => { if (e.target.value) { toLevel(e.target.value, sel); toast.ok(t(sel.length === 1 ? "Moved {n} question to {level}." : "Moved {n} questions to {level}.", { n: sel.length, level: sections.find((s) => s.id === e.target.value)?.title || t("Untitled level") })); } }}>
+              <option value="">{t("Choose a level…")}</option>{sections.map((s) => <option key={s.id} value={s.id}>{s.title || t("Untitled level")}</option>)}</select></label>}
+          {sel.length > 0 && !locked && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setBulkDel(true)}><Icon name="trash" size={12} /> {t("Delete {n} selected", { n: sel.length })}</button>}
           {sel.length > 0 && dirty && <span className="text-xs text-muted">{t("Save your changes first, then copy or move.")}</span>}
         </div>
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t("Students have played this activity, so the questions are locked. Duplicate it to make changes.")}</p>}
         <ol className="space-y-3">
           {items.map((it, i) => {
             const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
-            const showProbs = probs.length > 0 && (tried || !isOpen);
+            // A question being written for the first time isn't nagged until a save; anything else shows why it needs fixing.
+            const showProbs = probs.length > 0 && (tried || !isOpen || saved.has(it.id));
             const sec = sections.find((s) => s.id === it.section) ?? sections[0];
             const head = sec && (i === 0 || (sections.find((s) => s.id === items[i - 1].section) ?? sections[0]).id !== sec.id);
             return (
@@ -340,13 +369,13 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
                 onDrop={(e) => { e.preventDefault(); if (drag) move(drag.from, i); setDrag(null); setArmed(null); }}
                 onDragEnd={() => { setDrag(null); setArmed(null); }}>
                 <div className="flex items-center gap-2">
-                  {saved.has(it.id) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={t("Select item {n}", { n: i + 1 })} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}
+                  {(!locked || saved.has(it.id)) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={t("Select item {n}", { n: i + 1 })} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}
                   {!locked && items.length > 1 && <span className="cursor-grab select-none px-1 text-muted" title={t("Drag to reorder")} aria-hidden onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)}>⠿</span>}
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((o) => { const n = new Set(o); n.has(it.id) ? n.delete(it.id) : n.add(it.id); return n; })} aria-expanded={isOpen}>
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => toggle(it.id)} aria-expanded={isOpen}>
                     <span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
                     {x.type === "practice" && <Chip>{t(PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind)}</Chip>}
                     {!isOpen && <span className="truncate text-sm">{itemSummary(kind, it)}</span>}
-                    {probs.length > 0 && <span className="shrink-0 text-xs font-semibold text-danger">{t("Needs fixing")}</span>}
+                    {probs.length > 0 && <span className="shrink-0 text-xs font-semibold text-danger" title={probs.map((p) => t(p)).join(" ")}>{t("Needs fixing")}</span>}
                     <span className={`ml-auto shrink-0 text-muted transition ${isOpen ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>
                   </button>
                   {sections.length > 1 && <select className="input h-8 w-auto text-xs" disabled={locked} aria-label={t("Level for item {n}", { n: i + 1 })} value={sec.id} onChange={(e) => setItems(byLevel(items.map((q, j) => (j === i ? { ...q, section: e.target.value } : q)), sections))}>{sections.map((s) => <option key={s.id} value={s.id}>{s.title || t("Untitled level")}</option>)}</select>}
@@ -378,7 +407,10 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         <span className="mr-auto text-sm text-muted" aria-live="polite">{dirty ? <><b className="text-warn-ink">{t("Unsaved changes")}</b> · {t("a copy is kept on this device")}{bad.length ? ` · ${t("{n} to fix", { n: bad.length })}` : ""}</> : t("All changes saved")}</span>
         <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? t("Saving…") : dirty ? t("Save changes") : t("Save settings")}</button>
       </div>
-      <ImportQuestionsModal open={imp} onClose={() => setImp(false)} x={x} current={items.length} onImport={(more) => { const add = prepare(more).map((q: any) => (sections.length ? { ...q, section: sections[sections.length - 1].id } : q)); setItems([...items, ...add]); setOpen((o) => { const n = new Set(o); add.forEach((q: any) => n.add(q.id)); return n; }); }} />
+      <ImportQuestionsModal open={imp} onClose={() => setImp(false)} x={x} current={items.length} onImport={(more) => { const add = prepare(more).map((q: any) => (sections.length ? { ...q, section: sections[sections.length - 1].id } : q)); setItems([...items, ...add]); if (items.length + add.length <= 8) setOpen((o) => { const n = new Set(o); add.forEach((q: any) => n.add(q.id)); return n; }); }} />
+      <Confirm open={bulkDel} danger title={t(sel.length === 1 ? "Delete {n} question?" : "Delete {n} questions?", { n: sel.length })} confirmLabel="Delete" onClose={() => setBulkDel(false)}
+        onConfirm={() => { const gone = new Set(sel); setItems(items.filter((q) => !gone.has(q.id))); setSel([]); setBulkDel(false); }}>
+        {t("They're removed from this draft. Nothing changes for students until you save, and you can leave without saving to undo.")}</Confirm>
       <TransferModal open={xfer} onClose={() => setXfer(false)} x={x} selected={sel} locked={locked} onDone={({ mode }) => { setSel([]); if (mode === "move") onSaved(); }} />
     </div>
   );
@@ -428,11 +460,11 @@ function CategoriseEdit({ it, disabled, onChange }: { it: any; disabled: boolean
 function PublishPanel({ x, onDone }: { x: any; onDone: () => void }) { const t = useT();
   const current = useMemo(() => Object.fromEntries(x.classes.map((c: any) => [c.class_id, c.due_at ? isoLocalInput(new Date(c.due_at)) : ""])), [x.classes]);
   const [sel, setSel] = useState<Record<string, string | undefined>>(current);
-  const [busy, setBusy] = useState(false); const toast = useToast();
+  const [busy, setBusy] = useState(false); const toast = useToast(); const [tell, setTell] = useState(true);
   const chosen = Object.entries(sel).filter(([, v]) => v !== undefined);
   const go = async () => {
     setBusy(true);
-    try { await api.post(`/activities/${x.id}/publish`, { classes: chosen.map(([class_id, due]) => ({ class_id, due_at: due ? new Date(due).toISOString() : null })) }); toast.ok("Published — students have been notified."); onDone(); }
+    try { await api.post(`/activities/${x.id}/publish`, { notify: tell, classes: chosen.map(([class_id, due]) => ({ class_id, due_at: due ? new Date(due).toISOString() : null })) }); toast.ok(tell ? "Published — students have been notified." : "Published without a notification."); onDone(); }
     catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const unpub = async (class_id?: string) => { try { await api.post(`/activities/${x.id}/unpublish`, class_id ? { class_id } : {}); toast.ok("Unpublished."); onDone(); } catch (e) { toast.err(e); } };
@@ -450,8 +482,9 @@ function PublishPanel({ x, onDone }: { x: any; onDone: () => void }) { const t =
             </li>);
         })}</ul>
       )}
+      <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} /> {t("Notify students")}</label>
       <div className="mt-3 flex gap-2"><button className="btn btn-primary" disabled={!chosen.length || busy} onClick={go}>{x.status === "published" ? t("Update") : t("Publish")}</button>{x.status === "published" && <button className="btn btn-ghost" onClick={() => unpub()}>{t("Unpublish everywhere")}</button>}</div>
-      <p className="mt-2 text-xs text-muted">{t("Publishing confirms you've reviewed the content. Students in the chosen classes get a notification.")}</p>
+      <p className="mt-2 text-xs text-muted">{t(tell ? "Publishing confirms you've reviewed the content. Students in the chosen classes get a notification." : "Publishing confirms you've reviewed the content. Students can find it in their activities, but aren't sent a notification.")}</p>
     </Section>
   );
 }

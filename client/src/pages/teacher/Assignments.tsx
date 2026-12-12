@@ -48,27 +48,33 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
   const [tab, setTab] = useState(initialTab ?? "students");
   const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const [confirm, setConfirm] = useState<null | "publish" | "close" | "delete">(null);
+  const [tell, setTell] = useState(true);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["t-assignment", id] }); qc.invalidateQueries({ queryKey: ["t-assignments"] }); qc.invalidateQueries({ queryKey: ["teach-dashboard"] }); };
   const doAction = async () => {
     try {
       if (confirm === "delete") { await api.del(`/assignments/${id}`); nav("/teach/assignments"); return; }
-      await api.post(`/assignments/${id}/${confirm}`); toast.ok(confirm === "publish" ? "Published — students have been notified." : "Closed."); refresh();
+      if (confirm === "publish") {
+        const r = await api.post(`/assignments/${id}/publish`, { notify: tell ? "now" : "none" });
+        toast.ok(r.notify_at ? t("Published. Students will be notified when it opens ({when}).", { when: fmtDateTime(r.notify_at) }) : r.notified ? "Published — students have been notified." : "Published without a notification.");
+      } else { await api.post(`/assignments/${id}/${confirm}`); toast.ok("Closed."); }
+      refresh();
     } catch (e) { toast.err(e); } finally { setConfirm(null); }
   };
   const dup = async () => { try { const r = await api.post(`/assignments/${id}/duplicate`); nav(`/teach/assignments/${r.id}/edit`); } catch (e) { toast.err(e); } };
   return (
     <Query q={q}>{(a: any) => (
       <div className="space-y-4">
-        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{t("Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
+        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} />{a.status === "published" && a.notify_at && <Chip tone="info">{t("Students are told {when}", { when: fmtDateTime(a.notify_at) })}</Chip>}<Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{t("Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
             <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> {t("Edit")}</Link><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/preview`}><Icon name="eye" size={12} /> {t("Preview as student")}</Link>
             <button className="btn btn-soft btn-sm" onClick={dup}>{t("Duplicate")}</button>
             <a className="btn btn-soft btn-sm" href={`/api/assignments/${a.id}/export.csv`}>{t("Export CSV")}</a>
-            {a.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setConfirm("publish")}>{t("Publish")}</button>}
+            {a.status === "draft" && (() => { const blocked = a.kind === "questions" && (!a.key || a.key.status !== "confirmed");
+              return <button className="btn btn-primary btn-sm" disabled={blocked} title={blocked ? t("Confirm the answer key first") : undefined} onClick={() => { setTell(true); setConfirm("publish"); }}>{t("Publish")}</button>; })()}
             {a.status === "published" && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm("close")}>{t("Close")}</button>}
             {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>{t("Delete")}</button>}
           </>} />
-        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("The answer key “{title}” isn't confirmed yet.", { title: a.key.title })} <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{t("Review it before publishing.")}</Link></div>}
+        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("The answer key “{title}” isn't confirmed yet.", { title: a.key.title })} <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{t("Review it before publishing.")}</Link> <span className="font-normal">{t("Publish stays off until the key is confirmed.")}</span></div>}
         <Cols cols={{ xs: 2, md: 3, lg: 5 }}>
 
           <Stat label="Students" value={a.counts.recipients} icon="users" />
@@ -82,7 +88,12 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
         {tab === "overview" && <Overview a={a} />}
         {tab === "analytics" && <Analytics id={a.id} />}
         <Confirm open={!!confirm} danger={confirm === "delete"} title={confirm === "publish" ? "Publish to students?" : confirm === "close" ? "Close this assignment?" : "Delete this draft?"} confirmLabel={confirm === "publish" ? "Publish" : confirm === "close" ? "Close" : "Delete"} onConfirm={doAction} onClose={() => setConfirm(null)}>
-          {confirm === "publish" && <p>{a.counts.recipients ? t("{n} students will be notified and can start straight away.", { n: a.counts.recipients }) : t("All students will be notified and can start straight away.")}</p>}
+          {confirm === "publish" && (() => { const later = a.available_from && new Date(a.available_from) > new Date(); return <div className="space-y-2">
+            <p>{later ? t("It opens {when}. Until then students can't start it.", { when: fmtDateTime(a.available_from) }) : t("Students can start straight away.")}</p>
+            <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} /> {later ? t("Notify students when it opens") : t("Notify students now")}</label>
+            {!tell && <p className="text-sm text-muted">{t("No notification is sent. Students still see it in their homework list.")}</p>}
+            {!later && <p className="text-xs text-muted">{t("Getting it ready in advance? Set an “Opens” time under Edit → Dates & rules, and students are told when it opens.")}</p>}
+          </div>; })()}
           {confirm === "close" && <p>{t("Students won't be able to hand in any more. Marking and releasing still work.")}</p>}
         </Confirm>
       </div>

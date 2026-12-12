@@ -19,6 +19,7 @@ import { getSettings } from "../lib/settings.js";
 import { petEvent } from "../services/pets.js";
 import { AiError, aiStatus } from "../services/ai/index.js";
 import { importQuestions, adaptItem, kindLabel } from "../services/activities/importer.js";
+import { activityToKeyItems } from "../services/activities/convert.js";
 
 export const activities = Router();
 const staff = requireRole("teacher", "admin");
@@ -140,7 +141,30 @@ activities.get("/activities/:id", h(async (req) => {
     locked: !!await one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [x.id]),
     classes: await all<any>("SELECT ac.class_id, ac.due_at, k.name FROM activity_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.activity_id=?", [x.id]),
     available_classes: await filterAsync((await all<any>("SELECT id, name FROM classes WHERE course_id=? AND archived=0", [x.course_id])), async (k) => await teachesClass(u, k.id)),
-    material: x.material_id ? await one<any>("SELECT id, title FROM materials WHERE id=?", [x.material_id]) : null };
+    material: x.material_id ? await one<any>("SELECT id, title FROM materials WHERE id=?", [x.material_id]) : null,
+    answer_key: settings.answer_key_id ? await one<any>("SELECT id, title, status FROM answer_keys WHERE id=?", [settings.answer_key_id]) ?? null : null };
+}));
+
+// Make an answer key from the activity's questions, for online homework marked against a key.
+activities.post("/activities/:id/to-answer-key", staff, h(async (req) => {
+  const x = await actFor(req, true);
+  const content = parseJson<any>(x.content_json, { items: [] });
+  const r = activityToKeyItems(x.type, content.items ?? []);
+  if (!r) throw badRequest("Only question activities (multiple choice, true or false, fill in the blank, short answer) can become an answer key.");
+  if (!r.items.length) throw badRequest("Add questions to the activity first.");
+  const id = uid("ak_");
+  await tx(async () => {
+    await insert("answer_keys", { id, title: x.title, course_id: x.course_id, owner_id: req.user!.id, status: "review", extraction_method: "activity", created_at: nowIso(), updated_at: nowIso() });
+    for (const [i, it] of r.items.entries()) {
+      const { options, alternatives, ...rest } = it;
+      await insert("key_items", { id: uid("ki_"), answer_key_id: id, position: i, ...rest, options_json: options ? JSON.stringify(options) : null, alternatives_json: JSON.stringify(alternatives ?? []) });
+    }
+    // Link the two (shown on both pages); an activity made from a key keeps its original link.
+    const settings = parseJson<any>(x.settings_json, {});
+    if (!settings.answer_key_id) await run("UPDATE activities SET settings_json=? WHERE id=?", [JSON.stringify({ ...settings, answer_key_id: id }), x.id]);
+  });
+  await audit(req, "answer_key.from_activity", "answer_key", id, { activity_id: x.id, items: r.items.length, skipped: r.skipped.length });
+  return { id, items: r.items.length, skipped: r.skipped };
 }));
 
 // Teacher edits the content. Items keep their `source` so support stays visible.
@@ -185,15 +209,16 @@ activities.post("/activities/:id/publish", staff, h(async (req) => {
   const x = await actFor(req, true);
   if (!["draft", "published"].includes(x.status)) throw badRequest("Only reviewed activities can be published.");
   if (!parseJson<any>(x.content_json, { items: [] }).items?.length) throw badRequest("Add at least one question first.");
-  const b = parse(z.object({ classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1) }), req.body);
+  const b = parse(z.object({ classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1), notify: z.boolean().optional() }), req.body);
   for (const c of b.classes) { const k = await one<any>("SELECT course_id FROM classes WHERE id=?", [c.class_id]); if (!k || k.course_id !== x.course_id || !await teachesClass(req.user!, c.class_id)) throw badRequest("Choose classes from this course that you teach."); }
   await tx(async () => {
     for (const c of b.classes) await run("INSERT INTO activity_classes (activity_id, class_id, due_at, published_at) VALUES (?,?,?,?) ON CONFLICT(activity_id, class_id) DO UPDATE SET due_at=excluded.due_at", [x.id, c.class_id, c.due_at ?? null, nowIso()]);
     await run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", [nowIso(), nowIso(), x.id]);
   });
-  for (const c of b.classes) for (const s of await all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [c.class_id]))
+  // Students are told unless the teacher publishes quietly (e.g. getting things ready in advance).
+  if (b.notify !== false) for (const c of b.classes) for (const s of await all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [c.class_id]))
     await notify(s.student_id, "activity", `New activity: ${x.title}`, TYPE_LABEL[x.type as ActivityType], `/play/${x.id}`, `act:${x.id}`);
-  await audit(req, "activity.publish", "activity", x.id, { classes: b.classes.map((c) => c.class_id) });
+  await audit(req, "activity.publish", "activity", x.id, { classes: b.classes.map((c) => c.class_id), notify: b.notify !== false });
   return { ok: true };
 }));
 activities.post("/activities/:id/unpublish", staff, h(async (req) => {

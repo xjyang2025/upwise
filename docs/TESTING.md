@@ -1,14 +1,14 @@
 # Testing report
 
-Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
 
 | Suite | Command | Result |
 |---|---|---|
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **29 / 29 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **30 / 30 pass** (about 50 s), twice in a row on the same database |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **64 / 64 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **39 / 39 pass** (about 1.7 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
@@ -48,9 +48,23 @@ Last full run: 5 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playw
 - End repeat on a date, after N classes, or never (planned a year ahead, capped at 500 lessons).
 - Alerts go to the teacher and actively enrolled students once each, only inside the alert window; withdrawn students, cancelled and past lessons, and classes with alerts off get nothing.
 
+**Setting homework (teacher feedback, `tests/homeworkSetup.test.ts`)**
+
+- Pasted questions with a space after a bracket or full stop (`2(x + 5) twice`, `x = 4. Find y`) are not split into extra questions; several short answers on one line still are.
+- A question that carries on to the next line keeps its text up to `=>`.
+- Algebra such as `4n` or `x = 4` is never stored as a Number, including from AI reading.
+- Duplicate multiple-choice options are named ("options A and C are the same"); options that differ only in capitals are allowed.
+- An answer key becomes a practice activity (and says what it left out), and an activity becomes an answer key with the right answer types.
+
 ## End-to-end tests (`e2e/tests`)
 
 Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300. The sample password and teacher code are generated per run, and a local SMTP sink (`e2e/mail-sink.ts`) receives emails so tests can read them.
+
+
+**Setting homework (`tests/homework-setup.spec.ts`)**
+
+- A pasted key becomes an activity from the key page; new levels have no difficulty; questions split evenly and move to a level in bulk; two questions are deleted at once; renaming the key renames the linked activity.
+- Photo uploads are on for new question homework; Publish stays off until the key is confirmed; publishing without a notification; with a future "Opens" time the notice waits until then.
 
 **Student (Mei)**
 

@@ -40,7 +40,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     material_ids: [],
     course_id: preset.course_id ?? "", class_ids: preset.class_id ? [preset.class_id] : [], topic_id: preset.topic_id ?? "", lesson_id: preset.lesson_id ?? null, title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
     answer_key_id: preset.answer_key_id ?? "", activity_id: preset.activity_id ?? "", rubric_id: "", max_marks: 10, due_at: isoLocalInput(due), available_from: "",
-    allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", max_attempts: 1, show_answers: true, submission_modes: ["online"],
+    allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", max_attempts: 1, show_answers: true, submission_modes: ["online", "upload"],
     essay: { prompt: "", min_words: 250, max_words: 600, time_limit_min: 60, grace_min: 2, auto_submit: true, allow_pause: false, formats: ["online"] },
   });
   const [reason, setReason] = useState("");
@@ -149,6 +149,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       {f.kind === "questions" && (
         <Section title="Marking" icon="check" tone="sage">
           <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
+          {(() => { const k = keys.data?.find((x: any) => x.id === f.answer_key_id); return k && k.status !== "confirmed" && <p className="mt-2 pxc bg-warn-soft p-2 text-sm font-semibold" role="status">{t("“{title}” isn't confirmed yet. You can save this as a draft now, but you can only publish it after you confirm the key.", { title: k.title })} <Link className="link" to={`/teach/answer-keys/${k.id}`}>{t("Check and confirm the key")}</Link></p>; })()}
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
             <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Students may upload photos/PDFs of handwritten work")}</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={f.show_answers} onChange={(e) => set("show_answers", e.target.checked)} /> {t("Show correct answers after release")}</label>

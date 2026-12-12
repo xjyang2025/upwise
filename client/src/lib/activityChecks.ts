@@ -9,6 +9,13 @@ export const isMulti = (i: any) => (typeof i.multi === "boolean" ? i.multi : Arr
 
 export const optionLetter = (j: number) => String.fromCharCode(65 + j);
 
+/** Options with the same text, as groups of letters. Capitals count ("RE-cord" and "re-CORD" are different); spacing doesn't. */
+export function sameOptions(opts: any[]): string[][] {
+  const at = new Map<string, string[]>();
+  opts.forEach((o, j) => { const t = String(o?.text ?? "").trim().replace(/\s+/g, " "); if (t) at.set(t, [...(at.get(t) ?? []), optionLetter(j)]); });
+  return [...at.values()].filter((g) => g.length > 1);
+}
+
 export function itemProblems(kind: string, i: any): string[] {
   const p: string[] = [];
   switch (kind) {
@@ -19,8 +26,7 @@ export function itemProblems(kind: string, i: any): string[] {
       if (opts.length < 2) p.push(tr("Add at least two options."));
       const blank = opts.map((o, j) => (filled(o.text) ? null : optionLetter(j))).filter(Boolean);
       if (blank.length) p.push(tr(blank.length > 1 ? "Options {list} are empty. Fill them in or remove them." : "Option {list} is empty. Fill it in or remove it.", { list: blank.join(", ") }));
-      const texts = opts.map((o) => String(o.text ?? "").trim().toLowerCase()).filter(Boolean);
-      if (new Set(texts).size < texts.length) p.push(tr("Two options are the same."));
+      for (const same of sameOptions(opts)) p.push(tr("Options {list} are the same. Change one of them or remove it.", { list: same.join(tr(" and ")) }));
       if (!correct.length) p.push(tr("Tick the correct answer."));
       else if (correct.length > 1 && !isMulti(i)) p.push(tr("{n} answers are ticked. Turn on \"Allow multiple answers\" or untick the extra ones.", { n: correct.length }));
       break;
