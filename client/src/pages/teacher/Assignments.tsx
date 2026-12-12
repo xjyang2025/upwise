@@ -4,15 +4,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { draftWarning, dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
 import { AttachedMaterials, Chip, COLOUR_BG, RichText, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
+import { useT } from "../../lib/i18n";
 
 const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
 
-export function Assignments() {
+export function Assignments() { const t = useT();
   const [status, setStatus] = useState<"active" | "draft" | "closed" | "all">("active");
   const q = useQuery({ queryKey: ["t-assignments"], queryFn: () => api.get("/assignments") });
   return (
     <div className="fit flex flex-col gap-4">
-      <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link data-tour="asg-new" to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> New assignment</Link>} />
+      <PageHeader icon="clipboard" tone="peach" title="Assignments" sub="Homework, essays, quizzes and paper work." actions={<Link data-tour="asg-new" to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> {t("New assignment")}</Link>} />
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((a) => status === "all" || (status === "active" ? a.status === "published" : a.status === status));
         const n = (s: string) => list.filter((a) => (s === "active" ? a.status === "published" : a.status === s)).length;
@@ -20,8 +21,8 @@ export function Assignments() {
         const forgotten = list.filter((a) => draftWarning(a)).length;
         return (
           <Window tour="asg-list" title="Set work" icon="clipboard" bar="peach-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
-            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{review} to review</Chip>}{forgotten > 0 && status !== "draft" && <button className="chip bg-danger-soft text-danger-ink" onClick={() => setStatus("draft")}>{forgotten} draft{forgotten > 1 ? "s" : ""} due soon</button>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
-          {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? "Drafts you save appear here until you publish them." : "Set work with New assignment."}</Empty> : (
+            actions={<div className="flex items-center gap-3 font-sans">{review > 0 && <Chip tone="warn">{t("{n} to review", { n: review })}</Chip>}{forgotten > 0 && status !== "draft" && <button className="chip bg-danger-soft text-danger-ink" onClick={() => setStatus("draft")}>{t(forgotten > 1 ? "{n} drafts due soon" : "{n} draft due soon", { n: forgotten })}</button>}<Tabs tabs={[["active", `Published (${n("active")})`], ["draft", `Drafts (${n("draft")})`], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
+          {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? t("Drafts you save appear here until you publish them.") : t("Set work with New assignment.")}</Empty> : (
           <Cols cols={{ xs: 1, xxl: 2 }} g={2}>{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
             return (
@@ -30,8 +31,8 @@ export function Assignments() {
                 <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
                 {draftWarning(a) && <Chip tone="danger"><Icon name="alert" size={12} /> {draftWarning(a)}</Chip>}
-                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>Handed in</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
-                {toReview > 0 && <Chip tone="warn">{toReview} to review</Chip>}{ready > 0 && <Chip tone="success">{ready} marked, not sent</Chip>}
+                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>{t("Handed in")}</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
+                {toReview > 0 && <Chip tone="warn">{t("{n} to review", { n: toReview })}</Chip>}{ready > 0 && <Chip tone="success">{t("{n} marked, not sent", { n: ready })}</Chip>}
               </Link>
             );
           })}</Cols>)}
@@ -41,33 +42,33 @@ export function Assignments() {
   );
 }
 
-export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "overview" | "analytics" }) {
+export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "overview" | "analytics" }) { const t = useT();
   const { id } = useParams();
   const q = useQuery({ queryKey: ["t-assignment", id], queryFn: () => api.get(`/assignments/${id}`), refetchInterval: (qq) => ((qq.state.data as any)?.students?.some((s: any) => s.submission?.status === "processing" || s.writing) ? 5000 : false) });
   const [tab, setTab] = useState(initialTab ?? "students");
-  const nav = useNavigate(); const t = useToast(); const qc = useQueryClient();
+  const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const [confirm, setConfirm] = useState<null | "publish" | "close" | "delete">(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["t-assignment", id] }); qc.invalidateQueries({ queryKey: ["t-assignments"] }); qc.invalidateQueries({ queryKey: ["teach-dashboard"] }); };
   const doAction = async () => {
     try {
       if (confirm === "delete") { await api.del(`/assignments/${id}`); nav("/teach/assignments"); return; }
-      await api.post(`/assignments/${id}/${confirm}`); t.ok(confirm === "publish" ? "Published — students have been notified." : "Closed."); refresh();
-    } catch (e) { t.err(e); } finally { setConfirm(null); }
+      await api.post(`/assignments/${id}/${confirm}`); toast.ok(confirm === "publish" ? "Published — students have been notified." : "Closed."); refresh();
+    } catch (e) { toast.err(e); } finally { setConfirm(null); }
   };
-  const dup = async () => { try { const r = await api.post(`/assignments/${id}/duplicate`); nav(`/teach/assignments/${r.id}/edit`); } catch (e) { t.err(e); } };
+  const dup = async () => { try { const r = await api.post(`/assignments/${id}/duplicate`); nav(`/teach/assignments/${r.id}/edit`); } catch (e) { toast.err(e); } };
   return (
     <Query q={q}>{(a: any) => (
       <div className="space-y-4">
-        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>Due {fmtDateTime(a.due_at)}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
+        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} /><Chip tone="info">{a.course.name}</Chip><Chip>{KIND[a.kind]}</Chip><span>{t("Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
-            <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> Edit</Link><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/preview`}><Icon name="eye" size={12} /> Preview as student</Link>
-            <button className="btn btn-soft btn-sm" onClick={dup}>Duplicate</button>
-            <a className="btn btn-soft btn-sm" href={`/api/assignments/${a.id}/export.csv`}>Export CSV</a>
-            {a.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setConfirm("publish")}>Publish</button>}
-            {a.status === "published" && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm("close")}>Close</button>}
-            {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>Delete</button>}
+            <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> {t("Edit")}</Link><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/preview`}><Icon name="eye" size={12} /> {t("Preview as student")}</Link>
+            <button className="btn btn-soft btn-sm" onClick={dup}>{t("Duplicate")}</button>
+            <a className="btn btn-soft btn-sm" href={`/api/assignments/${a.id}/export.csv`}>{t("Export CSV")}</a>
+            {a.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setConfirm("publish")}>{t("Publish")}</button>}
+            {a.status === "published" && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm("close")}>{t("Close")}</button>}
+            {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>{t("Delete")}</button>}
           </>} />
-        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">The answer key “{a.key.title}” isn't confirmed yet. <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>Review it</Link> before publishing.</div>}
+        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("The answer key “{title}” isn't confirmed yet.", { title: a.key.title })} <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{t("Review it before publishing.")}</Link></div>}
         <Cols cols={{ xs: 2, md: 3, lg: 5 }}>
 
           <Stat label="Students" value={a.counts.recipients} icon="users" />
@@ -81,55 +82,55 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
         {tab === "overview" && <Overview a={a} />}
         {tab === "analytics" && <Analytics id={a.id} />}
         <Confirm open={!!confirm} danger={confirm === "delete"} title={confirm === "publish" ? "Publish to students?" : confirm === "close" ? "Close this assignment?" : "Delete this draft?"} confirmLabel={confirm === "publish" ? "Publish" : confirm === "close" ? "Close" : "Delete"} onConfirm={doAction} onClose={() => setConfirm(null)}>
-          {confirm === "publish" && <p>{a.counts.recipients || "All"} students will be notified and can start straight away.</p>}
-          {confirm === "close" && <p>Students won't be able to hand in any more. Marking and releasing still work.</p>}
+          {confirm === "publish" && <p>{a.counts.recipients ? t("{n} students will be notified and can start straight away.", { n: a.counts.recipients }) : t("All students will be notified and can start straight away.")}</p>}
+          {confirm === "close" && <p>{t("Students won't be able to hand in any more. Marking and releasing still work.")}</p>}
         </Confirm>
       </div>
     )}</Query>
   );
 }
 
-function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) {
-  const t = useToast(); const [busy, setBusy] = useState(false);
+function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) { const t = useT();
+  const toast = useToast(); const [busy, setBusy] = useState(false);
   const [extend, setExtend] = useState<any>(null);
   const [ask, setAsk] = useState<null | "release_ready" | "accept_confident">(null);
   const bulk = async (action: string) => {
     setBusy(true); setAsk(null);
     try {
       const r = await api.post(`/assignments/${a.id}/bulk`, { action });
-      t.ok(action === "release_ready" ? `Sent marks to ${r.released}.${r.waiting ? ` ${r.waiting} still need review.` : ""}` : action === "accept_confident" ? `Kept ${r.accepted} sure auto-marks. Answers the checker was unsure of still need you.` : `Reminded ${r.reminded} student${r.reminded === 1 ? "" : "s"}.`);
+      toast.ok(action === "release_ready" ? `Sent marks to ${r.released}.${r.waiting ? ` ${r.waiting} still need review.` : ""}` : action === "accept_confident" ? `Kept ${r.accepted} sure auto-marks. Answers the checker was unsure of still need you.` : `Reminded ${r.reminded} student${r.reminded === 1 ? "" : "s"}.`);
       onChanged();
-    } catch (e) { t.err(e); } finally { setBusy(false); }
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const missing = a.students.filter((s: any) => !s.submission?.submitted_at).length;
   return (
     <Section>
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        <div><button className="btn btn-success btn-sm" disabled={busy || !a.counts.ready} onClick={() => setAsk("release_ready")}><Icon name="rocket" size={12} /> Send marks to students ({a.counts.ready} ready)</button>
-          <p className="mt-1 text-xs text-muted">{a.counts.ready ? "Students see their score and feedback for work that's fully marked." : "Nothing fully marked yet. Work appears here once every answer has a mark."}</p></div>
-        {a.kind === "questions" && <div><button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => setAsk("accept_confident")}><Icon name="check" size={12} /> Accept the sure auto-marks</button>
-          <p className="mt-1 text-xs text-muted">Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.</p></div>}
-        <div><button className="btn btn-soft btn-sm" disabled={busy || !missing || a.status !== "published"} onClick={() => bulk("remind_missing")}><Icon name="bell" size={12} /> Remind {missing} not handed in</button>
-          <p className="mt-1 text-xs text-muted">Sends each of them a reminder in the app.</p></div>
+        <div><button className="btn btn-success btn-sm" disabled={busy || !a.counts.ready} onClick={() => setAsk("release_ready")}><Icon name="rocket" size={12} /> {t("Send marks to students ({n} ready)", { n: a.counts.ready })}</button>
+          <p className="mt-1 text-xs text-muted">{a.counts.ready ? t("Students see their score and feedback for work that's fully marked.") : t("Nothing fully marked yet. Work appears here once every answer has a mark.")}</p></div>
+        {a.kind === "questions" && <div><button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => setAsk("accept_confident")}><Icon name="check" size={12} /> {t("Accept the sure auto-marks")}</button>
+          <p className="mt-1 text-xs text-muted">{t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}</p></div>}
+        <div><button className="btn btn-soft btn-sm" disabled={busy || !missing || a.status !== "published"} onClick={() => bulk("remind_missing")}><Icon name="bell" size={12} /> {t("Remind {n} not handed in", { n: missing })}</button>
+          <p className="mt-1 text-xs text-muted">{t("Sends each of them a reminder in the app.")}</p></div>
       </div>
       <Confirm open={!!ask} title={ask === "release_ready" ? `Send marks to ${a.counts.ready} student${a.counts.ready === 1 ? "" : "s"}?` : "Accept the sure auto-marks?"} confirmLabel={ask === "release_ready" ? "Send marks" : "Accept"}
         onConfirm={() => ask && bulk(ask)} onClose={() => setAsk(null)}>
-        {ask === "release_ready" ? <p>They'll see their score and feedback{a.show_answers ? " and the correct answers" : ""} straight away. Work that still needs checking ({a.counts.needs_review ?? 0}) isn't sent. You can still change a mark later; you'll be asked for a reason.</p>
-          : <p>Answers the checker marked right or wrong with confidence keep that mark. Anything it was unsure about, and open-ended answers, stay in your list to check.</p>}
+        {ask === "release_ready" ? <p>{t(a.show_answers ? "They'll see their score, feedback and the correct answers straight away. Work that still needs checking ({n}) isn't sent. You can still change a mark later; you'll be asked for a reason." : "They'll see their score and feedback straight away. Work that still needs checking ({n}) isn't sent. You can still change a mark later; you'll be asked for a reason.", { n: a.counts.needs_review ?? 0 })}</p>
+          : <p>{t("Answers the checker marked right or wrong with confidence keep that mark. Anything it was unsure about, and open-ended answers, stay in your list to check.")}</p>}
       </Confirm>
-      <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Student</th><th>Status</th><th>Handed in</th><th>Score</th><th>{a.kind === "essay" ? "Words" : "To check"}</th><th /></tr></thead><tbody>
+      <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Status")}</th><th>{t("Handed in")}</th><th>{t("Score")}</th><th>{a.kind === "essay" ? t("Words") : t("To check")}</th><th /></tr></thead><tbody>
         {a.students.map((r: any) => {
           const s = r.submission;
           return (
             <tr key={r.student_id}>
               <td className="font-semibold"><Link to={`/teach/students/${r.student_id}`} className="link">{r.name}</Link></td>
-              <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">Writing now</Chip><span className="text-[11px] text-muted">{r.writing.word_count} words · saved {relTime(r.writing.last_saved_at)}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
-              <td className="whitespace-nowrap text-sm">{s?.submitted_at ? <>{relTime(s.submitted_at)}{s.is_late ? <Chip tone="warn" className="ml-1">Late</Chip> : null}{s.auto_submitted ? <Chip tone="info" className="ml-1">Auto</Chip> : null}</> : "—"}</td>
+              <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Writing now")}</Chip><span className="text-[11px] text-muted">{t("{n} words", { n: r.writing.word_count })} · {t("saved {when}", { when: relTime(r.writing.last_saved_at) })}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
+              <td className="whitespace-nowrap text-sm">{s?.submitted_at ? <>{relTime(s.submitted_at)}{s.is_late ? <Chip tone="warn" className="ml-1">{t("Late")}</Chip> : null}{s.auto_submitted ? <Chip tone="info" className="ml-1">{t("Auto")}</Chip> : null}</> : "—"}</td>
               <td className="font-semibold">{s?.score !== null && s?.score !== undefined ? `${s.score}/${s.max_score}` : "—"}</td>
               <td>{a.kind === "essay" ? (s?.word_count ?? "—") : s?.pending ? <Chip tone="warn">{s.pending}</Chip> : s ? "—" : ""}</td>
               <td className="whitespace-nowrap text-right">
-                {r.writing && a.essay?.time_limit_min && <button className="btn btn-ghost btn-sm" onClick={() => setExtend(r)}>+ Time</button>}
-                {s?.submitted_at && <Link className="btn btn-soft btn-sm" to={`/teach/submissions/${s.id}`}>{s.status === "released" ? "View" : "Mark"}</Link>}
+                {r.writing && a.essay?.time_limit_min && <button className="btn btn-ghost btn-sm" onClick={() => setExtend(r)}>{t("+ Time")}</button>}
+                {s?.submitted_at && <Link className="btn btn-soft btn-sm" to={`/teach/submissions/${s.id}`}>{s.status === "released" ? t("View") : t("Mark")}</Link>}
               </td>
             </tr>
           );
@@ -140,58 +141,58 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) {
   );
 }
 
-function ExtendModal({ row, onClose, onDone }: { row: any; onClose: () => void; onDone: () => void }) {
-  const [minutes, setMinutes] = useState(10); const [reason, setReason] = useState(""); const t = useToast();
-  const go = async () => { try { await api.post(`/writing/${row.writing.id}/extend`, { minutes, reason }); t.ok(`Gave ${row.name} ${minutes} extra minutes.`); onDone(); onClose(); } catch (e) { t.err(e); } };
+function ExtendModal({ row, onClose, onDone }: { row: any; onClose: () => void; onDone: () => void }) { const t = useT();
+  const [minutes, setMinutes] = useState(10); const [reason, setReason] = useState(""); const toast = useToast();
+  const go = async () => { try { await api.post(`/writing/${row.writing.id}/extend`, { minutes, reason }); toast.ok(`Gave ${row.name} ${minutes} extra minutes.`); onDone(); onClose(); } catch (e) { toast.err(e); } };
   return (
-    <Modal open onClose={onClose} title={`Extra time for ${row.name}`} footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={reason.trim().length < 3} onClick={go}>Add time</button></>}>
+    <Modal open onClose={onClose} title={`Extra time for ${row.name}`} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={reason.trim().length < 3} onClick={go}>{t("Add time")}</button></>}>
       <div className="space-y-3"><Field label="Extra minutes"><input className="input" type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></Field>
-        <Field label="Reason (kept in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Access arrangement" /></Field></div>
+        <Field label="Reason (kept in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("e.g. Access arrangement")} /></Field></div>
     </Modal>
   );
 }
 
-function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) {
+function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) { const t = useT();
   const [scores, setScores] = useState<Record<string, string>>(() => Object.fromEntries(a.students.map((r: any) => [r.student_id, r.submission?.score ?? ""])));
-  const t = useToast();
+  const toast = useToast();
   const save = async () => {
-    try { await api.post(`/assignments/${a.id}/offline-scores`, { scores: Object.entries(scores).map(([student_id, v]) => ({ student_id, score: v === "" ? null : Number(v) })) }); t.ok("Scores saved. Release them when you're ready."); onSaved(); }
-    catch (e) { t.err(e); }
+    try { await api.post(`/assignments/${a.id}/offline-scores`, { scores: Object.entries(scores).map(([student_id, v]) => ({ student_id, score: v === "" ? null : Number(v) })) }); toast.ok("Scores saved. Release them when you're ready."); onSaved(); }
+    catch (e) { toast.err(e); }
   };
-  const bulk = async () => { try { const r = await api.post(`/assignments/${a.id}/bulk`, { action: "release_ready" }); t.ok(`Released ${r.released}.`); onSaved(); } catch (e) { t.err(e); } };
+  const bulk = async () => { try { const r = await api.post(`/assignments/${a.id}/bulk`, { action: "release_ready" }); toast.ok(`Released ${r.released}.`); onSaved(); } catch (e) { toast.err(e); } };
   return (
-    <Section title={`Enter scores (out of ${a.max_marks})`} action={<button className="btn btn-success btn-sm" disabled={!a.counts.ready} onClick={bulk}>Release ready ({a.counts.ready})</button>}>
-      <table className="tbl"><thead><tr><th>Student</th><th>Score</th><th>Status</th></tr></thead><tbody>
+    <Section title={`Enter scores (out of ${a.max_marks})`} action={<button className="btn btn-success btn-sm" disabled={!a.counts.ready} onClick={bulk}>{t("Release ready ({n})", { n: a.counts.ready })}</button>}>
+      <table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Score")}</th><th>{t("Status")}</th></tr></thead><tbody>
         {a.students.map((r: any) => <tr key={r.student_id}><td className="font-semibold">{r.name}</td><td><input className="input w-24" type="number" min={0} max={a.max_marks} step="0.5" value={scores[r.student_id] ?? ""} onChange={(e) => setScores({ ...scores, [r.student_id]: e.target.value })} aria-label={`Score for ${r.name}`} /></td><td>{r.submission ? <StatusChip s={r.submission.status} /> : "—"}</td></tr>)}
       </tbody></table>
-      <button className="btn btn-primary mt-3" onClick={save}>Save scores</button>
+      <button className="btn btn-primary mt-3" onClick={save}>{t("Save scores")}</button>
     </Section>
   );
 }
 
-function Overview({ a }: { a: any }) {
+function Overview({ a }: { a: any }) { const t = useT();
   return (
     <div className="row row-stretch g-4">
       <div className="col-lg-6"><Section title="Settings" icon="gear" tone="lilac"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
-        <dt className="text-muted">Category</dt><dd className="capitalize">{a.category}</dd>
-        <dt className="text-muted">Opens</dt><dd>{a.available_from ? fmtDateTime(a.available_from) : "Straight away"}</dd>
-        <dt className="text-muted">Due</dt><dd>{fmtDateTime(a.due_at)}</dd>
-        <dt className="text-muted">Late work</dt><dd>{a.allow_late ? `Accepted${a.late_penalty_pct ? `, −${a.late_penalty_pct}%` : ""}${a.late_cutoff_at ? ` until ${fmtDateTime(a.late_cutoff_at)}` : ""}` : "Not accepted"}</dd>
-        <dt className="text-muted">Attempts</dt><dd>{a.max_attempts}</dd>
-        <dt className="text-muted">Show answers</dt><dd>{a.show_answers ? "After release" : "No"}</dd>
-        <dt className="text-muted">Max marks</dt><dd>{a.max_marks}</dd>
-        {a.key && <><dt className="text-muted">Answer key</dt><dd><Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{a.key.title}</Link> <StatusChip s={a.key.status === "review" ? "review" : a.key.status} /></dd></>}
-        {a.activity && <><dt className="text-muted">Activity</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
-        {a.essay && <><dt className="text-muted">Essay</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : "Untimed"}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? " · pausing allowed" : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
+        <dt className="text-muted">{t("Category")}</dt><dd className="capitalize">{t(a.category)}</dd>
+        <dt className="text-muted">{t("Opens")}</dt><dd>{a.available_from ? fmtDateTime(a.available_from) : t("Straight away")}</dd>
+        <dt className="text-muted">{t("Due")}</dt><dd>{fmtDateTime(a.due_at)}</dd>
+        <dt className="text-muted">{t("Late work")}</dt><dd>{a.allow_late ? `${t("Accepted")}${a.late_penalty_pct ? `, −${a.late_penalty_pct}%` : ""}${a.late_cutoff_at ? ` ${t("until {when}", { when: fmtDateTime(a.late_cutoff_at) })}` : ""}` : t("Not accepted")}</dd>
+        <dt className="text-muted">{t("Attempts")}</dt><dd>{a.max_attempts}</dd>
+        <dt className="text-muted">{t("Show answers")}</dt><dd>{a.show_answers ? t("After release") : t("No")}</dd>
+        <dt className="text-muted">{t("Max marks")}</dt><dd>{a.max_marks}</dd>
+        {a.key && <><dt className="text-muted">{t("Answer key")}</dt><dd><Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{a.key.title}</Link> <StatusChip s={a.key.status === "review" ? "review" : a.key.status} /></dd></>}
+        {a.activity && <><dt className="text-muted">{t("Activity")}</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
+        {a.essay && <><dt className="text-muted">{t("Essay")}</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : t("Untimed")}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? t(" · pausing allowed") : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
       </dl></Section></div>
-      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <RichText text={a.instructions} className="text-sm" /> : <p className="text-sm text-muted">None.</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
+      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <RichText text={a.instructions} className="text-sm" /> : <p className="text-sm text-muted">{t("None.")}</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
         {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
-        {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section></div>
+        {a.questions?.length > 0 && <p className="mt-3 text-sm">{t("{n} questions from the answer key.", { n: a.questions.length })}</p>}</Section></div>
     </div>
   );
 }
 
-function Analytics({ id }: { id: string }) {
+function Analytics({ id }: { id: string }) { const t = useT();
   const q = useQuery({ queryKey: ["asg-analytics", id], queryFn: () => api.get(`/assignments/${id}/analytics`) });
   return (
     <Query q={q}>{(d: any) => (
@@ -200,8 +201,8 @@ function Analytics({ id }: { id: string }) {
         {d.released > 0 && <Section title="Score spread" icon="chart" tone="sage"><div className="flex h-32 items-end gap-3">{d.bands.map((b: any) => <div key={b.band} className="flex flex-1 flex-col items-center gap-1"><span className="text-xs font-semibold">{b.n}</span><div className="w-full pxc border-2 border-plum bg-primary" style={{ height: `${(b.n / Math.max(1, ...d.bands.map((x: any) => x.n))) * 90}px` }} /><span className="text-[11px] text-muted">{b.band}</span></div>)}</div></Section>}
         {d.items.length > 0 && (
           <Section title="Questions, hardest first" icon="target" tone="pink">
-            <table className="tbl"><thead><tr><th>Q</th><th>Question</th><th>Average</th><th>Common wrong answers</th></tr></thead><tbody>
-              {[...d.items].sort((x: any, y: any) => (x.avg ?? 101) - (y.avg ?? 101)).map((it: any) => <tr key={it.id}><td className="font-semibold">{it.label}</td><td className="text-sm">{it.prompt ?? "—"}</td><td className="w-40">{it.avg !== null ? <><ProgressBar value={it.avg} tone={it.avg < 50 ? "danger" : it.avg < 75 ? "warn" : "success"} /><span className="text-xs font-semibold">{it.avg}% · {it.correct}/{it.answered} right</span></> : <span className="text-xs text-muted">No data</span>}{it.pending > 0 && <div className="text-xs text-warn">{it.pending} unchecked</div>}</td><td className="text-xs">{it.common_wrong.map((w: any) => <span key={w.a} className="mr-1 inline-block pxc bg-danger-soft px-1.5 font-mono">{w.a} ×{w.n}</span>)}</td></tr>)}
+            <table className="tbl"><thead><tr><th>Q</th><th>{t("Question")}</th><th>{t("Average")}</th><th>{t("Common wrong answers")}</th></tr></thead><tbody>
+              {[...d.items].sort((x: any, y: any) => (x.avg ?? 101) - (y.avg ?? 101)).map((it: any) => <tr key={it.id}><td className="font-semibold">{it.label}</td><td className="text-sm">{it.prompt ?? "—"}</td><td className="w-40">{it.avg !== null ? <><ProgressBar value={it.avg} tone={it.avg < 50 ? "danger" : it.avg < 75 ? "warn" : "success"} /><span className="text-xs font-semibold">{it.avg}% · {t("{n}/{total} right", { n: it.correct, total: it.answered })}</span></> : <span className="text-xs text-muted">{t("No data")}</span>}{it.pending > 0 && <div className="text-xs text-warn">{t("{n} unchecked", { n: it.pending })}</div>}</td><td className="text-xs">{it.common_wrong.map((w: any) => <span key={w.a} className="mr-1 inline-block pxc bg-danger-soft px-1.5 font-mono">{w.a} ×{w.n}</span>)}</td></tr>)}
             </tbody></table>
           </Section>
         )}

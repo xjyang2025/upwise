@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime, isoLocalInput } from "../../lib/format";
 import { Field, Icon, PageHeader, Section, Spinner, useToast } from "../../components/ui";
 import { useMyCourses } from "./Materials";
+import { useT } from "../../lib/i18n";
 
 const KINDS: [string, string, string][] = [
   ["questions", "Questions", "Students type answers online (or upload their work); marked against a confirmed answer key."],
@@ -23,13 +24,13 @@ export default function AssignmentEditor() {
   return <Editor a={existing.data} preset={{ answer_key_id: sp.get("key"), activity_id: sp.get("activity"), course_id: sp.get("course"), class_id: sp.get("class"), lesson_id: sp.get("lesson"), topic_id: sp.get("topic") }} />;
 }
 
-function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> }) {
+function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> }) { const t = useT();
   const courses = useMyCourses();
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api.get("/classes") });
   const keys = useQuery({ queryKey: ["answer-keys"], queryFn: () => api.get("/answer-keys") });
   const acts = useQuery({ queryKey: ["t-activities"], queryFn: () => api.get("/activities") });
   const rubrics = useQuery({ queryKey: ["rubrics"], queryFn: () => api.get("/rubrics") });
-  const nav = useNavigate(); const t = useToast(); const qc = useQueryClient();
+  const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const due = new Date(Date.now() + 7 * 864e5); due.setHours(23, 0, 0, 0);
   const [f, setF] = useState<any>(() => a ? {
     ...a, class_ids: a.classes.map((k: any) => k.id), due_at: local(a.due_at), available_from: local(a.available_from), late_cutoff_at: local(a.late_cutoff_at),
@@ -93,7 +94,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     api.get(`/lessons/${preset.lesson_id}`).then(applyLesson).catch(() => {});
   }, []);
   const weightOf = (cat: string) => course?.grading?.[cat];
-  const countsLabel = (cat: string) => { const w = weightOf(cat); return course ? `${cat} (${w ? `${w}% of the grade` : "not counted in the grade"})` : cat; };
+  const countsLabel = (cat: string) => { const w = weightOf(cat); return course ? `${t(cat)} (${w ? t("{n}% of the grade", { n: w }) : t("not counted in the grade")})` : t(cat); };
   const submitted = a && a.counts?.submitted > 0;
   const dueChanged = a && a.status === "published" && toIso(f.due_at) !== a.due_at;
   const save = async () => {
@@ -109,10 +110,10 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       essay: f.kind === "essay" ? { ...f.essay, min_words: f.essay.min_words ? Number(f.essay.min_words) : null, max_words: f.essay.max_words ? Number(f.essay.max_words) : null, time_limit_min: f.essay.time_limit_min ? Number(f.essay.time_limit_min) : null, grace_min: Number(f.essay.grace_min) || 0 } : undefined,
     };
     try {
-      if (a) { await api.patch(`/assignments/${a.id}`, { ...body, reason: reason || undefined }); t.ok(dueChanged ? "Saved. Students were told about the new due date." : "Saved."); qc.invalidateQueries({ queryKey: ["t-assignment", a.id] }); nav(`/teach/assignments/${a.id}`); }
-      else { const r = await api.post("/assignments", body); t.ok("Saved as a draft. Publish it when you're ready."); nav(`/teach/assignments/${r.id}`); }
+      if (a) { await api.patch(`/assignments/${a.id}`, { ...body, reason: reason || undefined }); toast.ok(dueChanged ? "Saved. Students were told about the new due date." : "Saved."); qc.invalidateQueries({ queryKey: ["t-assignment", a.id] }); nav(`/teach/assignments/${a.id}`); }
+      else { const r = await api.post("/assignments", body); toast.ok("Saved as a draft. Publish it when you're ready."); nav(`/teach/assignments/${r.id}`); }
       qc.invalidateQueries({ queryKey: ["t-assignments"] });
-    } catch (e) { t.err(e); } finally { setBusy(false); }
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const confirmedKeys = (keys.data ?? []).filter((k: any) => (!f.course_id || !k.course_id || k.course_id === f.course_id));
   const courseActs = (acts.data ?? []).filter((x: any) => x.course_id === f.course_id && ["draft", "published"].includes(x.status));
@@ -122,13 +123,13 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
-        <div role="group" aria-label="Kind of work" className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
-          <button key={k} type="button" aria-pressed={f.kind === k} aria-label={l} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{l}</b><span id={`kind-${k}`} className="text-[11px] text-muted">{d}</span></button>))}</div>
-        {submitted && <p className="mt-2 text-xs text-muted">Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.</p>}
+        <div role="group" aria-label={t("Kind of work")} className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
+          <button key={k} type="button" aria-pressed={f.kind === k} aria-label={t(l)} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{t(l)}</b><span id={`kind-${k}`} className="text-[11px] text-muted">{t(d)}</span></button>))}</div>
+        {submitted && <p className="mt-2 text-xs text-muted">{t("Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.")}</p>}
       </Section>
       {!a && (lessons.data?.length ?? 0) > 0 && <Section title="Set from a lesson" icon="calendar" tone="sky" sub="Fills in the class, topic, a title and the due time (the start of that class's next lesson).">
-        <select className="input" aria-label="Set from a lesson" value={fromLesson} onChange={(e) => { const l = lessons.data.find((x: any) => x.id === e.target.value); if (l) applyLesson(l); else setFromLesson(""); }}>
-          <option value="">Choose a lesson…</option>
+        <select className="input" aria-label={t("Set from a lesson")} value={fromLesson} onChange={(e) => { const l = lessons.data.find((x: any) => x.id === e.target.value); if (l) applyLesson(l); else setFromLesson(""); }}>
+          <option value="">{t("Choose a lesson…")}</option>
           {(["Recent lessons", "Coming up"] as const).map((g) => { const now = new Date().toISOString(); const ls = lessons.data.filter((l: any) => l.status !== "cancelled" && (g === "Recent lessons" ? l.starts_at <= now : l.starts_at > now)); const list = g === "Recent lessons" ? [...ls].reverse() : ls;
             return list.length ? <optgroup key={g} label={g}>{list.map((l: any) => <option key={l.id} value={l.id}>{fmtDateTime(l.starts_at)} · {l.class_name} · {l.title}</option>)}</optgroup> : null; })}
         </select>
@@ -136,29 +137,29 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       <Section title="Basics" icon="note" tone="peach">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Title"><input className="input" value={f.title} onChange={(e) => set("title", e.target.value)} /></Field>
-          <Field label="Course"><select className="input" value={f.course_id} disabled={!!submitted} onChange={(e) => setF({ ...f, course_id: e.target.value, class_ids: [], topic_id: "" })}><option value="">Choose…</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-          <Field label="Classes">{myClasses.length ? <div className="flex flex-wrap gap-2">{myClasses.map((k: any) => <label key={k.id} className={`chip cursor-pointer border-2 ${f.class_ids.includes(k.id) ? "border-primary bg-primary-soft" : "border-edge"}`}><input type="checkbox" className="sr-only" checked={f.class_ids.includes(k.id)} onChange={(e) => set("class_ids", e.target.checked ? [...f.class_ids, k.id] : f.class_ids.filter((x: string) => x !== k.id))} />{k.name} ({k.students})</label>)}</div> : <p className="text-sm text-muted">{f.course_id ? "You don't teach a class in this course." : "Choose a course first."}</p>}</Field>
+          <Field label="Course"><select className="input" value={f.course_id} disabled={!!submitted} onChange={(e) => setF({ ...f, course_id: e.target.value, class_ids: [], topic_id: "" })}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Classes">{myClasses.length ? <div className="flex flex-wrap gap-2">{myClasses.map((k: any) => <label key={k.id} className={`chip cursor-pointer border-2 ${f.class_ids.includes(k.id) ? "border-primary bg-primary-soft" : "border-edge"}`}><input type="checkbox" className="sr-only" checked={f.class_ids.includes(k.id)} onChange={(e) => set("class_ids", e.target.checked ? [...f.class_ids, k.id] : f.class_ids.filter((x: string) => x !== k.id))} />{k.name} ({k.students})</label>)}</div> : <p className="text-sm text-muted">{f.course_id ? t("You don't teach a class in this course.") : t("Choose a course first.")}</p>}</Field>
           <Field label="Topic"><TopicPicker courseId={f.course_id} topics={course?.topics ?? []} value={f.topic_id ?? ""} onChange={(v) => set("topic_id", v)} /></Field>
-          {f.kind !== "essay" ? <Field label="Counts as" hint={course ? `Grade weights for ${course.name}: ${Object.entries(course.grading ?? {}).map(([k, v]) => `${k} ${v}%`).join(", ") || "none set"}.` : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
-            : course && <p className="self-end pb-2 text-sm text-muted">Counts as {countsLabel("essay")}.</p>}
+          {f.kind !== "essay" ? <Field label="Counts as" hint={course ? t("Grade weights for {name}: {list}.", { name: course.name, list: Object.entries(course.grading ?? {}).map(([k, v]) => `${t(k)} ${v}%`).join(", ") || t("none set") }) : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
+            : course && <p className="self-end pb-2 text-sm text-muted">{t("Counts as")} {countsLabel("essay")}.</p>}
         </div>
         <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[90px]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
         {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
       {f.kind === "questions" && (
         <Section title="Marking" icon="check" tone="sage">
-          <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">Choose…</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {k.items} questions{k.status !== "confirmed" ? " (not confirmed yet)" : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">New key</Link></div></Field>
+          <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> Students may upload photos/PDFs of handwritten work</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={f.show_answers} onChange={(e) => set("show_answers", e.target.checked)} /> Show correct answers after release</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Students may upload photos/PDFs of handwritten work")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={f.show_answers} onChange={(e) => set("show_answers", e.target.checked)} /> {t("Show correct answers after release")}</label>
           </div>
         </Section>
       )}
-      {f.kind === "activity" && <Section title="Activity" icon="puzzle" tone="lilac">{!f.course_id ? <p className="text-sm text-muted">Choose a course under Basics first. The activities for that course are listed here.</p> : <>
-        <Field label="Which activity?"><select className="input" value={f.activity_id ?? ""} disabled={!courseActs.length} onChange={(e) => set("activity_id", e.target.value)}><option value="">{courseActs.length ? "Choose…" : "No activities in this course yet"}</option>{courseActs.map((x: any) => <option key={x.id} value={x.id}>{x.title} ({x.label}{x.status === "draft" ? ", draft" : ""})</option>)}</select></Field>
-        {!courseActs.length && <div className="mt-3 pxc bg-sunken p-3 text-sm"><p>You haven't made an activity for {course?.name ?? "this course"} yet. Make one, then use <b>Set as homework</b> on it (or come back here and pick it).</p>
-          <div className="mt-2 flex flex-wrap gap-2"><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=write&course=${f.course_id}`}>Write my own questions</Link><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=material&course=${f.course_id}`}>Make from an uploaded material</Link></div></div>}
-        <p className="mt-2 text-xs text-muted">Publishing the assignment also publishes the activity to these classes.</p></>}</Section>}
+      {f.kind === "activity" && <Section title="Activity" icon="puzzle" tone="lilac">{!f.course_id ? <p className="text-sm text-muted">{t("Choose a course under Basics first. The activities for that course are listed here.")}</p> : <>
+        <Field label="Which activity?"><select className="input" value={f.activity_id ?? ""} disabled={!courseActs.length} onChange={(e) => set("activity_id", e.target.value)}><option value="">{courseActs.length ? t("Choose…") : t("No activities in this course yet")}</option>{courseActs.map((x: any) => <option key={x.id} value={x.id}>{x.title} ({x.label}{x.status === "draft" ? t(", draft") : ""})</option>)}</select></Field>
+        {!courseActs.length && <div className="mt-3 pxc bg-sunken p-3 text-sm"><p>{t("You haven't made an activity for {course} yet. Make one, then use “Set as homework” on it (or come back here and pick it).", { course: course?.name ?? t("this course") })}</p>
+          <div className="mt-2 flex flex-wrap gap-2"><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=write&course=${f.course_id}`}>{t("Write my own questions")}</Link><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=material&course=${f.course_id}`}>{t("Make from an uploaded material")}</Link></div></div>}
+        <p className="mt-2 text-xs text-muted">{t("Publishing the assignment also publishes the activity to these classes.")}</p></>}</Section>}
       {f.kind === "essay" && (
         <Section title="Writing settings" icon="pencil" tone="peach">
           <Field label="Prompt (shown at the top of the editor)"><textarea className="input" value={f.essay.prompt ?? ""} onChange={(e) => setE("prompt", e.target.value)} /></Field>
@@ -169,48 +170,48 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
             <Field label="Grace (min)"><input className="input" type="number" value={f.essay.grace_min ?? 0} onChange={(e) => setE("grace_min", e.target.value)} /></Field>
           </div>
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.essay.allow_pause} onChange={(e) => setE("allow_pause", e.target.checked)} /> Allow pausing</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={(f.essay.formats ?? ["online"]).includes("upload")} onChange={(e) => setE("formats", e.target.checked ? ["online", "upload"] : ["online"])} /> Also accept Word/PDF upload</label>
-            <span className="text-muted">Auto-submit when time runs out is always on for timed essays.</span>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.essay.allow_pause} onChange={(e) => setE("allow_pause", e.target.checked)} /> {t("Allow pausing")}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={(f.essay.formats ?? ["online"]).includes("upload")} onChange={(e) => setE("formats", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Also accept Word/PDF upload")}</label>
+            <span className="text-muted">{t("Auto-submit when time runs out is always on for timed essays.")}</span>
           </div>
-          <div className="mt-3"><Field label="Rubric"><div className="flex gap-2"><select className="input" value={f.rubric_id ?? ""} onChange={(e) => set("rubric_id", e.target.value)}><option value="">No rubric — one overall mark</option>{(rubrics.data ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.title} ({r.criteria.reduce((s: number, c: any) => s + c.max, 0)} marks)</option>)}</select><button className="btn btn-soft whitespace-nowrap" onClick={() => setNewRubric(true)}>New rubric</button></div></Field></div>
+          <div className="mt-3"><Field label="Rubric"><div className="flex gap-2"><select className="input" value={f.rubric_id ?? ""} onChange={(e) => set("rubric_id", e.target.value)}><option value="">{t("No rubric — one overall mark")}</option>{(rubrics.data ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.title} {t("({n} marks)", { n: r.criteria.reduce((s: number, c: any) => s + c.max, 0) })}</option>)}</select><button className="btn btn-soft whitespace-nowrap" onClick={() => setNewRubric(true)}>{t("New rubric")}</button></div></Field></div>
           {newRubric && <RubricMaker onDone={(rid) => { setNewRubric(false); qc.invalidateQueries({ queryKey: ["rubrics"] }); set("rubric_id", rid); }} onCancel={() => setNewRubric(false)} />}
         </Section>
       )}
       {(["file", "offline"].includes(f.kind) || (f.kind === "essay" && !f.rubric_id)) && <Section title="Marks" icon="star" tone="butter"><Field label="Out of"><input className="input w-32" type="number" min={1} value={f.max_marks ?? ""} onChange={(e) => set("max_marks", e.target.value)} /></Field></Section>}
       <Section title="Dates & rules" icon="calendar" tone="sky">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Due" hint={nextLesson ? (!dueTouched ? `Set to the start of the next lesson (${fmtDateTime(nextLesson)}).` : undefined) : f.class_ids.length ? "No upcoming lesson found for these classes." : undefined}><input className="input" type="datetime-local" value={f.due_at} onChange={(e) => { setDueTouched(true); set("due_at", e.target.value); }} />
-            {nextLesson && dueTouched && <button type="button" className="link mt-1 text-xs" onClick={() => { setDueTouched(false); set("due_at", isoLocalInput(new Date(nextLesson))); }}>Due before next lesson ({fmtDateTime(nextLesson)})</button>}</Field>
+          <Field label="Due" hint={nextLesson ? (!dueTouched ? t("Set to the start of the next lesson ({when}).", { when: fmtDateTime(nextLesson) }) : undefined) : f.class_ids.length ? "No upcoming lesson found for these classes." : undefined}><input className="input" type="datetime-local" value={f.due_at} onChange={(e) => { setDueTouched(true); set("due_at", e.target.value); }} />
+            {nextLesson && dueTouched && <button type="button" className="link mt-1 text-xs" onClick={() => { setDueTouched(false); set("due_at", isoLocalInput(new Date(nextLesson))); }}>{t("Due before next lesson ({when})", { when: fmtDateTime(nextLesson) })}</button>}</Field>
           <Field label="Opens (optional)"><input className="input" type="datetime-local" value={f.available_from ?? ""} onChange={(e) => set("available_from", e.target.value)} /></Field>
           <Field label="Attempts"><input className="input" type="number" min={1} max={10} value={f.max_attempts} onChange={(e) => set("max_attempts", e.target.value)} /></Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.allow_late} onChange={(e) => set("allow_late", e.target.checked)} /> Accept late work</label>
+        <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.allow_late} onChange={(e) => set("allow_late", e.target.checked)} /> {t("Accept late work")}</label>
         {f.allow_late && <div className="mt-2 grid gap-3 sm:grid-cols-2"><Field label="Late penalty %"><input className="input" type="number" min={0} max={100} value={f.late_penalty_pct} onChange={(e) => set("late_penalty_pct", e.target.value)} /></Field><Field label="Late cut-off (optional)"><input className="input" type="datetime-local" value={f.late_cutoff_at ?? ""} onChange={(e) => set("late_cutoff_at", e.target.value)} /></Field></div>}
-        {dueChanged && <div className="mt-3"><Field label="Reason for changing the due date (recorded in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Lesson cancelled" /></Field></div>}
+        {dueChanged && <div className="mt-3"><Field label="Reason for changing the due date (recorded in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("e.g. Lesson cancelled")} /></Field></div>}
       </Section>
-      <div className="flex justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>Cancel</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? "Saving…" : a ? "Save changes" : "Save draft"}</button></div>
+      <div className="flex justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>{t("Cancel")}</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? t("Saving…") : a ? t("Save changes") : t("Save draft")}</button></div>
     </div>
   );
 }
 
-function RubricMaker({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) {
+function RubricMaker({ onDone, onCancel }: { onDone: (id: string) => void; onCancel: () => void }) { const t = useT();
   const [title, setTitle] = useState("");
   const [crit, setCrit] = useState([{ id: "c1", label: "Content & ideas", description: "", max: 10 }, { id: "c2", label: "Organisation", description: "", max: 10 }, { id: "c3", label: "Language & accuracy", description: "", max: 10 }]);
-  const t = useToast();
-  const save = async () => { try { const r = await api.post("/rubrics", { title, criteria: crit.map((c) => ({ ...c, max: Number(c.max) })) }); onDone(r.id); } catch (e) { t.err(e); } };
+  const toast = useToast();
+  const save = async () => { try { const r = await api.post("/rubrics", { title, criteria: crit.map((c) => ({ ...c, max: Number(c.max) })) }); onDone(r.id); } catch (e) { toast.err(e); } };
   return (
     <div className="mt-3 pxc border-2 border-primary bg-primary-soft/40 p-3">
       <Field label="Rubric name"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <div className="mt-2 space-y-2">{crit.map((c, i) => (
-        <div key={c.id} className="grid grid-cols-[1fr_2fr_80px_auto] gap-2"><input className="input" value={c.label} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} aria-label="Criterion" /><input className="input" placeholder="What good looks like" value={c.description} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} /><input className="input" type="number" min={1} value={c.max} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, max: Number(e.target.value) } : x))} aria-label="Max marks" /><button className="btn btn-ghost btn-sm" onClick={() => setCrit(crit.filter((_, j) => j !== i))} aria-label="Remove"><Icon name="close" size={12} /></button></div>))}</div>
-      <div className="mt-2 flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => setCrit([...crit, { id: `c${Date.now() % 100000}`, label: "", description: "", max: 5 }])}>Add criterion</button><span className="flex-1" /><button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm" disabled={!title || !crit.length || crit.some((c) => !c.label)} onClick={save}>Save rubric</button></div>
+        <div key={c.id} className="grid grid-cols-[1fr_2fr_80px_auto] gap-2"><input className="input" value={c.label} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} aria-label={t("Criterion")} /><input className="input" placeholder={t("What good looks like")} value={c.description} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} /><input className="input" type="number" min={1} value={c.max} onChange={(e) => setCrit(crit.map((x, j) => j === i ? { ...x, max: Number(e.target.value) } : x))} aria-label={t("Max marks")} /><button className="btn btn-ghost btn-sm" onClick={() => setCrit(crit.filter((_, j) => j !== i))} aria-label={t("Remove")}><Icon name="close" size={12} /></button></div>))}</div>
+      <div className="mt-2 flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => setCrit([...crit, { id: `c${Date.now() % 100000}`, label: "", description: "", max: 5 }])}>{t("Add criterion")}</button><span className="flex-1" /><button className="btn btn-ghost btn-sm" onClick={onCancel}>{t("Cancel")}</button><button className="btn btn-primary btn-sm" disabled={!title || !crit.length || crit.some((c) => !c.label)} onClick={save}>{t("Save rubric")}</button></div>
     </div>
   );
 }
 
 /** Topics grouped by their prefix ("Grammar: …" → Grammar), with a search box once the list gets long. */
-function TopicPicker({ courseId, topics, value, onChange }: { courseId?: string; topics: any[]; value: string; onChange: (v: string) => void }) {
+function TopicPicker({ courseId, topics, value, onChange }: { courseId?: string; topics: any[]; value: string; onChange: (v: string) => void }) { const t = useT();
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
   const qc = useQueryClient(); const toast = useToast();
@@ -231,23 +232,23 @@ function TopicPicker({ courseId, topics, value, onChange }: { courseId?: string;
   }, [topics, q, value]);
   const grouped = groups.length > 1 || (groups[0] && groups[0][0] !== "Other");
   return <div className="space-y-1.5">
-    {topics.length > 8 && <input className="input h-9" type="search" placeholder="Search topics…" aria-label="Search topics" value={q} onChange={(e) => setQ(e.target.value)} />}
-    <select className="input" aria-label="Topic" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{q && !groups.length ? "No topic matches" : "—"}</option>
-      {grouped ? groups.map(([g, ts]) => <optgroup key={g} label={g}>{ts.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</optgroup>)
-        : groups.flatMap(([, ts]) => ts).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+    {topics.length > 8 && <input className="input h-9" type="search" placeholder={t("Search topics…")} aria-label={t("Search topics")} value={q} onChange={(e) => setQ(e.target.value)} />}
+    <select className="input" aria-label={t("Topic")} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{q && !groups.length ? t("No topic matches") : "—"}</option>
+      {grouped ? groups.map(([g, ts]) => <optgroup key={g} label={g}>{ts.map((tp) => <option key={tp.id} value={tp.id}>{tp.label}</option>)}</optgroup>)
+        : groups.flatMap(([, ts]) => ts).map((tp) => <option key={tp.id} value={tp.id}>{tp.title}</option>)}
     </select>
-    {courseId && (adding === null ? <button type="button" className="btn-quiet !px-0 text-xs" onClick={() => setAdding(q)}><Icon name="plus" size={11} /> New topic</button> : (
+    {courseId && (adding === null ? <button type="button" className="btn-quiet !px-0 text-xs" onClick={() => setAdding(q)}><Icon name="plus" size={11} /> {t("New topic")}</button> : (
       <div className="flex gap-1.5">
-        <input className="input h-9 flex-1" autoFocus aria-label="New topic title" placeholder="e.g. Algebra: foundations" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (adding.trim()) add(); } if (e.key === "Escape") setAdding(null); }} />
-        <button type="button" className="btn btn-soft btn-sm" disabled={!adding.trim()} onClick={add}>Add</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(null)}>Cancel</button>
+        <input className="input h-9 flex-1" autoFocus aria-label={t("New topic title")} placeholder={t("e.g. Algebra: foundations")} value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (adding.trim()) add(); } if (e.key === "Escape") setAdding(null); }} />
+        <button type="button" className="btn btn-soft btn-sm" disabled={!adding.trim()} onClick={add}>{t("Add")}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(null)}>{t("Cancel")}</button>
       </div>))}
   </div>;
 }
 
 /** Attach lesson materials (notes, worksheets, files) of the course; this lesson's come first. */
-function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: string; lessonId?: string | null; value: string[]; onChange: (v: string[]) => void }) {
+function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: string; lessonId?: string | null; value: string[]; onChange: (v: string[]) => void }) { const t = useT();
   const q = useQuery({ queryKey: ["materials", courseId], queryFn: () => api.get(`/materials?course_id=${courseId}`) });
   const [find, setFind] = useState("");
   const [open, setOpen] = useState(false);
@@ -263,15 +264,15 @@ function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: str
         {chosen.length > 0 && <ul className="flex flex-wrap gap-1.5">{chosen.map((m: any) => <li key={m.id}><span className="chip bg-sky-soft text-sky-ink"><Icon name={m.file_id ? "file" : "note"} size={12} />{m.title}
           <button type="button" aria-label={`Remove ${m.title}`} className="ml-0.5" onClick={() => toggle(m.id)}><Icon name="close" size={10} /></button></span></li>)}</ul>}
         <div className="flex flex-wrap gap-2">
-          {all.length > 0 && <button type="button" className="btn btn-soft !py-1 text-xs" onClick={() => setOpen(!open)}><Icon name="link" size={12} />{open ? "Done" : "Attach materials"}</button>}
-          {fromLesson.some((m) => !value.includes(m.id)) && <button type="button" className="btn btn-quiet !py-1 text-xs" onClick={() => onChange([...new Set([...value, ...fromLesson.map((m) => m.id)])])}>Attach this lesson's materials ({fromLesson.length})</button>}
+          {all.length > 0 && <button type="button" className="btn btn-soft !py-1 text-xs" onClick={() => setOpen(!open)}><Icon name="link" size={12} />{open ? t("Done") : t("Attach materials")}</button>}
+          {fromLesson.some((m) => !value.includes(m.id)) && <button type="button" className="btn btn-quiet !py-1 text-xs" onClick={() => onChange([...new Set([...value, ...fromLesson.map((m) => m.id)])])}>{t("Attach this lesson's materials ({n})", { n: fromLesson.length })}</button>}
         </div>
         {open && <div className="rounded-xl border border-edge p-2">
-          {all.length > 6 && <input className="input mb-2 !py-1 text-sm" placeholder="Search materials…" aria-label="Search materials" value={find} onChange={(e) => setFind(e.target.value)} />}
+          {all.length > 6 && <input className="input mb-2 !py-1 text-sm" placeholder={t("Search materials…")} aria-label={t("Search materials")} value={find} onChange={(e) => setFind(e.target.value)} />}
           <ul className="max-h-56 overflow-auto text-sm">{list.map((m) => <li key={m.id}><label className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-sunken">
             <input type="checkbox" checked={value.includes(m.id)} onChange={() => toggle(m.id)} />
-            <span className="flex-1">{m.title}<span className="text-xs text-muted">{m.lesson_id && m.lesson_id === lessonId ? " · this lesson" : m.topic_title ? ` · ${m.topic_title}` : ""}{!m.visible ? " · hidden" : ""}</span></span></label></li>)}
-            {list.length === 0 && <li className="px-1.5 py-1 text-muted">No match.</li>}</ul>
+            <span className="flex-1">{m.title}<span className="text-xs text-muted">{m.lesson_id && m.lesson_id === lessonId ? t(" · this lesson") : m.topic_title ? ` · ${m.topic_title}` : ""}{!m.visible ? t(" · hidden") : ""}</span></span></label></li>)}
+            {list.length === 0 && <li className="px-1.5 py-1 text-muted">{t("No match.")}</li>}</ul>
         </div>}
       </div>
     </Field>

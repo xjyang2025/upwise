@@ -131,7 +131,7 @@ export default function Onboarding() {
               <p className="mt-1 text-muted">{t("Enter the code your teacher gave you.")}</p>
               <form className="mt-5 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); join(); }}>
                 <label className="sr-only" htmlFor="ob-code">{t("Class code")}</label>
-                <input id="ob-code" className="input max-w-xs flex-1 font-mono uppercase tracking-widest" value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" autoComplete="off" />
+                <input id="ob-code" className="input max-w-xs flex-1 font-mono uppercase tracking-widest" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("ABC123")} autoComplete="off" />
                 <button className="btn btn-primary" disabled={busy || !code.trim()}>{t("Join")}</button>
               </form>
               {joined.length > 0 && (

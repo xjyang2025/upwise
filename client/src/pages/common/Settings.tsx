@@ -3,29 +3,28 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { Field, Icon, PageHeader, Section, useToast } from "../../components/ui";
 import { useTour } from "../../components/Tour";
-import { useLang, useT } from "../../lib/i18n";
+import { useT } from "../../lib/i18n";
 import { LangCards } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
 
-export default function Settings() {
+export default function Settings() { const t = useT();
   const { user, refresh } = useAuth();
-  const t = useToast();
+  const toast = useToast();
   const tr = useT();
-  const { lang } = useLang();
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const { openHelp, available, start } = useTour();
   if (!user) return null;
-  const pref = async (k: string, v: boolean) => { try { await api.patch("/auth/prefs", { [k]: v }); await refresh(); } catch (e) { t.err(e); } };
+  const pref = async (k: string, v: boolean) => { try { await api.patch("/auth/prefs", { [k]: v }); await refresh(); } catch (e) { toast.err(e); } };
   const change = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pw.next !== pw.confirm) return t.err(tr("The new passwords don't match."));
+    if (pw.next !== pw.confirm) return toast.err(tr("The new passwords don't match."));
     setBusy(true);
-    try { await api.post("/auth/password", { current: pw.current, next: pw.next }); setPw({ current: "", next: "", confirm: "" }); t.ok(tr("Password changed. Other devices were signed out.")); await refresh(); }
-    catch (e) { t.err(e); } finally { setBusy(false); }
+    try { await api.post("/auth/password", { current: pw.current, next: pw.next }); setPw({ current: "", next: "", confirm: "" }); toast.ok(tr("Password changed. Other devices were signed out.")); await refresh(); }
+    catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const join = async () => { try { const r = await api.post("/join", { code }); t.ok(r.already ? `You're already in ${r.name}.` : `Joined ${r.name}!`); setCode(""); } catch (e) { t.err(e); } };
+  const join = async () => { try { const r = await api.post("/join", { code }); toast.ok(r.already ? `You're already in ${r.name}.` : `Joined ${r.name}!`); setCode(""); } catch (e) { toast.err(e); } };
   return (
     <div className="max-w-6xl">
       <PageHeader icon="gear" tone="muted" title="Settings" sub={`${user.name} · ${user.email}`} />
@@ -40,7 +39,7 @@ export default function Settings() {
           </label>
         ))}
       </Section>
-      <Section title="Language" icon="globe" tone="lilac" ><LangCards />{user && user.role !== "student" && lang === "zh" && <p className="mt-3 text-sm text-muted">教师和管理员页面目前只有部分翻译，部分内容会显示为英文。Teacher and admin screens are only partly translated, so some text stays in English.</p>}</Section>
+      <Section title="Language" icon="globe" tone="lilac" ><LangCards /></Section>
       <Section title="Guides & help" icon="help" tone="butter" sub="Walkthroughs show the first time you open each page.">
         <div className="flex flex-wrap gap-2">
           {available && <button className="btn btn-soft btn-sm" onClick={() => start(available.id)}><Icon name="play" size={13} />{tr("Replay this page's guide")}</button>}
