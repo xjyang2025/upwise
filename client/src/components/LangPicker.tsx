@@ -1,6 +1,7 @@
 import React from "react";
 import { LANGS, useLang } from "../lib/i18n";
 import { Icon } from "./ui";
+import { useT } from "../lib/i18n";
 
 /** Compact language switch: a globe and one pill per language. `onDark` styles it for the night-sky panels. */
 export function LangPicker({ onDark = false, className = "" }: { onDark?: boolean; className?: string }) {
@@ -20,11 +21,11 @@ export function LangPicker({ onDark = false, className = "" }: { onDark?: boolea
 }
 
 /** Large language cards for onboarding. */
-export function LangCards() {
+export function LangCards() { const t = useT();
   const { lang, setLang } = useLang();
   const sample: Record<string, string> = { en: "Hello! Ready to learn?", zh: "你好！准备好学习了吗？" };
   return (
-    <div role="radiogroup" aria-label="Language" className="grid gap-3 sm:grid-cols-2">
+    <div role="radiogroup" aria-label={t("Language")} className="grid gap-3 sm:grid-cols-2">
       {LANGS.map((l) => (
         <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} onClick={() => setLang(l.code)} lang={l.code === "zh" ? "zh-Hans" : "en"}
           className={`card lift p-4 text-left ${lang === l.code ? "!bg-pink-soft is-sel" : ""}`}>

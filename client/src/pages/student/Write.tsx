@@ -13,6 +13,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { api, ApiError } from "../../lib/api";
 import { relTime } from "../../lib/format";
 import { Chip, Confirm, ErrorBox, Icon, IconTile, Modal, Notice, Spinner, useToast, Vignette } from "../../components/ui";
+import { useT } from "../../lib/i18n";
 
 type State = { id: string; status: string; version: number; html: string; word_count: number; remaining_ms: number | null; in_grace: boolean; expired: boolean; grace_sec: number; last_saved_at: string | null; submitted_at: string | null; auto_submitted: boolean; time_limit_sec: number | null; extension_sec: number };
 type SaveState = "saved" | "saving" | "dirty" | "offline" | "error";
@@ -34,9 +35,9 @@ export default function Write() {
   return <Writer a={a.data} initial={state} />;
 }
 
-function Writer({ a, initial }: { a: any; initial: State }) {
+function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
   const cfg = a.essay ?? {};
-  const t = useToast(); const qc = useQueryClient();
+  const toast = useToast(); const qc = useQueryClient();
   const [st, setSt] = useState<State>(initial);
   const version = useRef(initial.version);
   const [save, setSave] = useState<SaveState>("saved");
@@ -63,7 +64,7 @@ function Writer({ a, initial }: { a: any; initial: State }) {
     if (!editor) return;
     setWords(countWords(editor.getText()));
     const b = readBackup(initial.id);
-    if (b && b.base === initial.version && b.html !== initial.html && !locked) { editor.commands.setContent(b.html); setWords(countWords(editor.getText())); setSave("dirty"); t.info("Restored writing saved on this device that hadn't reached the server yet."); }
+    if (b && b.base === initial.version && b.html !== initial.html && !locked) { editor.commands.setContent(b.html); setWords(countWords(editor.getText())); setSave("dirty"); toast.info("Restored writing saved on this device that hadn't reached the server yet."); }
     else if (b && b.base < initial.version) localStorage.removeItem(backupKey(initial.id)); // server already has newer work
   }, [editor]);
 
@@ -81,7 +82,7 @@ function Writer({ a, initial }: { a: any; initial: State }) {
       if (e instanceof ApiError && e.status === 409) {
         const server: State | undefined = e.details?.state;
         if (e.details?.reason === "version" && server) setConflict(server);
-        else if (server) { applyState(server); t.err(e.message); }
+        else if (server) { applyState(server); toast.err(e.message); }
         setSave("error");
       } else if (e instanceof ApiError && e.status === 0) setSave("offline");
       else { setSave("error"); }
@@ -115,18 +116,18 @@ function Writer({ a, initial }: { a: any; initial: State }) {
   // Last-minute save so the auto-submitted draft is as fresh as possible.
   useEffect(() => { if (remaining !== null && remaining < 20_000 && remaining > -st.grace_sec * 1000 && save === "dirty") doSave(); }, [Math.floor((remaining ?? 1e9) / 5000)]);
 
-  const pause = async (p: boolean) => { setBusy(true); try { if (p && save !== "saved") await doSave(); applyState(await api.post(`/writing/${st.id}/${p ? "pause" : "resume"}`)); } catch (e) { t.err(e); } finally { setBusy(false); } };
+  const pause = async (p: boolean) => { setBusy(true); try { if (p && save !== "saved") await doSave(); applyState(await api.post(`/writing/${st.id}/${p ? "pause" : "resume"}`)); } catch (e) { toast.err(e); } finally { setBusy(false); } };
   const submit = async () => {
     if (!editor) return;
     setBusy(true);
     try {
       const r = await api.post(`/writing/${st.id}/submit`, { html: editor.getHTML(), version: version.current });
       localStorage.removeItem(backupKey(st.id)); applyState(r.state); setConfirmSubmit(false); setSave("saved");
-      t.ok("Essay handed in!");
+      toast.ok("Essay handed in!");
       qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["me"] });
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.details?.reason === "version") { setConflict(e.details.state); setConfirmSubmit(false); }
-      else t.err(e);
+      else toast.err(e);
     } finally { setBusy(false); }
   };
   const resolve = async (keep: "server" | "mine") => {
@@ -140,9 +141,9 @@ function Writer({ a, initial }: { a: any; initial: State }) {
     return (
       <div className="mx-auto max-w-2xl px-card p-8 text-center pop-in">
         <div className="mb-3 flex justify-center"><Vignette seed={a.id} size={120} /></div>
-        <h1 className="h1">{st.auto_submitted ? "Time's up — your essay was handed in" : "Essay handed in"}</h1>
-        <p className="mt-2 text-muted">{st.auto_submitted ? "Your last saved draft was submitted automatically. " : ""}{st.word_count} words · submitted {relTime(st.submitted_at)}. Your teacher will mark it and release your result.</p>
-        <Link to={`/homework/${a.id}`} className="btn btn-primary mt-5">Back to the assignment</Link>
+        <h1 className="h1">{st.auto_submitted ? t("Time's up — your essay was handed in") : t("Essay handed in")}</h1>
+        <p className="mt-2 text-muted">{st.auto_submitted ? `${t("Your last saved draft was submitted automatically.")} ` : ""}{t("{n} words · submitted {when}. Your teacher will mark it and release your result.", { n: st.word_count, when: relTime(st.submitted_at) })}</p>
+        <Link to={`/homework/${a.id}`} className="btn btn-primary mt-5">{t("Back to the assignment")}</Link>
       </div>
     );
   }
@@ -152,51 +153,51 @@ function Writer({ a, initial }: { a: any; initial: State }) {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="sticky top-16 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-2 frame bg-surface/95 px-3 py-2 backdrop-blur">
-        <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> Exit</Link>
-        <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? "Saving…" : save === "dirty" ? "Unsaved changes…" : save === "offline" ? "Offline — saved on this device, will sync when you reconnect" : "Couldn't save — retrying"}</div></div>
+        <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> {t("Exit")}</Link>
+        <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? t("Saving…") : save === "dirty" ? t("Unsaved changes…") : save === "offline" ? t("Offline — saved on this device, will sync when you reconnect") : t("Couldn't save — retrying")}</div></div>
         {remaining !== null && (
-          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center font-pixel text-lg ${timerTone}`} role="timer" aria-label="Time remaining">
-            <Icon name="clock" size={14} />{st.status === "paused" ? `Paused ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : "Time's up"}
+          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center font-pixel text-lg ${timerTone}`} role="timer" aria-label={t("Time remaining")}>
+            <Icon name="clock" size={14} />{st.status === "paused" ? `Paused ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : t("Time's up")}
           </div>
         )}
-        <span className={`chip ${over ? "bg-danger-soft text-danger-ink" : under ? "bg-warn-soft text-warn-ink" : "bg-sage-soft text-sage-ink"}`}>{words}{cfg.max_words ? ` / ${cfg.max_words}` : ""} words</span>
-        {cfg.allow_pause && remaining !== null && <button className="btn btn-soft btn-sm" disabled={busy || st.expired} onClick={() => pause(st.status !== "paused")}>{st.status === "paused" ? "Resume" : "Pause"}</button>}
-        <button data-tour="write-submit" className="btn btn-primary btn-sm" disabled={busy || !words || !!over || st.status === "paused" || (graceLeft !== null && graceLeft <= 0)} onClick={() => setConfirmSubmit(true)}>Hand in</button>
+        <span className={`chip ${over ? "bg-danger-soft text-danger-ink" : under ? "bg-warn-soft text-warn-ink" : "bg-sage-soft text-sage-ink"}`}>{t("{n} words", { n: cfg.max_words ? `${words} / ${cfg.max_words}` : words })}</span>
+        {cfg.allow_pause && remaining !== null && <button className="btn btn-soft btn-sm" disabled={busy || st.expired} onClick={() => pause(st.status !== "paused")}>{st.status === "paused" ? t("Resume") : t("Pause")}</button>}
+        <button data-tour="write-submit" className="btn btn-primary btn-sm" disabled={busy || !words || !!over || st.status === "paused" || (graceLeft !== null && graceLeft <= 0)} onClick={() => setConfirmSubmit(true)}>{t("Hand in")}</button>
       </div>
-      {remaining !== null && remaining <= 0 && graceLeft! > 0 && <Notice tone="danger" icon="alert" title="Time's up!" className="mb-3">You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.</Notice>}
-      {st.status === "paused" && <Notice tone="info" icon="clock" title="Paused" className="mb-3">The timer has stopped. Resume when you're ready.</Notice>}
-      {st.extension_sec > 0 && <div className="mb-3"><Chip tone="info">Your teacher added {Math.round(st.extension_sec / 60)} extra minutes</Chip></div>}
+      {remaining !== null && remaining <= 0 && graceLeft! > 0 && <Notice tone="danger" icon="alert" title="Time's up!" className="mb-3">{t("You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.")}</Notice>}
+      {st.status === "paused" && <Notice tone="info" icon="clock" title="Paused" className="mb-3">{t("The timer has stopped. Resume when you're ready.")}</Notice>}
+      {st.extension_sec > 0 && <div className="mb-3"><Chip tone="info">{t("Your teacher added {n} extra minutes", { n: Math.round(st.extension_sec / 60) })}</Chip></div>}
       <details className="mb-3 card-flat p-3" open={!initial.html}>
-        <summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />Task</summary>
+        <summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />{t("Task")}</summary>
         {cfg.prompt && <p className="mt-2 font-semibold">{cfg.prompt}</p>}
         {a.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{a.instructions}</p>}
         <p className="mt-1 text-xs text-muted">{cfg.min_words ? `At least ${cfg.min_words} words. ` : ""}{cfg.max_words ? `No more than ${cfg.max_words} words.` : ""}</p>
-        {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {c.max} marks</li>)}</ul>}
+        {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {t("{n} marks", { n: c.max })}</li>)}</ul>}
       </details>
       <Toolbar editor={editor} disabled={locked} />
       <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
       <Confirm open={confirmSubmit} title="Hand in your essay?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirmSubmit(false)}>
-        <p>{words} words.{under ? <b className="text-warn"> That's below the {cfg.min_words}-word minimum — you can still hand in.</b> : ""}</p>
-        <p className="text-sm text-muted mt-1">You can't edit it after handing in.</p>
+        <p>{t("{n} words.", { n: words })}{under ? <b className="text-warn"> {t("That's below the {n}-word minimum — you can still hand in.", { n: cfg.min_words })}</b> : ""}</p>
+        <p className="text-sm text-muted mt-1">{t("You can't edit it after handing in.")}</p>
       </Confirm>
-      <Modal open={!!conflictState} onClose={() => {}} title="Your essay changed somewhere else" footer={<><button className="btn btn-soft" onClick={() => resolve("server")}>Use the saved version</button><button className="btn btn-primary" onClick={() => resolve("mine")}>Keep what's on this screen</button></>}>
-        <p>It looks like this essay was edited in another tab or device. Choose which version to keep — the other will be replaced.</p>
+      <Modal open={!!conflictState} onClose={() => {}} title="Your essay changed somewhere else" footer={<><button className="btn btn-soft" onClick={() => resolve("server")}>{t("Use the saved version")}</button><button className="btn btn-primary" onClick={() => resolve("mine")}>{t("Keep what's on this screen")}</button></>}>
+        <p>{t("It looks like this essay was edited in another tab or device. Choose which version to keep — the other will be replaced.")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
-          <div className="card-flat p-2"><b>Saved version</b><div className="text-muted">{conflictState?.word_count} words · {relTime(conflictState?.last_saved_at)}</div></div>
-          <div className="pxc border-2 border-primary bg-primary-soft p-2"><b>This screen</b><div className="text-muted">{words} words</div></div>
+          <div className="card-flat p-2"><b>{t("Saved version")}</b><div className="text-muted">{t("{n} words", { n: conflictState?.word_count ?? 0 })} · {relTime(conflictState?.last_saved_at)}</div></div>
+          <div className="pxc border-2 border-primary bg-primary-soft p-2"><b>{t("This screen")}</b><div className="text-muted">{t("{n} words", { n: words })}</div></div>
         </div>
       </Modal>
     </div>
   );
 }
 
-function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolean }) {
+function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolean }) { const t = useT();
   if (!editor) return null;
   const B = ({ on, active, label, children }: { on: () => void; active?: boolean; label: string; children: React.ReactNode }) =>
     <button type="button" aria-label={label} title={label} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on} className={`grid h-9 min-w-9 place-items-center pxc border-2 px-2 text-sm font-semibold transition-transform active:translate-y-px ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-edge bg-surface hover:bg-sunken"} disabled:opacity-50`}>{children}</button>;
   const c = () => editor.chain().focus();
   return (
-    <div data-tour="write-tools" className="mb-2 flex flex-wrap gap-1 card-flat p-1.5" role="toolbar" aria-label="Formatting">
+    <div data-tour="write-tools" className="mb-2 flex flex-wrap gap-1 card-flat p-1.5" role="toolbar" aria-label={t("Formatting")}>
       <B label="Bold" on={() => c().toggleBold().run()} active={editor.isActive("bold")}>B</B>
       <B label="Italic" on={() => c().toggleItalic().run()} active={editor.isActive("italic")}><i>I</i></B>
       <B label="Underline" on={() => c().toggleUnderline().run()} active={editor.isActive("underline")}><u>U</u></B>

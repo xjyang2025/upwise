@@ -3,7 +3,7 @@ import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { isoLocalInput } from "../../lib/format";
+import { dateLocale, isoLocalInput } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
 import { addDays, Agenda, CozyCorner, DAY, lessonItem, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, ymd, type CalItem } from "../../components/CalendarKit";
@@ -34,9 +34,9 @@ export default function Calendar() {
   }, [q.data, staff, t]);
   const pick = (v: View) => { setView(v); setSelected(null); };
   const move = (n: number) => { setSelected(null); setCursor((c) => view === "month" ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (view === "day" ? 1 : 7))); };
-  const title = view === "month" ? cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-    : view === "week" ? `${range[0].toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${new Date(range[1].getTime() - DAY).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-    : cursor.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const title = view === "month" ? cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })
+    : view === "week" ? `${range[0].toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${new Date(range[1].getTime() - DAY).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`
+    : cursor.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
   const [adding, setAdding] = useState(false);
   const now = new Date();
   const agenda = selected ? items.filter((e) => sameDay(e.at, selected)) : items.filter((e) => e.at >= now || (e.end && e.end > now)).slice(0, 6);
@@ -60,7 +60,7 @@ export default function Calendar() {
             </div>
           </div>
           <aside className="cal-aside space-y-4">
-            <Agenda title={selected ? selected.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
+            <Agenda title={selected ? selected.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
               empty={selected ? "Nothing on this day." : "Nothing else in this view."}
               action={selected && <button className="link text-xs" onClick={() => setSelected(null)}>{t("Show coming up")}</button>} />
             <CozyCorner caption="Learn it. Level up." />
@@ -71,24 +71,24 @@ export default function Calendar() {
   );
 }
 
-function AddEvent({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AddEvent({ open, onClose }: { open: boolean; onClose: () => void }) { const t = useT();
   const { user } = useAuth();
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api.get("/classes"), enabled: open });
   const [f, setF] = useState({ title: "", type: "event", class_id: "", starts_at: isoLocalInput(new Date()), ends_at: "", description: "" });
-  const t = useToast(); const qc = useQueryClient();
+  const toast = useToast(); const qc = useQueryClient();
   const save = async () => {
     try {
       await api.post("/events", { ...f, class_id: f.class_id || null, starts_at: new Date(f.starts_at).toISOString(), ends_at: f.ends_at ? new Date(f.ends_at).toISOString() : null });
-      t.ok("Event added."); onClose(); qc.invalidateQueries({ queryKey: ["calendar"] });
-    } catch (e) { t.err(e); }
+      toast.ok("Event added."); onClose(); qc.invalidateQueries({ queryKey: ["calendar"] });
+    } catch (e) { toast.err(e); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!f.title} onClick={save}>Add</button></>}>
+    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.title} onClick={save}>{t("Add")}</button></>}>
       <div className="space-y-3">
         <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Type"><select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{["event", "exam", "holiday"].map((k) => <option key={k}>{k}</option>)}</select></Field>
-          <Field label="For"><select className="input" value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value })}>{user?.role === "admin" && <option value="">Whole centre</option>}{user?.role !== "admin" && <option value="" disabled>Choose a class…</option>}{(classes.data ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
+          <Field label="Type"><select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{["event", "exam", "holiday"].map((k) => <option key={k} value={k}>{t(k)}</option>)}</select></Field>
+          <Field label="For"><select className="input" value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value })}>{user?.role === "admin" && <option value="">{t("Whole centre")}</option>}{user?.role !== "admin" && <option value="" disabled>{t("Choose a class…")}</option>}{(classes.data ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
           <Field label="Starts"><input className="input" type="datetime-local" value={f.starts_at} onChange={(e) => setF({ ...f, starts_at: e.target.value })} /></Field>
           <Field label="Ends (optional)"><input className="input" type="datetime-local" value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} /></Field>
         </div>

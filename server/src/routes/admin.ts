@@ -34,7 +34,8 @@ admin.get("/admin/overview", h(async () => {
     attendance_rate: await (async () => { const r = await one<any>("SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) p, COUNT(*) t FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.starts_at >= ?", [new Date(Date.now() - 30 * 864e5).toISOString()]); return r.t ? Math.round((r.p / r.t) * 100) : null; })(),
     unrecorded_attendance: await n("SELECT COUNT(*) n FROM lessons WHERE ends_at < ? AND status!='cancelled' AND attendance_recorded_at IS NULL AND starts_at > ?", [nowIso(), new Date(Date.now() - 14 * 864e5).toISOString()]),
     stale_drafts: await all<any>(`SELECT a.id, a.title, a.due_at, u.name owner FROM assignments a LEFT JOIN users u ON u.id=a.created_by WHERE a.status='draft' AND a.due_at < ? ORDER BY a.due_at LIMIT 10`, [new Date(Date.now() + 7 * 864e5).toISOString()]),
-    jobs: await all<any>("SELECT status, COUNT(*) n FROM jobs GROUP BY status"),
+    // Failures older than a week have usually been dealt with (the file re-uploaded); the system status page still lists them.
+    jobs: await all<any>("SELECT status, COUNT(*) n FROM jobs WHERE status <> 'failed' OR updated_at >= ? GROUP BY status", [new Date(Date.now() - 7 * 86_400_000).toISOString()]),
     ai: aiStatus(), email: emailConfigured(),
     recent_audit: await all<any>("SELECT a.action, a.entity_type, a.created_at, u.name actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 10"),
   };

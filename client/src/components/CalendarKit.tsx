@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { fmtTime } from "../lib/format";
+import { dateLocale, fmtTime } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { COLOUR_BG, COLOUR_SOFT, Icon, Modal, Scene, useToast } from "./ui";
 import { LessonModal } from "../pages/teacher/Classes";
@@ -80,7 +80,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
       <div className="grid grid-cols-7 pb-1 text-center font-pixel text-[13px] uppercase tracking-wider">
         {WD.map((d, i) => <div key={d} className={i >= 5 ? "text-pink-ink" : "text-muted"}>{t(d)}</div>)}
       </div>
-      <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
+      <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
         {days.map((d) => {
           const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (
@@ -92,7 +92,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
               <div className="hidden space-y-0.5 sm:block">
                 {(() => { const shown = list.length > fit ? Math.max(1, fit - 1) : list.length; return <>
                   {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
-                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">+{list.length - shown} {t("more")}</span>}</>; })()}
+                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">{t("+{n} more", { n: list.length - shown })}</span>}</>; })()}
                 {!list.length && inMonth && emptyLabel && <span className="block text-[11px] text-faint">{t(emptyLabel)}</span>}
               </div>
             </div>);
@@ -111,10 +111,10 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
       {days.map((d) => {
         const list = items.filter((e) => sameDay(e.at, d)), isToday = sameDay(d, today);
         return (
-          <section key={ymd(d)} aria-label={d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[84px] bg-surface/60 p-1.5 md:min-h-[260px] ${isToday ? "!bg-pink-soft/60" : ""}`}>
+          <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[84px] bg-surface/60 p-1.5 md:min-h-[260px] ${isToday ? "!bg-pink-soft/60" : ""}`}>
             <header className="mb-1.5 flex items-baseline gap-1.5 border-b-2 border-dashed border-edge pb-1">
               <span className={`font-pixel text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
               {isToday && <span className="ml-auto pxc bg-pink px-1.5 text-[10px] font-semibold uppercase text-white">{t("Today")}</span>}
             </header>
             <div className="space-y-1">
@@ -146,9 +146,9 @@ export function Agenda({ title, items, empty, action }: { title: string; items: 
         <li key={e.kind + e.key}>
           <button type="button" onClick={() => open(e)} className="flex w-full items-stretch overflow-hidden pxc bg-cream text-left hover:brightness-[.98]" style={{ backgroundColor: "rgb(var(--cream))" }}>
             <span className={`grid w-14 shrink-0 place-items-center py-1.5 text-center text-white ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : e.kind === "event" ? "bg-warn" : COLOUR_BG[e.colour] ?? "bg-primary"}`}>
-              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
               <span className="font-pixel text-2xl leading-none">{e.at.getDate()}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(undefined, { month: "short" })}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { month: "short" })}</span>
             </span>
             <span className="relative min-w-0 flex-1 px-2.5 py-1.5">
               <span className={`block truncate font-semibold ${e.cancelled ? "line-through text-muted" : ""} ${e.cancelled || e.moved ? "pr-24" : ""}`}>{e.title}</span>
@@ -191,7 +191,7 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
   if (mode === "edit" && l && k.data) return <LessonModal open onClose={() => { setMode("view"); refresh(); }} k={k.data} lesson={l} />;
   const staffLink = user?.role !== "student";
   const moved = l?.series_at && ymd(new Date(l.series_at)) !== ymd(new Date(l.starts_at));
-  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   return (
     <Modal open onClose={onClose} title={l ? l.class_name : t("Lesson")}
       footer={l && <>
@@ -204,7 +204,7 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
           <div className={`pxc p-3 ${COLOUR_SOFT[l.colour] ?? "bg-sunken"}`}>
             <p className={`font-semibold ${l.status === "cancelled" ? "line-through" : ""}`}>{l.title}</p>
             <p className="text-sm">{when(l.starts_at)}–{fmtTime(l.ends_at)}</p>
-            {moved && <p className="text-xs text-info-ink">{t("Moved from")} {when(l.series_at)}</p>}
+            {moved && <p className="text-xs text-info-ink">{t("Moved from {when}", { when: when(l.series_at) })}</p>}
             {l.room && <p className="mt-1 flex items-center gap-1 text-sm"><Icon name="pin" size={13} />{l.room}</p>}
             {l.status === "cancelled" && <p className="mt-1 text-sm font-semibold text-danger-ink">{t("Cancelled")}{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</p>}
           </div>

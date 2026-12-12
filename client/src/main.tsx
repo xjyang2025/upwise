@@ -17,6 +17,7 @@ import { Shell } from "./components/Shell";
 import { Spinner, ToastProvider } from "./components/ui";
 import { TourProvider } from "./components/Tour";
 import { ApiError } from "./lib/api";
+import { useT } from "./lib/i18n";
 
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: (n, e) => !(e instanceof ApiError && [401, 403, 404].includes(e.status)) && n < 2 } } });
 (window as any).__refreshMe = () => qc.invalidateQueries({ queryKey: ["me"] });
@@ -96,9 +97,7 @@ function LangBridge({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const persist = React.useCallback((l: string) => { if (user) api.patch("/auth/prefs", { lang: l }).then(() => qc.invalidateQueries({ queryKey: ["me"] })).catch(() => {}); }, [user]);
   // The language picked before signing in (or on this device) becomes the account's choice if it has none yet.
-  // Teachers and admins start in English (their screens are only partly translated) until they choose otherwise.
-  const staff = !!user && user.role !== "student";
-  const initial = user && !user.prefs?.lang ? (staff ? "en" : currentLang()) : undefined;
+  const initial = user && !user.prefs?.lang ? currentLang() : undefined;
   React.useEffect(() => { if (user && !user.prefs?.lang) persist(initial!); }, [user?.id, user?.prefs?.lang]); // eslint-disable-line react-hooks/exhaustive-deps
   return <LangProvider serverLang={user?.prefs?.lang ?? initial} onPersist={persist}>{children}</LangProvider>;
 }
@@ -160,6 +159,7 @@ function App() {
         {r("/teach/submissions/:id", <Marking />, T)}
         {r("/teach/activities", <TActivities />, T)}
         {r("/teach/activities/:id", <ActivityEditor />, T)}
+        {r("/teach/activities/:id/preview", <Play preview />, T)}
         {r("/teach/gradebook", <Gradebook />, T)}
         {r("/teach/gradebook/:classId", <Gradebook />, T)}
         {r("/teach/students/:id", <StudentProfile />, T)}
@@ -179,12 +179,12 @@ function App() {
     </Suspense>
   );
 }
-const NotFound = () => (
+const NotFound = () => { const t = useT(); return (
   <div className="window mx-auto mt-6 max-w-lg">
-    <div className="window-bar"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span>error_404.exe</span></div>
-    <div className="p-8 text-center"><p className="font-pixel text-5xl text-primary">404</p><p className="h1 mt-2">Page not found</p><p className="text-muted mt-2">That link doesn't go anywhere. Try the menu.</p><a href="/" className="btn btn-primary mt-5">Go home</a></div>
+    <div className="window-bar"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span>{t("error_404.exe")}</span></div>
+    <div className="p-8 text-center"><p className="font-pixel text-5xl text-primary">404</p><p className="h1 mt-2">{t("Page not found")}</p><p className="text-muted mt-2">{t("That link doesn't go anywhere. Try the menu.")}</p><a href="/" className="btn btn-primary mt-5">{t("Go home")}</a></div>
   </div>
-);
+); };
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
