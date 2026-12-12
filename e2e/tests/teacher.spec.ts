@@ -69,7 +69,8 @@ test.describe("teacher", () => {
     await page.goto(`/teach/activities/${x.id}`);
     await noErrors(page);
     await page.getByRole("tab", { name: "Publish" }).or(page.getByRole("button", { name: "Publish" }).first()).first().click();
-    await page.locator("li").filter({ has: page.locator("input[type=checkbox]") }).first().locator("input[type=checkbox]").check();
+    // The question editor stays mounted (hidden) under the Publish tab, so only look at what's on screen.
+    await page.locator("li:visible").filter({ has: page.locator("input[type=checkbox]") }).first().locator("input[type=checkbox]").check();
     await page.getByRole("button", { name: "Publish", exact: true }).last().click();
     await expect.poll(async () => (await api(page, "GET", `/activities/${x.id}`)).body.status).toBe("published");
   });
@@ -81,7 +82,7 @@ test.describe("teacher", () => {
     await page.getByRole("button", { name: "Import questions" }).click();
     await page.locator("textarea").last().fill("1. Capital of France?\na) Berlin\nb) Paris *\n\n2. The sun is a star.\nAnswer: True\n\n3. Water boils at ___ °C.\nAnswer: 100\n\n4. No answer here");
     await page.getByRole("button", { name: "Check" }).click();
-    await expect(page.getByText("3 questions ready to add, 1 needs fixing")).toBeVisible();
+    await expect(page.getByText("3 questions ready to add. 1 needs fixing.")).toBeVisible();
     await expect(page.getByText(/Question 4 \(line 11\)/)).toBeVisible();
     await page.getByRole("button", { name: "Add 3 questions" }).click();
     await page.getByRole("button", { name: "Save changes" }).click();
