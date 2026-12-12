@@ -12,6 +12,7 @@ import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, refreshSubm
 import { notify, notifyHandIn, sendEmail } from "../services/notify.js";
 import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
 import { getSettings } from "../lib/settings.js";
+import { dueText } from "../services/reminders.js";
 import { essayCfg, startSession, getSession, saveDraft, setPaused, submitSession, extendSession, sessionState } from "../services/writing.js";
 
 export const assignments = Router();
@@ -125,6 +126,8 @@ assignments.post("/assignments", staff, h(async (req) => {
   if (b.kind === "essay") b.category = b.category === "homework" ? "essay" : b.category;
   const id = uid("a_");
   await tx(async () => {
+    // Homework with questions accepts photos of written work unless the teacher turns it off.
+    if (b.kind === "questions" && !b.submission_modes) b.submission_modes = ["online", "upload"];
     await insert("assignments", { id, ...rowFrom(b), allow_late: b.allow_late ?? true, show_answers: b.show_answers ?? true, max_attempts: b.max_attempts ?? 1, late_penalty_pct: b.late_penalty_pct ?? 0, max_marks: b.max_marks ?? 0, status: "draft", created_by: req.user!.id, created_at: nowIso() });
     await setTargets(id, b.class_ids, b.student_ids);
     await setMaterials(id, b.course_id, b.material_ids);
@@ -142,7 +145,9 @@ assignments.patch("/assignments/:id", staff, h(async (req) => {
     const locked = (["kind", "answer_key_id", "activity_id", "course_id", "rubric_id"] as const).filter((k) => body[k] !== undefined && body[k] !== a[k]);
     if (locked.length && await one("SELECT 1 FROM submissions WHERE assignment_id=? AND submitted_at IS NOT NULL", [a.id])) throw badRequest(`Students have already submitted, so ${locked.join(", ")} can't change. Duplicate this assignment instead.`);
   }
-  await tx(async () => { await update("assignments", a.id, rowFrom(body)); await setTargets(a.id, body.class_ids, body.student_ids); await setMaterials(a.id, a.course_id, body.material_ids); });
+  // A notice still waiting for the old "Opens" time follows the new one (or goes out now if the time was removed).
+  const notifyAt = a.notify_at && body.available_from !== undefined ? { notify_at: body.available_from ?? nowIso() } : {};
+  await tx(async () => { await update("assignments", a.id, { ...rowFrom(body), ...notifyAt }); await setTargets(a.id, body.class_ids, body.student_ids); await setMaterials(a.id, a.course_id, body.material_ids); });
   if (body.due_at && body.due_at !== a.due_at) {
     await audit(req, "assignment.deadline_change", "assignment", a.id, { old: a.due_at, new: body.due_at, reason });
     if (a.status === "published") for (const s of await recipientsOf(a.id)) await notify(s.id, "deadline", `New due date: ${a.title}`, `Now due ${new Date(body.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.`, `/homework/${a.id}`);
@@ -165,16 +170,21 @@ assignments.post("/assignments/:id/publish", staff, h(async (req) => {
   }
   if (a.kind === "essay" && !a.rubric_id && !a.max_marks) throw badRequest("Add a rubric or a maximum mark for this essay.");
   if (!(await recipientsOf(a.id)).length) throw badRequest("No students would receive this — check the classes.");
+  // notify: "now" tells students straight away; "none" publishes quietly. With an "Opens" time still to come,
+  // "now" waits until it opens (students can't start before then anyway).
+  const b = parse(z.object({ notify: z.enum(["now", "none"]).optional() }), req.body ?? {});
+  const notifyMode = b.notify ?? "now";
+  const opensLater = !!a.available_from && new Date(a.available_from) > new Date();
   const max = await maxMarksFor(a);
-  await run("UPDATE assignments SET status='published', published_at=?, max_marks=? WHERE id=?", [nowIso(), max, a.id]);
+  await run("UPDATE assignments SET status='published', published_at=?, max_marks=?, notify_at=? WHERE id=?", [nowIso(), max, notifyMode === "now" && opensLater ? a.available_from : null, a.id]);
   if (a.kind === "activity") await run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?) WHERE id=?", [nowIso(), a.activity_id]);
-  for (const s of await recipientsOf(a.id)) await notify(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${new Date(a.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`, `/homework/${a.id}`, `asg:${a.id}`);
-  await audit(req, "assignment.publish", "assignment", a.id);
-  return { ok: true };
+  if (notifyMode === "now" && !opensLater) for (const s of await recipientsOf(a.id)) await notify(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`);
+  await audit(req, "assignment.publish", "assignment", a.id, { notify: notifyMode, ...(notifyMode === "now" && opensLater ? { notify_at: a.available_from } : {}) });
+  return { ok: true, notified: notifyMode === "now" && !opensLater, notify_at: notifyMode === "now" && opensLater ? a.available_from : null };
 }));
 assignments.post("/assignments/:id/close", staff, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
-  await run("UPDATE assignments SET status='closed' WHERE id=?", [a.id]);
+  await run("UPDATE assignments SET status='closed', notify_at=NULL WHERE id=?", [a.id]);
   await audit(req, "assignment.close", "assignment", a.id);
   return { ok: true };
 }));
@@ -182,7 +192,7 @@ assignments.post("/assignments/:id/duplicate", staff, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
   const id = uid("a_");
   await tx(async () => {
-    const { id: _i, status, published_at, created_at, created_by, ...rest } = a;
+    const { id: _i, status, published_at, created_at, created_by, notify_at: _n, ...rest } = a;
     await insert("assignments", { ...rest, id, title: `${a.title} (copy)`, status: "draft", created_by: req.user!.id, created_at: nowIso() });
     for (const r of await all<any>("SELECT class_id FROM assignment_classes WHERE assignment_id=?", [a.id])) await insert("assignment_classes", { assignment_id: id, class_id: r.class_id });
     await run("INSERT INTO assignment_materials (assignment_id, material_id, position) SELECT ?, material_id, position FROM assignment_materials WHERE assignment_id=?", [id, a.id]);

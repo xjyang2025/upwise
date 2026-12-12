@@ -4,6 +4,7 @@ import { all, run } from "../lib/db.js";
 import { config } from "../lib/config.js";
 import { nowIso } from "../lib/util.js";
 import { emailConfigured, notify, sendEmail } from "./notify.js";
+import { recipientsOf } from "../lib/access.js";
 
 const MAX_ALERT_MIN = 10080; // one week — the largest alert the class editor offers
 
@@ -35,3 +36,15 @@ export async function sendLessonReminders(now = new Date()) {
   }
   return sent;
 }
+
+/** Tells students about homework that was published ahead of time, once it opens. Each assignment is announced once. */
+export async function sendOpeningNotices(now = new Date()) {
+  const due = await all<any>("SELECT id, title, category, due_at FROM assignments WHERE status='published' AND notify_at IS NOT NULL AND notify_at <= ?", [now.toISOString()]);
+  let sent = 0;
+  for (const a of due) {
+    if (!(await run("UPDATE assignments SET notify_at=NULL WHERE id=? AND notify_at IS NOT NULL", [a.id])).changes) continue;
+    for (const s of await recipientsOf(a.id)) { await notify(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`); sent++; }
+  }
+  return sent;
+}
+export const dueText = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: config.timezone });

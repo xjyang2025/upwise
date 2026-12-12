@@ -11,7 +11,7 @@ import { config } from "./lib/config.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { runPendingJobs, recoverStaleJobs, hasQueuedJobs, takePendingKick } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
-import { sendLessonReminders } from "./services/reminders.js";
+import { sendLessonReminders, sendOpeningNotices } from "./services/reminders.js";
 import { createApp } from "./app.js";
 
 process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
@@ -115,6 +115,7 @@ export async function scheduledTick(origin: string) {
   await ensureReady();
   try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
   try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); }
+  try { await sendOpeningNotices(); } catch (e) { console.error("[opening notices]", e); }
   try {
     await recoverStaleJobs();
     if (await hasQueuedJobs()) {

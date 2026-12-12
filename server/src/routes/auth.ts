@@ -116,10 +116,11 @@ auth.patch("/prefs", requireAuth, h(async (req) => {
     // Guided tours the user has finished or skipped, and contextual hints they dismissed: { id: true }. Ids are short slugs.
     tours: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional(),
     hints: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional() }), req.body);
+  // Merged in the database in one statement: two saves at once (a finished tour and a language change, say) both
+  // keep their change. Reading, merging here and writing back let the slower one put the old language back.
+  await run("UPDATE users SET prefs_json = (COALESCE(NULLIF(prefs_json, ''), '{}')::jsonb || ?::jsonb)::text WHERE id = ?", [JSON.stringify(b), req.user!.id]);
   const u = (await one<any>("SELECT prefs_json FROM users WHERE id = ?", [req.user!.id]))!;
-  const prefs = { ...JSON.parse(u.prefs_json || "{}"), ...b };
-  await run("UPDATE users SET prefs_json = ? WHERE id = ?", [JSON.stringify(prefs), req.user!.id]);
-  return { prefs };
+  return { prefs: JSON.parse(u.prefs_json || "{}") };
 }));
 
 /** First-run setup for new students and teachers. Saves profile details; `done` marks onboarding complete. */

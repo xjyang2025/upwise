@@ -5,7 +5,7 @@ import { migrate, closeDb } from "./lib/db.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
-import { sendLessonReminders } from "./services/reminders.js";
+import { sendLessonReminders, sendOpeningNotices } from "./services/reminders.js";
 import { createApp } from "./app.js";
 
 export { createApp };
@@ -19,7 +19,8 @@ if (isMain) {
   // A failed background task is logged; it must never take the whole site down.
   process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
   const sweep = setInterval(async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
-    try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); } }, 15_000);
+    try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); }
+    try { await sendOpeningNotices(); } catch (e) { console.error("[opening notices]", e); } }, 15_000);
   const server = app.listen(config.port, () => console.log(`Upwise API on http://localhost:${config.port}`));
   const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => { void closeDb().finally(() => process.exit(0)); }); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);

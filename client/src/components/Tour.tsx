@@ -41,13 +41,14 @@ function usePrefSet(user: User | null, key: "tours" | "hints") {
     if (!value) delete next[id];
     setLocal((l) => ({ ...l, [id]: value }));
     try {
+      // Only this key goes back into the cached user: the reply could predate a language change made meanwhile.
       const r: any = await api.patch("/auth/prefs", { [key]: next });
-      qc.setQueryData(["me"], (u: any) => (u ? { ...u, prefs: r.prefs } : u));
+      qc.setQueryData(["me"], (u: any) => (u ? { ...u, prefs: { ...u.prefs, [key]: r.prefs?.[key] ?? {} } } : u));
     } catch { /* offline: the local copy still stops it repeating in this session */ }
   }, [all, key, qc]);
   const reset = useCallback(async () => {
     setLocal({});
-    try { const r: any = await api.patch("/auth/prefs", { [key]: {} }); qc.setQueryData(["me"], (u: any) => (u ? { ...u, prefs: r.prefs } : u)); } catch { /* ignore */ }
+    try { const r: any = await api.patch("/auth/prefs", { [key]: {} }); qc.setQueryData(["me"], (u: any) => (u ? { ...u, prefs: { ...u.prefs, [key]: r.prefs?.[key] ?? {} } } : u)); } catch { /* ignore */ }
   }, [key, qc]);
   return { all, add, reset };
 }
