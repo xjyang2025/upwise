@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { draftWarning, dueLabel, fmtDateTime, isoLocalInput, pct, relTime } from "../../lib/format";
-import { AttachedMaterials, Chip, COLOUR_BG, Linkify, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
+import { AttachedMaterials, Chip, COLOUR_BG, RichText, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 
 const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
 
@@ -184,7 +184,7 @@ function Overview({ a }: { a: any }) {
         {a.activity && <><dt className="text-muted">Activity</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
         {a.essay && <><dt className="text-muted">Essay</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : "Untimed"}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? " · pausing allowed" : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
       </dl></Section></div>
-      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <p className="whitespace-pre-wrap text-sm"><Linkify text={a.instructions} /></p> : <p className="text-sm text-muted">None.</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
+      <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <RichText text={a.instructions} className="text-sm" /> : <p className="text-sm text-muted">None.</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
         {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}
         {a.questions?.length > 0 && <p className="mt-3 text-sm">{a.questions.length} questions from the answer key.</p>}</Section></div>
     </div>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
-import { AttachedMaterials, Chip, Cols, Linkify, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
+import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
 
@@ -114,7 +114,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
       <div className="row g-4 items-start">
       <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
-          {a.instructions ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed"><Linkify text={a.instructions} /></p> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
+          {a.instructions ? <RichText text={a.instructions} className="text-[15px] leading-relaxed" /> : <p className="text-sm text-muted">No extra instructions. Follow the task on the right.</p>}
           <AttachedMaterials items={a.materials} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
             <dt className="text-muted">Course</dt><dd className="font-semibold">{a.course.name}</dd>
@@ -136,7 +136,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) {
       {a.kind === "file" && showForm && !preview && <UploadForm a={a} kept={keptFile} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
       {a.kind === "essay" && showForm && !preview && <EssayStart a={a} kept={keptFile} />}
       {a.kind === "offline" && !released && <Section title="Hand in on paper" icon="file" tone="peach"><p>Bring this to class. Your teacher will enter your mark here once it's marked.</p></Section>}
-      {a.kind === "activity" && a.activity && showForm && !preview && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">Complete the activity to hand this in — your score is recorded automatically.</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> Start {a.activity.title}</Link></Section>}
+      {a.kind === "activity" && a.activity && (showForm || a.can_submit) && !preview && <Section title="Activity" icon="puzzle" tone="lilac"><p className="mb-3">{latest?.submitted_at ? `You can try again (${a.submissions.filter((x: any) => x.submitted_at).length} of ${a.max_attempts} attempts used). Your latest score is the one that counts.` : "Complete the activity to hand this in — your score is recorded automatically."}</p><Link className="btn btn-primary" to={`/play/${a.activity.id}?assignment=${a.id}`}><Icon name="play" size={14} /> {latest?.submitted_at ? "Try again" : "Start"} {a.activity.title}</Link></Section>}
       {!a.can_submit && !latest?.submitted_at && a.submit_block && <Notice tone="danger" icon="lock">{a.submit_block}</Notice>}
       </div>
       </div>

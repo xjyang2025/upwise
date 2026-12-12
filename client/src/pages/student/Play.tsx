@@ -4,10 +4,10 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
-import { Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, Scene, Spinner, useToast } from "../../components/ui";
+import { Chip, Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, RichText, Scene, Spinner, useToast } from "../../components/ui";
 
 type Ans = Record<string, any>;
-interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null } }
+interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null }
 const INSTANT = new Set(["mcq", "truefalse", "fill", "short"]);
 const HOW: Record<string, string> = {
   mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
@@ -20,15 +20,44 @@ export default function Play({ preview = false }: { preview?: boolean }) {
   const { id } = useParams();
   const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState<unknown>(null);
   const [key, setKey] = useState(0);
-  useEffect(() => { setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, preview]);
+  // The activity's notes and levels come first, so students read them before the clock starts. A teacher's preview goes straight in.
+  const [intro, setIntro] = useState<any>(preview ? null : undefined);
+  useEffect(() => { if (preview) return; setIntro(undefined); api.get(`/activities/${id}`).then((x) => setIntro(x.instructions || (x.sections?.length > 1 && x.passPct != null) ? x : null), () => setIntro(null)); }, [id, preview]);
+  useEffect(() => { if (intro !== null) return; setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, intro, preview]);
   if (err) return <ErrorBox error={err} />;
+  if (intro) return <Intro x={intro} go={() => setIntro(null)} />;
   if (!s) return <Spinner label="Getting the activity ready…" />;
   return <Player key={s.attempt_id} id={id!} s={s} preview={preview} again={() => setKey((k) => k + 1)} />;
 }
 
+function Intro({ x, go }: { x: any; go: () => void }) {
+  const open = x.attempts?.some((a: any) => !a.finished_at);
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHeader back="/activities" title={x.title} sub={`${x.label} · ${x.count} question${x.count === 1 ? "" : "s"}${x.settings?.timeLimitMin ? ` · ${x.settings.timeLimitMin} min` : ""}`} icon="puzzle" tone="lilac" />
+      {x.instructions && <div className="px-card p-4 sm:p-6"><div className="eyebrow mb-2">Before you start</div><RichText text={x.instructions} className="leading-relaxed" /></div>}
+      {x.sections?.length > 0 && <div className="px-card p-4 sm:p-6">
+        <div className="eyebrow mb-2">Levels</div>
+        <ol className="space-y-1.5">{x.sections.map((sec: any, i: number) => <li key={sec.id} className="flex items-center gap-2"><span className="grid h-6 min-w-6 place-items-center bg-peach-soft font-pixel text-sm pxc">{i + 1}</span><span className="font-semibold">{sec.title}</span>{sec.difficulty && <Chip>{sec.difficulty}</Chip>}<span className="text-sm text-muted">{sec.count} question{sec.count === 1 ? "" : "s"}</span>{x.passPct != null && i > 0 && <Icon name="lock" size={13} />}</li>)}</ol>
+        {x.passPct != null && <p className="mt-2 text-sm text-muted">Score at least {x.passPct}% on a level to open the next one.</p>}
+      </div>}
+      <div className="flex justify-end"><button className="btn btn-primary" onClick={go}><Icon name="play" size={14} /> {open ? "Carry on" : "Start"}</button></div>
+    </div>
+  );
+}
+
+const LIST_TYPES = new Set(["mcq", "truefalse", "fill", "short", "practice"]);
+function Instructions({ text }: { text?: string | null }) {
+  if (!text) return null;
+  return <details className="mb-4 card-flat p-3"><summary className="cursor-pointer font-semibold"><Icon name="note" size={14} /> Instructions</summary><div className="mt-2"><RichText text={text} className="text-sm leading-relaxed" /></div></details>;
+}
+
 function Player({ id, s, again, preview }: { id: string; s: Session; again: () => void; preview: boolean }) {
   const base = `/activities/${id}/${preview ? "preview/" : ""}`;
-  const [answers, setAnswers] = useState<Ans>({});
+  const [answers, setAnswers] = useState<Ans>(() => s.saved ?? {});
+  const [view, setView] = useState<any>(s.view);
+  const [levelMsg, setLevelMsg] = useState<Record<string, { pct: number; passed: boolean }>>({});
+  const gated = view.passPct != null && view.sections?.length > 1;
   const [feedback, setFeedback] = useState<Record<string, any>>({});
   const [result, setResult] = useState<any>(null);
   const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
@@ -41,31 +70,65 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
     try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
     catch (e) { t.err(e); }
   };
-  const total = s.type === "matching" ? s.view.left.length : s.view.items.length;
+  const total = s.type === "matching" ? view.left.length : view.total ?? view.items.length;
   const done = s.type === "matching" ? Object.keys(answers.pairs ?? {}).length : s.type === "wordsearch" ? Object.keys(answers.found ?? {}).length
-    : s.view.items.filter((i: any) => answers[i.id] !== undefined && answers[i.id] !== "" && !(Array.isArray(answers[i.id]) && answers[i.id].every((x: any) => !x))).length;
+    : view.items.filter((i: any) => answers[i.id] !== undefined && answers[i.id] !== "" && !(Array.isArray(answers[i.id]) && answers[i.id].every((x: any) => !x))).length;
   const finish = async () => {
     setBusy(true);
     try {
       const difficult = s.type === "flashcards" ? Object.entries(answers).filter(([, v]) => v === "again").map(([k]) => k) : undefined;
-      const r = await api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, difficult, ...(preview ? { started_at: new Date(start.current).toISOString() } : {}) });
+      const r = await api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, difficult, ...(preview ? { started_at: new Date(start.current).toISOString(), passed: view.sections?.filter((x: any) => x.passed).map((x: any) => x.id) ?? [] } : {}) });
       setResult(r); setConfirm(false);
       if (!preview) ["activities", "dashboard", "me", "mistakes", "pet"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) { t.err(e); } finally { setBusy(false); }
   };
+  const checkLevel = async (sectionId: string) => {
+    setBusy(true);
+    try {
+      const mine = view.items.filter((i: any) => i.section === sectionId).map((i: any) => i.id);
+      const r = await api.post(`${base}section`, { attempt_id: s.attempt_id, section_id: sectionId, ...(preview ? { passed: view.sections.filter((x: any) => x.passed).map((x: any) => x.id) } : {}), answers: Object.fromEntries(mine.filter((k: string) => answers[k] !== undefined).map((k: string) => [k, answers[k]])) });
+      setLevelMsg((m) => ({ ...m, [sectionId]: { pct: r.pct, passed: r.passed } })); setView(r.view);
+    } catch (e) { t.err(e); } finally { setBusy(false); }
+  };
   if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} />;
-  const fb = s.type === "practice" ? {} : feedback;
+  const fb = s.type === "practice" || gated ? {} : feedback;
+  const instant = !gated && s.type !== "practice";
+  const item = (it: any, i: number) => {
+    const kind = s.type === "practice" ? it.kind : s.type;
+    const c = instant ? () => check(it.id, answers[it.id]) : undefined;
+    return kind === "mcq" ? <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />
+      : kind === "truefalse" ? <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); if (instant) check(it.id, v); }} fb={fb[it.id]} />
+      : kind === "fill" ? <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />
+      : <Short key={it.id} n={i + 1} prompt={it.prompt ?? it.front} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />;
+  };
+  const levels = LIST_TYPES.has(s.type) && view.sections?.length > 0;
+  let n = 0;
   return (
     <div className="mx-auto max-w-4xl" data-tour="play-stage">
       {preview && <PreviewBanner id={id} />}
-      <PageHeader back={preview ? `/teach/activities/${id}` : "/activities"} title={s.title} sub={HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      <PageHeader back={preview ? `/teach/activities/${id}` : "/activities"} title={s.title} sub={gated ? `${HOW[s.type]} Score ${view.passPct}% on a level to open the next one.` : HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      <Instructions text={s.instructions} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
-      <div className="px-card p-4 sm:p-6">
-        {s.type === "mcq" && s.view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
-        {s.type === "truefalse" && s.view.items.map((it: any, i: number) => <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); check(it.id, v); }} fb={fb[it.id]} />)}
-        {s.type === "fill" && <><WordBank words={s.view.wordBank} />{s.view.items.map((it: any, i: number) => <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}</>}
-        {s.type === "short" && s.view.items.map((it: any, i: number) => <Short key={it.id} n={i + 1} prompt={it.prompt} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
-        {s.type === "practice" && s.view.items.map((it: any, i: number) => (
+      {levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
+        const its = view.items.filter((i: any) => i.section === sec.id);
+        const msg = levelMsg[sec.id];
+        if (sec.locked) { n += sec.count; return <div key={sec.id} className="px-card flex items-center gap-3 p-4 text-muted"><Icon name="lock" size={16} /><span className="font-semibold">{sec.title}</span>{sec.difficulty && <Chip>{sec.difficulty}</Chip>}<span className="text-sm">{sec.count} question{sec.count === 1 ? "" : "s"} · opens when you pass the level before</span></div>; }
+        return (
+          <section key={sec.id} className="px-card p-4 sm:p-6" aria-label={sec.title}>
+            <div className="mb-4 flex flex-wrap items-center gap-2"><h2 className="h3">{sec.title}</h2>{sec.difficulty && <Chip>{sec.difficulty}</Chip>}{sec.passed && <Chip tone="success">Passed</Chip>}</div>
+            {its.map((it: any) => item(it, n++))}
+            {gated && !sec.passed && view.sections[view.sections.length - 1].id !== sec.id && <div className="flex flex-wrap items-center gap-3">
+              <button className="btn btn-soft" disabled={busy || !its.some((i: any) => answers[i.id] !== undefined)} onClick={() => checkLevel(sec.id)}><Icon name="check" size={14} /> Check this level</button>
+              {msg && !msg.passed && <span role="status" className="text-sm font-semibold text-danger-ink">You scored {msg.pct}%. You need {view.passPct}% to open the next level. Change your answers and check again.</span>}
+            </div>}
+            {msg?.passed && <p role="status" className="text-sm font-semibold text-success-ink">You scored {msg.pct}%. Next level open!</p>}
+          </section>);
+      })}</div> : <div className="px-card p-4 sm:p-6">
+        {s.type === "mcq" && view.items.map((it: any, i: number) => <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
+        {s.type === "truefalse" && view.items.map((it: any, i: number) => <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); check(it.id, v); }} fb={fb[it.id]} />)}
+        {s.type === "fill" && <><WordBank words={view.wordBank} />{view.items.map((it: any, i: number) => <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}</>}
+        {s.type === "short" && view.items.map((it: any, i: number) => <Short key={it.id} n={i + 1} prompt={it.prompt} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={() => check(it.id, answers[it.id])} />)}
+        {s.type === "practice" && view.items.map((it: any, i: number) => (
           it.kind === "mcq" ? <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
           : it.kind === "truefalse" ? <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
           : it.kind === "fill" ? <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
@@ -76,7 +139,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
         {s.type === "categorise" && s.view.items.map((it: any) => <Categorise key={it.id} it={it} v={answers[it.id] ?? {}} set={(v) => set(it.id, v)} />)}
         {s.type === "crossword" && <Crossword view={s.view} answers={answers} set={set} />}
         {s.type === "wordsearch" && <WordSearch view={s.view} found={answers.found ?? {}} set={(f) => set("found", f)} />}
-      </div>
+      </div>}
       <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={busy || done === 0}>Finish</button></div>
       <Confirm open={confirm} title="Finish and see your score?" confirmLabel="Finish" busy={busy} onConfirm={finish} onClose={() => setConfirm(false)}>
         {done < total ? <p>You've answered {done} of {total}. Unanswered ones count as wrong.</p> : <p>All done — nice work!</p>}
@@ -319,6 +382,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">This attempt was already finished.</p>}
+        {r.locked_count > 0 && <p className="relative mt-2 text-sm">{r.locked_count} question{r.locked_count === 1 ? "" : "s"} in levels you haven't opened yet counted as unanswered. Play again to reach them.</p>}
         <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> Play again</button>{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>Back to editing</Link> : <><Link className="btn btn-soft" to="/activities">More activities</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">Mistake notebook</Link>}</>}</div>
       </div>
       {s.type !== "flashcards" && (

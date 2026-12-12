@@ -120,3 +120,30 @@ test("fill in the blank ignores capitals and extra spaces", () => {
   assert.equal(scoreItem("fill", two, [" paris", "FRANCE  "]).score, 1);
   assert.equal(scoreItem("fill", item, ["apples"]).correct, false);
 });
+
+import { normaliseSections, lockedItemIds, sectionMeta, scoreSection, passPctOf } from "../src/services/activities/sections.js";
+
+test("levels: items are grouped, gated by the pass mark, and scored per level", () => {
+  let n = 0; const mk = () => `s${++n}`;
+  const q = (id: string, section?: string) => ({ id, kind: "truefalse", statement: id, answer: true, ...(section ? { section } : {}) });
+  const content = normaliseSections("practice", {
+    items: [q("a", "L2"), q("b", "L1"), q("c"), q("d", "L2")],
+    sections: [{ id: "L1", title: "Level 1", difficulty: "easy" }, { id: "L2", title: " Level 2 ", difficulty: "hard" }], passPct: "75",
+  }, mk);
+  assert.deepEqual(content.items.map((i: any) => `${i.id}:${i.section}`), ["b:L1", "c:L1", "a:L2", "d:L2"], "unassigned go to the first level; stored level by level");
+  assert.equal(content.sections[1].title, "Level 2");
+  assert.equal(passPctOf("practice", content), 75);
+  assert.deepEqual([...lockedItemIds("practice", content, [])], ["a", "d"]);
+  assert.deepEqual([...lockedItemIds("practice", content, ["L1"])], []);
+  assert.deepEqual(sectionMeta("practice", content, []).map((s) => [s.id, s.count, s.locked]), [["L1", 2, false], ["L2", 2, true]]);
+  assert.equal(scoreSection("practice", content, "L1", { b: true, c: false }).pct, 50);
+  assert.equal(scoreSection("practice", content, "L1", { b: true, c: true }).pct, 100);
+  // No pass mark: everything open.
+  assert.equal(lockedItemIds("practice", { ...content, passPct: null }, []).size, 0);
+  // Removing levels strips them; empty levels and unsupported types are refused.
+  const plain = normaliseSections("practice", { ...content, sections: null }, mk);
+  assert.ok(!("sections" in plain) && plain.items.every((i: any) => !("section" in i)));
+  assert.throws(() => normaliseSections("practice", { items: [q("x", "L1")], sections: [{ id: "L1", title: "One" }, { id: "L2", title: "Two" }] }, mk), /no questions/);
+  assert.throws(() => normaliseSections("crossword", { items: [], sections: [{ title: "One" }] }, mk), /Only question activities/);
+  assert.throws(() => normaliseSections("practice", { items: [q("x")], sections: [{ title: "One" }], passPct: 150 }, mk), /between 1 and 100/);
+});
