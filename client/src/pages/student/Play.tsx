@@ -9,7 +9,6 @@ import { useT } from "../../lib/i18n";
 
 type Ans = Record<string, any>;
 interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null }
-const INSTANT = new Set(["mcq", "truefalse", "fill", "short"]);
 const HOW: Record<string, string> = {
   mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
   flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",
@@ -269,12 +268,12 @@ function Categorise({ it, v, set }: { it: any; v: Record<string, string>; set: (
   const Card = ({ c }: { c: string }) => <button draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", c)} onClick={() => setSel(sel === c ? null : c)} className={`chip cursor-grab border-2 bg-surface px-3 py-1.5 text-sm ${sel === c ? "border-primary is-sel" : "border-edge"}`}>{c}</button>;
   return (
     <div className="mb-6"><h3 className="mb-2 font-semibold">{it.prompt}</h3>
-      <div className="mb-3 flex min-h-[48px] flex-wrap gap-2 pxc bg-sunken p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), null)} onClick={(e) => { if (sel && e.target === e.currentTarget) place(sel, null); }}>
+      <div className="mb-3 flex min-h-[3rem] flex-wrap gap-2 pxc bg-sunken p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), null)} onClick={(e) => { if (sel && e.target === e.currentTarget) place(sel, null); }}>
         {loose.length ? loose.map((c: string) => <Card key={c} c={c} />) : <span className="text-sm text-muted">{t("All cards placed.")}</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">{it.categories.map((cat: string) => (
         <div key={cat} onDragOver={(e) => e.preventDefault()} onDrop={(e) => place(e.dataTransfer.getData("text/plain"), cat)} onClick={() => sel && place(sel, cat)}
-          className={`min-h-[110px] pxc border-2 border-dashed p-2 ${sel ? "border-primary bg-primary-soft/40 cursor-pointer" : "border-edge"}`}>
+          className={`min-h-[6.875rem] pxc border-2 border-dashed p-2 ${sel ? "border-primary bg-primary-soft/40 cursor-pointer" : "border-edge"}`}>
           <div className="mb-2 font-semibold">{cat}</div>
           <div className="flex flex-wrap gap-2">{Object.entries(v).filter(([, c]) => c === cat).map(([card]) => <Card key={card} c={card} />)}</div>
         </div>))}</div>
@@ -315,7 +314,7 @@ function Crossword({ view, answers, set }: { view: any; answers: Ans; set: (k: s
           if (!c) return <div key={key} className="aspect-square bg-plum" />;
           return (
             <div key={key} className={`relative aspect-square ${inActive(key) ? "bg-primary-soft" : "bg-surface"}`}>
-              {c.number && <span className="absolute left-0.5 top-0 text-[9px] font-semibold leading-none">{c.number}</span>}
+              {c.number && <span className="absolute left-0.5 top-0 text-[0.5625rem] font-semibold leading-none">{c.number}</span>}
               <input ref={(el) => { refs.current[key] = el; }} aria-label={`Row ${Math.floor(i / view.cols) + 1} column ${(i % view.cols) + 1}`} maxLength={1} value={letter(key)}
                 onFocus={() => { if (!c.entries.some((x) => x.id === active)) setActive(c.entries[0].id); }}
                 onClick={() => { if (c.entries.length > 1 && c.entries.some((x) => x.id === active)) setActive(c.entries.find((x) => x.id !== active)!.id); }}

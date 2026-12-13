@@ -2,8 +2,6 @@
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public details?: any) { super(message); }
 }
-let serverOffset = 0; // server clock − client clock (ms), refreshed from every response
-export const serverNow = () => Date.now() + serverOffset;
 // Who this window believes is signed in (undefined until known). Sent with every request so the server can
 // tell when another window has signed in as someone else: all windows share one sign-in cookie.
 let knownUser: string | null | undefined;
@@ -26,8 +24,6 @@ async function req<T>(method: string, url: string, body?: unknown, opts: { form?
     if (e?.name === "AbortError") throw e;
     throw new ApiError(0, "You appear to be offline. Check your connection and try again.", "offline");
   }
-  const st = res.headers.get("x-server-time");
-  if (st) serverOffset = new Date(st).getTime() - Date.now();
   const ct = res.headers.get("content-type") ?? "";
   const data = ct.includes("application/json") ? await res.json().catch(() => null) : null;
   if (!res.ok) {

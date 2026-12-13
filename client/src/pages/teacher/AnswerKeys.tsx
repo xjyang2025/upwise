@@ -59,7 +59,7 @@ function NewKey({ open, onClose }: { open: boolean; onClose: () => void }) { con
         <Tabs tabs={[["file", "Upload file"], ["text", "Paste questions & answers"], ["manual", "Type it in"]]} value={mode} onChange={setMode} />
         {mode === "file" && <><FileDrop accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.txt,.csv" onFile={(f) => { setFile(f); if (!title) setTitle(f.name.replace(/\.[^.]+$/, "")); }} hint="PDF, Word, a photo or scan (read with OCR), text, or a CSV spreadsheet with Number, Question, Answer and Marks columns." />{file && <p className="text-sm font-semibold">{file.name}</p>}</>}
         {mode === "text" && <>
-          <textarea className="input min-h-[220px] font-mono text-sm" aria-label={t("Questions and answers")} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Task 2\n1. What is the capital of France? => Paris [2]\n2. Which is a mammal? A) shark B) whale C) trout => B\n3. I ___ (not understand). => don't understand | do not understand\n4. x = 3\n\nTask 3\n1. colour / color [1]"} />
+          <textarea className="input min-h-[13.75rem] font-mono text-sm" aria-label={t("Questions and answers")} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Task 2\n1. What is the capital of France? => Paris [2]\n2. Which is a mammal? A) shark B) whale C) trout => B\n3. I ___ (not understand). => don't understand | do not understand\n4. x = 3\n\nTask 3\n1. colour / color [1]"} />
           <PasteHelp />
         </>}
         {mode === "manual" && <p className="text-sm text-muted">{t("You'll add each question and answer yourself on the next screen.")}</p>}
@@ -115,7 +115,7 @@ export function AnswerKeyReview() { const t = useT();
                   {it.group_key && it.group && k.items[ix - 1]?.group_key !== it.group_key && <li><GroupHeader g={it.group} items={k.items.filter((x: any) => x.group_key === it.group_key)} onEdit={locked ? undefined : () => setGroupEdit(it.group_key)} /></li>}
                   <li className={`pxc border-2 p-3 ${it.group_key ? "ml-3 sm:ml-5" : ""} ${it.review_status === "needs_review" ? "border-warn bg-warn-soft" : "border-edge"}`}>
                     <div className="flex flex-wrap items-start gap-2">
-                      <span className="grid h-7 min-w-[28px] place-items-center bg-primary-soft px-1 text-sm font-semibold">{it.label}</span>
+                      <span className="grid h-7 min-w-[1.75rem] place-items-center bg-primary-soft px-1 text-sm font-semibold">{it.label}</span>
                       <div className="min-w-0 flex-1">
                         {it.prompt && <div className="text-sm text-muted">{it.prompt}</div>}
                         {it.image_file_id && <img src={`/api/files/${it.image_file_id}`} alt={`Picture for question ${it.label}`} className="my-1 max-h-24 rounded-md border border-edge" loading="lazy" />}
@@ -223,10 +223,10 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
           <Field label="Type"><select className="input" value={f.qtype} onChange={(e) => { setTypeChosen(true); setF({ ...f, qtype: e.target.value }); }}>{QTYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label="Marks"><input className="input" type="number" min={0} step={0.5} value={f.marks} onChange={(e) => setF({ ...f, marks: e.target.value })} /></Field>
         </div>
-        <Field label={g?.kind === "gapfill" ? "Context (shown on marking screens)" : "Question (shown to students)"}><textarea className="input min-h-[60px]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
+        <Field label={g?.kind === "gapfill" ? "Context (shown on marking screens)" : "Question (shown to students)"}><textarea className="input min-h-[3.75rem]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
         <Field label="Picture (optional)" hint="A diagram, graph or photo shown with the question. You can also paste a screenshot here (Ctrl+V).">
           <div className="flex flex-wrap items-center gap-3">
-            {imageSrc && <img src={imageSrc} alt={`Picture for question ${f.label}`} className="max-h-32 max-w-[240px] rounded-lg border-2 border-edge object-contain" />}
+            {imageSrc && <img src={imageSrc} alt={`Picture for question ${f.label}`} className="max-h-32 max-w-[15rem] rounded-lg border-2 border-edge object-contain" />}
             <label className="btn btn-soft btn-sm cursor-pointer"><Icon name="image" size={12} /> {imageSrc ? t("Replace") : t("Add picture")}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => takeImage(e.target.files?.[0])} /></label>
             {imageSrc && <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => { setPendingImage(null); setRemoveImage(!!item.image_file_id); }}>{t("Remove")}</button>}
           </div>
@@ -249,7 +249,7 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
         {f.qtype === "short" && <div className="flex flex-wrap gap-4 text-sm font-semibold"><label className="flex items-center gap-2"><input type="checkbox" checked={!!f.accept_spelling} onChange={(e) => setF({ ...f, accept_spelling: e.target.checked })} /> {t("Accept small spelling mistakes")}</label>{f.accept_spelling && short && <span className="w-full text-xs font-normal text-muted">{t("Not used for this answer: answers of 4 letters or fewer must be exact. It's also skipped when another answer in this key is only a letter or two different.")}</span>}<label className="flex items-center gap-2"><input type="checkbox" checked={!!f.case_sensitive} onChange={(e) => setF({ ...f, case_sensitive: e.target.checked })} /> {t("Capitals matter")}</label></div>}
         {f.qtype !== "subjective" && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.manual_only} onChange={(e) => setF({ ...f, manual_only: e.target.checked })} /> {t("Always let me mark this one by hand")}</label>}
         {(f.qtype === "subjective" || f.manual_only) && <Field label="Marking guidance"><textarea className="input" value={f.rubric ?? ""} onChange={(e) => setF({ ...f, rubric: e.target.value })} placeholder={t("e.g. 1 mark for the method, 1 for the conclusion")} /></Field>}
-        <Field label="Working / explanation" hint="Shown to students after you send marks, if the assignment shows answers."><textarea className="input min-h-[70px] font-mono text-sm" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} placeholder="e.g. 10x − 15 − 12 + 3x = 13x − 27" /></Field>
+        <Field label="Working / explanation" hint="Shown to students after you send marks, if the assignment shows answers."><textarea className="input min-h-[4.375rem] font-mono text-sm" value={f.explanation ?? ""} onChange={(e) => setF({ ...f, explanation: e.target.value })} placeholder="e.g. 10x − 15 − 12 + 3x = 13x − 27" /></Field>
       </div>
     </Modal>
   );
@@ -290,9 +290,9 @@ function GroupEditor({ keyId, groupKey, g, items, onClose, onSaved }: { keyId: s
       <div className="space-y-3">
         <Field label="Heading (optional)" hint="Shown to students above the questions."><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={g.kind === "gapfill" ? "Fill in the gaps" : g.kind === "match" ? "Match 1–6 to a–f" : "Use a word from the box"} /></Field>
         {g.kind === "gapfill" && <Field label="Passage" hint={`Keep one {{n}} per blank: {{1}} is question ${items[0]?.label}, {{2}} is ${items[1]?.label ?? "the next"} … (${blanks} of ${items.length} blanks).`}>
-          <textarea className="input min-h-[120px]" value={passage} onChange={(e) => setPassage(e.target.value)} /></Field>}
+          <textarea className="input min-h-[7.5rem]" value={passage} onChange={(e) => setPassage(e.target.value)} /></Field>}
         <Field label={g.kind === "match" ? "Matching list (one per line, e.g. a) a place to sleep)" : g.kind === "gapfill" ? "Word box (optional, one word per line)" : "Words in the box (one per line)"}>
-          <textarea className="input min-h-[100px] font-mono text-sm" value={bank} onChange={(e) => setBank(e.target.value)} /></Field>
+          <textarea className="input min-h-[6.25rem] font-mono text-sm" value={bank} onChange={(e) => setBank(e.target.value)} /></Field>
         <p className="text-xs text-muted">{t("Answers stay on each question. If you rename a word here, update the answers that use it.")}</p>
       </div>
     </Modal>
@@ -316,7 +316,7 @@ function EditKeyText({ k, onClose, onDone }: { k: any; onClose: () => void; onDo
       <div className="space-y-2">
         <p className="text-sm text-muted">{k.file?.ext === "txt" ? t("This is the text you pasted.") : k.file ? t("This is the text read from {name}. Fix anything misread.", { name: k.file.name }) : t("Your questions, written in the paste format.")} {t(k.items.length ? "Reading again replaces the questions below, including changes you made to them one by one." : "Reading again replaces the questions below.")}</p>
         {k.file && src.isLoading && text === null ? <Spinner label="Loading the text…" /> :
-          <textarea className="input min-h-[320px] font-mono text-sm" aria-label={t("Answer key text")} value={value} onChange={(e) => setText(e.target.value)} />}
+          <textarea className="input min-h-[20rem] font-mono text-sm" aria-label={t("Answer key text")} value={value} onChange={(e) => setText(e.target.value)} />}
         <PasteHelp />
       </div>
     </Modal>

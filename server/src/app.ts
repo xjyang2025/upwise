@@ -1,5 +1,4 @@
-// The Express app: JSON API under /api and (on a normal server) the built client. Used by src/index.ts (Docker,
-// Render, your own server) and by src/netlify.ts (Netlify Functions).
+// The Express app: JSON API under /api and the built client. Started by src/index.ts (Docker, Render, your own server).
 import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
@@ -19,18 +18,16 @@ import { comms } from "./routes/comms.js";
 import { admin } from "./routes/admin.js";
 import "./services/marking/service.js";
 
-export function createApp(opts: { before?: express.RequestHandler[]; serveClient?: boolean } = {}) {
+export function createApp() {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
-  for (const mw of opts.before ?? []) app.use(mw);
   app.use(helmet({
     contentSecurityPolicy: { directives: { "default-src": ["'self'"], "img-src": ["'self'", "data:", "blob:"], "style-src": ["'self'", "'unsafe-inline'"], "font-src": ["'self'", "data:"], "worker-src": ["'self'"], "manifest-src": ["'self'"], "frame-src": ["'self'", "blob:"], "object-src": ["'self'", "blob:"] } },
     crossOriginEmbedderPolicy: false,
   }));
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
-  app.use((req, res, next) => { res.setHeader("X-Server-Time", new Date().toISOString()); next(); });
   app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use("/api", loadUser, csrfGuard);
   // Every tab and window shares one sign-in. If this window still shows someone else (another window signed in
@@ -50,7 +47,7 @@ export function createApp(opts: { before?: express.RequestHandler[]; serveClient
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role !== "student" ? teacher(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "admin" ? admin(req, res, next) : next()));
   app.use("/api", (_req, res) => res.status(404).json({ error: "Not found.", code: "not_found" }));
-  if (opts.serveClient !== false && fs.existsSync(config.publicDir)) {
+  if (fs.existsSync(config.publicDir)) {
     // The service worker must be re-checked on every visit so app updates reach installed copies.
     app.get("/sw.js", (_req, res) => { res.set("Cache-Control", "no-cache"); res.set("Service-Worker-Allowed", "/"); res.sendFile(path.join(config.publicDir, "sw.js")); });
     // Hashed build files never change; everything else (icons, manifest) is versioned by a ?v= query.

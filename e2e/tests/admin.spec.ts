@@ -8,6 +8,23 @@ test.describe("admin", () => {
     for (const p of ["/admin", "/admin/timetable", "/admin/reports", "/admin/fees", "/admin/audit", "/admin/courses"]) { await page.goto(p); await page.waitForLoadState("networkidle"); await noErrors(page); }
   });
 
+  test("monthly fees: bill from the register, mark paid in one click, discount shows as credit", async ({ page }) => {
+    const month = new Date().toISOString().slice(0, 7);
+    const before = (await api(page, "GET", `/admin/fees/monthly/${month}`)).body;
+    const owing = before.students.find((s: any) => s.outstanding_cents > 0);
+    expect(owing).toBeTruthy();
+    await page.goto("/admin/fees");
+    const row = page.locator("tr", { hasText: owing.student_name });
+    await row.getByRole("button", { name: "Mark paid" }).click();
+    await expect(row.getByText("Paid", { exact: true })).toBeVisible();
+    const pay = (await api(page, "POST", `/admin/fees/monthly/${month}/adjustments`, { student_id: owing.student_id, amount_cents: -500, note: "Sibling discount" })).status;
+    expect(pay).toBe(200);
+    const after = (await api(page, "GET", `/admin/fees/monthly/${month}`)).body.students.find((s: any) => s.student_id === owing.student_id);
+    expect(after.outstanding_cents).toBe(0);
+    expect(after.credit_cents).toBe(500);
+    await noErrors(page);
+  });
+
   test("creates a student with a temporary password who can then sign in", async ({ page, browser }) => {
     await page.goto("/admin/users");
     await page.getByRole("button", { name: "Add person" }).click();

@@ -7,8 +7,8 @@ Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts) | `npm test` (with `DATABASE_URL` set) | **64 / 64 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **39 / 39 pass** (about 1.7 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees) | `npm test` (with `DATABASE_URL` set) | **70 / 70 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **40 / 40 pass** (about 1.7 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
@@ -48,6 +48,13 @@ Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - End repeat on a date, after N classes, or never (planned a year ahead, capped at 500 lessons).
 - Alerts go to the teacher and actively enrolled students once each, only inside the alert window; withdrawn students, cancelled and past lessons, and classes with alerts off get nothing.
 
+**Monthly fees (`tests/fees.test.ts`)**
+
+- A per-lesson class charges only for lessons the student attended (present or late); absences are not charged.
+- A per-month class charges its fee once, if the student was enrolled at any time that month. Per-term classes are left out.
+- Past lessons with no register taken are counted, so the admin is warned that a bill may be short.
+- Discounts, extra charges and payments add up to the amount still to pay.
+
 **Setting homework (teacher feedback, `tests/homeworkSetup.test.ts`)**
 
 - Pasted questions with a space after a bracket or full stop (`2(x + 5) twice`, `x = 4. Find y`) are not split into extra questions; several short answers on one line still are.
@@ -68,7 +75,7 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 
 **Student (Mei)**
 
-- The dashboard shows due work, the pet and missions.
+- The dashboard shows homework and upcoming classes; today's missions are on the Learning journey.
 - `/teach` redirects away, and teacher and admin APIs answer 403 or 404.
 - Hands in typed homework:
   - The draft autosaves to the server.
@@ -103,6 +110,7 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 **Admin (Grace)**
 
 - Overview, timetable, reports, fees, audit and courses load without errors.
+- Monthly fees: "Mark paid" settles a student's bill for the month, and a discount added afterwards shows as credit.
 - Creating a student:
   - A temporary password is shown, and the new student can sign in with it.
   - They are **forced to choose a new password**: the API refuses changes until they do.

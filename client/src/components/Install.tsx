@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useInstall } from "../lib/install";
 import { useT } from "../lib/i18n";
 import { Icon } from "./ui";

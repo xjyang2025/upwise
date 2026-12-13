@@ -99,7 +99,7 @@ These are known gaps. None of them is presented as working in the app.
 - **Live AI and SMTP calls are untested.** No keys were available in the build environment. See TESTING.md › "Not covered".
 - **Guardian accounts.** Guardians are contacts that receive email; there is no guardian login portal.
 - **Interface translations are partial.** English and 简体中文 are available. The shell, sign-in, welcome steps, Settings, page titles, statuses and empty states are translated; some longer in-page text is still English. French is not done.
-- **Payments.** Fees are recorded manually; there is no card or PayNow processing.
+- **Payments.** Fees are recorded manually; there is no card or PayNow processing. Each class is charged per lesson attended, per month or per term. Monthly bills are worked out from the attendance registers.
 - **Live updates.** The app polls (messages every 30 s, processing jobs every 2–4 s) rather than using websockets.
 - **Scale.** One server process with PostgreSQL is right for one centre. Background jobs and timers run inside that process, so run one instance.
 - **Real handwriting.** Built-in OCR reads clean writing; messy handwriting depends on teacher review. AI vision is used for answer keys but not yet for student uploads.

@@ -19,7 +19,6 @@ export const pct = (s?: number | null, m?: number | null) => (s === null || s ==
 export const money = (cents: number, cur = "SGD") => new Intl.NumberFormat("en-SG", { style: "currency", currency: cur }).format(cents / 100);
 export const fmtDuration = (sec?: number | null) => { if (sec === null || sec === undefined) return "—"; const m = Math.floor(sec / 60), s = sec % 60; return m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{m}m {s}s", { m, s: String(s).padStart(2, "0") }); };
 export const isoLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** A draft due soon (or already past) looks like live work; say plainly that students can't see it. */
 export function draftWarning(a: { status: string; due_at?: string | null }): string | null {
   if (a.status !== "draft" || !a.due_at) return null;

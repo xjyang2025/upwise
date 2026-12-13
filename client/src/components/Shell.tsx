@@ -68,7 +68,7 @@ function Notifications() {
     <div className="relative" ref={ref} data-tour="notifications">
       <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setOpen(!open)} aria-label={`${t("Notifications")}${unread ? ` (${unread})` : ""}`} aria-expanded={open}>
         <Icon name="bell" size={18} />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 font-pixel text-[10px] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 font-pixel text-[0.625rem] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
         <div className="window pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
@@ -79,7 +79,7 @@ function Notifications() {
               <li key={n.id}>
                 <button onClick={() => go(n)} className={`w-full text-left px-3 py-2.5 border-b border-line hover:bg-primary-soft/50 flex gap-2.5 ${n.read_at ? "opacity-70" : ""}`}>
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
-                  <span className="min-w-0"><span className="block text-sm font-semibold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[11px] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[0.6875rem] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
                 </button>
               </li>
             ))}
@@ -132,7 +132,7 @@ function AccountMenu() {
     <div className="relative" ref={ref} data-tour="account">
       <button className="btn btn-ghost btn-sm gap-2 px-1.5" onClick={() => setOpen(!open)} aria-label={t("Account")} aria-expanded={open}>
         <span className="grid h-8 w-8 place-items-center rounded-full bg-pink-soft font-pixel text-sm text-pink-ink" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
-        <span className="hidden md:block text-left leading-tight"><span className="block text-[13px] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[11px] capitalize text-muted">{t(user.role)}</span></span>
+        <span className="hidden md:block text-left leading-tight"><span className="block text-[0.8125rem] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[0.6875rem] capitalize text-muted">{t(user.role)}</span></span>
       </button>
       {open && (
         <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
@@ -200,7 +200,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">{t("Skip to content")}</a>
       {user.role === "student" && <StairWipe />}
-      <aside className="fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-hidden rounded-[26px] bg-surface lg:flex" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-card)" }}>
+      <aside className="fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-hidden rounded-[1.625rem] bg-surface lg:flex" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-card)" }}>
         <Link to={home} className="flex items-center gap-2 px-5 pt-5 pb-4"><Logo size={34} /></Link>
         <div className="flex-1 overflow-y-auto px-3 pb-3" data-tour="nav">{sidebar}</div>
         <div className="shrink-0 px-3 pb-3">
@@ -212,17 +212,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-plum/40 backdrop-blur-[2px]" />
-          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className="absolute inset-y-2 left-2 flex w-[min(20rem,85vw)] flex-col rounded-[24px] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
+          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className="absolute bottom-[calc(0.5rem+env(safe-area-inset-bottom))] top-[calc(0.5rem+env(safe-area-inset-top))] left-2 flex w-[min(20rem,85vw)] flex-col rounded-[1.5rem] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4"><Logo size={30} /><button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={14} /></button></div>
             <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}{user.role === "student" && <div className="mt-4"><LevelCard /></div>}</div>
           </aside>
         </div>
       )}
       <div className="lg:pl-[16.5rem]">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
+        <header className="safe-top sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
           <Link to={home} className="lg:hidden"><Logo size={30} withText={false} /></Link>
           <div className="hidden min-w-0 flex-1 sm:block lg:pl-1">
-            <p className="truncate font-display text-[15px] font-semibold leading-tight text-ink">{t(GREET(new Date().getHours()))}, {user.name.split(" ")[0]}</p>
+            <p className="truncate font-display text-[0.9375rem] font-semibold leading-tight text-ink">{t(GREET(new Date().getHours()))}, {user.name.split(" ")[0]}</p>
             <p className="truncate text-xs text-muted">{today}</p>
           </div>
           <div className="flex-1 sm:hidden" />
@@ -233,15 +233,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <AccountMenu />
         </header>
         <LoadingBar />
-        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[1360px] px-3 pb-28 pt-3 sm:px-6 lg:pb-8">{children}</main>
+        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[85rem] px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-8">{children}</main>
       </div>
-      <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-2 bottom-2 z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[22px] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[1.375rem] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
         {mobile.map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 ${mobile.length > 4 ? "text-[10px]" : "text-[11px]"} font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 ${mobile.length > 4 ? "text-[0.625rem]" : "text-[0.6875rem]"} font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
             {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span><span className="max-w-full truncate">{t(it.label)}</span></>}
           </NavLink>
         ))}
-        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>
+        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[0.6875rem] font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>
           <span className="grid h-7 w-10 place-items-center"><Icon name="menu" size={17} /></span>{t("More")}
         </button>
       </nav>

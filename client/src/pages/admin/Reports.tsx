@@ -1,5 +1,4 @@
 // Centre reports: per-class attendance, marks and marking backlog, plus students with low attendance.
-import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -12,7 +11,7 @@ export default function Reports() { const t = useT();
     <div className="fit flex flex-col gap-4">
       <PageHeader icon="chart" tone="lilac" title="Reports" sub="Averages use released marks only." />
       <Query q={q}>{(d: any) => (<div className="row row-fill row-stretch g-4">
-        <div className="col-xl-8"><Window title="Classes" icon="users" bar="pink-soft" fill bodyClass="p-0 !overflow-auto" actions={<span className="font-sans text-[11px] text-muted">{t("{n} classes", { n: d.classes.length })}</span>}>
+        <div className="col-xl-8"><Window title="Classes" icon="users" bar="pink-soft" fill bodyClass="p-0 !overflow-auto" actions={<span className="font-sans text-[0.6875rem] text-muted">{t("{n} classes", { n: d.classes.length })}</span>}>
           <div><table className="tbl"><thead><tr><th>{t("Class")}</th><th>{t("Teacher")}</th><th>{t("Students")}</th><th className="w-40">{t("Attendance")}</th><th className="w-40">{t("Average mark")}</th><th>{t("Hand-ins")}</th><th>{t("Awaiting release")}</th></tr></thead><tbody>
             {d.classes.map((k: any) => (
               <tr key={k.id}>
@@ -25,7 +24,7 @@ export default function Reports() { const t = useT();
               </tr>))}
           </tbody></table></div>
         </Window></div>
-        <div className="col-xl-4"><Window title="Attendance below 80%" icon="alert" bar="peach-soft" fill bodyClass="px-4 py-2" actions={<span className="font-sans text-[11px] text-muted">{t("last 30 days")}</span>}>
+        <div className="col-xl-4"><Window title="Attendance below 80%" icon="alert" bar="peach-soft" fill bodyClass="px-4 py-2" actions={<span className="font-sans text-[0.6875rem] text-muted">{t("last 30 days")}</span>}>
           {!d.at_risk.length ? <p className="text-muted">{t("No students below 80% attendance.")}</p> : (
             <ul className="divide-y divide-edge/60">{d.at_risk.map((s: any) => <li key={s.id} className="flex items-center justify-between py-2"><Link className="link font-semibold" to={`/teach/students/${s.id}`}>{s.name}</Link><span className="text-sm"><b className="text-warn">{s.att.rate}%</b> · {t("{n} absent of {total}", { n: s.att.absent, total: s.att.total })}</span></li>)}</ul>)}
         </Window></div>

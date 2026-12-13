@@ -1,10 +1,10 @@
 // Pet home (care, wardrobe, room), shop, and first-time adoption.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, PageHeader, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
+import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
 import { EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim } from "../../components/Pet";
 import { shopBanner } from "../../pixel/kit.js";
 import { useT } from "../../lib/i18n";
@@ -117,13 +117,13 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {meters.map(([l, v, tone, ic]) => (
-              <div key={l} className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name={ic} tone={tone} size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[11px] font-semibold"><span>{t(l)}</span><span className="font-pixel text-[13px]">{v}%</span></div><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /></div></div>))}
-            <div className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name="star" tone="lilac" size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[11px] font-semibold"><span>{t("Bond {n}", { n: p.bond_level })}</span><span>{p.bond_today}/60</span></div><ProgressBar value={bondPct} tone="lilac" label="Bond progress" /></div></div>
+              <div key={l} className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name={ic} tone={tone} size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t(l)}</span><span className="font-pixel text-[0.8125rem]">{v}%</span></div><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /></div></div>))}
+            <div className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name="star" tone="lilac" size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t("Bond {n}", { n: p.bond_level })}</span><span>{p.bond_today}/60</span></div><ProgressBar value={bondPct} tone="lilac" label="Bond progress" /></div></div>
           </div>
           <p className="text-center text-xs text-muted" aria-live="polite">{p.asleep ? t("{name} is sleeping.", { name: p.name }) : t("{name} feels {mood}.", { name: p.name, mood: t(p.mood) })} {t("Pets never get sick or run away. They're just happier when you visit.")}</p>
         </Window></div>
 
-        <div className="col-lg-auto lg:w-[380px]"><Window title="Pet care" icon="heart" bar="pink-soft" fill className="lg:min-h-0" bodyClass="p-3">
+        <div className="col-lg-auto lg:w-[23.75rem]"><Window title="Pet care" icon="heart" bar="pink-soft" fill className="lg:min-h-0" bodyClass="p-3">
           <div data-tour="pet-tabs" className="mb-3"><Tabs tabs={[["care", "Care"], ["wardrobe", "Wardrobe"], ["room", "Room"]]} value={tab} onChange={setTab} /></div>
           <div data-tour="pet-panel">
           {tab === "care" && (
@@ -149,14 +149,14 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
                 return (
                   <div key={ws}><h3 className="eyebrow mb-1.5">{ws === "outfit" ? t("Outfits") : ws === "hat" ? t("Hats") : t("Accessories")}</h3>
                     <div className="grid grid-cols-4 gap-2">
-                      <button className={TILE_BTN(!p[ws])} onClick={() => equip(ws, null)} aria-pressed={!p[ws]}><span className="grid h-11 w-11 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-[10.5px] font-semibold">{t("None")}</span></button>
-                      {opts.map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={p[ws] === it.code} className={TILE_BTN(p[ws] === it.code)} onClick={() => equip(ws, it.code)}><ItemThumb item={it} size={44} species={p.species} /><span className="line-clamp-1 text-[10.5px] font-semibold">{it.name}</span></button>)}
+                      <button className={TILE_BTN(!p[ws])} onClick={() => equip(ws, null)} aria-pressed={!p[ws]}><span className="grid h-11 w-11 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-[0.6562rem] font-semibold">{t("None")}</span></button>
+                      {opts.map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={p[ws] === it.code} className={TILE_BTN(p[ws] === it.code)} onClick={() => equip(ws, it.code)}><ItemThumb item={it} size={44} species={p.species} /><span className="line-clamp-1 text-[0.6562rem] font-semibold">{it.name}</span></button>)}
                     </div>
                     {!opts.length && <p className="mt-1.5 text-xs text-muted">{t("None yet.")} <Link to="/pet/shop" className="link">{t("Find some in the shop.")}</Link></p>}
                   </div>);
               })}
               {d.settings.allowBreedSwitch && <div><h3 className="eyebrow mb-1.5">{t("Look")}</h3><div className="grid grid-cols-4 gap-2">
-                {d.breeds[p.species].filter((b: string) => inv.some((i) => i.item_code === b)).map((b: string) => <button key={b} title={BREED_LABEL(b)} aria-pressed={p.breed === b} className={TILE_BTN(p.breed === b)} onClick={() => changeBreed(b)}><ItemThumb item={{ code: b, category: "breed" }} size={44} /><span className="text-[10.5px] font-semibold">{BREED_LABEL(b)}</span></button>)}
+                {d.breeds[p.species].filter((b: string) => inv.some((i) => i.item_code === b)).map((b: string) => <button key={b} title={BREED_LABEL(b)} aria-pressed={p.breed === b} className={TILE_BTN(p.breed === b)} onClick={() => changeBreed(b)}><ItemThumb item={{ code: b, category: "breed" }} size={44} /><span className="text-[0.6562rem] font-semibold">{BREED_LABEL(b)}</span></button>)}
               </div></div>}
             </div>
           )}
@@ -172,8 +172,8 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
               <div>
                 <h3 className="eyebrow mb-1.5">{t("{slot}: your items", { slot: t(ROOM_SLOT_LABEL[slot]) })}</h3>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3">
-                  {!["wallpaper", "flooring"].includes(slot) && <button className={TILE_BTN(!d.room[slot])} aria-pressed={!d.room[slot]} onClick={() => setRoom(slot, null)}><span className="grid h-12 w-12 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-[10.5px] font-semibold">{t("Empty")}</span></button>}
-                  {optionsFor(slot).map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={d.room[slot] === it.code} className={TILE_BTN(d.room[slot] === it.code)} onClick={() => setRoom(slot, it.code)}><ItemThumb item={it} size={48} /><span className="line-clamp-1 text-[10.5px] font-semibold">{it.name}</span></button>)}
+                  {!["wallpaper", "flooring"].includes(slot) && <button className={TILE_BTN(!d.room[slot])} aria-pressed={!d.room[slot]} onClick={() => setRoom(slot, null)}><span className="grid h-12 w-12 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-[0.6562rem] font-semibold">{t("Empty")}</span></button>}
+                  {optionsFor(slot).map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={d.room[slot] === it.code} className={TILE_BTN(d.room[slot] === it.code)} onClick={() => setRoom(slot, it.code)}><ItemThumb item={it} size={48} /><span className="line-clamp-1 text-[0.6562rem] font-semibold">{it.name}</span></button>)}
                 </div>
                 <Link to="/pet/shop" className="btn-quiet mt-2 text-xs"><Icon name="bag" size={12} />{t("Get more in the shop")}</Link>
               </div>
@@ -214,7 +214,7 @@ export function Shop() { const t = useT();
       const cats = CATS.filter(([k]) => k === "all" || counts.get(k));
       return (
         <div className="fit flex flex-col gap-3">
-          <div className="hero-sky relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[22px] px-5 py-4" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }}>
+          <div className="hero-sky relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] px-5 py-4" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }}>
             <Svg html={shopBanner(document.documentElement.classList.contains("night"))} className="pointer-events-none absolute inset-y-0 right-24 hidden w-[46%] md:block [&>svg]:h-full [&>svg]:w-full" style={{ maskImage: "linear-gradient(to right, transparent, #000 30%)", WebkitMaskImage: "linear-gradient(to right, transparent, #000 30%)" }} />
             <div className="relative" data-tour="page-header">
               <Link to="/pet" className="link inline-flex items-center gap-1 text-xs"><Icon name="back" size={11} />{pet.data?.pet?.name ? t("Back to {name}", { name: pet.data.pet.name }) : t("Back to your pet")}</Link>
@@ -224,7 +224,7 @@ export function Shop() { const t = useT();
             <span className="hud relative bg-butter-soft !h-12 !px-4 !text-2xl" data-tour="shop-wallet" aria-label={t("{n} coins", { n: s.coins })}><Coin size={22} /> {s.coins}</span>
           </div>
           <div className="row row-fill row-stretch g-3">
-            <div className="col-lg-auto lg:w-[216px]"><nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
+            <div className="col-lg-auto lg:w-[13.5rem]"><nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
               {cats.map(([k, l]) => (
                 <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-white shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
                   {t(l)}<span className={`font-pixel text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
@@ -238,10 +238,10 @@ export function Shop() { const t = useT();
                     const short = it.price > s.coins;
                     return (
                       <div key={it.code} className={`card lift flex flex-col items-center p-3 text-center ${it.locked ? "opacity-60" : ""}`}>
-                        <div className="flex w-full items-center justify-between"><Chip tone={RARITY_TONE[it.rarity] ?? "muted"} className="text-[10px] capitalize">{t(it.rarity)}</Chip>{it.season && <Chip tone="peach" className="text-[10px] capitalize">{t(it.season)}</Chip>}</div>
+                        <div className="flex w-full items-center justify-between"><Chip tone={RARITY_TONE[it.rarity] ?? "muted"} className="text-[0.625rem] capitalize">{t(it.rarity)}</Chip>{it.season && <Chip tone="peach" className="text-[0.625rem] capitalize">{t(it.season)}</Chip>}</div>
                         <div className="my-2 grid h-20 w-full place-items-center rounded-xl bg-sunken"><ItemThumb item={it} size={60} species={species} /></div>
                         <div className="text-sm font-semibold leading-tight">{t(it.name)}</div>
-                        <div className="mb-2 text-[11px] text-muted">{it.consumable && it.owned ? t("You have {n}", { n: it.owned }) : it.category === "food" ? t("+{n} food", { n: it.effect.hunger }) : it.category === "toy" ? t("+{n} fun", { n: it.effect.happiness }) : it.room_slot ? `${t("Room")} · ${t(ROOM_SLOT_LABEL[it.room_slot] ?? it.room_slot)}` : " "}</div>
+                        <div className="mb-2 text-[0.6875rem] text-muted">{it.consumable && it.owned ? t("You have {n}", { n: it.owned }) : it.category === "food" ? t("+{n} food", { n: it.effect.hunger }) : it.category === "toy" ? t("+{n} fun", { n: it.effect.happiness }) : it.room_slot ? `${t("Room")} · ${t(ROOM_SLOT_LABEL[it.room_slot] ?? it.room_slot)}` : " "}</div>
                         {have ? <span className="chip bg-success-soft text-success-ink mt-auto"><Icon name="check" size={11} />{t("Owned")}</span>
                           : it.locked ? <span className="chip mt-auto bg-sunken text-muted"><Icon name="lock" size={12} /> {t("Level {n}", { n: it.level })}</span>
                           : <button className={`btn btn-sm mt-auto w-full ${short ? "btn-soft" : "btn-primary"}`} disabled={short} onClick={() => open(it)} title={short ? t("You need {n} more coins", { n: it.price - s.coins }) : undefined}><Coin size={13} /> <span className="font-pixel text-sm">{it.price}</span></button>}
@@ -276,7 +276,7 @@ export function Adopt() { const t = useT();
   const breeds: Record<string, string[]> = meta.data?.breeds ?? { cat: ["cat_tabby"], dog: ["dog_beagle"], rabbit: ["rabbit_snow"] };
   const starter = (sp: string) => breeds[sp]?.[0];
   return (
-    <div className="relative min-h-screen hero-sky p-4 pb-40 sm:p-8 sm:pb-40">
+    <div className="safe-top relative min-h-screen hero-sky p-4 pb-40 sm:p-8 sm:pb-40">
       <Scene kind="garden" className="fixed inset-x-0 bottom-0 h-40" />
       <div className="relative mx-auto max-w-3xl">
         <div className="mb-6 flex items-center justify-between"><Logo size={34} /><span className="flex items-center gap-1.5" aria-label={`Step ${step + 1} of 3`}>{[0, 1, 2].map((i) => <i key={i} className={`h-3 w-8 pxc ${i <= step ? "bg-primary" : "bg-surface"}`} style={{ border: "2px solid rgb(var(--plum))" }} />)}</span></div>

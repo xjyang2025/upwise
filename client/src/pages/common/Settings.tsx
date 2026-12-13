@@ -7,7 +7,7 @@ import { useT } from "../../lib/i18n";
 import { LangCards } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
 
-export default function Settings() { const t = useT();
+export default function Settings() {
   const { user, refresh } = useAuth();
   const toast = useToast();
   const tr = useT();

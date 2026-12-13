@@ -5,7 +5,7 @@ import { isMulti, itemProblems, itemSummary, optionLetter } from "../../lib/acti
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { fmtDateTime, fmtDuration, isoLocalInput, relTime } from "../../lib/format";
+import { fmtDuration, isoLocalInput, relTime } from "../../lib/format";
 import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useMyCourses } from "./Materials";
 import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
@@ -93,7 +93,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
           <p className="text-xs text-muted">{t("Not uploaded yet?")} <Link className="link" to="/teach/materials" onClick={onClose}>{t("Upload a material")}</Link>{t(", then come back here.")}</p>
         </>) : (<>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-          <Field label="Text" hint="Definitions like “Term: meaning”, numbered steps and headed lists work best."><textarea className="input min-h-[140px]" value={f.text} onChange={set("text")} /></Field>
+          <Field label="Text" hint="Definitions like “Term: meaning”, numbered steps and headed lists work best."><textarea className="input min-h-[8.75rem]" value={f.text} onChange={set("text")} /></Field>
         </>)}
         <Field label="Activity type"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{typeList.map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {t(ty.label)}</button>)}</div></Field>
         {write ? <div className="grid gap-3 sm:grid-cols-3">
@@ -315,7 +315,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         </div> : <>
           <ul className="space-y-2">{sections.map((sec, j) => (
             <li key={sec.id} className="flex flex-wrap items-center gap-2 pxc border-2 border-edge p-2">
-              <span className="grid h-6 min-w-[24px] place-items-center bg-peach-soft text-xs font-semibold">{j + 1}</span>
+              <span className="grid h-6 min-w-[1.5rem] place-items-center bg-peach-soft text-xs font-semibold">{j + 1}</span>
               <input className="input h-8 w-auto flex-1 font-semibold" disabled={locked} aria-label={t("Level {n} name", { n: j + 1 })} value={sec.title} onChange={(e) => setSections(sections.map((s, m) => (m === j ? { ...s, title: e.target.value } : s)))} />
               <select className="input h-8 w-auto" disabled={locked} aria-label={t("Level {n} difficulty", { n: j + 1 })} value={sec.difficulty ?? ""} onChange={(e) => setSections(sections.map((s, m) => (m === j ? { ...s, difficulty: e.target.value || null } : s)))}><option value="">{t("No difficulty")}</option>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select>
               <span className="text-xs text-muted">{((n) => t(n === 1 ? "{n} question" : "{n} questions", { n }))(items.filter((it) => it.section === sec.id).length)}</span>
@@ -372,7 +372,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
                   {(!locked || saved.has(it.id)) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={t("Select item {n}", { n: i + 1 })} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}
                   {!locked && items.length > 1 && <span className="cursor-grab select-none px-1 text-muted" title={t("Drag to reorder")} aria-hidden onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)}>⠿</span>}
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => toggle(it.id)} aria-expanded={isOpen}>
-                    <span className="grid h-6 min-w-[24px] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
+                    <span className="grid h-6 min-w-[1.5rem] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
                     {x.type === "practice" && <Chip>{t(PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind)}</Chip>}
                     {!isOpen && <span className="truncate text-sm">{itemSummary(kind, it)}</span>}
                     {probs.length > 0 && <span className="shrink-0 text-xs font-semibold text-danger" title={probs.map((p) => t(p)).join(" ")}>{t("Needs fixing")}</span>}
@@ -402,7 +402,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
       <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border-2 border-edge bg-surface p-2 shadow-lg">
         {items.length > 3 && <nav aria-label={t("Jump to question")} className="flex w-full gap-1 overflow-x-auto pb-1">
           {items.map((it, i) => <button key={it.id} type="button" onClick={() => jump(i)} title={problems[i].length ? problems[i].map((p) => t(p)).join(" ") : itemSummary(kindOf(it), it)} aria-label={t(problems[i].length ? "Go to question {n} (needs fixing)" : "Go to question {n}", { n: i + 1 })}
-            className={`h-7 min-w-[28px] shrink-0 px-1 text-xs font-semibold pxc border-2 ${problems[i].length ? "border-danger bg-danger-soft text-danger-ink" : "border-edge hover:bg-sunken"}`}>{i + 1}</button>)}
+            className={`h-7 min-w-[1.75rem] shrink-0 px-1 text-xs font-semibold pxc border-2 ${problems[i].length ? "border-danger bg-danger-soft text-danger-ink" : "border-edge hover:bg-sunken"}`}>{i + 1}</button>)}
         </nav>}
         <span className="mr-auto text-sm text-muted" aria-live="polite">{dirty ? <><b className="text-warn-ink">{t("Unsaved changes")}</b> · {t("a copy is kept on this device")}{bad.length ? ` · ${t("{n} to fix", { n: bad.length })}` : ""}</> : t("All changes saved")}</span>
         <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? t("Saving…") : dirty ? t("Save changes") : t("Save settings")}</button>
@@ -418,7 +418,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
 
 function ItemField({ it, k, label, ty, hint, disabled, onChange }: { it: any; k: string; label: string; ty: string; hint?: string; disabled: boolean; onChange: (p: any) => void }) { const t = useT();
   if (ty === "bool") return <Field label={label}><select className="input" disabled={disabled} value={String(it[k])} onChange={(e) => onChange({ [k]: e.target.value === "true" })}><option value="true">{t("True")}</option><option value="false">{t("False")}</option></select></Field>;
-  if (ty === "list") return <Field label={label} hint={hint}><textarea className="input min-h-[70px]" disabled={disabled} value={(it[k] ?? []).join("\n")} onChange={(e) => onChange({ [k]: e.target.value.split("\n") })} onBlur={(e) => onChange({ [k]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></Field>;
+  if (ty === "list") return <Field label={label} hint={hint}><textarea className="input min-h-[4.375rem]" disabled={disabled} value={(it[k] ?? []).join("\n")} onChange={(e) => onChange({ [k]: e.target.value.split("\n") })} onBlur={(e) => onChange({ [k]: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} /></Field>;
   if (ty === "options") {
     const multi = isMulti(it); const correct: string[] = it.correct ?? []; const opts: any[] = it.options ?? [];
     const tick = (id: string, on: boolean) => onChange({ correct: multi ? (on ? [...correct.filter((c) => c !== id), id] : correct.filter((c) => c !== id)) : [id] });
@@ -438,7 +438,7 @@ function ItemField({ it, k, label, ty, hint, disabled, onChange }: { it: any; k:
         {!disabled && opts.length < 6 && <button className="btn btn-ghost btn-sm mt-1" onClick={() => { const nid = "abcdefghij".split("").find((c) => !opts.some((o: any) => o.id === c))!; onChange({ options: [...opts, { id: nid, text: "" }] }); }}>{t("+ Option")}</button>}
       </div>);
   }
-  return <Field label={label} hint={hint}>{ty === "area" ? <textarea className="input min-h-[60px]" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} /> : <input className="input" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} />}</Field>;
+  return <Field label={label} hint={hint}>{ty === "area" ? <textarea className="input min-h-[3.75rem]" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} /> : <input className="input" disabled={disabled} value={it[k] ?? ""} onChange={(e) => onChange({ [k]: e.target.value })} />}</Field>;
 }
 
 function CategoriseEdit({ it, disabled, onChange }: { it: any; disabled: boolean; onChange: (p: any) => void }) { const t = useT();
@@ -450,7 +450,7 @@ function CategoriseEdit({ it, disabled, onChange }: { it: any; disabled: boolean
       <div className="grid gap-2 sm:grid-cols-2">{cats.map((c: any, j: number) => (
         <div key={j} className="pxc bg-sunken p-2">
           <div className="flex gap-1"><input className="input h-8 font-semibold" disabled={disabled} placeholder={t("Group name")} value={c.name} onChange={(e) => setCat(j, { name: e.target.value })} />{!disabled && cats.length > 2 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ categories: cats.filter((_: any, m: number) => m !== j) })} aria-label={t("Remove group")}><Icon name="close" size={12} /></button>}</div>
-          <textarea className="input mt-1 min-h-[80px]" disabled={disabled} placeholder={t("One item per line")} value={(c.members ?? []).join("\n")} onChange={(e) => setCat(j, { members: e.target.value.split("\n") })} onBlur={(e) => setCat(j, { members: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
+          <textarea className="input mt-1 min-h-[5rem]" disabled={disabled} placeholder={t("One item per line")} value={(c.members ?? []).join("\n")} onChange={(e) => setCat(j, { members: e.target.value.split("\n") })} onBlur={(e) => setCat(j, { members: e.target.value.split("\n").map((s) => s.trim()).filter(Boolean) })} />
         </div>))}</div>
       {!disabled && cats.length < 5 && <button className="btn btn-ghost btn-sm" onClick={() => onChange({ categories: [...cats, { name: "", members: [] }] })}>{t("+ Group")}</button>}
     </div>
@@ -493,7 +493,7 @@ function ActivityAnalytics({ id }: { id: string }) { const t = useT();
   const q = useQuery({ queryKey: ["act-analytics", id], queryFn: () => api.get(`/activities/${id}/analytics`) });
   return <Query q={q}>{(a: any) => !a.attempts ? <Empty title="No results yet">{t("Once students play, you'll see completion, average scores and the hardest questions here.")}</Empty> : (
     <div className="space-y-4">
-      <Cols cols={{ xs: 1, sm: 4 }}>
+      <Cols cols={{ xs: 2, sm: 4 }} g={2}>
         <Stat label="Completed" value={`${a.completed}/${a.assigned}`} icon="users" />
         <Stat label="Attempts" value={a.attempts} icon="refresh" tone="lilac" />
         <Stat label="Average" value={a.average != null ? `${a.average}%` : "—"} icon="chart" tone="success" />

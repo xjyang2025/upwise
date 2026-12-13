@@ -304,4 +304,15 @@ export const ZH_STUDENT: Record<string, string> = {
   "Saved version": "已保存的版本",
   "This screen": "当前屏幕",
   "Formatting": "格式",
+  // Dashboard
+  "{n} piece of homework to do": "{n} 份作业待完成",
+  "{n} pieces of homework to do": "{n} 份作业待完成",
+  "No homework to do": "没有待完成的作业",
+  "next class {when}": "下一节课 {when}",
+  "1 topic to catch up on: {names}": "1 个需要补习的主题：{names}",
+  "{n} topics to catch up on: {names}": "{n} 个需要补习的主题：{names}",
+  "New marks": "新成绩",
+  "All grades": "所有成绩",
+  "Upcoming classes": "即将上的课",
+  "See all": "查看全部",
 };

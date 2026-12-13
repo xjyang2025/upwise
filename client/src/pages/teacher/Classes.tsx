@@ -1,8 +1,7 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { useAuth } from "../../lib/auth";
 import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { linkProblem } from "../../components/Schedule";
 import { Chip, COLOUR_BG, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";

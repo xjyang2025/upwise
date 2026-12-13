@@ -17,12 +17,11 @@ const shellStaff: Step[] = [
 
 export const TOURS: TourDef[] = [
   // ───────── student
-  { id: "s-home", role: "student", path: "/", match: /^\/$/, title: "Welcome to your study room", summary: "Your dashboard: today's missions, what's due and your pet.", icon: "home", steps: [
-    { title: "Hi! This is your home base", body: "Each day starts here. It shows what to do today, what's due soon and how your pet is doing." },
-    { target: "home-hero", title: "Today at a glance", body: "Your greeting, today's progress and the quickest way to jump back into work." },
-    { target: "home-missions", title: "Today's missions", body: "Small goals for today. Finish them to earn coins and XP. Tap one to start it.", tip: "Missions refresh every day." },
+  { id: "s-home", role: "student", path: "/", match: /^\/$/, title: "Welcome to your study room", summary: "Your dashboard: homework that's due, your next classes, new marks and notices.", icon: "home", steps: [
+    { title: "Hi! This is your home base", body: "Each day starts here. It shows only what matters today: homework that's due and your next classes." },
+    { target: "home-hero", title: "Today at a glance", body: "How much homework is left, when your next class is, and a button to jump back into work." },
     { target: "home-due", title: "Due soon", body: "Homework with the nearest deadlines. Red means overdue, so start with those." },
-    { target: "home-pet", title: "Your pet", body: "Your study buddy gets happier when you learn. Visit them to feed, play and decorate their room." },
+    { target: "home-classes", title: "Upcoming classes", body: "Your next lessons with the time and room. Tap the link button to join an online class." },
     ...shellStudent,
   ] },
   { id: "s-homework", role: "student", path: "/homework", match: /^\/homework$/, title: "Homework", summary: "See everything you've been set and hand work in.", icon: "note", steps: [
@@ -76,6 +75,7 @@ export const TOURS: TourDef[] = [
   { id: "s-journey", role: "student", path: "/journey", match: /^\/journey$/, title: "Your journey", summary: "Levels, streaks and badges.", icon: "map", steps: [
     { target: "page-header", title: "Your learning journey", body: "Your progress over time: level, XP, streak and the badges you've earned." },
     { target: "journey-map", title: "Badges and milestones", body: "Each badge shows how to earn it. Locked ones are still waiting for you." },
+    { target: "journey-missions", title: "Today's missions", body: "Small goals for today. Finish them, then claim your coins and XP here.", tip: "Missions refresh every day." },
   ] },
   { id: "s-pet", role: "student", path: "/pet", match: /^\/pet$/, title: "Your pet's room", summary: "Care for your pet, dress them up and decorate.", icon: "paw", steps: [
     { target: "pet-stage", title: "Meet your pet", body: "This is your pet's room. Your pet is happier when you study, and you can tap them for a cuddle." },

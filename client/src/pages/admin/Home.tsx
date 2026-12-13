@@ -1,5 +1,4 @@
 // Centre overview for administrators.
-import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -17,14 +16,14 @@ export default function AdminHome() { const t = useT();
       <div className="fit flex flex-col gap-4">
         <div className="shrink-0">
         <PageHeader icon="school" tone="primary" title="Centre overview" sub="People, classes and activity across your centre."
-          actions={<div className="flex flex-wrap gap-2" data-tour="a-actions">
+          actions={<div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-tour="a-actions">
             <Link to="/admin/users" className="btn btn-primary"><Icon name="plus" size={14} />{t("Add people")}</Link>
             <Link to="/admin/courses" className="btn btn-soft"><Icon name="school" size={14} />{t("Courses")}</Link>
             <Link to="/admin/timetable" className="btn btn-soft"><Icon name="calendar" size={14} />{t("Timetable")}</Link>
             <Link to="/announcements" className="btn btn-soft"><Icon name="pin" size={14} />{t("Announce")}</Link>
           </div>} />
         </div>
-        <Cols cols={{ xs: 1, sm: 2, xl: 4 }} className="shrink-0" tour="a-stats">
+        <Cols cols={{ xs: 2, md: 4 }} g={2} className="shrink-0" tour="a-stats">
           <Stat label="Students" value={count("student")} icon="users" />
           <Stat label="Teaching" value={o.teaching ?? count("teacher")} sub={o.teaching_admins ? `incl. ${o.teaching_admins} admin${o.teaching_admins > 1 ? "s" : ""} with classes` : "teacher accounts"} icon="school" tone="lilac" />
           <Stat label="Classes" value={o.classes} sub={t(o.courses === 1 ? "{n} course" : "{n} courses", { n: o.courses })} icon="book" tone="info" />

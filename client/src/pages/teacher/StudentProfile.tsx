@@ -1,5 +1,4 @@
 // Staff view of one student: only classes this teacher teaches are shown.
-import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -16,7 +15,7 @@ export default function StudentProfile() { const t = useT();
     <div className="space-y-4">
       <PageHeader icon="star" tone="peach" back="/teach/classes" title={s.name} sub={<span>{s.year_level ?? t("Student")} · {t("joined {when}", { when: fmtDate(s.created_at) })}{s.status !== "active" && <Chip tone="warn">{t(s.status)}</Chip>}</span>}
         actions={<Link className="btn btn-soft btn-sm" to={`/messages?to=${s.id}`}>{t("Message")}</Link>} />
-      <Cols cols={{ xs: 1, sm: 4 }}>
+      <Cols cols={{ xs: 2, sm: 4 }} g={2}>
         <Stat label="Level" value={s.stats.level} icon="star" />
         <Stat label="Learning streak" value={t(s.stats.streak === 1 ? "{n} day" : "{n} days", { n: s.stats.streak ?? 0 })} icon="flame" tone="warn" />
         <Stat label="Mistakes mastered" value={`${s.mistakes?.mastered ?? 0}/${s.mistakes?.total ?? 0}`} icon="check" tone="success" />
@@ -28,7 +27,7 @@ export default function StudentProfile() { const t = useT();
             const [l, tone] = STATE[tp.student.state];
             return (
               <li key={tp.id} className="flex flex-wrap items-center gap-3 py-2">
-                <span className="min-w-[160px] flex-1 font-semibold">{tp.title}</span>
+                <span className="min-w-[10rem] flex-1 font-semibold">{tp.title}</span>
                 <Chip tone={tone}>{t(l)}</Chip>
                 <span className="w-36">{tp.student.mastery !== null ? <ProgressBar value={tp.student.mastery} label={`${tp.student.mastery}%`} /> : <span className="text-xs text-muted">{t("No scores yet")}</span>}</span>
                 {tp.student.reasons.length > 0 && <span className="w-full text-xs text-muted">{tp.student.reasons.join(" · ")}</span>}

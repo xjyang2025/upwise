@@ -6,66 +6,21 @@ The server refuses to start without `DATABASE_URL`, so it can never quietly fall
 
 Pick one host:
 
-- **Option B: Render + Neon (recommended).** One Docker service on Render's free plan. Uploads up to 25 MB; the free plan sleeps when idle, which the included keep-awake workflow avoids during the day. Coming from Netlify? See [Moving from Netlify to Render](#moving-from-netlify-to-render).
-- **Option A: Netlify + Neon.** Nothing to manage, but Netlify's free plan is a monthly credit allowance and each production deploy uses some of it, so frequent deploys can run it out and stop the site updating. Uploads are limited to 4 MB each.
-- **Option C: your own server.**
+- **Option A: Render + Neon (recommended).** One Docker service on Render's free plan. Uploads up to 25 MB; the free plan sleeps when idle, which the included keep-awake workflow avoids during the day.
+- **Option B: your own server.**
 
 ## Step 0: create the database (free, all options)
 
 1. Sign up at [neon.tech](https://neon.tech) and create a project. Pick the region nearest your users, e.g. **AWS Asia Pacific (Singapore)**.
 2. On the project dashboard, click **Connect** and copy the connection string. It looks like `postgresql://user:password@ep-....aws.neon.tech/neondb?sslmode=require`.
-   - For **Netlify**, turn **Connection pooling on** (the host name then contains `-pooler`). Netlify starts many short-lived copies of the API, and pooling keeps the number of database connections low.
-   - For **Render** or your own server, either works.
+   - **Connection pooling** can be on or off; either works.
 3. Keep this string private: it is the key to all your centre's data. Store it only in your host's settings, never in the code or in a chat.
 
 Neon's free plan has about 0.5 GB of storage, which holds a lot of records. Uploaded files count towards it too. Don't use Render's free PostgreSQL: Render deletes free databases after 30 days.
 
 Other PostgreSQL hosts work too (Supabase, Railway, your own server). If the host uses its own certificate authority, such as Supabase's connection pooler, also set `DATABASE_SSL=no-verify`.
 
-## Option A: Netlify + Neon
-
-The repository's `netlify.toml` sets everything up. The web app is served as static files, and the API runs as three Netlify Functions in `server/netlify/functions/`:
-
-| Function | What it does |
-|---|---|
-| `api` | Every `/api/...` request. Same code as the Docker server. |
-| `jobs-background` | Reads uploaded files (including OCR of scans), builds activities and AI suggestions. Started straight after an upload; runs for up to 15 minutes. |
-| `scheduler` | Every minute: submits timed essays whose time ran out, sends lesson alerts, and restarts stuck work. |
-
-### Steps
-
-1. Create the database (Step 0) with **connection pooling on**.
-2. In Netlify: **Add new site › Import an existing project**, connect GitHub and pick this repository and the `main` branch.
-3. On the build settings screen, leave **Base directory**, **Build command**, **Publish directory** and **Functions directory** **empty**. `netlify.toml` provides them. If you fill in a base directory, Netlify won't find `netlify.toml` and the deploy fails.
-4. Before the first deploy (or afterwards under **Site configuration › Environment variables**), add:
-
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL` | The pooled connection string from Step 0 (required) |
-   | `INITIAL_ADMIN_EMAIL` | Your email (first administrator) |
-   | `INITIAL_ADMIN_NAME` | Your name |
-   | `INITIAL_ADMIN_PASSWORD` | Recommended on Netlify: the password you want (8+ characters, a number, upper and lower case). Without it, a temporary password is written once to **Logs › Functions › api**. |
-   | `CENTRE_TIMEZONE` | Optional, default `Asia/Singapore` |
-
-   Leave each variable's scope as **All scopes** (the functions need them). Don't set `PORT`, `UPWISE_DATA_DIR` or `COOKIE_SECURE`: Upwise sets the right values on Netlify itself.
-5. Deploy. Open the site and sign in with that email and password.
-
-From then on, every deploy keeps all your data, because it lives in Neon, not on Netlify. The first administrator is only created while the database has no admin, so later deploys never add or reset one.
-
-### If a deploy fails
-
-- **"Initializing" failed:** this happens before the build starts, so it is a site settings problem, not the code. Open **Site configuration › Build & deploy › Build settings** and make sure **Base directory** is empty and **Package directory** is empty or `/`, then **Deploys › Trigger deploy › Clear cache and deploy site**. Also check that the site is linked to this repository and branch.
-- **The site opens but says the database isn't reachable:** check `DATABASE_URL` (no spaces or quotes around it), then **Trigger deploy** so the functions pick it up.
-- **Logs:** **Logs › Functions** shows each function's output, including `[setup]` and `[jobs]` lines.
-
-### Netlify limits to know
-
-- **Uploads are limited to 4 MB per file** (Netlify Functions accept about 6 MB per request). Larger scans: lower the resolution, or use Option B.
-- **Lesson alerts and essay time-outs** are checked once a minute, so they can arrive up to a minute later than on a normal server. A timed essay is also submitted the moment the student opens it after time runs out.
-- **Background work:** if your Netlify plan can't run background functions, the `scheduler` function processes queued uploads instead, about once a minute. Long scans (many OCR pages) may then not finish; use typed PDFs or Word files, or Option B.
-- To use your own domain, add it under **Domain management**; Netlify provides HTTPS. If emails should link to it, set `PUBLIC_URL` (e.g. `https://learn.yourcentre.com`). Otherwise Netlify's site address is used.
-
-## Option B: Render + a free Neon database
+## Option A: Render + a free Neon database
 
 Render's own disk is wiped on every deploy unless you pay for a persistent disk, so the data goes in a separate database.
 
@@ -111,24 +66,17 @@ To use your own domain, add it under **Settings › Custom Domains**. Render pro
 
 Keep `numInstances: 1`: the background job worker and timers run inside the process.
 
-### Moving from Netlify to Render
+### Keep it awake during the day (optional, free)
 
-Your data is in Neon, not on Netlify, so moving keeps every account, class and upload. You reuse the same database.
-
-1. **Copy the database address.** In Netlify, open **Site configuration › Environment variables** and copy `DATABASE_URL`. The pooled address (with `-pooler`) works on Render too; the direct one is also fine.
-2. **Create the Render service** as in [Step 2b](#step-2b-a-new-render-service), pasting that `DATABASE_URL`. Your administrator already exists, so `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` can be left empty (nothing is created while an admin exists). Copy `AI_PROVIDER`, `ANTHROPIC_API_KEY`, the `SMTP_*` settings and `CENTRE_TIMEZONE` across if you set them on Netlify.
-3. **Check it.** Open the `.onrender.com` address and sign in with your usual account.
-4. **Turn on keep-awake** (optional, free). In GitHub: **Settings › Secrets and variables › Actions › Variables › New repository variable**, name `UPWISE_URL`, value your Render address (e.g. `https://upwise-lms.onrender.com`). The `Keep Render awake` workflow then visits the site every 10 minutes from 07:00 to 23:00 Singapore time. Change the hours in `.github/workflows/keep-awake.yml` if your centre keeps different ones. Keeping it awake all day and night would use about 744 of Render's 750 free hours a month, which leaves no room for a second free service, so the night is left to sleep.
-5. **Move your domain** if you used one: add it under the Render service's **Settings › Custom Domains** and point the DNS record to Render, as Render shows you. Remove it from Netlify afterwards.
-6. **Stop Netlify.** Once Render works, in Netlify open **Site configuration › Build & deploy › Continuous deployment** and open **Build settings › Configure** and choose **Stop builds**, or delete the site. `netlify.toml` stays in the repository so you can go back later; it does nothing on Render.
+In GitHub: **Settings › Secrets and variables › Actions › Variables › New repository variable**, name `UPWISE_URL`, value your Render address (e.g. `https://upwise-lms.onrender.com`). The `Keep Render awake` workflow then visits the site every 10 minutes from 07:00 to 23:00 Singapore time. Change the hours in `.github/workflows/keep-awake.yml` if your centre keeps different ones. Keeping it awake all day and night would use about 744 of Render's 750 free hours a month, which leaves no room for a second free service, so the night is left to sleep.
 
 Render rebuilds the service on every push to `main`.
 
-**About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. The keep-awake workflow above keeps it awake during the day. For reminders that always arrive on time, day and night, use a paid instance (Starter), which never sleeps.
+**About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. The keep-awake workflow keeps it awake during the day. For reminders that always arrive on time, day and night, use a paid instance (Starter), which never sleeps.
 
 The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
-## Option C: your own server
+## Option B: your own server
 
 ## 1. Install and build
 

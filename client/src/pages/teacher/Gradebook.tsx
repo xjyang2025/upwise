@@ -1,5 +1,4 @@
 // Weighted gradebook per class. Only released marks count towards the overall; unreleased work shows as "to mark".
-import React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -34,14 +33,14 @@ export default function Gradebook() { const t = useT();
               <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block font-pixel text-3xl text-warn-ink">{toMark}</span><span className="text-xs font-semibold">{t("Waiting to be marked")}</span></div>
               <div className="h-full rounded-2xl bg-danger-soft p-3"><span className="block font-pixel text-3xl text-danger-ink">{missing}</span><span className="text-xs font-semibold">{t("Missing hand-ins")}</span></div>
             </Cols>
-            <div><p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("Weights")}</p><div className="flex flex-wrap gap-2 text-sm">{Object.entries(g.weights).map(([k, v]) => <span key={k} className="pxc bg-sunken px-2 py-0.5 font-semibold capitalize">{k} {v as number}%</span>)}</div></div>
+            <div><p className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t("Weights")}</p><div className="flex flex-wrap gap-2 text-sm">{Object.entries(g.weights).map(([k, v]) => <span key={k} className="pxc bg-sunken px-2 py-0.5 font-semibold capitalize">{k} {v as number}%</span>)}</div></div>
             <p className="text-xs text-muted">{t("Missing = past due with no hand-in. L = handed in late. Click a mark to open the hand-in.")}</p>
           </Window></div>
           <div className="col-lg-8 col-xl-9"><Window title={`${g.class.name} · marks`} icon="note" bar="sage-soft" fill bodyClass="p-0 !overflow-auto">
           {!g.columns.length ? <div className="p-4"><Empty title="No published work yet">{t("Published assignments for {name} will appear as columns.", { name: g.class.name })}</Empty></div> : (
               <table className="tbl min-w-max">
                 <thead><tr><th className="sticky left-0 z-10 bg-surface">{t("Student")}</th><th>{t("Overall")}</th><th>{t("Attend.")}</th>
-                  {g.columns.map((c: any) => <th key={c.id} className="max-w-[140px]"><Link to={`/teach/assignments/${c.id}`} className="link block truncate" title={c.title}>{c.title}</Link><span className="text-[11px] font-normal capitalize text-muted">{c.category} · {fmtDate(c.due_at)}</span></th>)}</tr></thead>
+                  {g.columns.map((c: any) => <th key={c.id} className="max-w-[8.75rem]"><Link to={`/teach/assignments/${c.id}`} className="link block truncate" title={c.title}>{c.title}</Link><span className="text-[0.6875rem] font-normal capitalize text-muted">{c.category} · {fmtDate(c.due_at)}</span></th>)}</tr></thead>
                 <tbody>{g.rows.map((r: any) => (
                   <tr key={r.id}>
                     <td className="sticky left-0 bg-surface font-semibold"><Link className="link" to={`/teach/students/${r.id}`}>{r.name}</Link></td>
@@ -50,7 +49,7 @@ export default function Gradebook() { const t = useT();
                     {g.columns.map((c: any) => {
                       const x = r.cells[c.id];
                       const body = x.status === "released" ? `${x.score}/${x.max}` : x.status === "submitted" ? "To mark" : x.status === "missing" ? "Missing" : x.status === "draft" ? "Started" : "–";
-                      return <td key={c.id} className={`text-center text-sm ${CELL[x.status] ?? ""}`}>{x.submission_id ? <Link to={`/teach/submissions/${x.submission_id}`} className="hover:underline">{body}</Link> : body}{x.late && <span className="ml-1 text-[10px] font-semibold text-warn" title={t("Late")}>L</span>}</td>;
+                      return <td key={c.id} className={`text-center text-sm ${CELL[x.status] ?? ""}`}>{x.submission_id ? <Link to={`/teach/submissions/${x.submission_id}`} className="hover:underline">{body}</Link> : body}{x.late && <span className="ml-1 text-[0.625rem] font-semibold text-warn" title={t("Late")}>L</span>}</td>;
                     })}
                   </tr>))}</tbody>
               </table>)}

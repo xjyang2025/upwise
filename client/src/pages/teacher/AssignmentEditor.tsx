@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -124,7 +124,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
         <div role="group" aria-label={t("Kind of work")} className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
-          <button key={k} type="button" aria-pressed={f.kind === k} aria-label={t(l)} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{t(l)}</b><span id={`kind-${k}`} className="text-[11px] text-muted">{t(d)}</span></button>))}</div>
+          <button key={k} type="button" aria-pressed={f.kind === k} aria-label={t(l)} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{t(l)}</b><span id={`kind-${k}`} className="text-[0.6875rem] text-muted">{t(d)}</span></button>))}</div>
         {submitted && <p className="mt-2 text-xs text-muted">{t("Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.")}</p>}
       </Section>
       {!a && (lessons.data?.length ?? 0) > 0 && <Section title="Set from a lesson" icon="calendar" tone="sky" sub="Fills in the class, topic, a title and the due time (the start of that class's next lesson).">
@@ -143,7 +143,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           {f.kind !== "essay" ? <Field label="Counts as" hint={course ? t("Grade weights for {name}: {list}.", { name: course.name, list: Object.entries(course.grading ?? {}).map(([k, v]) => `${t(k)} ${v}%`).join(", ") || t("none set") }) : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
             : course && <p className="self-end pb-2 text-sm text-muted">{t("Counts as")} {countsLabel("essay")}.</p>}
         </div>
-        <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[90px]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
+        <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[5.625rem]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
         {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
       {f.kind === "questions" && (

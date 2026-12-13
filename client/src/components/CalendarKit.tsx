@@ -49,7 +49,7 @@ function Pill({ e, onOpen }: { e: CalItem; onOpen: (e: CalItem) => void }) {
   const label = `${e.kind === "deadline" ? t("Due") : fmtTime(e.at.toISOString())} ${e.title}${e.cancelled ? ` (${t("Cancelled")})` : ""}${e.moved ? ` (${t("Moved")})` : ""}`;
   return (
     <button type="button" onClick={(ev) => { ev.stopPropagation(); onOpen(e); }} title={[label, e.place, ...(e.clash ?? [])].filter(Boolean).join(" · ")} aria-label={label}
-      className={`group flex w-full min-w-0 items-stretch gap-1.5 pxc py-1 pl-0 pr-1 text-left text-[11.5px] leading-tight hover:brightness-95 ${tone} ${e.cancelled ? "opacity-55" : ""} ${e.done ? "opacity-70" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
+      className={`group flex w-full min-w-0 items-stretch gap-1.5 pxc py-1 pl-0 pr-1 text-left text-[0.7188rem] leading-tight hover:brightness-95 ${tone} ${e.cancelled ? "opacity-55" : ""} ${e.done ? "opacity-70" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
       <i className={`w-1 self-stretch shrink-0 ${e.kind === "lesson" ? COLOUR_BG[e.colour] ?? "bg-primary" : "bg-transparent"}`} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} label={t("Deadline")} />{t("Due")}</> : fmtTime(e.at.toISOString())}
@@ -77,7 +77,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
   }, [rows]);
   return (
     <div className="paper cal-fill p-2 sm:p-3">
-      <div className="grid grid-cols-7 pb-1 text-center font-pixel text-[13px] uppercase tracking-wider">
+      <div className="grid grid-cols-7 pb-1 text-center font-pixel text-[0.8125rem] uppercase tracking-wider">
         {WD.map((d, i) => <div key={d} className={i >= 5 ? "text-pink-ink" : "text-muted"}>{t(d)}</div>)}
       </div>
       <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
@@ -85,15 +85,15 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
           const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (
             <div role="gridcell" key={ymd(d)} aria-selected={isSel} tabIndex={0} onClick={() => onSelect(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(d); } }}
-              className={`paper-cell cal-cell relative flex min-h-[64px] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[112px] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
+              className={`paper-cell cal-cell relative flex min-h-[4rem] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[7rem] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
               <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 font-pixel text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
                 {(() => { const shown = list.length > fit ? Math.max(1, fit - 1) : list.length; return <>
                   {list.slice(0, shown).map((e) => <Pill key={e.kind + e.key} e={e} onOpen={open} />)}
-                  {list.length > shown && <span className="block text-[11px] font-semibold text-muted">{t("+{n} more", { n: list.length - shown })}</span>}</>; })()}
-                {!list.length && inMonth && emptyLabel && <span className="block text-[11px] text-faint">{t(emptyLabel)}</span>}
+                  {list.length > shown && <span className="block text-[0.6875rem] font-semibold text-muted">{t("+{n} more", { n: list.length - shown })}</span>}</>; })()}
+                {!list.length && inMonth && emptyLabel && <span className="block text-[0.6875rem] text-faint">{t(emptyLabel)}</span>}
               </div>
             </div>);
         })}
@@ -111,17 +111,17 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
       {days.map((d) => {
         const list = items.filter((e) => sameDay(e.at, d)), isToday = sameDay(d, today);
         return (
-          <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[84px] bg-surface/60 p-1.5 md:min-h-[260px] ${isToday ? "!bg-pink-soft/60" : ""}`}>
+          <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[5.25rem] bg-surface/60 p-1.5 md:min-h-[16.25rem] ${isToday ? "!bg-pink-soft/60" : ""}`}>
             <header className="mb-1.5 flex items-baseline gap-1.5 border-b-2 border-dashed border-edge pb-1">
               <span className={`font-pixel text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
-              {isToday && <span className="ml-auto pxc bg-pink px-1.5 text-[10px] font-semibold uppercase text-white">{t("Today")}</span>}
+              <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
+              {isToday && <span className="ml-auto pxc bg-pink px-1.5 text-[0.625rem] font-semibold uppercase text-white">{t("Today")}</span>}
             </header>
             <div className="space-y-1">
               {list.map((e) => (
                 <button key={e.kind + e.key} type="button" onClick={() => open(e)} className={`block w-full pxc p-1.5 text-left text-xs hover:brightness-95 ${e.kind === "deadline" ? "bg-surface ring-2 ring-inset ring-danger/70" : e.kind === "event" ? COLOUR_SOFT.warn : COLOUR_SOFT[e.colour] ?? "bg-sunken"} ${e.cancelled ? "opacity-60" : ""} ${e.clash?.length ? "outline outline-2 -outline-offset-2 outline-danger" : ""}`}>
                   <span className="flex items-center gap-1 font-semibold tabular-nums">{e.kind === "deadline" ? <><Icon name="clock" size={11} />{t("Due")} {fmtTime(e.at.toISOString())}</> : <>{fmtTime(e.at.toISOString())}{e.end ? `–${fmtTime(e.end.toISOString())}` : ""}</>}
-                    {e.moved && <span className="ml-auto text-[10px] uppercase text-info-ink">{t("Moved")}</span>}{e.cancelled && <span className="ml-auto text-[10px] uppercase text-danger-ink">{t("Cancelled")}</span>}</span>
+                    {e.moved && <span className="ml-auto text-[0.625rem] uppercase text-info-ink">{t("Moved")}</span>}{e.cancelled && <span className="ml-auto text-[0.625rem] uppercase text-danger-ink">{t("Cancelled")}</span>}</span>
                   <span className={`block truncate font-semibold ${e.cancelled ? "line-through" : ""}`}>{e.title}</span>
                   {(e.sub || e.place) && <span className="block truncate text-muted">{[e.sub, e.place].filter(Boolean).join(" · ")}</span>}
                   {e.link && !e.cancelled && <span className="flex items-center gap-1 text-muted"><Icon name="link" size={10} />{t("Online")}</span>}
@@ -146,9 +146,9 @@ export function Agenda({ title, items, empty, action }: { title: string; items: 
         <li key={e.kind + e.key}>
           <button type="button" onClick={() => open(e)} className="flex w-full items-stretch overflow-hidden pxc bg-cream text-left hover:brightness-[.98]" style={{ backgroundColor: "rgb(var(--cream))" }}>
             <span className={`grid w-14 shrink-0 place-items-center py-1.5 text-center text-white ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : e.kind === "event" ? "bg-warn" : COLOUR_BG[e.colour] ?? "bg-primary"}`}>
-              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
+              <span className="text-[0.625rem] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
               <span className="font-pixel text-2xl leading-none">{e.at.getDate()}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { month: "short" })}</span>
+              <span className="text-[0.625rem] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { month: "short" })}</span>
             </span>
             <span className="relative min-w-0 flex-1 px-2.5 py-1.5">
               <span className={`block truncate font-semibold ${e.cancelled ? "line-through text-muted" : ""} ${e.cancelled || e.moved ? "pr-24" : ""}`}>{e.title}</span>

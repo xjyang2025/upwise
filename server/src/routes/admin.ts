@@ -13,6 +13,7 @@ import { emailConfigured } from "../services/notify.js";
 import { ensureStats } from "../services/rewards.js";
 import { CATALOG } from "../services/catalog.js";
 import { attendanceSummary } from "../services/progress.js";
+import { MONTH_RE, monthlyStatements } from "../services/fees.js";
 
 export const admin = Router();
 admin.use(requireRole("admin"));
@@ -153,21 +154,62 @@ admin.put("/admin/settings", h(async (req) => {
 }));
 
 // ───────────────────────── fees
+// Term fees: one fee per enrolment in a class billed by term.
 admin.get("/admin/fees", h(async () => {
   const rows = await all<any>(`SELECT k.id class_id, k.name class_name, k.fee_cents, u.id student_id, u.name student_name, e.start_date,
-    (SELECT COALESCE(SUM(amount_cents),0) FROM fee_payments f WHERE f.class_id=k.id AND f.student_id=u.id) paid_cents
-    FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN users u ON u.id=e.student_id WHERE e.status='active' AND k.fee_cents > 0 ORDER BY k.name, u.name`);
+    (SELECT COALESCE(SUM(amount_cents),0) FROM fee_payments f WHERE f.class_id=k.id AND f.student_id=u.id AND f.month IS NULL) paid_cents
+    FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN users u ON u.id=e.student_id WHERE e.status='active' AND k.fee_mode='term' AND k.fee_cents > 0 ORDER BY k.name, u.name`);
   return { rows: rows.map((r) => ({ ...r, outstanding_cents: Math.max(0, r.fee_cents - r.paid_cents) })), currency: (await getSettings()).centre.currency };
 }));
+const PayFields = { amount_cents: z.number().int().min(1), method: z.enum(["cash", "card", "transfer", "paynow", "other"]), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(200).nullable().optional() };
 admin.post("/admin/fees", h(async (req) => {
-  const b = parse(z.object({ class_id: z.string(), student_id: z.string(), amount_cents: z.number().int().min(1), method: z.enum(["cash", "card", "transfer", "paynow", "other"]), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(200).nullable().optional() }), req.body);
+  const b = parse(z.object({ class_id: z.string(), student_id: z.string(), ...PayFields }), req.body);
   if (!await one("SELECT 1 FROM enrolments WHERE class_id=? AND student_id=?", [b.class_id, b.student_id])) throw badRequest("That student isn't enrolled in the class.");
   const id = uid("fp_");
   await insert("fee_payments", { id, ...b, recorded_by: req.user!.id, created_at: nowIso() });
   await audit(req, "fee.record", "fee_payment", id, b);
   return { id };
 }));
-admin.get("/admin/fees/:studentId", h(async (req) => await all<any>("SELECT f.*, k.name class_name, u.name recorded_by_name FROM fee_payments f JOIN classes k ON k.id=f.class_id JOIN users u ON u.id=f.recorded_by WHERE f.student_id=? ORDER BY f.paid_on DESC", [req.params.studentId])));
+admin.get("/admin/fees/:studentId", h(async (req) => await all<any>("SELECT f.*, k.name class_name, u.name recorded_by_name FROM fee_payments f LEFT JOIN classes k ON k.id=f.class_id JOIN users u ON u.id=f.recorded_by WHERE f.student_id=? ORDER BY f.paid_on DESC, f.created_at DESC", [req.params.studentId])));
+
+// Monthly bills: lessons attended (or a flat monthly fee) across all of a student's classes, for one month.
+const Month = z.string().regex(MONTH_RE, "Choose a month.");
+const isStudent = async (id: string) => { if (!await one("SELECT 1 FROM users WHERE id=? AND role='student'", [id])) throw notFound("Student not found."); };
+admin.get("/admin/fees/monthly/:month", h(async (req) => {
+  const month = parse(Month, req.params.month);
+  return { month, currency: (await getSettings()).centre.currency, students: await monthlyStatements(month) };
+}));
+admin.post("/admin/fees/monthly/:month/payments", h(async (req) => {
+  const month = parse(Month, req.params.month);
+  const b = parse(z.object({ student_id: z.string(), ...PayFields }), req.body);
+  await isStudent(b.student_id);
+  const id = uid("fp_");
+  await insert("fee_payments", { id, class_id: null, month, ...b, recorded_by: req.user!.id, created_at: nowIso() });
+  await audit(req, "fee.record", "fee_payment", id, { month, ...b });
+  return { id };
+}));
+admin.post("/admin/fees/monthly/:month/adjustments", h(async (req) => {
+  const month = parse(Month, req.params.month);
+  const b = parse(z.object({ student_id: z.string(), amount_cents: z.number().int().refine((n) => n !== 0, "Enter an amount."), note: z.string().trim().min(1, "Say what it's for.").max(200) }), req.body);
+  await isStudent(b.student_id);
+  const id = uid("fa_");
+  await insert("fee_adjustments", { id, month, ...b, recorded_by: req.user!.id, created_at: nowIso() });
+  await audit(req, "fee.adjust", "fee_adjustment", id, { month, ...b });
+  return { id };
+}));
+// Undo a mistaken payment or adjustment. The audit log keeps what was removed.
+admin.delete("/admin/fees/payments/:id", h(async (req) => {
+  const p = await one<any>("SELECT * FROM fee_payments WHERE id=?", [req.params.id]); if (!p) throw notFound();
+  await run("DELETE FROM fee_payments WHERE id=?", [p.id]);
+  await audit(req, "fee.delete", "fee_payment", p.id, p);
+  return { ok: true };
+}));
+admin.delete("/admin/fees/adjustments/:id", h(async (req) => {
+  const a = await one<any>("SELECT * FROM fee_adjustments WHERE id=?", [req.params.id]); if (!a) throw notFound();
+  await run("DELETE FROM fee_adjustments WHERE id=?", [a.id]);
+  await audit(req, "fee.delete", "fee_adjustment", a.id, a);
+  return { ok: true };
+}));
 
 // ───────────────────────── reports
 admin.get("/admin/reports", h(async () => {

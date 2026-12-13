@@ -2,7 +2,7 @@
 // Coins can never go negative (CHECK constraint + explicit validation on spend).
 import { one, run, all, tx, insert } from "../lib/db.js";
 import { config } from "../lib/config.js";
-import { addDays, dayKey, nowIso, uid, mapAsync } from "../lib/util.js";
+import { addDays, dayKey, nowIso, uid } from "../lib/util.js";
 import { getSettings } from "../lib/settings.js";
 import { notify } from "./notify.js";
 import { addBond, petEvent } from "./pets.js";

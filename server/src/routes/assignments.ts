@@ -8,7 +8,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, nowIso, parseJson
 import { assignmentFor, isRecipient, recipientsOf, staffClassIds, studentClassIds, teachesClass, teachesCourse, canViewStudent } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { storeFile, fileRow } from "../services/storage.js";
-import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, refreshSubmissionStatus, rawScore, rubricCoverage } from "../services/marking/service.js";
+import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, rawScore, rubricCoverage } from "../services/marking/service.js";
 import { notify, notifyHandIn, sendEmail } from "../services/notify.js";
 import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
 import { getSettings } from "../lib/settings.js";

@@ -1,5 +1,4 @@
 // Apple-Calendar-style schedule editor: start, repeat (incl. custom), end repeat, location, link and alert.
-import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { dateLocale } from "../lib/format";
@@ -118,7 +117,7 @@ export function ScheduleFields({ s, onChange }: { s: Sched; onChange: (s: Sched)
             <div role="group" aria-label={t("On these days")} className="flex flex-wrap gap-1">
               {WEEKDAYS.map((d, i) => { const on = (s.days.length ? s.days : s.start_date ? [dowOf(s.start_date)] : []).includes(i); return (
                 <button key={d} type="button" aria-pressed={on} onClick={() => { const cur = s.days.length ? s.days : s.start_date ? [dowOf(s.start_date)] : []; const next = on ? cur.filter((x) => x !== i) : [...cur, i]; set("days", next.sort()); }}
-                  className={`pxc min-h-[34px] min-w-[46px] border-2 px-2 text-xs font-semibold ${on ? "border-primary bg-primary text-white" : "border-edge bg-surface hover:bg-sunken"}`}>{t(d)}</button>); })}
+                  className={`pxc min-h-[2.125rem] min-w-[2.875rem] border-2 px-2 text-xs font-semibold ${on ? "border-primary bg-primary text-white" : "border-edge bg-surface hover:bg-sunken"}`}>{t(d)}</button>); })}
             </div>)}
           {s.unit === "monthly" && <p className="text-xs text-muted">{t("On the same date each month (months without that date are skipped).")}</p>}
         </div>)}

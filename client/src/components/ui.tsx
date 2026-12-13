@@ -42,12 +42,6 @@ export const Logo = ({ size = 36, withText = true, light = false }: { size?: num
     {withText && <span className={`font-display font-bold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>{t("Upwise")}</span>}
   </span>
 ); };
-/** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
-export function WordChips({ words, className = "", size = "text-2xl" }: { words: (string | [string, string])[]; className?: string; size?: string }) {
-  return <div className={`wchips ${className}`}>{words.map((w, i) => { const [t, tone] = Array.isArray(w) ? w : [w, ""]; return <span key={i} className={`wchip ${tone} ${size}`}>{t}</span>; })}</div>;
-}
-/** Wooden signboard with pixel lettering. */
-export const Sign = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={`sign ${className}`}><span className="sign-text">{children}</span></div>;
 /** Glowing circular stage for a mascot. */
 export const Orb = ({ size = 140, children, className = "" }: { size?: number; children: React.ReactNode; className?: string }) => <div className={`orb ${className}`} style={{ width: size, height: size }}>{children}</div>;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;
@@ -144,7 +138,7 @@ export function PageHeader({ title, sub, actions, back, icon, tone = "primary", 
           {back && <Link to={back} className="link text-sm inline-flex items-center gap-1.5 mb-1.5"><Icon name="back" size={12} /> {tn("Back")}</Link>}
           {eyebrow && !back && <div className="eyebrow mb-1">{tn(eyebrow)}</div>}
           <h1 className="h1 break-words">{tn(title)}</h1>
-          {sub && <p className="text-muted mt-1 max-w-2xl text-[14px]">{tn(sub)}</p>}
+          {sub && <p className="text-muted mt-1 max-w-2xl text-[0.875rem]">{tn(sub)}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -215,13 +209,13 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
       onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}
         className={`px-card pop-in w-full ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"} max-h-[92vh] flex flex-col`}>
-        <div className="window-bar justify-between !py-2 !px-4 rounded-t-[18px]">
+        <div className="window-bar justify-between !py-2 !px-4 rounded-t-[1.125rem]">
           <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
-          <h2 className="flex-1 font-display text-[17px] font-semibold">{typeof title === "string" ? <TrText s={title} /> : title}</h2>
+          <h2 className="flex-1 font-display text-[1.0625rem] font-semibold">{typeof title === "string" ? <TrText s={title} /> : title}</h2>
           <button data-close className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label={t("Close")}><Icon name="close" size={14} /></button>
         </div>
         <div className="overflow-y-auto p-4 sm:p-5">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60 rounded-b-[18px]" style={{ borderTop: "1.5px solid rgb(var(--line))" }}>{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 px-4 py-3 bg-sunken/60 rounded-b-[1.125rem]" style={{ borderTop: "1.5px solid rgb(var(--line))" }}>{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -234,7 +228,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, Re
     <div role="tablist" className="inline-flex shrink-0 flex-nowrap gap-1 max-w-full overflow-x-auto no-scrollbar rounded-2xl bg-sunken p-1" style={{ border: "1.5px solid rgb(var(--line))" }}>
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`min-h-[34px] rounded-xl px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition ${value === k ? "bg-surface text-primary-ink shadow-[0_2px_0_rgb(var(--plum)/.85)] ring-[1.5px] ring-plum/80" : "text-muted hover:text-ink hover:bg-surface/60"}`}>{tn(l)}</button>
+          className={`min-h-[2.125rem] rounded-xl px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition ${value === k ? "bg-surface text-primary-ink shadow-[0_2px_0_rgb(var(--plum)/.85)] ring-[1.5px] ring-plum/80" : "text-muted hover:text-ink hover:bg-surface/60"}`}>{tn(l)}</button>
       ))}
     </div>
   );
@@ -286,7 +280,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={{ push }}>
       {children}
-      <div className="fixed bottom-20 sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite">
         {items.map((tp) => (
           <div key={tp.id} role={tp.kind === "err" ? "alert" : "status"} className="px-card anim-rise flex items-start gap-3 px-3 py-3 text-sm font-medium !rounded-2xl">
             <IconTile name={tp.kind === "err" ? "alert" : tp.kind === "ok" ? "check" : "bell"} tone={tp.kind === "err" ? "danger" : tp.kind === "ok" ? "success" : "primary"} size={28} />
@@ -314,9 +308,9 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 }
 
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
-  <div className="card p-4 flex items-center gap-3.5 lift">
-    {icon && <IconTile name={icon} tone={tone} size={46} style={{ borderRadius: 14 }} />}
-    <div className="min-w-0"><div className="text-xs font-medium text-muted">{tn(label)}</div><div className="font-pixel text-[26px] leading-tight text-ink">{tn(value)}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
+  <div className="card flex items-center gap-2.5 p-3 lift sm:gap-3.5 sm:p-4">
+    {icon && <><IconTile name={icon} tone={tone} size={34} className="sm:hidden" style={{ borderRadius: 11 }} /><IconTile name={icon} tone={tone} size={46} className="hidden sm:inline-grid" style={{ borderRadius: 14 }} /></>}
+    <div className="min-w-0"><div className="text-xs font-medium leading-tight text-muted">{tn(label)}</div><div className="font-pixel text-[1.375rem] leading-tight text-ink sm:text-[1.625rem]">{tn(value)}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
   </div>
 ); };
 
@@ -443,7 +437,7 @@ export function NotesEditor({ label, hint, value, onChange, disabled, placeholde
         </>}
         <button type="button" className="btn btn-ghost btn-sm" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? t("Edit") : t("Preview")}</button>
       </div>
-      {preview ? <div className="input min-h-[90px] h-auto">{value.trim() ? <RichText text={value} /> : <span className="text-muted">{t("Nothing yet.")}</span>}</div>
+      {preview ? <div className="input min-h-[5.625rem] h-auto">{value.trim() ? <RichText text={value} /> : <span className="text-muted">{t("Nothing yet.")}</span>}</div>
         : <textarea id={id} ref={ref} className="input" style={{ minHeight: `${minRows * 1.5 + 1}rem` }} disabled={disabled} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </div>
@@ -457,7 +451,7 @@ export function AttachedMaterials({ items }: { items?: { id: string; title: stri
     <div>
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t("Materials")}</div>
       <ul className="space-y-1">{items.map((m) => <li key={m.id}><a href={`/materials/${m.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-sky-soft px-2.5 py-1.5 text-sm font-semibold text-sky-ink hover:underline">
-        <Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[11px] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</a></li>)}</ul>
+        <Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[0.6875rem] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</a></li>)}</ul>
     </div>
   );
 }

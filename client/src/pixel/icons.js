@@ -1050,8 +1050,7 @@ for (const k of Object.keys(ICONS)) {
 }
 // Aliases keep older names working.
 ICONS.edit_pencil = ICONS.pencil;
-const ICON_NAMES = Object.keys(ICONS);
-const hasIcon = (name) => !!name && name in ICONS;
+ICONS.copy = ICONS.clipboard;
 function iconSvg(name, size = 20, label) {
   const rows = ICONS[name] || ICONS.sparkle;
   let rects = "";
@@ -1071,4 +1070,4 @@ function iconSvg(name, size = 20, label) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" width="${size}" height="${size}" fill="currentColor" shape-rendering="crispEdges" ${a11y} class="lq-icon">${rects}</svg>`;
 }
 
-export { iconSvg, ICONS, ICON_NAMES, hasIcon };
+export { iconSvg };
