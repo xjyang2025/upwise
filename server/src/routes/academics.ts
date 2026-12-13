@@ -154,6 +154,7 @@ const ClassBody = z.object({
   repeat: RepeatRule.nullable().optional(), alert_min: z.number().int().min(0).max(10080).nullable().optional(),
   day_of_week: z.number().int().min(0).max(6).nullable().optional(), start_time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), duration_min: z.number().int().min(15).max(480).optional(),
   term_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), term_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), fee_cents: z.number().int().min(0).optional(),
+  fee_mode: z.enum(["lesson", "month", "term"]).optional(), // how fee_cents is charged: per lesson attended, per month or per term
   generate_lessons: z.boolean().optional(),
 });
 academics.post("/classes", admin, h(async (req) => {
@@ -174,7 +175,7 @@ academics.patch("/classes/:id", staff, h(async (req) => {
   if (!k) throw notFound();
   if (!await teachesClass(req.user!, k.id)) throw forbidden();
   const b = parse(ClassBody.partial().extend({ archived: z.boolean().optional() }), req.body);
-  if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || b.fee_cents !== undefined || b.archived !== undefined)) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
+  if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || b.fee_cents !== undefined || b.fee_mode !== undefined || b.archived !== undefined)) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
   const { generate_lessons, repeat, ...rest } = b;
   const before = { room: k.room, link_url: k.link_url };
   await update("classes", k.id, { ...rest, ...(repeat !== undefined ? repeatCols(repeat, b.term_start ?? k.term_start) : {}) });

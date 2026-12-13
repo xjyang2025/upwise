@@ -4,8 +4,11 @@ import { api, login, noErrors, USERS } from "./helpers";
 test.describe("student", () => {
   test.beforeEach(async ({ page }) => { await login(page, USERS.mei); });
 
-  test("dashboard shows due work, pet and missions; staff areas are blocked", async ({ page }) => {
-    await expect(page.getByRole("heading", { name: "Due soon" })).toBeVisible();
+  test("dashboard shows homework and classes, missions live on the journey; staff areas are blocked", async ({ page }) => {
+    await expect(page.getByRole("heading", { name: "Homework", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Upcoming classes" })).toBeVisible();
+    await noErrors(page);
+    await page.goto("/journey");
     await expect(page.getByRole("heading", { name: "Today's missions" })).toBeVisible();
     await noErrors(page);
     await page.goto("/teach");

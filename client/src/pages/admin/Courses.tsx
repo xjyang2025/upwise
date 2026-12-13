@@ -9,6 +9,7 @@ import { Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, Quer
 import { useT } from "../../lib/i18n";
 
 
+const FEE_PER: Record<string, string> = { lesson: "/ lesson", month: "/ month", term: "/ term" };
 export default function AdminCourses() { const t = useT();
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
   const [course, setCourse] = useState<any>(null); const [klass, setKlass] = useState<any>(null); const [topics, setTopics] = useState<any>(null); const [enrol, setEnrol] = useState<any>(null);
@@ -37,7 +38,7 @@ export default function AdminCourses() { const t = useT();
                     <td className="min-w-[10rem] text-sm">{k.schedule ?? "—"}</td>
                     <td className="text-sm">{k.room ?? "—"}</td>
                     <td>{k.students}</td>
-                    <td className="text-sm">{k.fee_cents ? money(k.fee_cents) : "—"}</td>
+                    <td className="whitespace-nowrap text-sm">{k.fee_cents ? <>{money(k.fee_cents)} <span className="text-muted">{t(FEE_PER[k.fee_mode] ?? FEE_PER.term)}</span></> : "—"}</td>
                     <td><code className="text-xs">{k.join_code}</code></td>
                     <td className="whitespace-nowrap"><button className="btn btn-ghost btn-sm" onClick={() => setEnrol(k)}>{t("Enrol")}</button><button className="btn btn-ghost btn-sm" onClick={() => setKlass(k)}>{t("Edit")}</button></td>
                   </tr>))}
@@ -78,12 +79,12 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) { const t =
   const isNew = !k.id;
   // Teachers and administrators can both be given a class (an administrator can teach).
   const teachers = useQuery({ queryKey: ["admin-users", "teach-capable"], queryFn: async () => [...await api.get<any[]>("/admin/users?role=teacher"), ...await api.get<any[]>("/admin/users?role=admin")] });
-  const [f, setF] = useState<any>({ name: k.name ?? "", teacher_id: k.teacher_id ?? "", fee: k.fee_cents ? k.fee_cents / 100 : "", generate_lessons: isNew });
+  const [f, setF] = useState<any>({ name: k.name ?? "", teacher_id: k.teacher_id ?? "", fee: k.fee_cents ? k.fee_cents / 100 : "", fee_mode: k.fee_mode ?? "lesson", generate_lessons: isNew });
   const [sched, setSched] = useState<Sched>(() => schedFrom(k));
   const [warn, setWarn] = useState<string[] | null>(null); const [arch, setArch] = useState(false); const toast = useToast(); const qc = useQueryClient();
   const set = (key: string) => (e: any) => setF({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async () => {
-    const body: any = { name: f.name, teacher_id: f.teacher_id || null, ...schedBody(sched), fee_cents: f.fee === "" ? 0 : Math.round(Number(f.fee) * 100), generate_lessons: f.generate_lessons };
+    const body: any = { name: f.name, teacher_id: f.teacher_id || null, ...schedBody(sched), fee_cents: f.fee === "" ? 0 : Math.round(Number(f.fee) * 100), fee_mode: f.fee_mode, generate_lessons: f.generate_lessons };
     try {
       const r = isNew ? await api.post("/classes", { course_id: k.course_id, ...body }) : await api.patch(`/classes/${k.id}`, body);
       qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["classes"] });
@@ -97,7 +98,11 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) { const t =
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Name"><input className="input" value={f.name} onChange={set("name")} /></Field>
           <Field label="Teacher"><select className="input" value={f.teacher_id} onChange={set("teacher_id")}><option value="">{t("Unassigned")}</option>{(teachers.data ?? []).filter((u: any) => u.status === "active").map((u: any) => <option key={u.id} value={u.id}>{u.name}{u.role === "admin" ? t(" (admin)") : ""}</option>)}</select></Field></div>
         <ScheduleFields s={sched} onChange={setSched} />
-        <Field label="Term fee"><input className="input sm:w-1/3" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Fee" hint={t("Leave empty if the class is free.")}><input className="input" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field>
+          <Field label="Charged" hint={t(f.fee_mode === "lesson" ? "Billed monthly: the fee × lessons attended that month." : f.fee_mode === "month" ? "Billed monthly: the same fee each month the student is enrolled." : "One fee per enrolment, recorded under Fees › Term fees.")}>
+            <select className="input" value={f.fee_mode} onChange={set("fee_mode")}><option value="lesson">{t("Per lesson attended")}</option><option value="month">{t("Per month")}</option><option value="term">{t("Per term")}</option></select></Field>
+        </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.generate_lessons} onChange={set("generate_lessons")} /> {isNew ? t("Create the lessons now (flags clashes)") : t("Update lessons to match (adds missing ones, removes untouched upcoming ones that no longer fit, flags clashes)")}</label>
       </div>
       <Confirm open={arch} danger title="Archive this class?" onClose={() => setArch(false)} onConfirm={async () => { try { await api.patch(`/classes/${k.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { toast.err(e); } }}>{t("It's hidden from the timetable and students can't join it. Marks and history are kept, and you can restore it from \"Archived\" at the bottom of this page.")}</Confirm>

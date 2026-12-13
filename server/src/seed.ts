@@ -75,13 +75,13 @@ const result = await tx(async () => {
 
   // ── courses, topics, classes, lessons
   const COURSES = [
-    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: JOIN.fr, day: 1, time: "16:30", room: "Room 2", fee: 48000,
+    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: JOIN.fr, day: 1, time: "16:30", room: "Room 2", fee: 48000, feeMode: "term",
       students: ["mei", "aisha", "lucas", "sofia"],
       topics: [["La vie quotidienne", ["Ma routine : les verbes pronominaux", "Les repas et la nourriture", "L'heure et l'emploi du temps"]], ["Ma famille et mes amis", ["Décrire sa famille", "Les adjectifs et l'accord", "Oral : présenter un ami"]], ["Ma ville et ma région", ["En ville : les lieux", "Donner des directions", "Ville ou campagne ?"]], ["Les vacances", ["Le passé composé avec avoir", "Le passé composé avec être", "Écrire une carte postale"]], ["L'école et l'avenir", ["Le système scolaire", "Mes projets : le futur simple", "Lettre de candidature"]]] },
-    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: JOIN.en, day: 3, time: "17:00", room: "Room 1", fee: 45000,
+    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: JOIN.en, day: 3, time: "17:00", room: "Room 1", fee: 4500, feeMode: "lesson",
       students: ["mei", "arjun", "danielo", "priya"],
       topics: [["Reading for meaning", ["Explicit and implicit ideas", "Skimming and scanning", "Summary skills"]], ["Language analysis", ["Writer's effects: word choice", "Imagery and figurative language", "Paper 1 Question 2 practice"]], ["Directed writing", ["Writing a formal letter", "Writing a speech", "Using ideas from the reading text"]], ["Descriptive writing", ["Sensory detail", "Structure and pace", "Timed descriptive piece"]], ["Narrative writing", ["Planning a story", "Characters and dialogue", "Endings that work"]]] },
-    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: JOIN.am, day: 5, time: "10:00", room: "Room 3", fee: 52000,
+    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: JOIN.am, day: 5, time: "10:00", room: "Room 3", fee: 20000, feeMode: "month",
       students: ["mei", "aisha", "arjun", "danielo", "lucas", "priya"],
       topics: [["Functions", ["Domain, range and mappings", "Composite and inverse functions", "Modulus functions"]], ["Quadratic functions", ["Completing the square", "The discriminant", "Quadratic inequalities"]], ["Factors of polynomials", ["Factor and remainder theorems", "Solving cubic equations"]], ["Simultaneous equations", ["Linear and non-linear pairs", "Problem solving with simultaneous equations"]], ["Indices and surds", ["Laws of indices", "Rationalising surds"]], ["Logarithms and exponentials", ["Laws of logarithms", "Solving exponential equations"]]] },
   ] as const;
@@ -93,7 +93,7 @@ const result = await tx(async () => {
     const topicIds: string[] = [];
     for (const [i, [title]] of c.topics.entries()) { const id = uid("t_"); topicIds.push(id); await insert("topics", { id, course_id: courseId, title, position: i }); }
     const classId = uid("k_");
-    await insert("classes", { id: classId, course_id: courseId, name: `${c.subject} · ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][c.day]} ${c.time}`, teacher_id: c.teacher, room: c.room, day_of_week: c.day, start_time: c.time, duration_min: 90, term_start: termStart, term_end: termEnd, join_code: c.join, fee_cents: c.fee, created_at: ago(70) });
+    await insert("classes", { id: classId, course_id: courseId, name: `${c.subject} · ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][c.day]} ${c.time}`, teacher_id: c.teacher, room: c.room, day_of_week: c.day, start_time: c.time, duration_min: 90, term_start: termStart, term_end: termEnd, join_code: c.join, fee_cents: c.fee, fee_mode: c.feeMode, created_at: ago(70) });
     for (const s of c.students) await insert("enrolments", { id: uid("en_"), class_id: classId, student_id: S[s].id, start_date: termStart });
     // Lessons: each topic's lesson list in order, weekly.
     const plan = c.topics.flatMap(([_, ls], ti) => ls.map((t) => ({ title: t, topic: topicIds[ti] })));
@@ -317,7 +317,9 @@ await insert("thread_participants", { thread_id: th, user_id: S.mei.id, last_rea
 await insert("thread_participants", { thread_id: th, user_id: daniel.id, last_read_at: ago(3) });
 await insert("messages", { id: uid("ms_"), thread_id: th, sender_id: S.mei.id, body: "Hi Mr Koh, for Q5 should we write the answer as an inequality?", created_at: ago(4) });
 await insert("messages", { id: uid("ms_"), thread_id: th, sender_id: daniel.id, body: "Yes — e.g. −1 < x < 4. Good question!", created_at: ago(3) });
-await insert("fee_payments", { id: uid("fp_"), class_id: C.am.classId, student_id: S.mei.id, amount_cents: 52000, method: "paynow", paid_on: addDays(today, -40), recorded_by: grace.id, created_at: ago(40) });
+// Fees: English is charged per lesson attended, Maths per month and French per term.
+await insert("fee_payments", { id: uid("fp_"), class_id: null, month: today.slice(0, 7), student_id: S.mei.id, amount_cents: 20000, method: "paynow", paid_on: today, recorded_by: grace.id, created_at: ago(1) });
+await insert("fee_payments", { id: uid("fp_"), class_id: C.fr.classId, student_id: S.mei.id, amount_cents: 48000, method: "transfer", paid_on: addDays(today, -40), recorded_by: grace.id, created_at: ago(40) });
 await touchStreak(S.mei.id);
 
 console.log(`\nSeeded a sample centre for local development. Password for every sample account: ${DEMO_PASSWORD}\n`);

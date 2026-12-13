@@ -1050,6 +1050,7 @@ for (const k of Object.keys(ICONS)) {
 }
 // Aliases keep older names working.
 ICONS.edit_pencil = ICONS.pencil;
+ICONS.copy = ICONS.clipboard;
 function iconSvg(name, size = 20, label) {
   const rows = ICONS[name] || ICONS.sparkle;
   let rects = "";
