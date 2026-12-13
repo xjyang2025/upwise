@@ -42,7 +42,7 @@ export function HomeworkList() { const t = useT();
               <Window tour="hw-list" title={tab === "todo" ? "To do" : tab === "done" ? "Handed in & marked" : "All homework"} icon="note" bar="peach-soft" fill bodyClass="p-3 sm:p-4"
                 actions={<div className="font-sans" data-tour="hw-filters"><Tabs tabs={[["todo", `To do (${todo.length})`], ["done", `Done (${done.length})`], ["all", "All"]]} value={tab} onChange={setTab} /></div>}>
                 {!rows.length ? <Empty title={tab === "todo" ? "Nothing to do — nice!" : "Nothing here yet"} icon="check">{tab === "todo" ? t("New homework from your teachers shows up here.") : t("Work you hand in appears here, with marks once they're released.")}</Empty> : (
-                  <Cols cols={{ xs: 1, md: 2, xxl: 3 }}>{rows.map((a) => {
+                  <Cols cols={{ xs: 1, md: 2, lg: 1, xl: 2, xxl: 3 }}>{rows.map((a) => {
                     const [label, tone] = studentState(a);
                     return (
                       <Link key={a.id} to={`/homework/${a.id}`} className="card lift flex h-full gap-3.5 p-4">

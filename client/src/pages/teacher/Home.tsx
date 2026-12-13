@@ -26,8 +26,8 @@ export default function TeachHome() { const t = useT();
             </div>} />
           {!d.ai.configured && <Hint id="teach-ai-off" title="AI features are off" icon="sparkle" tone="sky">{`Marking, answer-key reading and activity generation all work with the built-in engines; an AI key adds reading of messy handwriting, open-ended marking suggestions and the teaching assistant. ${d.ai.reason ?? ""}`}</Hint>}
         </div>
-        <div className="row row-fill row-stretch g-4">
-          <div className="col-md-6 col-lg-5"><Window tour="t-marking" title="Your work queue" icon="inbox" bar="pink-soft" fill bodyClass="p-3" actions={<span className="font-sans text-[11px] text-muted">{t("Most urgent first")}</span>}>
+        <div className="row row-fill-xl row-stretch g-4">
+          <div className="col-md-6 col-xl-5"><Window tour="t-marking" title="Your work queue" icon="inbox" bar="pink-soft" fill bodyClass="p-3" actions={<span className="font-sans text-[11px] text-muted">{t("Most urgent first")}</span>}>
             {d.queue.length === 0 ? <Empty compact title="All clear" icon="check">{t("Nothing needs you right now.")}</Empty> : (
               <ul className="space-y-2">{d.queue.map((w: any, i: number) => (
                 <li key={i}><Link to={w.link} className="row-item group">
@@ -36,16 +36,16 @@ export default function TeachHome() { const t = useT();
                   {w.count > 1 && <span className="chip bg-primary text-white font-pixel">{w.count}</span>}<span className="text-faint transition-transform group-hover:translate-x-0.5"><Icon name="arrow" size={14} /></span>
                 </Link></li>))}</ul>)}
           </Window></div>
-          <div className="col-md-6 col-lg-4"><div className="flex min-h-0 flex-col gap-4">
-            <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="lg:min-h-0 lg:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">{t("Calendar")}</Link>}>
+          <div className="col-md-6 col-xl-4"><div className="flex min-h-0 flex-col gap-4">
+            <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="xl:min-h-0 xl:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">{t("Calendar")}</Link>}>
               {d.today.length === 0 ? <Empty compact title="No lessons today" icon="calendar" /> : <ul className="space-y-2">{d.today.map((l: any) => (
                 <li key={l.id}><Link to={`/teach/lessons/${l.id}`} className="row-item"><span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 font-pixel text-[15px] text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}>{fmtTime(l.starts_at)}</span><span className="min-w-0 flex-1"><b className="block truncate">{l.title}</b><span className="text-xs text-muted">{l.class_name}{l.room ? ` · ${l.room}` : ""}</span></span>{l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>}</Link></li>))}</ul>}
             </Window>
-            <Window title="Your classes" icon="users" bar="sage-soft" fill className="lg:min-h-0 lg:flex-[2_1_0]" bodyClass="p-3">
+            <Window title="Your classes" icon="users" bar="sage-soft" fill className="xl:min-h-0 xl:flex-[2_1_0]" bodyClass="p-3">
               <ul className="space-y-2">{d.classes.map((k: any) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item !py-2"><i className={`h-3 w-3 rounded-full ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="flex-1 font-semibold">{k.name}</span><span className="text-xs text-muted">{t("{n} students", { n: k.students })}</span></Link></li>)}</ul>
             </Window>
           </div></div>
-          <div className="col-lg-3"><Window title="Class pulse" icon="heart" bar="lilac-soft" fill bodyClass="p-3 flex flex-col gap-3">
+          <div className="col-xl-3"><Window title="Class pulse" icon="heart" bar="lilac-soft" fill bodyClass="p-3 flex flex-col gap-3">
             <Tabs tabs={[["handins", "Hand-ins"], ["radar", `Catch-up${d.radar.length ? ` (${d.radar.length})` : ""}`]]} value={pulse} onChange={setPulse} />
             {pulse === "handins" && (d.recent_submissions.length === 0 ? <Empty compact icon="inbox" title="No recent hand-ins" /> : (
               <ul className="space-y-2">{d.recent_submissions.map((s: any) => (

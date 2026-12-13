@@ -74,8 +74,8 @@ export default function StudentHome() { const t = useT();
           )}
 
           {/* ── Bottom row: work, missions, board. Each panel scrolls inside on desktop. */}
-          <div className="row row-fill row-stretch g-4">
-            <div className="col-md-6 col-lg-5"><Window tour="home-due" title="Due soon" icon="note" bar="peach-soft" fill bodyClass="p-3" actions={<Link to="/homework" className="btn-quiet !py-0.5 text-xs">{t("All homework")}</Link>}>
+          <div className="row row-fill-xl row-stretch g-4">
+            <div className="col-md-6 col-xl-5"><Window tour="home-due" title="Due soon" icon="note" bar="peach-soft" fill bodyClass="p-3" actions={<Link to="/homework" className="btn-quiet !py-0.5 text-xs">{t("All homework")}</Link>}>
               {d.due.length === 0 ? <Empty title="You're all caught up" icon="check" compact /> : (
                 <ul className="space-y-2">{d.due.map((a: any) => (
                   <li key={a.id}><Link to={`/homework/${a.id}`} className="row-item">
@@ -85,7 +85,7 @@ export default function StudentHome() { const t = useT();
                   </Link></li>))}</ul>
               )}
             </Window></div>
-            <div className="col-md-6 col-lg-4"><Window tour="home-missions" title="Today's missions" icon="target" bar="sage-soft" fill bodyClass="p-3" actions={<span className="font-pixel text-sm text-sage-ink">{done}/{d.missions.length}</span>}>
+            <div className="col-md-6 col-xl-4"><Window tour="home-missions" title="Today's missions" icon="target" bar="sage-soft" fill bodyClass="p-3" actions={<span className="font-pixel text-sm text-sage-ink">{done}/{d.missions.length}</span>}>
               <ul className="space-y-2">{d.missions.map((m: any) => (
                 <li key={m.code} className={`rounded-2xl p-2.5 ${m.done && !m.claimed ? "bg-sage-soft" : "bg-sunken"}`}>
                   <div className="flex items-start justify-between gap-2 text-sm"><span className={`flex items-start gap-2 font-medium ${m.claimed ? "line-through text-muted" : ""}`}><span className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md ${m.done ? "bg-success text-white" : "bg-surface"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{m.done && <Icon name="check" size={10} />}</span>{t(m.label)}</span><Chip tone="butter">+{m.xp} {t("XP")}</Chip></div>
@@ -93,7 +93,7 @@ export default function StudentHome() { const t = useT();
                     {m.done && !m.claimed ? <button className="btn btn-success btn-sm" onClick={() => claim(m)}>{t("Claim")}</button> : <span className="text-xs font-semibold text-muted">{m.claimed ? t("Claimed") : `${Math.min(m.progress, m.target)}/${m.target}`}</span>}</div>
                 </li>))}</ul>
             </Window></div>
-            <div className="col-lg-3"><Window title="Noticeboard" icon="pin" bar="pink-soft" fill bodyClass="p-3 flex flex-col gap-3">
+            <div className="col-xl-3"><Window title="Noticeboard" icon="pin" bar="pink-soft" fill bodyClass="p-3 flex flex-col gap-3">
               <Tabs tabs={boardTabs} value={board} onChange={setBoard} />
               {board === "practice" && (d.new_activities.length === 0 ? <p className="text-sm text-muted">{t("No new activities. Your teachers will add more soon.")}</p> : <ul className="space-y-2">{d.new_activities.map((a: any) => (
                 <li key={a.id}><Link to={`/play/${a.id}`} className="row-item !py-2"><IconTile name="puzzle" tone="lilac" size={30} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{a.title}</span><span className="text-xs text-muted">{a.course_name}</span></span><span className="text-primary-ink"><Icon name="play" size={14} /></span></Link></li>))}
