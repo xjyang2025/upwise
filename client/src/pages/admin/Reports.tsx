@@ -1,5 +1,4 @@
 // Centre reports: per-class attendance, marks and marking backlog, plus students with low attendance.
-import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

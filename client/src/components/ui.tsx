@@ -42,12 +42,6 @@ export const Logo = ({ size = 36, withText = true, light = false }: { size?: num
     {withText && <span className={`font-display font-bold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.62) }}>{t("Upwise")}</span>}
   </span>
 ); };
-/** Headline set one word per pill. A word may be [text, tone] where tone is "pk" | "lv" | "bt". */
-export function WordChips({ words, className = "", size = "text-2xl" }: { words: (string | [string, string])[]; className?: string; size?: string }) {
-  return <div className={`wchips ${className}`}>{words.map((w, i) => { const [t, tone] = Array.isArray(w) ? w : [w, ""]; return <span key={i} className={`wchip ${tone} ${size}`}>{t}</span>; })}</div>;
-}
-/** Wooden signboard with pixel lettering. */
-export const Sign = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={`sign ${className}`}><span className="sign-text">{children}</span></div>;
 /** Glowing circular stage for a mascot. */
 export const Orb = ({ size = 140, children, className = "" }: { size?: number; children: React.ReactNode; className?: string }) => <div className={`orb ${className}`} style={{ width: size, height: size }}>{children}</div>;
 export const Coin = ({ size = 16 }: { size?: number }) => <Svg html={pxCoin(size)} className="inline-flex" />;

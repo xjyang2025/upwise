@@ -4,7 +4,7 @@ import { z } from "zod";
 import { h, parse, zDate } from "../lib/http.js";
 import { all, insert, one, run, tx, lock } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
-import { badRequest, conflict, notFound, nowIso, parseJson, uid, addDays, mapAsync, flatMapAsync, filterAsync } from "../lib/util.js";
+import { badRequest, conflict, notFound, nowIso, parseJson, uid, addDays, mapAsync, flatMapAsync } from "../lib/util.js";
 import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";

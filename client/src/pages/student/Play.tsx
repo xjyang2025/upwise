@@ -9,7 +9,6 @@ import { useT } from "../../lib/i18n";
 
 type Ans = Record<string, any>;
 interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null }
-const INSTANT = new Set(["mcq", "truefalse", "fill", "short"]);
 const HOW: Record<string, string> = {
   mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
   flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",

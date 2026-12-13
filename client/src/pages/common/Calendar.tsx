@@ -1,5 +1,5 @@
 // Calendar for everyone: lessons, deadlines, events and (for students) the study plan, on cozy planner paper.
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";

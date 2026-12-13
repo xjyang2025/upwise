@@ -25,8 +25,6 @@ export function tr(s: string, vars?: Record<string, string | number>): string {
   if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
   return out;
 }
-/** Translate a React node only if it is a plain string. */
-export const trNode = (n: React.ReactNode): React.ReactNode => (typeof n === "string" ? tr(n) : n);
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: typeof tr }>({ lang: current, setLang: () => {}, t: tr });
 

@@ -1,6 +1,6 @@
 // First-run welcome for new students and teachers: language, a little about them, a short tour, then on to their pet or desk.
 // Nothing here is required beyond pressing on; every answer is saved to the server (never only on this device).
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";

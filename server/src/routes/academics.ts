@@ -5,11 +5,11 @@ import crypto from "node:crypto";
 import { h, parse, zDate } from "../lib/http.js";
 import { all, insert, one, run, tx, update } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
-import { addDays, badRequest, conflict, dowOf, forbidden, notFound, nowIso, uid, zonedTime, mapAsync, forEachAsync, filterAsync } from "../lib/util.js";
+import { badRequest, conflict, dowOf, forbidden, notFound, nowIso, uid, zonedTime, mapAsync, forEachAsync, filterAsync } from "../lib/util.js";
 import { canViewCourse, isStaff, staffClassIds, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { config } from "../lib/config.js";
-import { classTopics, studentTopics, attendanceSummary, classStudentTopics, classAttendance } from "../services/progress.js";
+import { classTopics, studentTopics, classStudentTopics, classAttendance } from "../services/progress.js";
 import { notify } from "../services/notify.js";
 import { RepeatRule, describe as describeRepeat, expand } from "../lib/recurrence.js";
 

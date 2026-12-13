@@ -1,4 +1,3 @@
-import React from "react";
 import { LANGS, useLang } from "../lib/i18n";
 import { Icon } from "./ui";
 import { useT } from "../lib/i18n";

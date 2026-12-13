@@ -1,5 +1,5 @@
 // Courses (with topics and grading weights) and their classes (teacher, schedule, fees, lessons, enrolment).
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";

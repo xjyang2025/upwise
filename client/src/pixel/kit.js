@@ -48,12 +48,7 @@ const FONT3 = { A: "010101111101101", B: "110101110101110", C: "011100100100011"
 function sText(s, x, y, txt, c) { let cx = x; for (const ch of String(txt).toUpperCase()) { const f = FONT3[ch] || FONT3[" "]; for (let k = 0; k < 15; k++) if (f[k] === "1") sP(s, cx + (k % 3), y + Math.floor(k / 3), c); cx += 4; } }
 const textW = (t) => String(t).length * 4 - 1;
 
-/** A pixel star (used for the i-dot of the wordmark and as an accent). */
-const pxStar = (size) => pxSvg("0 0 7 7", sSvg((() => { const s = spr(7, 7); sA(s, 0, 0, ["...o...", "..ogo..", ".ogggo.", "oggwggo", ".ogggo.", "..ogo..", "...o..."], { o: PX.ink, g: PX.gold, w: "#fff6c8" }); return s; })()), `width="${size}" height="${size}" aria-hidden="true"`);
-
 // ===================== the pet's room (160 × 120), redrawn in detailed pixel art =====================
-/** Tricks unlocked by bond level (overrides the shared pet module): wave, then a nap on cue. */
-const TRICKS = [{ action: "wave", level: 2 }, { action: "sleep", level: 4 }];
 const DECOR = {};
 const sky2 = (n) => (n ? [PX.night, PX.nightD] : [PX.sky, "#c9ebf8"]);
 function paneSky(s, x, y, w, h, n) {
@@ -189,32 +184,23 @@ function roomBase(night, wp, fl) {
   if (!night) s += `<polygon points="20,64 60,64 112,120 52,120" fill="#fff6d8" opacity=".38"/>`;
   return s;
 }
-let roomSeqPx = 0;
 function renderRoom(room, night = false) {
   const r = { ...ROOM_DEFAULT }; for (const k of Object.keys(ROOM_DEFAULT)) { const v = room?.[k]; if (typeof v === "string" && DECOR[v]) r[k] = v; }
   let s = roomBase(night, WALLPAPERS[room?.wallpaper], FLOORINGS[room?.flooring]);
   for (const k of ["window", "wall", "furniture", "plant", "rug", "floor", "lamp"]) s += DECOR[r[k]](night);
   if (night) s += `<rect width="160" height="120" fill="#231a33" opacity=".32"/>`;
-  roomSeqPx++;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" class="lq-room${night ? " is-night" : ""}" aria-hidden="true">${s}</svg>`;
 }
 const THUMB_BOX_PX = { window: "6 4 62 62", wall: "60 6 42 42", lamp: "84 0 44 34", plant: "0 60 38 54", furniture: "100 34 60 64", rug: "38 86 84 32", floor: "116 80 44 36" };
 const decorSlot = (code) => /window/.test(code) ? "window" : /frame|poster|clock|garland|wreath/.test(code) ? "wall" : /lamp|lights|lantern/.test(code) ? "lamp" : /plant|cactus|sunflower|pumpkins|tree/.test(code) ? "plant" : /rug/.test(code) ? "rug" : /sign|cushion|toybox|snowman/.test(code) ? "floor" : "furniture";
 function renderDecorThumb(code, size = 92) {
   const draw = DECOR[code]; if (!draw) return null; const slot = decorSlot(code);
-  const bg = ["rug", "floor"].includes(slot) ? `<rect x="-10" y="-10" width="180" height="140" fill="${PX.woodL}"/>` : `<rect x="-10" y="-10" width="180" height="140" style="fill:rgb(var(--primary-soft))"/>` + (slot === "plant" || slot === "furniture" ? `<rect y="84" width="160" height="40" fill="${PX.woodL}"/><rect y="84" width="160" height="1" fill="${PX.ink}"/>` : "");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${THUMB_BOX_PX[slot]}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" aria-hidden="true">${draw(false)}</svg>`;
 }
 
 // ---------- small pixel icons for the shop and pet room
 const pxIcon = (art, pal, size, cls) => { const s = spr(Math.max(...art.map((r) => r.length)), art.length); sA(s, 0, 0, art, pal); return pxSvg(`0 0 ${s.w} ${s.h}`, sSvg(s), `width="${size}" height="${size}" class="${cls || "shrink-0"}" aria-hidden="true"`); };
 const pxCoin = (size) => pxIcon(["..oooo..", ".oyyyyo.", "oywyyyyo", "oyyddyyo", "oyyddyyo", "oyyyyydo", ".oyyyddo", "..oooo.."], { o: PX.ink, y: PX.butter, w: "#fff", d: PX.butterD }, size || 14);
-const pxHeart = (size, c) => pxIcon([".oo.oo.", "ohhohho", "ohwhhho", "ohhhhho", ".ohhho.", "..oho..", "...o..."], { o: PX.ink, h: c || PX.rose, w: "#fff" }, size || 14);
-const pxGem = (size, c) => pxIcon(["..ooo..", ".ogwgo.", "ogwgggo", "ogggggo", ".ogggo.", "..ogo..", "...o..."], { o: PX.ink, g: c, w: "#fff" }, size || 12);
-const pxLock = (size) => pxIcon(["..ooo..", ".o...o.", ".o...o.", "ooooooo", "obbbbbo", "obbobbo", "obbobbo", "ooooooo"], { o: PX.ink, b: PX.butter }, size || 12);
-const pxBolt = (size) => pxIcon(["...oo", "..oyo", ".oyo.", "oyyyo", ".oyo.", "oyo..", "oo..."], { o: PX.ink, y: PX.butter }, size || 14);
-const pxFish = (size) => pxIcon([".ooooo..o", "obbbbbooo", "obwbbbbbo", "obbbbbooo", ".ooooo..o"], { o: PX.ink, b: PX.sky, w: "#fff" }, size || 14);
-const RARITY_C = { common: PX.mint, rare: PX.sky, epic: PX.lilac, legendary: PX.gold };
 /** The shop front: striped awning, sign, Sage behind the counter. Fills its box. */
 function shopBanner(night) {
   const W2 = 240, H2 = 64;
@@ -233,14 +219,6 @@ function shopBanner(night) {
   s += pxItem(140, 45, 10, 7, (q) => { sE(q, 5, 4, 5, 3, PX.butter); sE(q, 5, 3, 3, 2, "#fff1bf"); }) + pxItem(91, 46, 7, 6, (q) => { sB(q, 0, 0, 7, 6, PX.pinkL, PX.pinkD); sR(q, 3, 0, 1, 6, PX.rose); });
   if (night) s += `<rect x="-200" y="-40" width="640" height="160" fill="#1d1b45" opacity=".3"/>`;
   return `<svg viewBox="0 0 ${W2} ${H2}" data-core="0 0 ${W2} ${H2}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" class="h-full w-full" aria-hidden="true">${s}</svg>`;
-}
-/** Widen (or heighten) a pixel scene's viewBox to fill its box without cropping the core area. */
-function pxFit(root) {
-  for (const svg of (root || document).querySelectorAll("svg[data-core]")) {
-    const [x, y, w, h] = svg.dataset.core.split(" ").map(Number), r = svg.getBoundingClientRect(); if (!r.width || !r.height) continue;
-    const a = r.width / r.height;
-    if (a >= w / h) { const vw = h * a; svg.setAttribute("viewBox", `${x + w / 2 - vw / 2} ${y} ${vw} ${h}`); } else { const vh = w / a; svg.setAttribute("viewBox", `${x} ${y + h - vh} ${w} ${vh}`); }
-  }
 }
 
 // ---------- treats and toys as cute outlined stickers (dot eyes, blush), drawn on a 16×16 grid
@@ -272,7 +250,6 @@ DECOR.collect_trophy = () => pxItem(126, 92, 22, 20, (s) => { sA(s, 2, 0, ["gggg
 DECOR.collect_medal = () => pxItem(72, 14, 18, 26, (s) => { sR(s, 4, 0, 4, 10, PX.peri); sR(s, 10, 0, 4, 10, PX.rose); sE(s, 9, 17, 7, 7, PX.gold); sE(s, 9, 17, 4, 4, PX.butter); sP(s, 9, 17, PX.ink); });
 DECOR.collect_star_lamp = (n) => (n ? `<circle cx="104" cy="24" r="16" fill="${PX.butter}" opacity=".3" class="room-twinkle"/>` : "") + flat(103, 0, 1, 12, (s) => sR(s, 0, 0, 1, 12, PX.inkS)) + pxItem(96, 12, 16, 16, (s) => { sA(s, 0, 0, ["......gg......", ".....gggg.....", "....gggggg....", "gggggggggggggg", ".gggggwggggggg", "..gggggggggg..", "...gggggggg...", "..gggg..gggg..", ".ggg......ggg.", "gg..........gg"], { g: PX.gold, w: "#fff6c8" }); });
 DECOR.collect_globe = () => pxItem(8, 82, 22, 30, (s) => { sE(s, 10, 9, 9, 9, PX.sky); sR(s, 5, 5, 5, 3, PX.leaf); sR(s, 12, 9, 6, 4, PX.leaf); sR(s, 7, 13, 3, 2, PX.leaf); sR(s, 9, 19, 2, 5, PX.woodD); sR(s, 4, 24, 12, 3, PX.wood); });
-const decorSlot2 = (code) => code.startsWith("collect_") ? ({ collect_trophy: "floor", collect_medal: "wall", collect_star_lamp: "lamp", collect_globe: "plant" })[code] : decorSlot(code);
 function wallpaperSwatch(code, size = 48) { const c = (WALLPAPERS[code] ?? ["#dfe1fb"])[0]; return pxSvg("0 0 10 10", `<rect width="10" height="10" fill="${c}"/>` + [1, 4, 7].map((x) => `<rect x="${x}" y="0" width="1" height="10" fill="#fff" opacity=".35"/>`).join("") + `<rect x="0" y="0" width="10" height="10" fill="none" stroke="${PX.ink}" stroke-width=".6"/>`, `width="${size}" height="${size}" aria-hidden="true"`); }
 function flooringSwatch(code, size = 48) { const c = FLOORINGS[code] ?? ["#f1cfac", "#e3b48a"]; return pxSvg("0 0 10 10", `<rect width="10" height="10" fill="${c[0]}"/>` + [2, 5, 8].map((y) => `<rect x="0" y="${y}" width="10" height="1" fill="${c[1]}"/>`).join("") + `<rect x="0" y="0" width="10" height="10" fill="none" stroke="${PX.ink}" stroke-width=".6"/>`, `width="${size}" height="${size}" aria-hidden="true"`); }
-export { PX, renderRoom, renderDecorThumb, renderItemIcon, sSvg, pxSvg, pxStar, pxCoin, pxHeart, pxGem, pxLock, pxBolt, pxFish, RARITY_C, shopBanner, pxFit, DECOR, decorSlot2 as decorSlot, wallpaperSwatch, flooringSwatch, WALLPAPERS, FLOORINGS, ROOM_DEFAULT };
+export { PX, renderRoom, renderDecorThumb, renderItemIcon, pxCoin, shopBanner, DECOR, wallpaperSwatch, flooringSwatch, WALLPAPERS, FLOORINGS };

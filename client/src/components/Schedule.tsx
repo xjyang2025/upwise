@@ -1,5 +1,4 @@
 // Apple-Calendar-style schedule editor: start, repeat (incl. custom), end repeat, location, link and alert.
-import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { dateLocale } from "../lib/format";

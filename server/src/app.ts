@@ -30,7 +30,6 @@ export function createApp(opts: { before?: express.RequestHandler[]; serveClient
   }));
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
-  app.use((req, res, next) => { res.setHeader("X-Server-Time", new Date().toISOString()); next(); });
   app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
   app.use("/api", loadUser, csrfGuard);
   // Every tab and window shares one sign-in. If this window still shows someone else (another window signed in

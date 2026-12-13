@@ -1,5 +1,4 @@
 // Weighted gradebook per class. Only released marks count towards the overall; unreleased work shows as "to mark".
-import React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

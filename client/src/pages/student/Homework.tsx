@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../../lib/api";
+import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
 import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
 import { useT } from "../../lib/i18n";
@@ -223,7 +223,7 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
   const [saveErr, setSaveErr] = useState(false);
   const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"online" | "upload">(kept ? "upload" : "online");
-  const dirty = useRef(false); const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate();
+  const dirty = useRef(false); const qc = useQueryClient(); const toast = useToast();
   const backupKey = `upwise:hw:${a.id}`;
   useEffect(() => { // restore a newer local backup (e.g. after going offline)
     if (preview) return;

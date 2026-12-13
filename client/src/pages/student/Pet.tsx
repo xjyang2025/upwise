@@ -1,10 +1,10 @@
 // Pet home (care, wardrobe, room), shop, and first-time adoption.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, PageHeader, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
+import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Scene, Svg, Tabs, useToast, Window } from "../../components/ui";
 import { EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim } from "../../components/Pet";
 import { shopBanner } from "../../pixel/kit.js";
 import { useT } from "../../lib/i18n";

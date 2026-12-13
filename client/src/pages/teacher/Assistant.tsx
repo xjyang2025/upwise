@@ -1,5 +1,5 @@
 // AI teaching assistant. Uses only the teacher's own class data; everything it writes is a draft for the teacher.
-import React, { useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { Empty, Field, Icon, IconTile, PageHeader, useToast, Window } from "../../components/ui";

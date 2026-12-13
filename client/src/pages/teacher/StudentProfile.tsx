@@ -1,5 +1,4 @@
 // Staff view of one student: only classes this teacher teaches are shown.
-import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

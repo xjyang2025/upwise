@@ -1,6 +1,6 @@
 // Bulk question tools for the activity editor: import from pasted text or a CSV (no AI needed),
 // and copy or move selected questions into another activity.
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";

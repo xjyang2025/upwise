@@ -1,6 +1,6 @@
 // Hybrid marking: the engine suggests, the teacher decides. Uncertain answers are never finalised automatically,
 // and nothing reaches the student until the teacher releases it.
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
