@@ -35,8 +35,8 @@ function MistakeCard({ m }: { m: any }) { const t = useT();
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Chip tone="sky">{m.course_name ?? t("General")}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<Chip>{t(m.source_type)}</Chip>{m.mastered ? <Chip tone="success"><Icon name="star" size={11} />{t("Mastered")}</Chip> : <span className="inline-flex items-center gap-1 text-muted"><Icon name="clock" size={12} />{t("Review {when}", { when: relTime(m.due_at) })}</span>}</div>
       <p className="font-semibold leading-snug">{m.question}</p>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-        {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-[11px] font-semibold uppercase tracking-wide text-danger-ink">{t("You wrote")}</span>{m.my_answer}</p>}
-        {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-[11px] font-semibold uppercase tracking-wide text-success-ink">{t("Answer")}</span>{m.correct_answer}</p>}
+        {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-danger-ink">{t("You wrote")}</span>{m.my_answer}</p>}
+        {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-success-ink">{t("Answer")}</span>{m.correct_answer}</p>}
       </div>
       {m.explanation && <p className="mt-2 text-sm text-muted">{m.explanation}</p>}
       {m.teacher_feedback && <p className="text-sm"><b>{t("Teacher:")}</b> {m.teacher_feedback}</p>}

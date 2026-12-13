@@ -68,7 +68,7 @@ function Attendance({ l }: { l: any }) { const t = useT();
       <div className="mb-3 flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => all("present")}>{t("Mark the rest present")}</button></div>
       <ul className="divide-y divide-edge/60">{l.roster.map((s: any) => (
         <li key={s.id} className="flex flex-wrap items-center gap-2 py-2">
-          <span className="min-w-[140px] flex-1 font-semibold">{s.name}</span>
+          <span className="min-w-[8.75rem] flex-1 font-semibold">{s.name}</span>
           <div className="flex gap-1" role="radiogroup" aria-label={t("Attendance for {name}", { name: s.name })}>{STATUSES.map((st) => (
             <button key={st} role="radio" aria-checked={rec[s.id]?.status === st} onClick={() => setRec({ ...rec, [s.id]: { ...rec[s.id], status: st } })}
               className={`pxc border-2 px-2 py-1 text-xs font-semibold capitalize ${rec[s.id]?.status === st ? st === "present" ? "border-success bg-success-soft" : st === "absent" ? "border-danger bg-danger-soft" : st === "late" ? "border-warn bg-warn-soft" : "border-info bg-info-soft" : "border-edge"}`}>{t(st)}</button>))}</div>

@@ -53,8 +53,15 @@
 }
 
 html { -webkit-text-size-adjust: 100%; }
-body { @apply text-ink font-sans antialiased; background: var(--dots), radial-gradient(900px 480px at 100% -10%, rgb(var(--lilac-soft)), transparent 70%), radial-gradient(700px 420px at -10% 110%, rgb(var(--peach-soft) / .8), transparent 70%), rgb(var(--canvas)); background-attachment: fixed; font-size: 15px; line-height: 1.55; }
-.large-text body { font-size: 17px; }
+/* Laptops: scale the whole interface with the window so every page fits at 100% browser zoom, as it would at
+   ~80% on a 1536 × 730 window. Sizes are in rem, so everything follows the root size. Full HD and larger
+   windows keep 16px; text never goes below 13px root (phones and tablets are unaffected). */
+@media (min-width: 1024px) { html { font-size: clamp(13px, min(0.84vw, 1.78vh), 16px); } }
+body { @apply text-ink font-sans antialiased; background: var(--dots), radial-gradient(900px 480px at 100% -10%, rgb(var(--lilac-soft)), transparent 70%), radial-gradient(700px 420px at -10% 110%, rgb(var(--peach-soft) / .8), transparent 70%), rgb(var(--canvas)); background-attachment: fixed; font-size: 0.9375rem; line-height: 1.55; }
+/* Installed on a phone, the page runs under the status bar and home indicator (viewport-fit=cover): keep clear of them. */
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.large-text body { font-size: 1.0625rem; }
 .large-text .text-sm { font-size: .95rem; }
 :focus-visible { outline: 3px solid rgb(var(--primary) / .7); outline-offset: 2px; border-radius: 8px; }
 [tabindex="-1"]:focus-visible { outline: none; }
@@ -103,7 +110,7 @@ img, svg { max-width: 100%; }
     .cal-fit .cal-agenda > ul { min-height: 0; overflow-y: auto; padding-right: 2px; }
     .cal-fit .cozy { flex-shrink: 0; }
     /* Generic "fit the window" page: the page never scrolls, panels scroll inside. */
-    .fit { height: calc(100dvh - 7.5rem); min-height: 520px; display: flex; flex-direction: column; }
+    .fit { height: calc(100dvh - 7.5rem); min-height: 32.5rem; display: flex; flex-direction: column; }
     .fit-body { flex: 1 1 0; min-height: 0; }
     .scroll-y { min-height: 0; overflow-y: auto; }
   }
@@ -181,7 +188,7 @@ img, svg { max-width: 100%; }
   /* ── List rows inside panels */
   .row-item { @apply flex items-center gap-3 px-3 py-2.5 bg-surface transition; border-radius: 14px; border: 1.5px solid rgb(var(--line)); }
   a.row-item:hover, button.row-item:hover { border-color: rgb(var(--primary) / .45); background: rgb(var(--primary-soft) / .45); transform: translateY(-1px); }
-  .icon-tile { @apply inline-grid place-items-center shrink-0; border-radius: 10px; width: 36px; height: 36px; }
+  .icon-tile { @apply inline-grid place-items-center shrink-0; border-radius: 10px; width: 2.25rem; height: 2.25rem; }
 
   /* ── Essay / reading content */
   .prose-essay { @apply text-[16px] leading-[1.75]; font-family: "Lexend Variable", Lexend, system-ui, sans-serif; }
@@ -216,7 +223,7 @@ img, svg { max-width: 100%; }
 /* ── Sidebar navigation (light paper sidebar). */
 .nav-item { @apply relative flex items-center gap-2.5 px-2 py-1.5 text-sm font-medium text-muted transition; border-radius: 12px; }
 .nav-item:hover { @apply text-ink bg-sunken; }
-.nav-item .nav-ico { @apply grid place-items-center shrink-0 text-muted; width: 30px; height: 30px; border-radius: 9px; transition: transform .15s; }
+.nav-item .nav-ico { @apply grid place-items-center shrink-0 text-muted; width: 1.875rem; height: 1.875rem; border-radius: 9px; transition: transform .15s; }
 .nav-item:hover .nav-ico { transform: translateY(-1px) rotate(-6deg); color: rgb(var(--ink)); }
 .nav-item.active { @apply font-semibold text-primary-ink bg-primary-soft; }
 .nav-item.active .nav-ico { @apply bg-primary text-white; box-shadow: 0 2px 0 rgb(var(--primary-ink)); }

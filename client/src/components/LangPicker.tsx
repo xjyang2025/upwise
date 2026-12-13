@@ -10,7 +10,7 @@ export function LangPicker({ onDark = false, className = "" }: { onDark?: boolea
       <span className={onDark ? "text-white/80" : "text-muted"} aria-hidden="true"><Icon name="globe" size={15} /></span>
       {LANGS.map((l) => (
         <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} title={l.label} onClick={() => setLang(l.code)}
-          className={`pxc min-h-[30px] px-2.5 text-xs font-semibold transition-transform active:translate-y-px ${lang === l.code ? "bg-pink text-white" : onDark ? "bg-white/10 text-white hover:bg-white/20" : "bg-surface text-ink hover:bg-sunken"}`}
+          className={`pxc min-h-[1.875rem] px-2.5 text-xs font-semibold transition-transform active:translate-y-px ${lang === l.code ? "bg-pink text-white" : onDark ? "bg-white/10 text-white hover:bg-white/20" : "bg-surface text-ink hover:bg-sunken"}`}
           style={{ border: `2px solid ${onDark ? (lang === l.code ? "rgb(14 10 34)" : "rgb(255 255 255 / .25)") : "rgb(var(--plum) / .6)"}` }}>
           <span lang={l.code === "zh" ? "zh-Hans" : "en"}>{l.label}</span>
         </button>

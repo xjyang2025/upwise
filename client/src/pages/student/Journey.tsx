@@ -5,9 +5,10 @@ import { relTime } from "../../lib/format";
 import { Chip, Coin, Cols, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
 import { TOPIC_TONE } from "./Courses";
 import { useT } from "../../lib/i18n";
+import { Missions } from "../../components/Missions";
 
 export default function Journey() { const t = useT();
-  const [side, setSide] = React.useState<"badges" | "rewards">("badges");
+  const [side, setSide] = React.useState<"missions" | "badges" | "rewards">("missions");
   const q = useQuery({ queryKey: ["journey"], queryFn: () => api.get("/me/journey") });
   return (
     <Query q={q}>{(j: any) => {
@@ -43,12 +44,12 @@ export default function Journey() { const t = useT();
             </div>
           ))}
           </Window></div>
-          <div className="col-lg-5"><Window title={side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
-            actions={<div className="font-sans"><Tabs tabs={[["badges", "Badges"], ["rewards", "Rewards"]]} value={side} onChange={setSide} /></div>}>
-            {side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{j.achievements.map((a: any) => (
+          <div className="col-lg-5"><Window tour="journey-missions" title={side === "missions" ? "Today's missions" : side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "missions" ? "target" : side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
+            actions={<div className="font-sans"><Tabs tabs={[["missions", "Today"], ["badges", "Badges"], ["rewards", "Rewards"]]} value={side} onChange={setSide} /></div>}>
+            {side === "missions" ? <Missions /> : side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{j.achievements.map((a: any) => (
               <li key={a.code} className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 ${a.earned_at ? "border-coin bg-butter-soft" : "border-edge bg-sunken/50 opacity-70"}`}>
                 <IconTile name={a.earned_at ? a.icon : "lock"} tone={a.earned_at ? "butter" : "muted"} size={36} />
-                <span className="min-w-0"><span className="block text-sm font-semibold">{t(a.title)}</span><span className="block text-xs text-muted">{t(a.desc)}</span>{a.earned_at && <span className="text-[11px] font-semibold text-butter-ink">{t("Earned {when}", { when: relTime(a.earned_at) })}</span>}</span>
+                <span className="min-w-0"><span className="block text-sm font-semibold">{t(a.title)}</span><span className="block text-xs text-muted">{t(a.desc)}</span>{a.earned_at && <span className="text-[0.6875rem] font-semibold text-butter-ink">{t("Earned {when}", { when: relTime(a.earned_at) })}</span>}</span>
               </li>))}</ul>
             : <ul className="space-y-1.5 text-sm">{j.timeline.length === 0 ? <li className="text-muted">{t("Nothing yet — finish an activity or hand in homework.")}</li> : j.timeline.map((e: any, i: number) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{e.reason}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} {t("XP")}</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul>}

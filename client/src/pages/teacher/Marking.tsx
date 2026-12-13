@@ -88,7 +88,7 @@ function AnswerRow({ r, released, withReason, onSaved }: { r: any; released: boo
   return (
     <li className={`pxc border-2 p-3 ${!decided ? "border-warn bg-warn-soft/40" : r.final_result === "correct" ? "border-success/50" : r.final_result === "partial" ? "border-warn/50" : "border-danger/40"}`}>
       <div className="flex flex-wrap items-start gap-2">
-        <span className="grid h-7 min-w-[28px] place-items-center bg-primary-soft px-1 text-sm font-semibold">{r.label}</span>
+        <span className="grid h-7 min-w-[1.75rem] place-items-center bg-primary-soft px-1 text-sm font-semibold">{r.label}</span>
         <div className="min-w-0 flex-1">
           {r.prompt && <p className="text-sm text-muted">{r.prompt}</p>}
           <p className="mt-0.5"><span className="text-xs font-semibold text-muted">{t("Student:")} </span><span className="font-mono font-semibold">{r.student_answer ?? <i className="font-sans text-muted">{t("blank")}</i>}</span>
@@ -111,7 +111,7 @@ function AnswerRow({ r, released, withReason, onSaved }: { r: any; released: boo
           {r.suggested_marks !== null && <button className="btn btn-soft btn-sm" onClick={() => save(r.suggested_marks)}>{t("Use engine ({n})", { n: r.suggested_marks })}</button>}
           {r.ai && <button className="btn btn-soft btn-sm" onClick={() => save(r.ai.marks, fb || r.ai.feedback)}>{t("Use AI ({n})", { n: r.ai.marks })}</button>}
           <input className="input h-8 w-20" type="number" min={0} max={r.max} step={0.5} value={marks} onChange={(e) => setMarks(e.target.value)} aria-label={`Marks for question ${r.label}`} />
-          <input className="input h-8 min-w-[160px] flex-1" placeholder={t("Feedback for the student (optional)")} value={fb} onChange={(e) => setFb(e.target.value)} />
+          <input className="input h-8 min-w-[10rem] flex-1" placeholder={t("Feedback for the student (optional)")} value={fb} onChange={(e) => setFb(e.target.value)} />
           <button className="btn btn-primary btn-sm" disabled={marks === "" || Number(marks) > r.max || Number(marks) < 0} onClick={() => save(Number(marks))}>{t("Save")}</button>
           {decided && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>{t("Cancel")}</button>}
         </div>
@@ -171,7 +171,7 @@ function FeedbackPanel({ s, onSaved }: { s: any; onSaved: () => void }) { const 
   const save = async () => { try { await api.patch(`/submissions/${s.id}/feedback`, { feedback: fb }); setSaved(true); onSaved(); } catch (e) { toast.err(e); } };
   return (
     <Section title="Overall feedback" icon="mail" tone="pink" action={<span className="text-xs text-muted">{saved ? t("Saved") : t("Not saved")}</span>}>
-      <textarea className="input min-h-[100px]" value={fb} onChange={(e) => { setFb(e.target.value); setSaved(false); }} onBlur={() => !saved && save()} placeholder={t("What went well, and one thing to work on…")} />
+      <textarea className="input min-h-[6.25rem]" value={fb} onChange={(e) => { setFb(e.target.value); setSaved(false); }} onBlur={() => !saved && save()} placeholder={t("What went well, and one thing to work on…")} />
       {s.ai_suggestion?.overall_feedback && <p className="mt-2 text-xs text-muted">{t("AI draft:")} “{s.ai_suggestion.overall_feedback}” <button className="link" onClick={() => { setFb(s.ai_suggestion.overall_feedback); setSaved(false); }}>{t("Use as a starting point")}</button></p>}
     </Section>
   );
@@ -184,10 +184,10 @@ function ReasonModal({ open, onClose, onGo }: { open: boolean; onClose: () => vo
 function ReturnModal({ open, onClose, id, onDone }: { open: boolean; onClose: () => void; id: string; onDone: () => void }) { const t = useT();
   const [m, setM] = useState(""); const toast = useToast();
   const go = async () => { try { await api.post(`/submissions/${id}/return`, { message: m }); toast.ok("Returned — the student can hand in again."); onDone(); onClose(); } catch (e) { toast.err(e); } };
-  return <Modal open={open} onClose={onClose} title="Return for revision" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 3} onClick={go}>{t("Return")}</button></>}><Field label="What should they fix?"><textarea className="input min-h-[100px]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
+  return <Modal open={open} onClose={onClose} title="Return for revision" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 3} onClick={go}>{t("Return")}</button></>}><Field label="What should they fix?"><textarea className="input min-h-[6.25rem]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
 }
 function GuardianModal({ open, onClose, s }: { open: boolean; onClose: () => void; s: any }) { const t = useT();
   const [m, setM] = useState(""); const toast = useToast();
   const go = async () => { try { const r = await api.post(`/submissions/${s.id}/email-guardian`, { message: m }); toast.ok(r.status === "sent" ? "Email sent." : "Logged. Email isn't configured, so it wasn't sent — see Admin › System."); onClose(); } catch (e) { toast.err(e); } };
-  return <Modal open={open} onClose={onClose} title={`Email ${s.student.name}'s guardian`} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 5} onClick={go}>{t("Send")}</button></>}><Field label="Message"><textarea className="input min-h-[140px]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
+  return <Modal open={open} onClose={onClose} title={`Email ${s.student.name}'s guardian`} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 5} onClick={go}>{t("Send")}</button></>}><Field label="Message"><textarea className="input min-h-[8.75rem]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
 }

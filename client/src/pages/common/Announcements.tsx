@@ -45,7 +45,7 @@ export default function Announcements() { const t = useT();
             {(classes.data ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select></Field>
           <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-          <Field label="Message"><textarea className="input min-h-[120px]" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+          <Field label="Message"><textarea className="input min-h-[7.5rem]" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /> {t("Pin to top")}</label>
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.notify_guardians} onChange={(e) => setF({ ...f, notify_guardians: e.target.checked })} /> {t("Also email parents/guardians")}</label>
         </div>

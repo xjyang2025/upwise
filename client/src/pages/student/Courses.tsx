@@ -45,7 +45,7 @@ export function CourseDetail() { const t = useT();
         <PageHeader back="/courses" title={c.name} sub={c.description} icon={c.icon || "book"} tone={TILE[c.colour] ?? "sage"} />
         <div className="row row-fill row-stretch g-4">
           <div className="col-lg-7"><Window title="Topics" icon="map" bar="sage-soft" fill bodyClass="p-4"
-            actions={<span className="font-sans text-[11px] text-muted">{t("{n}/{total} covered", { n: c.progress.filter((tp: any) => tp.state === "covered").length, total: c.progress.length })}</span>}>
+            actions={<span className="font-sans text-[0.6875rem] text-muted">{t("{n}/{total} covered", { n: c.progress.filter((tp: any) => tp.state === "covered").length, total: c.progress.length })}</span>}>
             <ol className="relative space-y-4 pl-6" style={{ backgroundImage: "linear-gradient(rgb(var(--edge)) 0 6px, transparent 6px)", backgroundSize: "4px 10px", backgroundRepeat: "repeat-y", backgroundPosition: "6px 0" }}>{c.progress.map((tp: any) => {
               const [label, tone] = TOPIC_TONE[tp.student?.state ?? tp.state] ?? ["", "muted"];
               const topicMats = (mats.data ?? []).filter((m: any) => m.topic_id === tp.id);

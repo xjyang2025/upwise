@@ -20,7 +20,7 @@ export default function Activities() { const t = useT();
         const fresh = list.filter((a) => a.attempts === 0).length;
         return (
           <Window tour="act-list" title="Game shelf" icon="puzzle" bar="lilac-soft" fill className="fit-body" bodyClass="p-3 sm:p-4 space-y-4"
-            actions={<span className="font-sans text-[11px] text-muted">{t("{n} games", { n: list.length })}{fresh ? ` · ${t("{n} new", { n: fresh })}` : ""}</span>}>
+            actions={<span className="font-sans text-[0.6875rem] text-muted">{t("{n} games", { n: list.length })}{fresh ? ` · ${t("{n} new", { n: fresh })}` : ""}</span>}>
           {courses.length > 1 && <Tabs tabs={[["", "All courses"], ...courses.map(([id, n]) => [id, n] as [string, string])]} value={course} onChange={setCourse} />}
           {rows.length === 0 ? <Empty title="No activities yet" icon="puzzle">{t("When your teacher publishes practice activities they'll appear here.")}</Empty> : (
             <Cols cols={{ xs: 1, sm: 2, lg: 3, xxl: 4 }}>{rows.map((a) => (

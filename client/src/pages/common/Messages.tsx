@@ -21,7 +21,7 @@ export default function Messages() { const t = useT();
       <div className="row row-fill row-stretch g-4">
         <div className={`col-md-5 col-lg-4 col-xl-3 ${id ? "max-md:!hidden" : ""}`}>
           <Window title="Inbox" icon="inbox" bar="sky-soft" fill bodyClass="p-2" tour="msg-threads"
-            actions={<span className="font-sans text-[11px] text-muted">{(() => { const n = (threads.data ?? []).filter((x: any) => x.unread > 0).length; return n ? t("{n} unread", { n }) : t("No unread"); })()}</span>}>
+            actions={<span className="font-sans text-[0.6875rem] text-muted">{(() => { const n = (threads.data ?? []).filter((x: any) => x.unread > 0).length; return n ? t("{n} unread", { n }) : t("No unread"); })()}</span>}>
             <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty compact title="No conversations yet" icon="mail">{t("Start one with")} <b>{t("New message")}</b>.</Empty> : (
               <ul className="space-y-1.5">
                 {ts.map((tp) => (
@@ -66,7 +66,7 @@ function Thread({ id, me }: { id: string; me: string }) { const t = useT();
             return (
               <div key={m.id} className={`flex ${mine ? "justify-end" : ""}`}>
                 <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-md bg-primary-soft" : "rounded-bl-md bg-surface"}`} style={{ border: "1.5px solid rgb(var(--plum) / .35)" }}>
-                  <div className="text-[11px] font-semibold text-muted">{mine ? t("You") : m.sender} · {fmtDateTime(m.created_at)}</div>
+                  <div className="text-[0.6875rem] font-semibold text-muted">{mine ? t("You") : m.sender} · {fmtDateTime(m.created_at)}</div>
                   <div className="whitespace-pre-wrap">{m.body}</div>
                 </div>
               </div>);
@@ -75,7 +75,7 @@ function Thread({ id, me }: { id: string; me: string }) { const t = useT();
         </div>
         <form className="flex shrink-0 items-end gap-2 border-t-2 border-plum/20 p-3" onSubmit={(e) => { e.preventDefault(); if (body.trim()) send(); }}>
           <label className="sr-only" htmlFor="reply">{t("Reply")}</label>
-          <textarea id="reply" className="input min-h-[44px] flex-1" rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("Write a reply… (Ctrl+Enter to send)")} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }} />
+          <textarea id="reply" className="input min-h-[2.75rem] flex-1" rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("Write a reply… (Ctrl+Enter to send)")} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }} />
           <button className="btn btn-primary" disabled={busy || !body.trim()}><Icon name="send" size={14} />{t("Send")}</button>
         </form>
       </Window>
@@ -95,7 +95,7 @@ function Compose({ open, onClose, presetTo }: { open: boolean; onClose: () => vo
           {(contacts.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
         </select></Field>
         <Field label="Subject"><input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} /></Field>
-        <Field label="Message"><textarea className="input min-h-[120px]" value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+        <Field label="Message"><textarea className="input min-h-[7.5rem]" value={body} onChange={(e) => setBody(e.target.value)} /></Field>
       </div>
     </Modal>
   );

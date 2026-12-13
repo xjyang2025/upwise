@@ -15,7 +15,7 @@ export default function Users() { const t = useT();
     <div className="fit flex flex-col gap-4">
       <PageHeader icon="users" tone="pink" title="People" sub="Students, teachers and admins at your centre." actions={<><button className="btn btn-soft" onClick={() => setImp(true)}><Icon name="upload" size={14} /> {t("Import CSV")}</button><button data-tour="users-add" className="btn btn-primary" onClick={() => setEdit({ role })}><Icon name="plus" size={14} /> {t("Add person")}</button></>} />
       <Window title="Directory" icon="users" bar="pink-soft" fill className="fit-body" bodyClass="p-0 !overflow-auto"
-        actions={q.data ? <span className="font-sans text-[11px] text-muted">{q.data.length} {t(role === "student" ? "students" : role === "teacher" ? "teachers" : "admins")}</span> : null}>
+        actions={q.data ? <span className="font-sans text-[0.6875rem] text-muted">{q.data.length} {t(role === "student" ? "students" : role === "teacher" ? "teachers" : "admins")}</span> : null}>
       <div className="flex flex-wrap items-center gap-3 border-b border-edge/60 p-3">
         <Tabs tabs={[["student", "Students"], ["teacher", "Teachers"], ["admin", "Admins"]]} value={role as any} onChange={setRole} />
         <input className="input h-9 max-w-xs" placeholder={t("Search name or email")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("Search")} />

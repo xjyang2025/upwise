@@ -84,8 +84,8 @@ export default function Onboarding() {
   const last = i === steps.length - 1;
 
   return (
-    <div className="hero-dusk relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[150px] opacity-90"><Scene kind="hills" className="h-full w-full" /></div>
+    <div className="hero-dusk safe-top relative min-h-screen overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[9.375rem] opacity-90"><Scene kind="hills" className="h-full w-full" /></div>
       <div className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6 sm:py-10">
         <header className="flex items-center justify-between gap-3">
           <Logo size={32} dark light />
@@ -94,7 +94,7 @@ export default function Onboarding() {
 
         <div className="mt-6 flex items-end gap-3 sm:gap-5">
           <Orb size={104} className="shrink-0"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
-          <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[15px] text-ink" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }} aria-live="polite">
+          <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[0.9375rem] text-ink" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }} aria-live="polite">
             {greeting}
           </div>
         </div>

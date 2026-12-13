@@ -38,10 +38,10 @@ export default function Assistant() { const t = useT();
           <Field label="Class"><select className="input" value={cls} onChange={(e) => { setCls(e.target.value); setStudent(""); }}><option value="">{t("All my classes")}</option>{(dash.data?.classes ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Field>
           <Field label="Student (optional)"><select className="input" value={student} disabled={!cls} onChange={(e) => setStudent(e.target.value)}><option value="">{t("Whole class")}</option>{((roster.data?.roster ?? []).filter((s: any) => s.status === "active")).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         </div>
-        <Field label="Your request"><textarea className="input mt-1 min-h-[90px]" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Your request"><textarea className="input mt-1 min-h-[5.625rem]" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <div className="mt-3 flex items-center gap-3"><button className="btn btn-primary" disabled={busy || q.trim().length < 3 || (ai && !ai.configured)} onClick={ask}><Icon name="sparkle" size={14} /> {busy ? t("Thinking…") : t("Ask")}</button><span className="text-xs text-muted">{t("Only data from your own classes is shared with the AI provider. Student surnames aren't sent.")}</span></div>
       </Window></div>
-      <div className="col-lg-7 col-xl-8"><Window title="Drafts" icon="note" bar="sky-soft" fill bodyClass="p-4 space-y-4" actions={hist.length ? <span className="font-sans text-[11px] text-muted">{t("{n} this session", { n: hist.length })}</span> : null}>
+      <div className="col-lg-7 col-xl-8"><Window title="Drafts" icon="note" bar="sky-soft" fill bodyClass="p-4 space-y-4" actions={hist.length ? <span className="font-sans text-[0.6875rem] text-muted">{t("{n} this session", { n: hist.length })}</span> : null}>
       {hist.length === 0 && <Empty title="Your drafts appear here" icon="sparkle">{t("Pick a task, choose a class and ask. Nothing is sent to anyone: copy what you want to use.")}</Empty>}
       {hist.map((h, i) => (
         <article key={i} className="card p-4"><div className="mb-2 flex items-start justify-between gap-3"><h3 className="font-display font-semibold leading-snug">{h.q}</h3><button className="btn btn-ghost btn-sm" onClick={() => { navigator.clipboard.writeText(h.answer); toast.ok("Copied."); }}><Icon name="clipboard" size={13} />{t("Copy")}</button></div>

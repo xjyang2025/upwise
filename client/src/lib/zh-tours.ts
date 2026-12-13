@@ -259,4 +259,9 @@ export const ZH_TOURS: Record<string, string> = {
   "Post centre-wide news.": "发布面向整个中心的消息。",
   "Post news to the whole centre or to specific classes.": "向整个中心或指定班级发布消息。",
   "Your settings": "你的设置",
+  "Your dashboard: homework that's due, your next classes, new marks and notices.": "你的主页：待交作业、接下来的课程、新成绩和公告。",
+  "Each day starts here. It shows only what matters today: homework that's due and your next classes.": "每天都从这里开始。这里只显示今天重要的内容：待交作业和接下来的课程。",
+  "How much homework is left, when your next class is, and a button to jump back into work.": "还剩多少作业、下一节课是什么时候，以及回到作业的按钮。",
+  "Your next lessons with the time and room. Tap the link button to join an online class.": "接下来的课程、时间和教室。点链接按钮可以加入网课。",
+  "Small goals for today. Finish them, then claim your coins and XP here.": "今天的小目标。完成后在这里领取金币和经验。",
 };

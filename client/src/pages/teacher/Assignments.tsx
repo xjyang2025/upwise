@@ -28,10 +28,10 @@ export function Assignments() { const t = useT();
             return (
               <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex h-full flex-wrap items-center gap-3 p-3 hover:bg-sunken">
                 <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
-                <div className="min-w-[200px] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
+                <div className="min-w-[12.5rem] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {KIND[a.kind]} · {dueLabel(a.due_at)}</div></div>
                 <StatusChip s={a.status} />
                 {draftWarning(a) && <Chip tone="danger"><Icon name="alert" size={12} /> {draftWarning(a)}</Chip>}
-                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[11px] font-semibold"><span>{t("Handed in")}</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
+                {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t("Handed in")}</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
                 {toReview > 0 && <Chip tone="warn">{t("{n} to review", { n: toReview })}</Chip>}{ready > 0 && <Chip tone="success">{t("{n} marked, not sent", { n: ready })}</Chip>}
               </Link>
             );
@@ -135,7 +135,7 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) { con
           return (
             <tr key={r.student_id}>
               <td className="font-semibold"><Link to={`/teach/students/${r.student_id}`} className="link">{r.name}</Link></td>
-              <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Writing now")}</Chip><span className="text-[11px] text-muted">{t("{n} words", { n: r.writing.word_count })} · {t("saved {when}", { when: relTime(r.writing.last_saved_at) })}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
+              <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Writing now")}</Chip><span className="text-[0.6875rem] text-muted">{t("{n} words", { n: r.writing.word_count })} · {t("saved {when}", { when: relTime(r.writing.last_saved_at) })}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
               <td className="whitespace-nowrap text-sm">{s?.submitted_at ? <>{relTime(s.submitted_at)}{s.is_late ? <Chip tone="warn" className="ml-1">{t("Late")}</Chip> : null}{s.auto_submitted ? <Chip tone="info" className="ml-1">{t("Auto")}</Chip> : null}</> : "—"}</td>
               <td className="font-semibold">{s?.score !== null && s?.score !== undefined ? `${s.score}/${s.max_score}` : "—"}</td>
               <td>{a.kind === "essay" ? (s?.word_count ?? "—") : s?.pending ? <Chip tone="warn">{s.pending}</Chip> : s ? "—" : ""}</td>
@@ -209,7 +209,7 @@ function Analytics({ id }: { id: string }) { const t = useT();
     <Query q={q}>{(d: any) => (
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2"><Stat label="Average (released)" value={d.average !== null ? `${d.average}%` : "—"} icon="chart" /><Stat label="Released" value={d.released} icon="rocket" tone="info" /></div>
-        {d.released > 0 && <Section title="Score spread" icon="chart" tone="sage"><div className="flex h-32 items-end gap-3">{d.bands.map((b: any) => <div key={b.band} className="flex flex-1 flex-col items-center gap-1"><span className="text-xs font-semibold">{b.n}</span><div className="w-full pxc border-2 border-plum bg-primary" style={{ height: `${(b.n / Math.max(1, ...d.bands.map((x: any) => x.n))) * 90}px` }} /><span className="text-[11px] text-muted">{b.band}</span></div>)}</div></Section>}
+        {d.released > 0 && <Section title="Score spread" icon="chart" tone="sage"><div className="flex h-32 items-end gap-3">{d.bands.map((b: any) => <div key={b.band} className="flex flex-1 flex-col items-center gap-1"><span className="text-xs font-semibold">{b.n}</span><div className="w-full pxc border-2 border-plum bg-primary" style={{ height: `${(b.n / Math.max(1, ...d.bands.map((x: any) => x.n))) * 90}px` }} /><span className="text-[0.6875rem] text-muted">{b.band}</span></div>)}</div></Section>}
         {d.items.length > 0 && (
           <Section title="Questions, hardest first" icon="target" tone="pink">
             <table className="tbl"><thead><tr><th>Q</th><th>{t("Question")}</th><th>{t("Average")}</th><th>{t("Common wrong answers")}</th></tr></thead><tbody>

@@ -8,12 +8,12 @@ import { useT } from "../../lib/i18n";
 
 export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; fallbackText?: string | null }) { const t = useT();
   const q = useQuery({ queryKey: ["preview", fileId], queryFn: () => api.get(`/files/${fileId}/preview`), enabled: !!fileId, staleTime: 600_000 });
-  if (!fileId) return fallbackText ? <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed">{fallbackText}</pre> : <Empty title="No content" />;
+  if (!fileId) return fallbackText ? <pre className="whitespace-pre-wrap font-sans text-[0.9375rem] leading-relaxed">{fallbackText}</pre> : <Empty title="No content" />;
   return (
     <Query q={q} label="Opening the file…">{(p: any) => (
       <div>
         {p.kind === "html" && <div className="prose-essay" dangerouslySetInnerHTML={{ __html: p.html }} />}
-        {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed">{p.text || t("This file has no readable text.")}</pre>}
+        {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[0.9375rem] leading-relaxed">{p.text || t("This file has no readable text.")}</pre>}
         {/* Phone browsers don't show a PDF inside a page (the frame stays blank), so they get a button instead. */}
         {p.kind === "pdf" && <>
           <iframe title={p.name} src={p.url} className="hidden h-[75vh] w-full pxc border-2 border-edge bg-white md:block" />

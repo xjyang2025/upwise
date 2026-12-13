@@ -17,7 +17,7 @@ export default function Materials() { const t = useT();
         const groups = Array.from(new Set(rows.map((m) => m.course_name)));
         const unseen = list.filter((m) => !m.viewed).length;
         return <Window tour="mat-list" title="Resource library" icon="file" bar="sky-soft" fill className="fit-body" bodyClass="p-3 sm:p-4 space-y-5"
-          actions={<span className="font-sans text-[11px] text-muted">{t("{n} files", { n: list.length })}{unseen ? ` · ${t("{n} new", { n: unseen })}` : ""}</span>}>
+          actions={<span className="font-sans text-[0.6875rem] text-muted">{t("{n} files", { n: list.length })}{unseen ? ` · ${t("{n} new", { n: unseen })}` : ""}</span>}>
           {!rows.length ? <Empty title={search ? "No matches" : "No materials yet"} icon="file">{search ? t("Try a different word.") : t("Your teachers' notes and worksheets will appear here.")}</Empty> : groups.map((g) => (
           <section key={g}><h2 className="mb-2 flex items-center gap-2 font-display text-lg font-semibold"><Icon name="book" size={18} className="text-sage-ink" />{g}</h2>
             <Cols cols={{ xs: 1, md: 2, xxl: 3 }} g={2}>{rows.filter((m) => m.course_name === g).map((m) => (

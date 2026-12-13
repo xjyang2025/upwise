@@ -74,7 +74,7 @@ function UploadMaterial({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
         <Tabs tabs={[["file", "Upload a file"], ["text", "Paste text"]]} value={mode} onChange={setMode} />
         {mode === "file" ? <><FileDrop accept=".pdf,.docx,.doc,.pptx,.png,.jpg,.jpeg,.webp,.txt" onFile={(x) => { setFile(x); if (!f.title) setF({ ...f, title: x.name.replace(/\.[^.]+$/, "") }); }} hint="PDF, Word, PowerPoint, images (read with OCR) or text." />{file && <p className="text-sm font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</p>}</>
-          : <textarea className="input min-h-[180px] font-mono text-sm" placeholder={t("Paste your notes here…")} value={f.body_text} onChange={(e) => setF({ ...f, body_text: e.target.value })} />}
+          : <textarea className="input min-h-[11.25rem] font-mono text-sm" placeholder={t("Paste your notes here…")} value={f.body_text} onChange={(e) => setF({ ...f, body_text: e.target.value })} />}
         <Field label="Note for students (optional)"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.visible} onChange={(e) => setF({ ...f, visible: e.target.checked })} /> {t("Visible to students now (they'll be notified)")}</label>
       </div>

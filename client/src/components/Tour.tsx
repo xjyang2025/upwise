@@ -186,13 +186,13 @@ function TourRunner({ def, onDone }: { def: TourDef; onDone: () => void }) {
         <div className="window" style={{ boxShadow: "0 4px 0 rgb(var(--plum)), 0 30px 60px -20px rgb(0 0 0 / .5)" }}>
           <div className="window-bar" style={{ ["--bar" as any]: "rgb(var(--butter-soft))" }}>
             <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
-            <span className="flex-1 truncate text-[14px]">{t(def.title)}</span>
+            <span className="flex-1 truncate text-[0.875rem]">{t(def.title)}</span>
             <span className="font-pixel text-xs text-muted">{i + 1}/{def.steps.length}</span>
           </div>
           <div className="flex gap-3 p-4">
             <span className="shrink-0 -mt-1" aria-hidden="true" dangerouslySetInnerHTML={{ __html: guide }} />
             <div className="min-w-0">
-              <h2 id="tour-title" className="font-display text-[17px] font-semibold leading-snug">{t(step.title)}</h2>
+              <h2 id="tour-title" className="font-display text-[1.0625rem] font-semibold leading-snug">{t(step.title)}</h2>
               <p className="mt-1 text-sm text-muted">{t(step.body)}</p>
               {step.tip && <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-butter-soft px-2.5 py-1.5 text-xs text-butter-ink"><Icon name="sparkle" size={12} className="mt-0.5" />{t(step.tip)}</p>}
             </div>

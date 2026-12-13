@@ -71,7 +71,7 @@ export function HomeworkList() { const t = useT();
                 </Cols>
                 {next ? (
                   <div className="rounded-2xl bg-sunken p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("Up next")}</p>
+                    <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t("Up next")}</p>
                     <p className="mt-1 font-display font-semibold leading-tight">{next.title}</p>
                     <p className="text-xs text-muted">{next.course_name} · {dueLabel(next.due_at)}</p>
                     <Link to={`/homework/${next.id}`} className="btn btn-primary btn-sm mt-2"><Icon name="play" size={12} />{t("Start")}</Link>
@@ -115,7 +115,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) { const t = useT(
       <div className="row g-4 items-start">
       <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
-          {a.instructions ? <RichText text={a.instructions} className="text-[15px] leading-relaxed" /> : <p className="text-sm text-muted">{t("No extra instructions. Follow the task on the right.")}</p>}
+          {a.instructions ? <RichText text={a.instructions} className="text-[0.9375rem] leading-relaxed" /> : <p className="text-sm text-muted">{t("No extra instructions. Follow the task on the right.")}</p>}
           <AttachedMaterials items={a.materials} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
             <dt className="text-muted">{t("Course")}</dt><dd className="font-semibold">{a.course.name}</dd>
@@ -263,7 +263,7 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
               ) : qq.qtype === "truefalse" ? (
                 <div className="flex gap-2">{["True", "False"].map((v) => <button type="button" key={v} className={`btn ${answers[qq.label] === v ? "btn-primary" : "btn-soft"}`} onClick={() => set(qq.label, v)}>{v}</button>)}</div>
               ) : qq.qtype === "subjective" || qq.qtype === "long" ? (
-                <textarea id={`q-${qq.id}`} className="input min-h-[110px]" value={answers[qq.label] ?? ""} onChange={(e) => set(qq.label, e.target.value)} />
+                <textarea id={`q-${qq.id}`} className="input min-h-[6.875rem]" value={answers[qq.label] ?? ""} onChange={(e) => set(qq.label, e.target.value)} />
               ) : (
                 <div className="flex items-center gap-2"><input id={`q-${qq.id}`} className="input" value={answers[qq.label] ?? ""} onChange={(e) => set(qq.label, e.target.value)} autoComplete="off" />{qq.unit && <span className="font-semibold text-muted">{qq.unit}</span>}</div>
               )}
@@ -276,7 +276,7 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
           <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
             <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} /></li>
           ) : renderOne(b.items[0]))}</ol>
-          <div className="sticky bottom-[72px] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
+          <div className="sticky bottom-[4.5rem] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
             <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="font-pixel text-lg whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
             <button className="btn btn-primary" disabled={!answered || preview} title={preview ? "Students hand in here. Disabled in preview." : undefined} onClick={() => setConfirm(true)}>{t("Hand in")}</button>
           </div>
@@ -363,7 +363,7 @@ function BankBox({ g }: { g: any }) { const t = useT();
   return (
     <div className="mb-3 rounded-2xl border-2 border-dashed border-edge p-3" aria-label={t("Words to choose from")}>
       <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("Choose from the box")}</div>
-      <div className="flex flex-wrap gap-1.5">{g.bank.map((b: any) => <span key={b.id} className="chip bg-butter-soft text-butter-ink !text-[13px]">{b.text}</span>)}</div>
+      <div className="flex flex-wrap gap-1.5">{g.bank.map((b: any) => <span key={b.id} className="chip bg-butter-soft text-butter-ink !text-[0.8125rem]">{b.text}</span>)}</div>
     </div>);
 }
 
@@ -394,9 +394,9 @@ function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers:
       {items[0].instructions && <p className="mb-2 text-sm text-muted">{items[0].instructions}</p>}
       <BankBox g={g} />
       {g.kind === "gapfill" && g.passage ? (
-        <p className="text-[15px] leading-[2.4]">{String(g.passage).split(/(\{\{\d+\}\})/).map((part: string, i: number) => {
+        <p className="text-[0.9375rem] leading-[2.4]">{String(g.passage).split(/(\{\{\d+\}\})/).map((part: string, i: number) => {
           const m = part.match(/^\{\{(\d+)\}\}$/); const q = m ? items[Number(m[1]) - 1] : null;
-          return q ? <span key={i} className="mx-0.5 inline-flex items-baseline gap-1"><sup className="text-[10px] font-semibold text-muted">{q.label}</sup><GroupAnswer g={g} q={q} value={answers[q.label]} set={set} inline /></span> : <React.Fragment key={i}>{part}</React.Fragment>;
+          return q ? <span key={i} className="mx-0.5 inline-flex items-baseline gap-1"><sup className="text-[0.625rem] font-semibold text-muted">{q.label}</sup><GroupAnswer g={g} q={q} value={answers[q.label]} set={set} inline /></span> : <React.Fragment key={i}>{part}</React.Fragment>;
         })}</p>
       ) : (
         <ol className="space-y-2">{items.map((q) => (

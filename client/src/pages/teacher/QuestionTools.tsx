@@ -129,7 +129,7 @@ export function ImportQuestionsModal({ open, onClose, x, current, onImport }: { 
         <Tabs tabs={[["text", "Paste text"], ["csv", "Upload CSV"]]} value={mode} onChange={(v) => { setMode(v); reset(); }} />
         {mode === "text" ? (<>
           <Field label={pairs ? "One per line: term | meaning" : "Questions"} hint={pairs ? "You can also paste two columns copied from a spreadsheet." : "Leave a blank line between questions. You can also paste cells copied from a spreadsheet, with a header row."}>
-            <textarea className="input min-h-[220px] font-mono text-sm" value={text} placeholder={pairs ? PAIR_EXAMPLE[x.type] : TEXT_EXAMPLE} onChange={(e) => { setText(e.target.value); setRes(null); }} />
+            <textarea className="input min-h-[13.75rem] font-mono text-sm" value={text} placeholder={pairs ? PAIR_EXAMPLE[x.type] : TEXT_EXAMPLE} onChange={(e) => { setText(e.target.value); setRes(null); }} />
           </Field>
           {!pairs && <details className="pxc bg-sunken p-3 text-sm">
             <summary className="cursor-pointer font-semibold">{t("How to write the questions")}</summary>
