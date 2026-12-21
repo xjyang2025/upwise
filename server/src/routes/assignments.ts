@@ -9,7 +9,7 @@ import { assignmentFor, isRecipient, recipientsOf, staffClassIds, studentClassId
 import { audit } from "../lib/audit.js";
 import { storeFile, fileRow } from "../services/storage.js";
 import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, rawScore, rubricCoverage } from "../services/marking/service.js";
-import { notifyAndEmail, notifyHandIn, sendEmail } from "../services/notify.js";
+import { emailConfigured, notifyAndEmail, notifyHandIn, sendEmail } from "../services/notify.js";
 import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
 import { getSettings } from "../lib/settings.js";
 import { dueText, notHandedIn, reminderText } from "../services/reminders.js";
@@ -454,7 +454,7 @@ async function subFor(req: any) {
 assignments.get("/submissions/:id", h(async (req) => {
   const { s, a } = await subFor(req);
   if (req.user!.role === "student") return await studentSubmission(s, a);
-  const studentRow = await one<any>("SELECT id, name FROM users WHERE id=?", [s.student_id]);
+  const studentRow = await one<any>("SELECT u.id, u.name, sp.guardian_email IS NOT NULL AND sp.guardian_email <> '' has_guardian_email FROM users u LEFT JOIN student_profiles sp ON sp.user_id=u.id WHERE u.id=?", [s.student_id]);
   const results = (await all<any>(`SELECT ar.*, k.label, k.prompt, k.qtype, k.marks max, k.answer expected, k.alternatives_json, k.unit, k.explanation, k.rubric, k.manual_only, k.options_json, u.name reviewer
     FROM answer_results ar JOIN key_items k ON k.id=ar.item_id LEFT JOIN users u ON u.id=ar.reviewed_by WHERE ar.submission_id=? ORDER BY k.position`, [s.id]))
     .map((r) => ({ ...r, alternatives: parseJson(r.alternatives_json, []), ai: parseJson(r.ai_json, null), coverage: !r.ai_json && ["subjective", "uncertain", "manual"].includes(r.suggested) ? rubricCoverage(r.rubric ?? r.expected, r.student_answer) : null }));
@@ -471,7 +471,7 @@ assignments.get("/submissions/:id", h(async (req) => {
     totals, history: await all<any>("SELECT h.*, u.name by_name FROM mark_history h JOIN users u ON u.id=h.changed_by WHERE h.submission_id=? ORDER BY h.created_at DESC", [s.id]),
     comments: await all<any>("SELECT c.*, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]),
     attempts: await all<any>("SELECT id, attempt, status, submitted_at, score FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt", [a.id, s.student_id]),
-    navigation: siblings, ai_configured: !!s.ai_suggestion_json || results.some((r) => r.ai),
+    navigation: siblings, ai_configured: !!s.ai_suggestion_json || results.some((r) => r.ai), email_configured: emailConfigured(),
   };
 }));
 

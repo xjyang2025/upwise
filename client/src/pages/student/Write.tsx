@@ -12,7 +12,8 @@ import CharacterCount from "@tiptap/extension-character-count";
 import Placeholder from "@tiptap/extension-placeholder";
 import { api, ApiError } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Confirm, ErrorBox, Icon, IconTile, Modal, Notice, Spinner, useToast, Vignette } from "../../components/ui";
+import { AttachedMaterials, Chip, Confirm, ErrorBox, Icon, IconTile, Modal, Notice, RichText, Spinner, useToast, Vignette } from "../../components/ui";
+import { FilePreview } from "../common/MaterialView";
 import { useT } from "../../lib/i18n";
 
 type State = { id: string; status: string; version: number; html: string; word_count: number; remaining_ms: number | null; in_grace: boolean; expired: boolean; grace_sec: number; last_saved_at: string | null; submitted_at: string | null; auto_submitted: boolean; time_limit_sec: number | null; extension_sec: number };
@@ -150,8 +151,21 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
   const over = cfg.max_words && words > cfg.max_words;
   const under = cfg.min_words && words < cfg.min_words;
   const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-white" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn-ink" : "bg-sky-soft text-sky-ink";
+  // A reading to write about (a long brief or attached materials) sits beside the editor on wide screens, always in view.
+  const reading = String(a.instructions ?? "").length > 300 || (a.materials ?? []).length > 0;
+  const task = (
+    <>
+      {cfg.prompt && <p className="mt-2 font-semibold">{cfg.prompt}</p>}
+      {a.instructions && <RichText text={a.instructions} className={`mt-1 ${reading ? "text-[0.9375rem] leading-relaxed" : "text-sm text-muted"}`} />}
+      <p className="mt-1 text-xs text-muted">{cfg.min_words ? `${t("At least {n} words.", { n: cfg.min_words })} ` : ""}{cfg.max_words ? t("No more than {n} words.", { n: cfg.max_words }) : ""}</p>
+      {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {t("{n} marks", { n: c.max })}</li>)}</ul>}
+      {(a.materials ?? []).length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}
+      {(a.materials ?? []).filter((m: any) => m.file_id).slice(0, 3).map((m: any, i: number) => (
+        <details key={m.id} className="mt-2 card-flat p-2" open={i === 0}><summary className="cursor-pointer text-sm font-semibold">{m.title}</summary><div className="mt-2 text-[0.9375rem] leading-relaxed"><FilePreview fileId={m.file_id} /></div></details>))}
+    </>
+  );
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className={`mx-auto ${reading ? "max-w-[100rem]" : "max-w-4xl"}`}>
       <div className="sticky top-16 z-10 -mx-2 mb-3 flex flex-wrap items-center gap-2 frame bg-surface/95 px-3 py-2 backdrop-blur">
         <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> {t("Exit")}</Link>
         <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? t("Saving…") : save === "dirty" ? t("Unsaved changes…") : save === "offline" ? t("Offline — saved on this device, will sync when you reconnect") : t("Couldn't save — retrying")}</div></div>
@@ -167,15 +181,15 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
       {remaining !== null && remaining <= 0 && graceLeft! > 0 && <Notice tone="danger" icon="alert" title="Time's up!" className="mb-3">{t("You're in the grace period — hand in now. Your last saved work is submitted automatically when it ends.")}</Notice>}
       {st.status === "paused" && <Notice tone="info" icon="clock" title="Paused" className="mb-3">{t("The timer has stopped. Resume when you're ready.")}</Notice>}
       {st.extension_sec > 0 && <div className="mb-3"><Chip tone="info">{t("Your teacher added {n} extra minutes", { n: Math.round(st.extension_sec / 60) })}</Chip></div>}
-      <details className="mb-3 card-flat p-3" open={!initial.html}>
-        <summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />{t("Task")}</summary>
-        {cfg.prompt && <p className="mt-2 font-semibold">{cfg.prompt}</p>}
-        {a.instructions && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{a.instructions}</p>}
-        <p className="mt-1 text-xs text-muted">{cfg.min_words ? `At least ${cfg.min_words} words. ` : ""}{cfg.max_words ? `No more than ${cfg.max_words} words.` : ""}</p>
-        {a.rubric && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{a.rubric.criteria.map((c: any) => <li key={c.id} className="pxc bg-lilac-soft p-1.5"><b>{c.label}</b> · {t("{n} marks", { n: c.max })}</li>)}</ul>}
-      </details>
-      <Toolbar editor={editor} disabled={locked} />
-      <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
+      <div className={reading ? "grid gap-4 lg:grid-cols-2 lg:items-start" : ""}>
+        {reading
+          ? <aside aria-label={t("Task and reading")} className="card-flat p-3 lg:sticky lg:top-[8.5rem] lg:max-h-[calc(100vh-9.5rem)] lg:overflow-y-auto"><div className="flex items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />{t("Task and reading")}</div>{task}</aside>
+          : <details className="mb-3 card-flat p-3" open={!initial.html}><summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />{t("Task")}</summary>{task}</details>}
+        <div>
+          <Toolbar editor={editor} disabled={locked} />
+          <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
+        </div>
+      </div>
       <Confirm open={confirmSubmit} title="Hand in your essay?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirmSubmit(false)}>
         <p>{t("{n} words.", { n: words })}{under ? <b className="text-warn"> {t("That's below the {n}-word minimum — you can still hand in.", { n: cfg.min_words })}</b> : ""}</p>
         <p className="text-sm text-muted mt-1">{t("You can't edit it after handing in.")}</p>

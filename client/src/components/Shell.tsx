@@ -20,7 +20,7 @@ const NAV: Record<string, { group?: string; items: Item[] }[]> = {
     { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
   ],
   teacher: [
-    { items: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
+    { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
     { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "check" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "lock" }, { to: "/teach/materials", label: "Materials", icon: "file" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
     { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
   ],
@@ -30,6 +30,13 @@ NAV.admin = [
   { group: "Operations", items: [{ to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
   { group: "Teaching", items: [{ to: "/teach", label: "Teaching view", icon: "book" }, { to: "/teach/assignments", label: "Homework & marking", icon: "check" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "lock" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }] },
   { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+];
+// An administrator who also teaches (often the only teacher): teaching first, the centre's admin pages grouped below.
+NAV.admin_teacher = [
+  { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
+  { group: "Teaching", items: NAV.teacher[1].items },
+  { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+  { group: "Centre admin", items: [{ to: "/admin", label: "Centre overview", icon: "school", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "book" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
 ];
 const MOBILE: Record<string, Item[]> = {
   student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
@@ -179,9 +186,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
   useEffect(() => setMenu(false), [loc.pathname]);
   if (!user) return null;
-  const groups = NAV[user.role];
+  const teachingAdmin = user.role === "admin" && !!(user as any).teaches;
+  const groups = NAV[teachingAdmin ? "admin_teacher" : user.role];
   const teachingPage = loc.pathname.startsWith("/teach");
-  const mobile = user.role === "admin" ? (teachingPage ? ADMIN_TEACHING : ADMIN_MOBILE) : MOBILE[user.role];
+  const mobile = teachingAdmin ? [...MOBILE.teacher.slice(0, 3), { to: "/admin", label: "Centre", icon: "school", end: true }] : user.role === "admin" ? (teachingPage ? ADMIN_TEACHING : ADMIN_MOBILE) : MOBILE[user.role];
   const night = !!user.prefs?.night;
   const toggleNight = async () => { await api.patch("/auth/prefs", { night: !night }); await (window as any).__refreshMe?.(); };
   const sidebar = (

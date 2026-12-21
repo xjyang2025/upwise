@@ -60,6 +60,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   const [levelMsg, setLevelMsg] = useState<Record<string, { pct: number; passed: boolean }>>({});
   // After "Check this level": which answers were right or wrong (wrong ones with a hint). Cleared for an answer once it changes.
   const [levelFb, setLevelFb] = useState<Record<string, any>>({});
+  const tries = useRef<Record<string, number>>({}); // preview only: the server keeps the count for real attempts
   const gated = view.passPct != null && view.sections?.length > 1;
   const [feedback, setFeedback] = useState<Record<string, any>>({});
   const [result, setResult] = useState<any>(null);
@@ -89,8 +90,9 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
     setBusy(true);
     try {
       const mine = view.items.filter((i: any) => i.section === sectionId).map((i: any) => i.id);
-      const r = await api.post(`${base}section`, { attempt_id: s.attempt_id, section_id: sectionId, ...(preview ? { passed: view.sections.filter((x: any) => x.passed).map((x: any) => x.id) } : {}), answers: Object.fromEntries(mine.filter((k: string) => answers[k] !== undefined).map((k: string) => [k, answers[k]])) });
+      const r = await api.post(`${base}section`, { attempt_id: s.attempt_id, section_id: sectionId, ...(preview ? { passed: view.sections.filter((x: any) => x.passed).map((x: any) => x.id), tries: tries.current } : {}), answers: Object.fromEntries(mine.filter((k: string) => answers[k] !== undefined).map((k: string) => [k, answers[k]])) });
       setLevelMsg((m) => ({ ...m, [sectionId]: { pct: r.pct, passed: r.passed } })); setView(r.view);
+      if (r.tries) tries.current = r.tries;
       if (!r.passed) setLevelFb((f) => ({ ...f, ...Object.fromEntries((r.items ?? []).map((x: any) => [x.id, { ...x, level: true }])) }));
       else setLevelFb((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !mine.includes(k))));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
@@ -159,9 +161,11 @@ function Feedback({ fb }: { fb?: any }) { const t = useT();
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
     <div className={`mt-2 pxc p-2 text-sm anim-pop ${tone}`} role="status">
-      <b>{fb.review ? t("Your teacher will check this one.") : fb.correct ? t("Correct!") : fb.score > 0 || fb.partly ? t("Partly right.") : t("Not quite.")}</b>
+      <b>{fb.review ? t("Your teacher will check this one.") : fb.correct ? (fb.spelling ? t("Correct, but check the spelling:") : t("Correct!")) : fb.score > 0 || fb.partly ? t("Partly right.") : t("Not quite.")}</b>
+      {fb.correct && fb.spelling && <b> {fb.spelling}</b>}
       {fb.level && !fb.correct && !fb.review && fb.hint && <span> {t("Hint:")} {t(fb.hint, fb.hint_vars)}</span>}
-      {fb.spelling && <div>{t("Check the spelling:")} <b>{fb.spelling}</b></div>}
+      {fb.level && fb.explanation && <div className="mt-1"><b>{t("Explanation:")}</b> {fb.explanation}</div>}
+      {!fb.correct && fb.spelling && !fb.level && <div>{t("Check the spelling:")} <b>{fb.spelling}</b></div>}
       {!fb.correct && !fb.review && fb.expected !== undefined && <span> {t("Answer:")} <b>{Array.isArray(fb.expected) ? fb.expected.join(", ") : String(fb.expected === true ? "True" : fb.expected === false ? "False" : fb.expected)}</b></span>}
       {fb.feedback && !fb.review && !fb.level && <div className="text-muted">{fb.feedback}</div>}
     </div>
@@ -172,7 +176,7 @@ function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; s
   const toggle = (o: string) => set(it.multi ? (sel.includes(o) ? sel.filter((x) => x !== o) : [...sel, o]) : [o]);
   return (
     <div className="mb-6">
-      <Q n={n}>{it.prompt}{it.multi && <span className="ml-2 text-xs text-muted">{t("(choose all that apply)")}</span>}</Q>
+      <Q n={n}>{it.prompt}{it.multi && <span className="ml-2 text-xs font-semibold text-muted">{it.choose ? t("(choose {n})", { n: it.choose }) : t("(choose all that apply)")}</span>}</Q>
       <div className="grid gap-2 sm:grid-cols-2">{it.options.map((o: any) => (
         <button type="button" key={o.id} disabled={!!fb && !fb.level} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`pxc border-2 p-3 text-left text-sm font-semibold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
       {check && !fb && sel.length > 0 && <button className="btn btn-soft btn-sm mt-2" onClick={check}>{t("Check")}</button>}
@@ -397,7 +401,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
           <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
             <div className="font-semibold">{i + 1}. {x.question ?? ""}</div>
             <div className="flex flex-wrap items-center gap-1.5">{x.review ? t("Your teacher will check this.") : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />{t("Correct")}</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />{t("Not quite.")}</span> {x.expected !== undefined && <>{t("Answer:")} <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
-            {x.spelling && <div>{t("Check the spelling:")} <b>{x.spelling}</b></div>}
+            {x.spelling && <div>{x.correct ? t("Correct, but check the spelling:") : t("Check the spelling:")} <b>{x.spelling}</b></div>}
             {x.feedback && !x.review && <div className="text-muted">{x.feedback}</div>}
           </li>))}</ul>
       )}

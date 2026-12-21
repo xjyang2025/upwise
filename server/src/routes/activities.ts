@@ -349,7 +349,7 @@ activities.post("/activities/:id/preview/check", staff, h(async (req) => {
 // Levels in a preview: nothing is stored, so the page says which levels it has passed so far.
 activities.post("/activities/:id/preview/section", staff, h(async (req) => {
   const x = await actFor(req, true);
-  const b = parse(z.object({ attempt_id: z.string().max(80), section_id: z.string(), answers: z.record(z.string(), z.any()), passed: z.array(z.string()).max(60).default([]) }), req.body);
+  const b = parse(z.object({ attempt_id: z.string().max(80), section_id: z.string(), answers: z.record(z.string(), z.any()), passed: z.array(z.string()).max(60).default([]), tries: z.record(z.string(), z.number().int().min(0).max(99)).default({}) }), req.body);
   const content = parseJson<any>(x.content_json, { items: [] });
   const pass = passPctOf(x.type, content);
   if (pass === null) throw badRequest("This activity has no pass mark between levels.");
@@ -359,7 +359,8 @@ activities.post("/activities/:id/preview/section", staff, h(async (req) => {
   const r = scoreSection(x.type, content, b.section_id, answers);
   const ok = r.pct >= pass;
   const nowPassed = ok && !b.passed.includes(b.section_id) ? [...b.passed, b.section_id] : b.passed;
-  return { ...r, pass_pct: pass, passed: ok, items: levelFeedback(x.type, content, b.section_id, answers), view: playView(x.type, content, previewSeed(x.id, req.user!.id, b.attempt_id), nowPassed) };
+  const fb = levelFeedback(x.type, content, b.section_id, answers, b.tries);
+  return { ...r, pass_pct: pass, passed: ok, items: fb.items, tries: fb.tries, view: playView(x.type, content, previewSeed(x.id, req.user!.id, b.attempt_id), nowPassed) };
 }));
 activities.post("/activities/:id/preview/finish", staff, h(async (req) => {
   const x = await actFor(req, true);
@@ -399,11 +400,19 @@ function playView(type: string, content: any, seedKey: string, passed: string[])
 const stripMeta = (a: any) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !k.startsWith("__")));
 
 /** Which answers in a level are right or wrong. Wrong ones get a hint, never the answer, so students fix them and check again. */
-function levelFeedback(type: string, content: any, sectionId: string, answers: Record<string, any>) {
+function levelFeedback(type: string, content: any, sectionId: string, answers: Record<string, any>, tries: Record<string, number> = {}) {
   const items = content.items.filter((i: any) => i.section === sectionId);
-  return scoreAttempt(type, { ...content, items }, answers).results.map((res) => res.correct
-    ? { id: res.id, correct: true, ...(res.spelling ? { spelling: res.spelling } : {}) }
-    : { id: res.id, correct: false, partly: res.score > 0, review: !!res.review, ...(res.review ? { hint: "Your teacher will check this one." } : hintFor(type, items.find((i: any) => i.id === res.id), answers[res.id], res)) });
+  const results = scoreAttempt(type, { ...content, items }, answers).results;
+  // Count wrong tries per question: from the second wrong try, the teacher's explanation is shown as well.
+  const nextTries = { ...tries };
+  for (const r of results) if (!r.correct && !r.review) nextTries[r.id] = (nextTries[r.id] ?? 0) + 1;
+  const out = results.map((res) => {
+    const it = items.find((i: any) => i.id === res.id);
+    if (res.correct) return { id: res.id, correct: true, ...(res.spelling ? { spelling: res.spelling } : {}) };
+    const second = (nextTries[res.id] ?? 0) >= 2 && typeof it?.explanation === "string" && it.explanation.trim();
+    return { id: res.id, correct: false, partly: res.score > 0, review: !!res.review, tries: nextTries[res.id] ?? 0, ...(res.review ? { hint: "Your teacher will check this one." } : hintFor(type, it, answers[res.id], res)), ...(second ? { explanation: it.explanation.trim() } : {}) };
+  });
+  return { items: out, tries: nextTries };
 }
 // A level's score, to open the next one, and which answers were wrong, each with a hint (not the answer).
 activities.post("/activities/:id/section", requireRole("student"), h(async (req) => {
@@ -423,9 +432,9 @@ activities.post("/activities/:id/section", requireRole("student"), h(async (req)
     const answers = Object.fromEntries(Object.entries(b.answers).filter(([k]) => mine.has(k)));
     const r = scoreSection(x.type, content, b.section_id, answers);
     const ok = r.pct >= pass;
-    const items = levelFeedback(x.type, content, b.section_id, answers);
+    const { items, tries } = levelFeedback(x.type, content, b.section_id, answers, saved.__tries ?? {});
     const nowPassed = ok && !passed.includes(b.section_id) ? [...passed, b.section_id] : passed;
-    await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify({ ...saved, ...answers, __passed: nowPassed }), at.id]);
+    await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify({ ...saved, ...answers, __passed: nowPassed, __tries: tries }), at.id]);
     return { ...r, pass_pct: pass, passed: ok, items, view: playView(x.type, content, at.id, nowPassed) };
   });
 }));

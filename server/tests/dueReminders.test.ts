@@ -84,7 +84,8 @@ test("a word answer accepted with a small slip gets the right spelling", () => {
 test("a level hint never gives the answer away", () => {
   const mcq = { id: "m", prompt: "Pick the primes", options: [{ id: "a", text: "2" }, { id: "b", text: "3" }, { id: "c", text: "4" }], correct: ["a", "b"] };
   const h = hintFor("mcq", mcq, ["a"], scoreItem("mcq", mcq, ["a"]));
-  assert.deepEqual(h, { hint: "More than one option is right: choose {n}.", hint_vars: { n: 2 } });
+  assert.deepEqual(h, { hint: "Some of your choices are right. Choose {n} in all, and only right ones.", hint_vars: { n: 2 } });
+  assert.deepEqual(hintFor("mcq", mcq, ["c"], scoreItem("mcq", mcq, ["c"])), { hint: "More than one option is right: choose {n}.", hint_vars: { n: 2 } });
   assert.deepEqual(hintFor("short", { id: "s", answer: "Paris" }, "", scoreItem("short", { id: "s", answer: "Paris" }, "")), { hint: "Not answered yet." });
   assert.deepEqual(hintFor("short", { id: "s", answer: "Paris", hint: "Think of the capital." }, "Lyon", scoreItem("short", { id: "s", answer: "Paris" }, "Lyon")), { hint: "Think of the capital." });
   for (const x of [hintFor("short", { id: "s", answer: "Paris" }, "Lyon", scoreItem("short", { id: "s", answer: "Paris" }, "Lyon"))]) assert.doesNotMatch(x.hint, /Paris/);

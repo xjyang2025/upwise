@@ -42,9 +42,11 @@ export function ClassDetail() { const t = useT();
         {tab === "progress" && (
           <Section>
             <ol className="space-y-3">{k.topics.map((tp: any) => (
-              <li key={tp.id}><div className="flex flex-wrap items-center justify-between gap-2"><b>{tp.title}</b><span className="flex items-center gap-2 text-xs"><StatusChip s={tp.state === "covered" ? "completed" : tp.state === "current" ? "in_progress" : "scheduled"} />{tp.taught}/{tp.lessons} {t("lessons")}</span></div>
+              <li key={tp.id}><div className="flex flex-wrap items-center justify-between gap-2"><b>{tp.title}</b><span className="flex items-center gap-2 text-xs"><StatusChip s={!tp.lessons ? "not_planned" : tp.state === "covered" ? "taught" : tp.state === "current" ? "in_progress" : "scheduled"} />{tp.lessons ? <span className="tabular-nums">{t("{n} of {total} planned lessons taught", { n: tp.taught, total: tp.lessons })}</span> : <span>{t("No lessons planned for this topic yet")}</span>}</span></div>
                 <ProgressBar value={tp.taught} max={Math.max(1, tp.lessons)} tone={k.colour} />
-                <div className="mt-1 text-xs text-muted">{k.roster.filter((s: any) => s.topics?.find((x: any) => x.id === tp.id)?.student?.state === "catchup").map((s: any) => s.name).join(", ") || ""}{k.roster.some((s: any) => s.topics?.find((x: any) => x.id === tp.id)?.student?.state === "catchup") ? t(" need to catch up") : ""}</div></li>))}</ol>
+                {(() => { const behind = k.roster.filter((s: any) => s.topics?.find((x: any) => x.id === tp.id)?.student?.state === "catchup");
+                  return behind.length ? <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-warn-ink"><Icon name="alert" size={12} />{t(behind.length === 1 ? "{names} needs to catch up" : "{names} need to catch up", { names: behind.map((s: any) => s.name).join(", ") })}</div> : null; })()}</li>))}</ol>
+            <p className="mt-3 text-xs text-muted">{t("\"Lessons taught\" means every lesson planned for the topic so far has happened. Plan more lessons and it goes back to in progress.")}</p>
           </Section>
         )}
       </div>

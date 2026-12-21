@@ -63,7 +63,7 @@ function UserModal({ u, onClose }: { u: any; onClose: () => void }) { const t = 
   if (temp) return (
     <Modal open onClose={onClose} title="Temporary password" footer={<button className="btn btn-primary" onClick={onClose}>{t("Done")}</button>}>
       <p className="text-sm">{t("Share this with {name} privately. They'll be asked to choose a new one when they sign in. It won't be shown again.", { name: f.name })}</p>
-      <div className="mt-3 flex items-center gap-2"><code className="pixel pxc bg-sunken px-3 py-2 text-lg">{temp}</code><button className="btn btn-soft btn-sm" onClick={() => { navigator.clipboard.writeText(temp); toast.ok("Copied."); }}>{t("Copy")}</button></div>
+      <div className="mt-3 flex items-center gap-2"><code className="pxc bg-sunken px-3 py-2 font-mono text-lg tracking-wide">{temp}</code><button className="btn btn-soft btn-sm" onClick={() => { navigator.clipboard.writeText(temp); toast.ok("Copied."); }}>{t("Copy")}</button></div>
     </Modal>);
   return (
     <Modal open onClose={onClose} title={isNew ? "Add person" : `Edit ${u.name}`} footer={<>
