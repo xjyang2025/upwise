@@ -7,7 +7,8 @@ import { pxCoin } from "../pixel/kit.js";
 import { logoMarkSvg } from "../brand/logo.js";
 import { sceneSvg, propSvg } from "../pixel/scenes.js";
 import { renderPet } from "../pixel/pet.js";
-import { ApiError } from "../lib/api";
+import { api, ApiError } from "../lib/api";
+import { FileLink, viewerKind } from "./FileViewer";
 import { tr, useT } from "../lib/i18n";
 const TrText = ({ s }: { s: string }) => <>{useT()(s)}</>;
 /** Translate a node if it is a plain string (subscribes the component to language changes). */
@@ -444,14 +445,20 @@ export function NotesEditor({ label, hint, value, onChange, disabled, placeholde
   );
 }
 
-/** Materials attached to an assignment, as links to the material page. */
+/** Materials attached to an assignment. PDFs and pictures open over the homework; anything else opens its material page. */
 export function AttachedMaterials({ items }: { items?: { id: string; title: string; file_id?: string | null; original_name?: string | null }[] }) { const t = useT();
   if (!items?.length) return null;
   return (
     <div>
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t("Materials")}</div>
-      <ul className="space-y-1">{items.map((m) => <li key={m.id}><a href={`/materials/${m.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-xl bg-sky-soft px-2.5 py-1.5 text-sm font-semibold text-sky-ink hover:underline">
-        <Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[0.6875rem] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</a></li>)}</ul>
+      <ul className="space-y-1">{items.map((m) => {
+        const cls = "flex w-full items-center gap-2 rounded-xl bg-sky-soft px-2.5 py-1.5 text-left text-sm font-semibold text-sky-ink hover:underline";
+        const body = <><Icon name={m.file_id ? "file" : "note"} size={14} /><span className="flex-1">{m.title}</span>{m.original_name && <span className="text-[0.6875rem] font-normal opacity-70">{m.original_name.split(".").pop()?.toUpperCase()}</span>}</>;
+        return <li key={m.id}>{m.file_id && viewerKind(m.original_name)
+          // Fetching the material is what records "Who has opened it" for the teacher.
+          ? <FileLink fileId={m.file_id} name={m.original_name!} className={cls} onOpen={() => void api.get(`/materials/${m.id}`).catch(() => undefined)}>{body}</FileLink>
+          : <a href={`/materials/${m.id}`} target="_blank" rel="noopener noreferrer" className={cls}>{body}</a>}</li>;
+      })}</ul>
     </div>
   );
 }

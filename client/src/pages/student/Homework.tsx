@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
 import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
+import { FileLink } from "../../components/FileViewer";
 import { useT } from "../../lib/i18n";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
@@ -167,7 +168,7 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) { con
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl font-semibold">{t("Handed in {when}", { when: relTime(s.submitted_at) })}{s.is_late && <span className="ml-2"><Chip tone="warn">{t("Late")}</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${t(s.submit_reason)}. ` : ""}{t("Your teacher checks every mark before you see it, so results appear once they release them.")}</p>
-          {s.file && <a className="link text-sm" href={`/api/files/${s.file.id}`}>{s.file.name}</a>}
+          {s.file && <FileLink className="link text-sm" fileId={s.file.id} name={s.file.name}>{s.file.name}</FileLink>}
           {s.word_count ? <p className="text-sm">{t("{n} words", { n: s.word_count })}</p> : null}
           {!preview && (s.take_back === "" ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -311,7 +312,7 @@ function UploadForm({ a, accept, inline, hint, kept }: { a: any; accept: string;
   };
   const body = (
     <div className="space-y-3">
-      {kept && !file && <div className="flex flex-wrap items-center justify-between gap-2 pxc bg-info-soft p-2.5 text-sm"><span>{t("Your file:")} <a className="link font-semibold" href={`/api/files/${kept.id}`} target="_blank" rel="noopener noreferrer">{kept.name}</a>{t(". Hand it in again as it is, or choose a different file below.")}</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? t("Handing in…") : t("Hand in this file")}</button></div>}
+      {kept && !file && <div className="flex flex-wrap items-center justify-between gap-2 pxc bg-info-soft p-2.5 text-sm"><span>{t("Your file:")} <FileLink className="link font-semibold" fileId={kept.id} name={kept.name}>{kept.name}</FileLink>{t(". Hand it in again as it is, or choose a different file below.")}</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? t("Handing in…") : t("Hand in this file")}</button></div>}
       <FileDrop accept={accept} onFile={setFile} label={kept ? "Or choose a different file" : undefined} hint={hint ?? `${t("Accepted:")} ${accept.replaceAll(".", " ").trim()}`} disabled={busy} />
       {file && <div className="flex items-center justify-between gap-2 card-flat p-2.5 text-sm"><span className="truncate font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? t("Uploading…") : t("Hand in this file")}</button></div>}
     </div>
@@ -414,5 +415,6 @@ function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers:
 /** A question's picture: tap to open it full size. */
 function QuestionImage({ id, label }: { id: string; label: string }) {
   const t = useT();
-  return <a href={`/api/files/${id}`} target="_blank" rel="noopener noreferrer" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={t("Picture for question {n}", { n: label })} className="max-h-72 max-w-full rounded-xl border-2 border-edge bg-white object-contain" loading="lazy" /></a>;
+  const alt = t("Picture for question {n}", { n: label });
+  return <FileLink fileId={id} name={alt} kind="image" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={alt} className="max-h-72 max-w-full rounded-xl border-2 border-edge bg-white object-contain" loading="lazy" /></FileLink>;
 }
