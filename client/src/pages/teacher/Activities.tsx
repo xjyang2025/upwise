@@ -221,6 +221,9 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   const canLevel = LEVEL_TYPES.includes(x.type);
   const setSections = (next: any[], nextItems = items) => { setSectionsRaw(next); setItems(byLevel(nextItems, next)); };
   const setPassPct = (v: string) => { setPassPctRaw(v); setDirty(true); };
+  // Vocabulary and spelling quizzes: a small slip counts as wrong instead of being accepted.
+  const [exactSpelling, setExactRaw] = useState<boolean>(!!x.content.exactSpelling);
+  const setExact = (v: boolean) => { setExactRaw(v); setDirty(true); };
   // New levels start with no difficulty: "Easy → hard" below steps them up in one go.
   const startLevels = () => { const s0 = { id: newSectionId(), title: "Level 1", difficulty: null }; setSections([s0], items.map((it) => ({ ...it, section: s0.id }))); };
   const addLevel = () => setSections([...sections, { id: newSectionId(), title: `Level ${sections.length + 1}`, difficulty: null }]);
@@ -272,7 +275,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
     }
     setBusy(true);
     try {
-      const content = { ...x.content, items, sections: sections.length ? sections : null, passPct: sections.length > 1 && passPct !== "" ? Number(passPct) : null };
+      const content = { ...x.content, items, sections: sections.length ? sections : null, passPct: sections.length > 1 && passPct !== "" ? Number(passPct) : null, exactSpelling: exactSpelling || undefined };
       const r = await api.patch(`/activities/${x.id}`, { title: meta.title, difficulty: meta.difficulty, purpose: meta.purpose, timeLimitMin: meta.timeLimitMin === "" ? null : Number(meta.timeLimitMin), instructions: meta.instructions.trim() || null, ...(dirty ? { content } : {}) });
       toast.ok(r.dropped?.length ? t("Saved. {n} item(s) couldn't fit the grid: {list}", { n: r.dropped.length, list: r.dropped.join(", ") }) : "Saved.");
       setDirty(false); setTried(false); localStorage.removeItem(draftKey(x.id)); setDraft(null); onSaved(); return true;
@@ -334,9 +337,10 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
             <label className="flex items-center gap-2 font-semibold"><input type="checkbox" disabled={locked} checked={passPct !== ""} onChange={(e) => setPassPct(e.target.checked ? "80" : "")} /> {t("Only open the next level after a pass mark of")}</label>
             <input className="input h-8 w-20" type="number" min={1} max={100} disabled={locked || passPct === ""} aria-label={t("Pass mark (%)")} value={passPct} onChange={(e) => setPassPct(e.target.value)} /> %
           </div>}
-          <p className="mt-2 text-xs text-muted">{t(passPct !== "" && sections.length > 1 ? "Students check each level when they've answered it. They see their score but not which answers were wrong, and can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered." : "Use the level picker on each question to move it, or tick several questions and use “Move to”. Removing a level moves its questions into the level above.")}</p>
+          <p className="mt-2 text-xs text-muted">{t(passPct !== "" && sections.length > 1 ? "Students check each level when they've answered it. Wrong answers are marked with a hint, and after a second wrong try they also see your explanation. They can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered." : "Use the level picker on each question to move it, or tick several questions and use “Move to”. Removing a level moves its questions into the level above.")}</p>
         </>}
       </Section>}
+      {["short", "fill", "practice"].includes(x.type) && <label className="flex items-start gap-2 px-1 text-sm"><input type="checkbox" className="mt-0.5" disabled={locked} checked={exactSpelling} onChange={(e) => setExact(e.target.checked)} /><span><b>{t("Spelling must be exact")}</b><span className="block text-xs text-muted">{t(exactSpelling ? "A typed answer with a spelling slip is marked wrong, and the student is told to check the spelling." : "Small spelling slips are accepted, and the student sees “Correct, but check the spelling: …”. Tick this for vocabulary and spelling quizzes.")}</span></span></label>}
       <Section title={t("Questions ({n})", { n: items.length })} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? t("Collapse all") : t("Expand all")}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>{t("Regenerate from material")}</button>}</div>}>
         <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? t("Type your questions below, then save.") : t(locked ? "Check each item against its source. Edit anything that isn't quite right." : "Check each item against its source. Edit anything that isn't quite right, or remove it.")}{!locked && items.length > 1 && ` ${t("Drag ⠿ or use the arrows to reorder.")}`}</p>
         {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">{t(x.type === "practice" ? "No questions yet. Use the buttons below to add one." : "No questions yet. Use the button below to add one.")}{canImport(x.type) && ` ${t("Or use Import questions to paste or upload a whole list.")}`}</p>}

@@ -116,3 +116,33 @@ export async function classAttendance(classId: string, studentIds: string[]): Pr
     WHERE l.class_id=? AND a.student_id IN (${inList(studentIds)}) GROUP BY a.student_id, a.status`, [classId, ...studentIds]) : [];
   return new Map(studentIds.map((s) => [s, summarise(rows.filter((r) => r.student_id === s))]));
 }
+
+/**
+ * Overdue homework each student hasn't handed in, for one class: every published or closed assignment set to the
+ * class (or to the student alone), with or without a topic. Paper work is left out: it's handed in in class.
+ */
+export async function overdueHomework(classId: string, studentIds: string[]): Promise<Map<string, { id: string; title: string }[]>> {
+  const out = new Map<string, { id: string; title: string }[]>(studentIds.map((s) => [s, []]));
+  if (!studentIds.length) return out;
+  const now = new Date().toISOString();
+  const asg = await all<any>(`SELECT DISTINCT a.id, a.title, a.due_at FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id AND ac.class_id=?
+    WHERE a.status IN ('published','closed') AND a.kind <> 'offline' AND a.due_at < ? ORDER BY a.due_at`, [classId, now]);
+  if (!asg.length) return out;
+  const A = asg.map((a) => a.id);
+  const [targets, handed, enrols] = await Promise.all([
+    all<any>(`SELECT assignment_id, student_id FROM assignment_students WHERE assignment_id IN (${inList(A)})`, A),
+    all<any>(`SELECT DISTINCT assignment_id, student_id FROM submissions WHERE assignment_id IN (${inList(A)}) AND student_id IN (${inList(studentIds)}) AND submitted_at IS NOT NULL`, [...A, ...studentIds]),
+    all<any>(`SELECT student_id, start_date FROM enrolments WHERE class_id=? AND student_id IN (${inList(studentIds)})`, [classId, ...studentIds]),
+  ]);
+  const done = new Set(handed.map((r) => `${r.assignment_id}|${r.student_id}`));
+  const start = new Map(enrols.map((e) => [e.student_id, String(e.start_date ?? "")]));
+  for (const a of asg) {
+    const only = targets.filter((t) => t.assignment_id === a.id).map((t) => t.student_id);
+    for (const sid of studentIds) {
+      if (only.length && !only.includes(sid)) continue;
+      if ((start.get(sid) ?? "") > a.due_at.slice(0, 10)) continue; // joined after it was due
+      if (!done.has(`${a.id}|${sid}`)) out.get(sid)!.push({ id: a.id, title: a.title });
+    }
+  }
+  return out;
+}

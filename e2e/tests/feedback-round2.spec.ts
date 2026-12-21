@@ -9,7 +9,7 @@ test.describe("teacher feedback round 2", () => {
     const cls = ((await api(page, "GET", "/classes")).body as any[])[0];
     const id = (await api(page, "POST", "/activities", { course_id: cls.course_id, type: "short", title: "E2E levels" })).body.id;
     const items = [
-      { id: "i1", prompt: "Capital of France?", answer: "Paris", section: "s1" },
+      { id: "i1", prompt: "Capital of France?", answer: "Paris", section: "s1", explanation: "Its capital is on the Seine." },
       { id: "i2", prompt: "Process plants use to make food?", answer: "photosynthesis", section: "s1" },
       { id: "i3", prompt: "Capital of Italy?", answer: "Rome", section: "s2" },
     ];
@@ -26,8 +26,13 @@ test.describe("teacher feedback round 2", () => {
     await expect(level.getByText(/Hint:/)).toBeVisible();
     await expect(level.getByText("Paris")).toHaveCount(0);
     // The slip was accepted, and the right spelling is shown.
-    await expect(level.getByText("Correct!")).toBeVisible();
-    await expect(level.getByText("Check the spelling:")).toBeVisible();
+    await expect(level.getByText("Correct, but check the spelling:")).toBeVisible();
+    await expect(level.getByText("photosynthesis", { exact: true })).toBeVisible();
+    await expect(level.getByText(/Explanation:/)).toHaveCount(0);
+    // A second wrong try also shows the teacher's explanation.
+    await boxes.nth(0).fill("Marseille");
+    await level.getByRole("button", { name: "Check this level" }).click();
+    await expect(level.getByText("Its capital is on the Seine.")).toBeVisible();
     // The wrong answer can be changed and checked again.
     await expect(boxes.nth(0)).toBeEnabled();
     await boxes.nth(0).fill("Paris");

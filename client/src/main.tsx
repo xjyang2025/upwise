@@ -106,7 +106,7 @@ registerServiceWorker();
 function HomeRedirect() {
   const { user } = useAuth();
   if (user?.role === "teacher") return <Navigate to="/teach" replace />;
-  if (user?.role === "admin") return <Navigate to="/admin" replace />;
+  if (user?.role === "admin") return <Navigate to={(user as any).teaches ? "/teach" : "/admin"} replace />;
   return <StudentHome />;
 }
 

@@ -176,7 +176,7 @@ export const STATUS: Record<string, [string, string]> = {
   needs_review: ["Needs review", "warn"], ready: ["Marked, not sent", "success"], released: ["Released", "success"], graded: ["Marked", "success"], returned: ["Returned for revision", "warn"],
   overdue: ["Overdue", "danger"], missing: ["Missing", "danger"], published: ["Published", "success"], closed: ["Closed", "muted"], review: ["Needs checking", "warn"],
   confirmed: ["Confirmed", "success"], failed: ["Failed", "danger"], generating: ["Generating…", "lilac"], archived: ["Archived", "muted"], scheduled: ["Scheduled", "info"],
-  completed: ["Completed", "success"], cancelled: ["Cancelled", "danger"], not_due: ["Not due", "muted"], present: ["Present", "success"], absent: ["Absent", "danger"], late: ["Late", "warn"], excused: ["Excused", "info"],
+  completed: ["Completed", "success"], taught: ["Lessons taught", "success"], not_planned: ["Not planned", "muted"], cancelled: ["Cancelled", "danger"], not_due: ["Not due", "muted"], present: ["Present", "success"], absent: ["Absent", "danger"], late: ["Late", "warn"], excused: ["Excused", "info"],
 };
 const DOT: Record<string, string> = { info: "bg-info", muted: "bg-faint", lilac: "bg-lilac", primary: "bg-primary", warn: "bg-warn", success: "bg-success", danger: "bg-danger" };
 export const StatusChip = ({ s }: { s: string }) => { const tr = useT(); const [l, t] = STATUS[s] ?? [s, "muted"]; return <Chip tone={t}><i className={`inline-block h-[6px] w-[6px] ${DOT[t] ?? "bg-faint"}`} aria-hidden="true" />{tr(l)}</Chip>; };

@@ -31,6 +31,10 @@ function MarkingView({ s }: { s: any }) { const t = useT();
   const release = async () => { try { await api.post(`/submissions/${s.id}/release`); toast.ok(`Released to ${s.student.name}.`); refresh(); if (nextToMark) nav(`/teach/submissions/${nextToMark.id}`); } catch (e) { toast.err(e); } };
   const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); toast.ok(`Kept ${r.accepted} sure auto-mark${r.accepted === 1 ? "" : "s"}.`); refresh(); } catch (e) { toast.err(e); } };
   const isQuestions = s.results.length > 0;
+  // Essays: the essay on the left, the score and comments beside it, so marking needs no scrolling past the essay.
+  const essayMode = !!s.text_html && !s.file;
+  const [quote, setQuote] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   return (
     <div className="space-y-4">
       <PageHeader icon="pencil" tone="sage" back={`/teach/assignments/${s.assignment.id}/marking`} title={<span>{s.student.name} <span className="text-muted font-semibold">· {s.assignment.title}</span></span>}
@@ -41,27 +45,31 @@ function MarkingView({ s }: { s: any }) { const t = useT();
         </>} />
       {s.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-3 font-semibold"><PxDots className="bg-plum" /> {t("Reading and marking… this updates by itself.")}</div>}
       {s.extraction_note && <div className="card bg-info-soft p-3 text-sm">{s.extraction_note}</div>}
-      <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : ""}`}>
+      <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : essayMode ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(21rem,1fr)]" : ""}`}>
         {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
-        <div className="space-y-4">
+        {essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
+        <div className={`space-y-4 ${essayMode ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto lg:pr-1" : ""}`}>
           {isQuestions && (
             <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t(pending > 1 ? "{n} answers need your decision before release." : "{n} answer needs your decision before release.", { n: pending })}</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">{t("All answers have a mark.")}</p>}
               <ul className="space-y-3">{s.results.map((r: any) => <AnswerRow key={r.id} r={r} released={released} withReason={withReason} onSaved={refresh} />)}</ul>
             </Section>
           )}
-          {s.text_html && <EssayPanel s={s} onSaved={refresh} />}
+          {s.text_html && !essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
           {!isQuestions && <GradePanel s={s} released={released} withReason={withReason} onSaved={refresh} />}
+          {s.text_html && <CommentsPanel s={s} quote={quote} setQuote={setQuote} active={active} onPick={setActive} onSaved={refresh} />}
           <FeedbackPanel s={s} onSaved={refresh} />
           <Section>
             <div className="flex flex-wrap items-center gap-2">
               {!released ? <button className="btn btn-success" disabled={pending > 0 || s.score === null && !isQuestions || s.status === "processing"} onClick={release}><Icon name="rocket" size={14} /> {t("Send marks to student")}</button> : <Chip tone="success">{t("Released {when}", { when: relTime(s.released_at) })}</Chip>}
               {!released && <button className="btn btn-soft" onClick={() => setRet(true)}>{t("Return for revision")}</button>}
-              <button className="btn btn-ghost" onClick={() => setMail(true)}>{t("Email guardian")}</button>
+              {(() => { const why = !s.email_configured ? t("Email isn't set up on this server yet, so nothing would be sent. An administrator adds the SMTP settings (see Admin › Audit & system).") : !s.student.has_guardian_email ? t("No guardian email for {name}. Add one under People.", { name: s.student.name }) : "";
+                return <button className="btn btn-ghost" disabled={!!why} title={why || undefined} aria-describedby={why ? "guardian-why" : undefined} onClick={() => setMail(true)}>{t("Email guardian")}</button>; })()}
               {!released && s.file && <button className="btn btn-ghost" onClick={async () => { try { await api.post(`/submissions/${s.id}/reprocess`); toast.ok("Reading the file again."); refresh(); } catch (e) { toast.err(e); } }}>{t("Re-read file")}</button>}
               {nextToMark && <Link className="btn btn-ghost ml-auto" to={`/teach/submissions/${nextToMark.id}`}>{t("Next to mark:")} {nextToMark.name} ›</Link>}
             </div>
             {pending > 0 && !released && <p className="mt-2 text-xs text-muted">{t("You can send the marks once every answer has a mark.")}</p>}
+            {(!s.email_configured || !s.student.has_guardian_email) && <p id="guardian-why" className="mt-2 text-xs text-muted">{!s.email_configured ? t("Email guardian is off: email isn't set up on this server yet, so nothing would be sent. An administrator adds the SMTP settings (see Admin › Audit & system).") : t("Email guardian is off: there's no guardian email for {name}. Add one under People.", { name: s.student.name })}</p>}
           </Section>
           {s.history.length > 0 && <Section title="Change history" icon="archive" tone="lilac"><ul className="space-y-1 text-sm">{s.history.map((h: any) => <li key={h.id}>{fmtDateTime(h.created_at)} · {h.by_name}: {h.item_id ? "answer" : "score"} {h.old_value ?? "—"} → <b>{h.new_value}</b>{h.reason ? ` — “${h.reason}”` : ""}</li>)}</ul></Section>}
         </div>
@@ -101,7 +109,7 @@ function AnswerRow({ r, released, withReason, onSaved }: { r: any; released: boo
           {decided && !open && <p className="mt-1 text-xs text-muted">{t("Final:")} <b className="text-ink">{r.final_marks}/{r.max}</b>{r.reviewer ? ` · ${t("set by {name}", { name: r.reviewer })}` : t(" · auto-marked (confident)")}{r.feedback ? ` · “${r.feedback}”` : ""} <button className="link" onClick={() => setOpen(true)}>{t("Change")}</button></p>}
         </div>
         <div className="flex flex-col items-end gap-1">
-          <span className="pixel text-lg">{decided ? r.final_marks : "?"}/{r.max}</span>
+          <span className="num text-lg">{decided ? r.final_marks : "?"}/{r.max}</span>
         </div>
       </div>
       {open && (
@@ -120,21 +128,77 @@ function AnswerRow({ r, released, withReason, onSaved }: { r: any; released: boo
   );
 }
 
-function EssayPanel({ s, onSaved }: { s: any; onSaved: () => void }) { const t = useT();
+/** Comments in the order they appear in the essay; general comments (no quote) come last. */
+function inEssayOrder(comments: any[], text: string) {
+  const at = (c: any) => { if (!c.quote) return Infinity; const i = text.indexOf(c.quote); return i < 0 ? Infinity - 1 : i; };
+  return [...comments].sort((a, b) => at(a) - at(b) || String(a.created_at).localeCompare(String(b.created_at)));
+}
+
+/** Wrap the first occurrence of `quote` in a <mark>, even when it spans several text nodes (bold, line breaks…). */
+function highlight(root: HTMLElement, quote: string, id: string) {
+  const nodes: Text[] = []; const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n as Text);
+  const full = nodes.map((n) => n.data).join("");
+  const start = full.indexOf(quote);
+  if (start < 0) return false;
+  const end = start + quote.length;
+  let pos = 0;
+  for (const n of nodes) {
+    const a = pos, b = pos + n.data.length; pos = b;
+    if (b <= start || a >= end) continue;
+    const from = Math.max(0, start - a), to = Math.min(n.data.length, end - a);
+    const part = n.splitText(from); part.splitText(to - from);
+    const m = document.createElement("mark");
+    m.className = "essay-mark"; m.dataset.comment = id; m.tabIndex = -1;
+    part.parentNode!.insertBefore(m, part); m.appendChild(part);
+  }
+  return true;
+}
+
+function EssayPanel({ s, onQuote, active, onPick }: { s: any; onQuote: (q: string) => void; active: string | null; onPick: (id: string | null) => void }) { const t = useT();
   const ref = useRef<HTMLDivElement>(null);
-  const [quote, setQuote] = useState<string | null>(null); const [body, setBody] = useState("");
-  const toast = useToast();
-  const onUp = () => { const sel = window.getSelection()?.toString().trim(); if (sel && ref.current?.contains(window.getSelection()!.anchorNode)) setQuote(sel.slice(0, 900)); };
-  const add = async () => { try { await api.post(`/submissions/${s.id}/comments`, { quote, body }); setQuote(null); setBody(""); onSaved(); } catch (e) { toast.err(e); } };
-  const del = async (cid: string) => { try { await api.del(`/submissions/${s.id}/comments/${cid}`); onSaved(); } catch (e) { toast.err(e); } };
   const e = s.assignment.essay ?? {};
+  // Render the essay, then highlight every commented passage.
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    el.innerHTML = s.text_html;
+    for (const c of s.comments) if (c.quote) highlight(el, c.quote, c.id);
+  }, [s.text_html, s.comments]);
+  useEffect(() => {
+    ref.current?.querySelectorAll<HTMLElement>("mark.essay-mark").forEach((m) => m.classList.toggle("is-active", m.dataset.comment === active));
+  }, [active, s.comments]);
+  const onUp = () => { const sel = window.getSelection(); const txt = sel?.toString().trim(); if (txt && ref.current?.contains(sel!.anchorNode)) onQuote(txt.slice(0, 900)); };
+  const onClick = (ev: React.MouseEvent) => { const m = (ev.target as HTMLElement).closest<HTMLElement>("mark.essay-mark"); if (m) { onPick(m.dataset.comment!); document.getElementById(`comment-${m.dataset.comment}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }); } };
   return (
-    <Section title="Essay" icon="pencil" tone="peach" action={<span className="text-xs font-semibold text-muted">{t("{n} words", { n: s.word_count })}{e.min_words && s.word_count < e.min_words ? ` ${t("(below {n} minimum)", { n: e.min_words })}` : ""}{s.time_taken_sec ? ` · ${t("{time} writing", { time: fmtDuration(s.time_taken_sec) })}` : ""}{s.writing?.extension_sec ? ` · ${t("+{n} min extension", { n: Math.round(s.writing.extension_sec / 60) })}` : ""}</span>}>
-      <p className="mb-2 text-xs text-muted">{t("Select text to leave a comment on it.")}</p>
-      <div ref={ref} onMouseUp={onUp} className="prose-essay pxc border-2 border-edge p-4" dangerouslySetInnerHTML={{ __html: s.text_html }} />
-      {quote !== null && <div className="mt-3 pxc border-2 border-primary p-2"><q className="block text-sm italic text-muted">{quote}</q><div className="mt-1 flex gap-2"><input className="input" autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("Your comment")} /><button className="btn btn-primary btn-sm" disabled={!body.trim()} onClick={add}>{t("Add")}</button><button className="btn btn-ghost btn-sm" onClick={() => setQuote(null)}>{t("Cancel")}</button></div></div>}
-      {s.comments.length > 0 && <ul className="mt-3 space-y-2">{s.comments.map((c: any) => <li key={c.id} className="pxc border-l-4 border-primary bg-primary-soft p-2 text-sm">{c.quote && <q className="block italic text-muted">{c.quote}</q>}<b>{c.author}:</b> {c.body} <button className="link ml-2 text-xs text-danger" onClick={() => del(c.id)}>{t("Delete")}</button></li>)}</ul>}
-      <button className="btn btn-soft btn-sm mt-3" onClick={() => setQuote("")}>{t("Add a general comment")}</button>
+    <Section title="Essay" icon="pencil" tone="peach" action={<span className="text-xs font-semibold text-muted tabular-nums">{t("{n} words", { n: s.word_count })}{e.min_words && s.word_count < e.min_words ? ` ${t("(below {n} minimum)", { n: e.min_words })}` : ""}{s.time_taken_sec ? ` · ${t("{time} writing", { time: fmtDuration(s.time_taken_sec) })}` : ""}</span>}>
+      <p className="mb-2 text-xs text-muted">{t("Select text to leave a comment on it. Commented text is highlighted; click a highlight to find its comment.")}</p>
+      <div ref={ref} onMouseUp={onUp} onClick={onClick} className="prose-essay pxc border-2 border-edge p-4" />
+    </Section>
+  );
+}
+
+function CommentsPanel({ s, quote, setQuote, active, onPick, onSaved }: { s: any; quote: string | null; setQuote: (q: string | null) => void; active: string | null; onPick: (id: string | null) => void; onSaved: () => void }) { const t = useT();
+  const [body, setBody] = useState(""); const toast = useToast();
+  const add = async () => { try { await api.post(`/submissions/${s.id}/comments`, { quote: quote || null, body }); setQuote(null); setBody(""); onSaved(); } catch (e) { toast.err(e); } };
+  const del = async (cid: string) => { try { await api.del(`/submissions/${s.id}/comments/${cid}`); onSaved(); } catch (e) { toast.err(e); } };
+  const plain = String(s.text_html ?? "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const list = inEssayOrder(s.comments, plain);
+  const go = (id: string) => { onPick(id); const m = document.querySelector<HTMLElement>(`mark.essay-mark[data-comment="${id}"]`); m?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  return (
+    <Section title={s.comments.length ? `${t("Comments")} (${s.comments.length})` : "Comments"} icon="note" tone="primary">
+      {quote !== null ? (
+        <div className="mb-3 pxc border-2 border-primary p-2">
+          {quote ? <q className="block text-sm italic text-muted">{quote}</q> : <p className="text-xs text-muted">{t("A general comment on the whole essay.")}</p>}
+          <textarea className="input mt-1 min-h-[4.5rem]" autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("Your comment")} aria-label={t("Your comment")} />
+          <div className="mt-1 flex gap-2"><button className="btn btn-primary btn-sm" disabled={!body.trim()} onClick={add}>{t("Add comment")}</button><button className="btn btn-ghost btn-sm" onClick={() => { setQuote(null); setBody(""); }}>{t("Cancel")}</button></div>
+        </div>
+      ) : <p className="mb-2 text-xs text-muted">{t("Select words in the essay to comment on them.")}</p>}
+      {list.length > 0 && <ol className="space-y-2">{list.map((c: any) => (
+        <li key={c.id} id={`comment-${c.id}`} className={`pxc border-l-4 p-2 text-sm ${active === c.id ? "border-warn bg-warn-soft" : "border-primary bg-primary-soft"}`}>
+          {c.quote && <button type="button" className="block w-full text-left italic text-muted hover:underline" onClick={() => go(c.id)} title={t("Show in the essay")}>“{c.quote.length > 140 ? c.quote.slice(0, 138) + "…" : c.quote}”</button>}
+          <b>{c.author}:</b> {c.body} <button className="link ml-2 text-xs text-danger" onClick={() => del(c.id)}>{t("Delete")}</button>
+        </li>))}</ol>}
+      {quote === null && <button className="btn btn-soft btn-sm mt-3" onClick={() => setQuote("")}>{t("Add a general comment")}</button>}
     </Section>
   );
 }

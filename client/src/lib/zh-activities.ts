@@ -208,4 +208,8 @@ export const ZH_ACTIVITIES: Record<string, string> = {
   // ── admin overview
   "See the error under System status": "在“系统状态”中查看错误",
   "{n} failed this week": "本周失败 {n} 次",
+  "Spelling must be exact": "拼写必须完全正确",
+  "Small spelling slips are accepted, and the student sees “Correct, but check the spelling: …”. Tick this for vocabulary and spelling quizzes.": "小的拼写错误会被接受，学生会看到“正确，但请检查拼写：…”。词汇和拼写测验请勾选此项。",
+  "A typed answer with a spelling slip is marked wrong, and the student is told to check the spelling.": "有拼写错误的答案判为错误，并提示学生检查拼写。",
+  "Students check each level when they've answered it. Wrong answers are marked with a hint, and after a second wrong try they also see your explanation. They can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered.": "学生答完每一关后自行检查。答错的题会标出并给出提示；第二次仍答错时，还会看到你的解析。他们可以修改答案并再次检查，直到通过。未打开的关卡中的题目算作未作答。",
 };

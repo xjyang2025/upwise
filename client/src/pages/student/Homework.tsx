@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -110,12 +110,15 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) { const t = useT(
   const returned = latest?.status === "returned";
   const showForm = a.can_submit && (!latest?.submitted_at || returned);
   const keptFile = latest?.status === "draft" ? latest.file : null; // a file handed in, then taken back
+  // Reading tasks: a long brief gets half the screen (students can switch), and stays in view while they answer.
+  const longRead = String(a.instructions ?? "").length > 600 || (a.materials ?? []).length > 0;
+  const [wide, setWide] = useBriefWidth(longRead);
   return (
     <div className="space-y-4">
       <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{t(KIND[a.kind] ?? a.kind)}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">{t("Late work accepted")}{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">{t("No late work")}</span>}</span>} />
       <div className="row g-4 items-start">
-      <aside className="col-lg-4 space-y-4 lg:sticky lg:top-20" data-tour="hw-brief">
-        <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3">
+      <aside className={`${wide ? "col-lg-6" : "col-lg-4"} space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto`} data-tour="hw-brief">
+        <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3" actions={<button type="button" className="btn-quiet hidden !py-0.5 text-xs lg:inline-flex" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? t("Narrower") : t("Wider")}</button>}>
           {a.instructions ? <RichText text={a.instructions} className="text-[0.9375rem] leading-relaxed" /> : <p className="text-sm text-muted">{t("No extra instructions. Follow the task on the right.")}</p>}
           <AttachedMaterials items={a.materials} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
@@ -128,7 +131,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) { const t = useT(
         {a.not_open && <Notice tone="info" icon="clock">{t("This opens {when}.", { when: fmtDateTime(a.available_from) })}</Notice>}
         {returned && latest.feedback && <Notice tone="warn" icon="replay" title="Your teacher returned this for another go"><p className="whitespace-pre-wrap">{latest.feedback}</p></Notice>}
       </aside>
-      <div className="col-lg-8 space-y-4">
+      <div className={`${wide ? "col-lg-6" : "col-lg-8"} space-y-4`}>
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending a={a} s={latest} preview={preview} />}
       <div data-tour="hw-submit" className="space-y-4">
@@ -244,12 +247,22 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
   const answered = a.questions.filter((qq: any) => String(answers[qq.label] ?? "").trim()).length;
   const blank: string[] = a.questions.filter((qq: any) => !String(answers[qq.label] ?? "").trim()).map((qq: any) => qq.label);
   const [showBlank, setShowBlank] = useState(false);
-  const jump = (label: string) => {
+  // Long homework (more than 15 questions) is split into exercises, one page at a time.
+  const allBlocks = useMemo(() => blocks(a.questions), [a.questions]);
+  const pages = useMemo(() => (a.questions.length > 15 ? exercisePages(allBlocks) : null), [allBlocks, a.questions.length]);
+  const [page, setPage] = useState(0);
+  const pageOf = (label: string) => pages ? Math.max(0, pages.findIndex((p) => p.labels.includes(label))) : 0;
+  const focusOn = (label: string) => {
     const el = document.querySelector<HTMLElement>(`[data-q="${CSS.escape(label)}"]`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     (el.matches("input,textarea,select,button") ? el : el.querySelector<HTMLElement>("input,textarea,select,button"))?.focus({ preventScroll: true });
   };
+  const jump = (label: string) => {
+    const p = pageOf(label);
+    if (pages && p !== page) { setPage(p); window.setTimeout(() => focusOn(label), 60); } else focusOn(label);
+  };
+  const goPage = (p: number) => { setPage(p); window.setTimeout(() => document.getElementById("hw-exercise")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
   // Handing in is blocked until every question has an answer: list the blank ones and go to the first.
   const tryHandIn = () => {
     if (blank.length) { setShowBlank(true); jump(blank[0]); return; }
@@ -291,9 +304,14 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
       {canUpload && !preview && <div className="mb-4"><Tabs tabs={[["online", "Type answers"], ["upload", "Upload my work"]]} value={mode} onChange={setMode} /></div>}
       {mode === "upload" ? <UploadForm a={a} kept={kept} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
-          <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
+          {pages && <ExerciseNav pages={pages} page={page} answers={answers} goPage={goPage} next={blank.find((l) => pageOf(l) === page) ?? blank.find((l) => pageOf(l) > page) ?? blank[0]} jump={jump} />}
+          <ol className="space-y-4">{(pages ? pages[page].blocks : allBlocks).map((b) => b.group ? (
             <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} flag={showBlank} /></li>
           ) : renderOne(b.items[0]))}</ol>
+          {pages && <div className="mt-3 flex flex-wrap justify-between gap-2">
+            <button type="button" className="btn btn-soft" disabled={page === 0} onClick={() => goPage(page - 1)}>‹ {t("Previous exercise")}</button>
+            {page < pages.length - 1 && <button type="button" className="btn btn-primary" onClick={() => goPage(page + 1)}>{t("Next exercise")} ›</button>}
+          </div>}
           <div className="sticky bottom-[4.5rem] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
             {showBlank && blank.length > 0 && (
               <div role="alert" className="w-full text-sm">
@@ -441,4 +459,45 @@ function QuestionImage({ id, label }: { id: string; label: string }) {
   const t = useT();
   const alt = t("Picture for question {n}", { n: label });
   return <FileLink fileId={id} name={alt} kind="image" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={alt} className="max-h-72 max-w-full rounded-xl border-2 border-edge bg-white object-contain" loading="lazy" /></FileLink>;
+}
+
+/** Width of the brief beside the answers, remembered on this device. */
+function useBriefWidth(defaultWide: boolean): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState<boolean>(() => { const s = localStorage.getItem("upwise:brief-width"); return s ? s === "wide" : defaultWide; });
+  return [v, (x: boolean) => { setV(x); localStorage.setItem("upwise:brief-width", x ? "wide" : "narrow"); }];
+}
+
+type ExercisePage = { blocks: ReturnType<typeof blocks>; labels: string[] };
+/**
+ * Pages for long homework: every grouped exercise (gap fill, matching, word box) is a page of its own; single
+ * questions go together, starting a new page at each new set of instructions, and at most 8 to a page.
+ */
+function exercisePages(bs: ReturnType<typeof blocks>): ExercisePage[] {
+  const out: ExercisePage[] = [];
+  let cur: ExercisePage | null = null;
+  let instr: string | null = null;
+  for (const b of bs) {
+    const q = b.items[0];
+    const fresh = b.group || !cur || cur.blocks[0].group || cur.labels.length >= 8 || (q.instructions && q.instructions !== instr);
+    if (fresh) { cur = { blocks: [], labels: [] }; out.push(cur); }
+    cur!.blocks.push(b); cur!.labels.push(...b.items.map((i: any) => i.label));
+    if (!b.group) instr = q.instructions ?? instr;
+  }
+  return out;
+}
+
+function ExerciseNav({ pages, page, answers, goPage, next, jump }: { pages: ExercisePage[]; page: number; answers: Record<string, string>; goPage: (p: number) => void; next?: string; jump: (l: string) => void }) { const t = useT();
+  const done = (p: ExercisePage) => p.labels.every((l) => String(answers[l] ?? "").trim());
+  return (
+    <div id="hw-exercise" className="mb-3 scroll-mt-24 card-flat p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b className="num">{t("Exercise {n} of {total}", { n: page + 1, total: pages.length })}</b>
+        <span className="text-xs text-muted tabular-nums">{t("Questions {from}–{to}", { from: pages[page].labels[0], to: pages[page].labels[pages[page].labels.length - 1] })}</span>
+        {next && <button type="button" className="btn btn-soft btn-sm" onClick={() => jump(next)}>{t("Next unanswered: {n}", { n: next })}</button>}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={t("Exercises")}>{pages.map((p, i) => (
+        <button key={i} type="button" onClick={() => goPage(i)} aria-current={i === page ? "step" : undefined} aria-label={t(done(p) ? "Exercise {n}, done" : "Exercise {n}", { n: i + 1 })}
+          className={`grid h-8 min-w-8 place-items-center px-1.5 pxc border-2 text-sm font-semibold tabular-nums ${i === page ? "border-primary bg-primary text-white" : done(p) ? "border-success bg-success-soft text-success-ink" : "border-edge bg-surface"}`}>{i + 1}</button>))}</div>
+    </div>
+  );
 }

@@ -20,6 +20,8 @@ export async function publicUser(id: string) {
   if (!u) return null;
   const out: any = { ...u, prefs: JSON.parse(u.prefs_json || "{}"), onboarded: !!u.onboarded_at };
   delete out.prefs_json; delete out.onboarded_at;
+  // An administrator with classes of their own (a one-teacher centre): the app opens on the teacher desk.
+  if (u.role === "admin") out.teaches = !!await one("SELECT 1 FROM classes WHERE teacher_id=? AND archived=0", [id]);
   if (u.role === "teacher") out.teacher_profile = await one("SELECT subjects FROM teacher_profiles WHERE user_id = ?", [id]) ?? { subjects: null };
   if (u.role === "student") {
     out.profile = await one("SELECT year_level, onboarded FROM student_profiles WHERE user_id = ?", [id]);

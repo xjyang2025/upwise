@@ -1,3 +1,10 @@
+/* Pixelify Sans keeps headings playful, but its digits are easy to misread (5 and S, 2 and 8). Every pixel-font
+   text draws its digits, %, / and : from Lexend instead, the app's normal font. */
+@font-face {
+  font-family: "Upwise Digits"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0030-0039, U+0025, U+002F, U+003A;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,7 +12,7 @@
 /* ═════════ Upwise "Cosy Study" design system ═════════
    A warm study room: cream paper canvas, soft rounded cards, lavender-violet as the main accent with berry, mint, sky,
    peach and butter as supporting pastels. Chunky outlined "game keys" for actions, retro OS-style windows for feature
-   panels and pixel art for personality. Headings use Fredoka (round, friendly), numbers and HUD use Pixelify Sans,
+   panels and pixel art for personality. Headings use Fredoka (round, friendly), window titles use Pixelify Sans (with normal-font digits),
    body copy uses Lexend for readability. Colours are RGB triplets so Tailwind can apply alpha.
    Every *-ink tone passes 4.5:1 on its *-soft tone and on surface. */
 :root {
@@ -195,6 +202,9 @@ img, svg { max-width: 100%; }
   /* ── Essay / reading content */
   .prose-essay { @apply text-[16px] leading-[1.75]; font-family: "Lexend Variable", Lexend, system-ui, sans-serif; }
   .prose-essay h1 { @apply text-2xl font-semibold mt-3 mb-2; } .prose-essay h2 { @apply text-xl font-semibold mt-3 mb-2; } .prose-essay h3 { @apply text-lg font-semibold mt-2 mb-1; }
+  /* Commented text in the marking view (and in the student's returned essay). */
+  .prose-essay mark.essay-mark { background: rgb(var(--butter) / .55); color: inherit; border-bottom: 2px solid rgb(var(--warn)); cursor: pointer; border-radius: 2px; padding: 0 1px; }
+  .prose-essay mark.essay-mark.is-active { background: rgb(var(--warn) / .45); outline: 2px solid rgb(var(--warn)); }
   .prose-essay p { @apply my-2; } .prose-essay ul { @apply list-disc pl-6 my-2; } .prose-essay ol { @apply list-decimal pl-6 my-2; }
   .prose-essay blockquote { @apply border-l-4 border-lilac pl-3 italic text-muted; } .prose-essay mark { @apply bg-butter/70 px-0.5; }
 }

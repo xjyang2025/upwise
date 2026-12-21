@@ -35,7 +35,7 @@ export function studentView(type: string, content: any, seedKey: string): any {
   const r = rng(hashSeed(seedKey));
   const items: any[] = content.items ?? [];
   switch (type) {
-    case "mcq": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, options: shuffle(i.options, r), multi: isMulti(i) })) };
+    case "mcq": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, options: shuffle(i.options, r), multi: isMulti(i), ...(isMulti(i) ? { choose: i.correct.length } : {}) })) };
     case "truefalse": return { items: items.map((i) => ({ id: i.id, statement: i.statement })) };
     case "fill": return { items: items.map((i) => ({ id: i.id, text: i.text, blanks: (i.text.match(/___/g) ?? []).length || 1 })), wordBank: content.wordBank ? shuffle(content.wordBank, r) : null };
     case "short": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt })) };
@@ -53,13 +53,18 @@ export function studentView(type: string, content: any, seedKey: string): any {
 export interface ItemResult { id: string; correct: boolean; score: number; max: number; review?: boolean; feedback?: string; expected?: unknown; /** Correct spelling of a word accepted with a small slip. */ spelling?: string }
 
 /** Score one item. `answer` shapes: mcq string[]; truefalse boolean; fill string[]; short string; matching {leftId:rightId}; ordering stepId[]; categorise {card:category}; crossword string; wordsearch [r,c][]; flashcard "known"|"again". */
-export function scoreItem(type: string, item: any, answer: any): ItemResult {
+export interface ScoreOpts { /** Spelling must match exactly: a slip is wrong, not accepted. */ exactSpelling?: boolean }
+export function scoreItem(type: string, item: any, answer: any, opts: ScoreOpts = {}): ItemResult {
   const base = { id: item.id };
+  const lenient = !opts.exactSpelling;
   switch (type) {
     case "mcq": {
       const got = new Set<string>(Array.isArray(answer) ? answer : answer ? [answer] : []);
       const ok = got.size === item.correct.length && item.correct.every((c: string) => got.has(c));
-      return { ...base, correct: ok, score: ok ? 1 : 0, max: 1, feedback: item.explanation, expected: item.correct.map((c: string) => item.options.find((o: any) => o.id === c)?.text) };
+      // "Choose all that apply": part marks for each right choice, minus one for each wrong one (never below zero).
+      const right = item.correct.filter((c: string) => got.has(c)).length, wrong = got.size - right;
+      const score = ok ? 1 : isMulti(item) ? Math.max(0, right - wrong) / item.correct.length : 0;
+      return { ...base, correct: ok, score: Math.round(score * 100) / 100, max: 1, feedback: item.explanation, expected: item.correct.map((c: string) => item.options.find((o: any) => o.id === c)?.text) };
     }
     case "truefalse": { const ok = answer === item.answer; return { ...base, correct: ok, score: ok ? 1 : 0, max: 1, feedback: item.explanation, expected: item.answer }; }
     case "fill": {
@@ -69,15 +74,19 @@ export function scoreItem(type: string, item: any, answer: any): ItemResult {
       const slips: string[] = [];
       for (let k = 0; k < blanks; k++) {
         const exp = blanks === 1 ? item.answers : [item.answers[k]];
-        const v = markAnswer({ id: "", label: "", qtype: "short", answer: exp[0], alternatives: exp.slice(1), marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: true, manual_only: false }, { text: given[k] ?? "", source: "typed" });
-        if (v.result === "correct") { s++; const sp = spellingSlip(given[k], exp); if (sp) slips.push(sp); }
+        const v = markAnswer({ id: "", label: "", qtype: "short", answer: exp[0], alternatives: exp.slice(1), marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false }, { text: given[k] ?? "", source: "typed" });
+        const sp = spellingSlip(given[k], exp);
+        if (v.result === "correct") s++;
+        if (sp && (v.result === "correct" || !lenient)) slips.push(sp);
       }
       return { ...base, correct: s === blanks, score: s / blanks, max: 1, feedback: item.explanation, expected: item.answers, ...(slips.length ? { spelling: slips.join(", ") } : {}) };
     }
     case "short": {
-      const v = markAnswer({ id: "", label: "", qtype: "short", answer: item.answer, alternatives: item.alternatives ?? [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: true, manual_only: false }, { text: String(answer ?? ""), source: "typed" });
-      const review = v.result === "uncertain";
-      const sp = v.result === "correct" ? spellingSlip(String(answer ?? ""), [item.answer, ...(item.alternatives ?? [])]) : null;
+      const v = markAnswer({ id: "", label: "", qtype: "short", answer: item.answer, alternatives: item.alternatives ?? [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false }, { text: String(answer ?? ""), source: "typed" });
+      const slip = spellingSlip(String(answer ?? ""), [item.answer, ...(item.alternatives ?? [])]);
+      // With exact spelling, a slip is simply wrong (not one for the teacher to check).
+      const review = v.result === "uncertain" && !(slip && !lenient);
+      const sp = v.result === "correct" || (slip && !lenient) ? slip : null;
       return { ...base, correct: v.result === "correct", score: v.result === "correct" ? 1 : 0, max: 1, review, feedback: review ? "Your teacher will check this one." : item.explanation, expected: item.answer, ...(sp ? { spelling: sp } : {}) };
     }
     case "flashcards": return { ...base, correct: answer === "known", score: 0, max: 0 };
@@ -113,10 +122,10 @@ export function scoreAttempt(type: string, content: any, answers: Record<string,
   } else if (type === "practice") {
     results = items.map((i) => {
       if (["matching", "ordering", "categorise"].includes(i.kind)) return { id: i.id, correct: false, score: 0, max: 1 };
-      return scoreItem(i.kind, i, answers[i.id]);
+      return scoreItem(i.kind, i, answers[i.id], { exactSpelling: !!content.exactSpelling });
     });
   } else {
-    results = items.map((i) => scoreItem(type, i, answers[i.id]));
+    results = items.map((i) => scoreItem(type, i, answers[i.id], { exactSpelling: !!content.exactSpelling }));
   }
   const score = results.reduce((a, r) => a + r.score, 0), max = results.reduce((a, r) => a + r.max, 0);
   return { results, score: Math.round(score * 100) / 100, max };
@@ -149,10 +158,10 @@ export function hintFor(type: string, item: any, answer: any, r: ItemResult): { 
   if (blankAns(answer)) return { hint: "Not answered yet." };
   if (typeof item.hint === "string" && item.hint.trim()) return { hint: item.hint.trim() };
   switch (kind) {
-    case "mcq": return isMulti(item) ? { hint: "More than one option is right: choose {n}.", hint_vars: { n: item.correct.length } } : { hint: "Read the question again, then each option, and rule out the ones that can't be right." };
+    case "mcq": return isMulti(item) ? { hint: r.score > 0 ? "Some of your choices are right. Choose {n} in all, and only right ones." : "More than one option is right: choose {n}.", hint_vars: { n: item.correct.length } } : { hint: "Read the question again, then each option, and rule out the ones that can't be right." };
     case "truefalse": return { hint: "Look closely at each part of the statement. One wrong detail makes it false." };
     case "fill": return { hint: r.score > 0 ? "Some gaps are right. Check the others." : "Read the whole sentence again: the gap has to fit both the meaning and the grammar." };
-    case "short": return { hint: "Not quite. Check the key word, the spelling and any units." };
+    case "short": return { hint: r.spelling ? "Nearly: check the spelling." : "Not quite. Check the key word, the spelling and any units." };
     case "ordering": return { hint: "Some steps are out of place. Think about what has to happen first." };
     case "categorise": return { hint: "Some cards are in the wrong group." };
     case "matching": return { hint: "This pair doesn't match." };
