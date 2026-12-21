@@ -156,7 +156,7 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
         <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> {t("Exit")}</Link>
         <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? t("Saving…") : save === "dirty" ? t("Unsaved changes…") : save === "offline" ? t("Offline — saved on this device, will sync when you reconnect") : t("Couldn't save — retrying")}</div></div>
         {remaining !== null && (
-          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center font-pixel text-lg ${timerTone}`} role="timer" aria-label={t("Time remaining")}>
+          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center num text-lg ${timerTone}`} role="timer" aria-label={t("Time remaining")}>
             <Icon name="clock" size={14} />{st.status === "paused" ? `Paused ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : t("Time's up")}
           </div>
         )}

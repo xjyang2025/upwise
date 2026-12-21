@@ -8,7 +8,7 @@ import { badRequest, conflict, forbidden, notFound, nowIso, parseJson, uid, filt
 import { canViewCourse, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
-import { studentView, scoreAttempt, itemQuestion, decodeAnswers } from "../services/activities/play.js";
+import { studentView, scoreAttempt, itemQuestion, decodeAnswers, hintFor } from "../services/activities/play.js";
 import { contentProblems } from "../services/activities/validate.js";
 import { lockedItemIds, normaliseSections, passPctOf, scoreSection, sectionMeta, sectionsOf, unlockedIds } from "../services/activities/sections.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
@@ -355,10 +355,11 @@ activities.post("/activities/:id/preview/section", staff, h(async (req) => {
   if (pass === null) throw badRequest("This activity has no pass mark between levels.");
   if (!unlockedIds(x.type, content, b.passed).has(b.section_id)) throw badRequest("That level is still locked.");
   const mine = new Set(content.items.filter((i: any) => i.section === b.section_id).map((i: any) => i.id));
-  const r = scoreSection(x.type, content, b.section_id, Object.fromEntries(Object.entries(b.answers).filter(([k]) => mine.has(k))));
+  const answers = Object.fromEntries(Object.entries(b.answers).filter(([k]) => mine.has(k)));
+  const r = scoreSection(x.type, content, b.section_id, answers);
   const ok = r.pct >= pass;
   const nowPassed = ok && !b.passed.includes(b.section_id) ? [...b.passed, b.section_id] : b.passed;
-  return { ...r, pass_pct: pass, passed: ok, view: playView(x.type, content, previewSeed(x.id, req.user!.id, b.attempt_id), nowPassed) };
+  return { ...r, pass_pct: pass, passed: ok, items: levelFeedback(x.type, content, b.section_id, answers), view: playView(x.type, content, previewSeed(x.id, req.user!.id, b.attempt_id), nowPassed) };
 }));
 activities.post("/activities/:id/preview/finish", staff, h(async (req) => {
   const x = await actFor(req, true);
@@ -397,7 +398,14 @@ function playView(type: string, content: any, seedKey: string, passed: string[])
 }
 const stripMeta = (a: any) => Object.fromEntries(Object.entries(a ?? {}).filter(([k]) => !k.startsWith("__")));
 
-// A level's score, to open the next one. Only the score comes back, not which answers were wrong, so students rethink rather than copy.
+/** Which answers in a level are right or wrong. Wrong ones get a hint, never the answer, so students fix them and check again. */
+function levelFeedback(type: string, content: any, sectionId: string, answers: Record<string, any>) {
+  const items = content.items.filter((i: any) => i.section === sectionId);
+  return scoreAttempt(type, { ...content, items }, answers).results.map((res) => res.correct
+    ? { id: res.id, correct: true, ...(res.spelling ? { spelling: res.spelling } : {}) }
+    : { id: res.id, correct: false, partly: res.score > 0, review: !!res.review, ...(res.review ? { hint: "Your teacher will check this one." } : hintFor(type, items.find((i: any) => i.id === res.id), answers[res.id], res)) });
+}
+// A level's score, to open the next one, and which answers were wrong, each with a hint (not the answer).
 activities.post("/activities/:id/section", requireRole("student"), h(async (req) => {
   const x = await actFor(req);
   const b = parse(z.object({ attempt_id: z.string(), section_id: z.string(), answers: z.record(z.string(), z.any()) }), req.body);
@@ -415,9 +423,10 @@ activities.post("/activities/:id/section", requireRole("student"), h(async (req)
     const answers = Object.fromEntries(Object.entries(b.answers).filter(([k]) => mine.has(k)));
     const r = scoreSection(x.type, content, b.section_id, answers);
     const ok = r.pct >= pass;
+    const items = levelFeedback(x.type, content, b.section_id, answers);
     const nowPassed = ok && !passed.includes(b.section_id) ? [...passed, b.section_id] : passed;
     await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify({ ...saved, ...answers, __passed: nowPassed }), at.id]);
-    return { ...r, pass_pct: pass, passed: ok, view: playView(x.type, content, at.id, nowPassed) };
+    return { ...r, pass_pct: pass, passed: ok, items, view: playView(x.type, content, at.id, nowPassed) };
   });
 }));
 

@@ -35,12 +35,12 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const [f, setF] = useState<any>(() => a ? {
     ...a, class_ids: a.classes.map((k: any) => k.id), due_at: local(a.due_at), available_from: local(a.available_from), late_cutoff_at: local(a.late_cutoff_at),
     essay: a.essay ?? {}, submission_modes: a.submission_modes ?? ["online"], allow_late: !!a.allow_late, show_answers: !!a.show_answers, instructions: a.instructions ?? "",
-    material_ids: (a.materials ?? []).map((m: any) => m.id),
+    material_ids: (a.materials ?? []).map((m: any) => m.id), auto_remind: Number(a.auto_remind ?? 1) !== 0,
   } : {
     material_ids: [],
     course_id: preset.course_id ?? "", class_ids: preset.class_id ? [preset.class_id] : [], topic_id: preset.topic_id ?? "", lesson_id: preset.lesson_id ?? null, title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
     answer_key_id: preset.answer_key_id ?? "", activity_id: preset.activity_id ?? "", rubric_id: "", max_marks: 10, due_at: isoLocalInput(due), available_from: "",
-    allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", max_attempts: 1, show_answers: true, submission_modes: ["online", "upload"],
+    allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", auto_remind: true, max_attempts: 1, show_answers: true, submission_modes: ["online", "upload"],
     essay: { prompt: "", min_words: 250, max_words: 600, time_limit_min: 60, grace_min: 2, auto_submit: true, allow_pause: false, formats: ["online"] },
   });
   const [reason, setReason] = useState("");
@@ -101,7 +101,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
     setBusy(true);
     const body: any = {
       course_id: f.course_id, topic_id: f.topic_id || null, ...(a ? {} : { lesson_id: f.lesson_id || null }), title: f.title, kind: f.kind, category: f.kind === "essay" ? "essay" : f.category, instructions: f.instructions || null,
-      due_at: toIso(f.due_at), available_from: toIso(f.available_from), late_cutoff_at: f.allow_late ? toIso(f.late_cutoff_at) : null, allow_late: f.allow_late, late_penalty_pct: Number(f.late_penalty_pct) || 0,
+      due_at: toIso(f.due_at), available_from: toIso(f.available_from), late_cutoff_at: f.allow_late ? toIso(f.late_cutoff_at) : null, allow_late: f.allow_late, late_penalty_pct: Number(f.late_penalty_pct) || 0, auto_remind: f.auto_remind,
       max_attempts: Number(f.max_attempts) || 1, show_answers: f.show_answers, class_ids: f.class_ids, material_ids: f.material_ids,
       answer_key_id: f.kind === "questions" ? f.answer_key_id || null : null, activity_id: f.kind === "activity" ? f.activity_id || null : null,
       rubric_id: f.kind === "essay" || f.kind === "file" ? f.rubric_id || null : null,
@@ -143,7 +143,8 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           {f.kind !== "essay" ? <Field label="Counts as" hint={course ? t("Grade weights for {name}: {list}.", { name: course.name, list: Object.entries(course.grading ?? {}).map(([k, v]) => `${t(k)} ${v}%`).join(", ") || t("none set") }) : undefined}><select className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>{["homework", "quiz", "exam"].map((c) => <option key={c} value={c}>{countsLabel(c)}</option>)}</select></Field>
             : course && <p className="self-end pb-2 text-sm text-muted">{t("Counts as")} {countsLabel("essay")}.</p>}
         </div>
-        <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[5.625rem]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
+        <Field label="Instructions" hint="Web links (https://…) become clickable for students."><textarea className="input min-h-[5.625rem]" value={f.instructions} onChange={(e) => set("instructions", e.target.value)} />
+          {mentionsAttachment(f.instructions) && !f.material_ids.length && <p role="status" className="mt-1.5 pxc bg-warn-soft p-2 text-sm"><Icon name="alert" size={14} className="mr-1 inline" />{t("The instructions mention an attachment, but no file is attached. Add it under Attached materials below, or students won't find it.")}</p>}</Field>
         {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
       {f.kind === "questions" && (
@@ -189,6 +190,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
         </div>
         <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={f.allow_late} onChange={(e) => set("allow_late", e.target.checked)} /> {t("Accept late work")}</label>
         {f.allow_late && <div className="mt-2 grid gap-3 sm:grid-cols-2"><Field label="Late penalty %"><input className="input" type="number" min={0} max={100} value={f.late_penalty_pct} onChange={(e) => set("late_penalty_pct", e.target.value)} /></Field><Field label="Late cut-off (optional)"><input className="input" type="datetime-local" value={f.late_cutoff_at ?? ""} onChange={(e) => set("late_cutoff_at", e.target.value)} /></Field></div>}
+        {f.kind !== "offline" && <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={f.auto_remind} onChange={(e) => set("auto_remind", e.target.checked)} /><span><b>{t("Remind students the day before it's due")}</b><span className="block text-xs text-muted">{t("Only students who haven't handed in. The reminder states your late rule: {rule}", { rule: t(!f.allow_late ? "Late work is not accepted." : Number(f.late_penalty_pct) > 0 ? "Late work loses {n}%." : "Late work is accepted.", { n: Number(f.late_penalty_pct) }) })}</span></span></label>}
         {dueChanged && <div className="mt-3"><Field label="Reason for changing the due date (recorded in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("e.g. Lesson cancelled")} /></Field></div>}
       </Section>
       <div className="flex justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>{t("Cancel")}</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? t("Saving…") : a ? t("Save changes") : t("Save draft")}</button></div>
@@ -281,3 +283,6 @@ function MaterialPicker({ courseId, lessonId, value, onChange }: { courseId: str
 }
 
 const titleFor = (l?: any) => (l ? `${l.title} – homework` : "");
+
+/** "See the attached worksheet", "attachment", "enclosed"… without a file is a common slip. */
+const mentionsAttachment = (text: string) => /\b(attach(ed|ments?)|enclosed|see (the )?(file|worksheet|pdf|handout|document|sheet))\b/i.test(text ?? "");

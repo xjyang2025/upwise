@@ -167,6 +167,24 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
   // Short and different is wrong; longer differing answers stay below the auto-final threshold for a teacher look.
   return no(`"${raw}" doesn't match "${accepted[0]}".`, gw <= 3 ? 0.9 : 0.7);
 }
+/**
+ * The correct spelling when `raw` is a word answer accepted (or nearly accepted) with a small spelling slip,
+ * e.g. "photosynthesys" → "photosynthesis". Null when it matches exactly, isn't a word answer, or is too far off.
+ */
+export function spellingSlip(raw: string | null | undefined, accepted: (string | null | undefined)[], caseSensitive = false): string | null {
+  const g = normText(String(raw ?? ""), caseSensitive).replace(ARTICLES, "");
+  if (!g || !/\p{L}{3,}/u.test(g)) return null;
+  let best: string | null = null, bd = Infinity;
+  for (const a0 of accepted) {
+    if (!a0) continue;
+    const a = normText(a0, caseSensitive).replace(ARTICLES, "");
+    if (a === g) return null;
+    if (!/^[\p{L}\s'’-]+$/u.test(a)) continue;
+    const d = levenshtein(g, a);
+    if (d < bd) { bd = d; best = a0; }
+  }
+  return best && bd > 0 && bd <= spellingAllowance(normText(best, caseSensitive)) ? best : null;
+}
 /** Letters of difference allowed by "accept small spelling mistakes". None for short answers (a/b/c, "yes", "cat"). */
 export const spellingAllowance = (normalised: string) => (normalised.length >= 9 ? 2 : normalised.length >= 5 ? 1 : 0);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -28,7 +28,7 @@ export default function Messages() { const t = useT();
                   <li key={tp.id}><Link to={`/messages/${tp.id}`} aria-current={tp.id === id ? "page" : undefined} className={`flex items-start gap-2.5 rounded-2xl p-2.5 transition ${tp.id === id ? "bg-primary-soft ring-2 ring-primary/40" : "hover:bg-sunken"}`}>
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-soft font-pixel text-xs text-sky-ink" aria-hidden="true">{initials(tp.others || tp.subject)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${tp.unread > 0 ? "font-bold" : "font-semibold"}`}>{tp.subject}</span>{tp.unread > 0 && <span className="chip bg-primary text-white font-pixel" aria-label={`${tp.unread} unread`}>{tp.unread}</span>}</span>
+                      <span className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${tp.unread > 0 ? "font-bold" : "font-semibold"}`}>{tp.subject}</span>{tp.unread > 0 && <span className="chip bg-primary text-white num" aria-label={`${tp.unread} unread`}>{tp.unread}</span>}</span>
                       <span className="block truncate text-xs text-muted">{tp.others}</span>
                       <span className="block truncate text-xs text-faint">{tp.last_body} · {relTime(tp.updated_at)}</span>
                     </span>

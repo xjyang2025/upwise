@@ -1,5 +1,5 @@
 // Student-facing activity views (answers stripped) and authoritative server-side scoring.
-import { markAnswer } from "../marking/engine.js";
+import { markAnswer, spellingSlip } from "../marking/engine.js";
 import { cwAnswer } from "./crossword.js";
 import { verifyFind } from "./wordsearch.js";
 import { normText } from "../marking/normalize.js";
@@ -50,7 +50,7 @@ export function studentView(type: string, content: any, seedKey: string): any {
   return { items: [] };
 }
 
-export interface ItemResult { id: string; correct: boolean; score: number; max: number; review?: boolean; feedback?: string; expected?: unknown }
+export interface ItemResult { id: string; correct: boolean; score: number; max: number; review?: boolean; feedback?: string; expected?: unknown; /** Correct spelling of a word accepted with a small slip. */ spelling?: string }
 
 /** Score one item. `answer` shapes: mcq string[]; truefalse boolean; fill string[]; short string; matching {leftId:rightId}; ordering stepId[]; categorise {card:category}; crossword string; wordsearch [r,c][]; flashcard "known"|"again". */
 export function scoreItem(type: string, item: any, answer: any): ItemResult {
@@ -66,17 +66,19 @@ export function scoreItem(type: string, item: any, answer: any): ItemResult {
       const given: string[] = Array.isArray(answer) ? answer : [answer];
       const blanks = Math.max(1, (item.text.match(/___/g) ?? []).length);
       let s = 0;
+      const slips: string[] = [];
       for (let k = 0; k < blanks; k++) {
         const exp = blanks === 1 ? item.answers : [item.answers[k]];
         const v = markAnswer({ id: "", label: "", qtype: "short", answer: exp[0], alternatives: exp.slice(1), marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: true, manual_only: false }, { text: given[k] ?? "", source: "typed" });
-        if (v.result === "correct") s++;
+        if (v.result === "correct") { s++; const sp = spellingSlip(given[k], exp); if (sp) slips.push(sp); }
       }
-      return { ...base, correct: s === blanks, score: s / blanks, max: 1, feedback: item.explanation, expected: item.answers };
+      return { ...base, correct: s === blanks, score: s / blanks, max: 1, feedback: item.explanation, expected: item.answers, ...(slips.length ? { spelling: slips.join(", ") } : {}) };
     }
     case "short": {
       const v = markAnswer({ id: "", label: "", qtype: "short", answer: item.answer, alternatives: item.alternatives ?? [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: true, manual_only: false }, { text: String(answer ?? ""), source: "typed" });
       const review = v.result === "uncertain";
-      return { ...base, correct: v.result === "correct", score: v.result === "correct" ? 1 : 0, max: 1, review, feedback: review ? "Your teacher will check this one." : item.explanation, expected: item.answer };
+      const sp = v.result === "correct" ? spellingSlip(String(answer ?? ""), [item.answer, ...(item.alternatives ?? [])]) : null;
+      return { ...base, correct: v.result === "correct", score: v.result === "correct" ? 1 : 0, max: 1, review, feedback: review ? "Your teacher will check this one." : item.explanation, expected: item.answer, ...(sp ? { spelling: sp } : {}) };
     }
     case "flashcards": return { ...base, correct: answer === "known", score: 0, max: 0 };
     case "crossword": { const ok = cwAnswer(String(answer ?? "")) === cwAnswer(item.answer); return { ...base, correct: ok, score: ok ? 1 : 0, max: 1, expected: item.answer }; }
@@ -135,4 +137,25 @@ export function itemQuestion(type: string, item: any): { question: string; answe
     case "wordsearch": return { question: `Find: ${item.word}`, answer: item.word };
   }
   return { question: "", answer: "" };
+}
+
+const blankAns = (a: any) => a === undefined || a === null || a === "" || (Array.isArray(a) && a.every((x) => !String(x ?? "").trim()));
+/**
+ * A nudge for a wrong answer in a level check that doesn't give the answer away (the level is still being worked on).
+ * A hint the teacher wrote on the question comes first.
+ */
+export function hintFor(type: string, item: any, answer: any, r: ItemResult): { hint: string; hint_vars?: Record<string, number> } {
+  const kind = type === "practice" ? item.kind : type;
+  if (blankAns(answer)) return { hint: "Not answered yet." };
+  if (typeof item.hint === "string" && item.hint.trim()) return { hint: item.hint.trim() };
+  switch (kind) {
+    case "mcq": return isMulti(item) ? { hint: "More than one option is right: choose {n}.", hint_vars: { n: item.correct.length } } : { hint: "Read the question again, then each option, and rule out the ones that can't be right." };
+    case "truefalse": return { hint: "Look closely at each part of the statement. One wrong detail makes it false." };
+    case "fill": return { hint: r.score > 0 ? "Some gaps are right. Check the others." : "Read the whole sentence again: the gap has to fit both the meaning and the grammar." };
+    case "short": return { hint: "Not quite. Check the key word, the spelling and any units." };
+    case "ordering": return { hint: "Some steps are out of place. Think about what has to happen first." };
+    case "categorise": return { hint: "Some cards are in the wrong group." };
+    case "matching": return { hint: "This pair doesn't match." };
+  }
+  return { hint: "Not quite. Try again." };
 }

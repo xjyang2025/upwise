@@ -118,7 +118,11 @@ Then edit `server/.env`. For production, set at least:
 Optional settings:
 
 - **AI:** set `AI_PROVIDER` plus `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY` with `OPENAI_BASE_URL`. See README › "What an API key adds".
-- **Email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` to send guardian emails.
+- **Email:** set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`. Until these are set, homework notices and reminders appear only inside Upwise, so a student who doesn't open it won't see them. Once set, Upwise also emails students about new homework, changed due dates, "please revise" requests and reminders (the automatic one the day before the deadline and the ones you send by hand), and emails lesson alerts, guardian emails and password-reset links.
+  - Use the details your email provider gives for "SMTP". For example, a Gmail or Google Workspace account needs `smtp.gmail.com`, port `587`, the full address as `SMTP_USER` and an [app password](https://support.google.com/accounts/answer/185833) (not the normal password) as `SMTP_PASS`. A sending service such as Brevo, Mailgun, SendGrid, Postmark or Amazon SES gives you a host, port, user and password the same way.
+  - `SMTP_FROM` is the sender students see, e.g. `Bright Minds Tuition <homework@yourcentre.com>`. It must be an address your provider lets you send from.
+  - Render's free plan may block the usual mail ports (25, 465 and 587). If test emails show as failed in **Admin › Audit & system** with a time-out, try port `2525`, which most sending services also offer, or upgrade the Render plan.
+  - Check it worked: **Admin › Audit & system** lists every outgoing email with its status (`sent`, `failed` with the error, or `not_configured`).
 
 ## 2. Create the first administrator
 

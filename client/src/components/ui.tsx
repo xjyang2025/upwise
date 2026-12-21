@@ -311,7 +311,7 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
   <div className="card flex items-center gap-2.5 p-3 lift sm:gap-3.5 sm:p-4">
     {icon && <><IconTile name={icon} tone={tone} size={34} className="sm:hidden" style={{ borderRadius: 11 }} /><IconTile name={icon} tone={tone} size={46} className="hidden sm:inline-grid" style={{ borderRadius: 14 }} /></>}
-    <div className="min-w-0"><div className="text-xs font-medium leading-tight text-muted">{tn(label)}</div><div className="font-pixel text-[1.375rem] leading-tight text-ink sm:text-[1.625rem]">{tn(value)}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
+    <div className="min-w-0"><div className="text-xs font-medium leading-tight text-muted">{tn(label)}</div><div className="num text-[1.375rem] leading-tight text-ink sm:text-[1.625rem]">{tn(value)}</div>{sub && <div className="text-xs text-muted">{tn(sub)}</div>}</div>
   </div>
 ); };
 

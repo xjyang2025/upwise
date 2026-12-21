@@ -254,4 +254,6 @@ export const ZH_ADMIN: Record<string, string> = {
   "In credit {amount}": "余额 {amount}",
   "In credit": "余额",
   "Still to pay": "待付",
+  // Dashboard week
+  "Monday to Sunday": "周一至周日",
 };

@@ -28,8 +28,8 @@ export default function AdminHome() { const t = useT();
           <Stat label="Teaching" value={o.teaching ?? count("teacher")} sub={o.teaching_admins ? `incl. ${o.teaching_admins} admin${o.teaching_admins > 1 ? "s" : ""} with classes` : "teacher accounts"} icon="school" tone="lilac" />
           <Stat label="Classes" value={o.classes} sub={t(o.courses === 1 ? "{n} course" : "{n} courses", { n: o.courses })} icon="book" tone="info" />
           <Stat label="Attendance (30 days)" value={o.attendance_rate !== null ? `${o.attendance_rate}%` : "—"} icon="check" tone="success" />
-          <Stat label="Lessons this week" value={o.lessons_week} icon="calendar" tone="info" />
-          <Stat label="Hand-ins this week" value={o.submissions_week} icon="inbox" />
+          <Stat label="Lessons this week" value={o.lessons_week} sub="Monday to Sunday" icon="calendar" tone="info" />
+          <Stat label="Hand-ins this week" value={o.submissions_week} sub="Monday to Sunday" icon="inbox" />
           <Stat label="Awaiting teacher review" value={o.awaiting_review} icon="pencil" tone="warn" />
           <Stat label="Registers not taken" value={o.unrecorded_attendance} sub="last 14 days" icon="alert" tone={o.unrecorded_attendance ? "danger" : "success"} />
         </Cols>

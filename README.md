@@ -122,6 +122,7 @@ Everything below runs on built-in engines that work offline.
 - **Changing one date:** click any lesson in the timetable or calendar to move it (e.g. Wednesday → Tuesday), cancel just that week (students are told, with your reason) or restore it. Other weeks are untouched, and re-applying the class schedule never brings back a lesson you moved or cancelled.
 - **Archived courses and classes:** open **Courses & classes** and scroll to **Archived** at the bottom. Click **Restore** to bring one back with its lessons and students.
 - **Screen sizes:** designed for phones, tablets and laptops. On a laptop the calendar pages fit the window without scrolling.
+- **Homework reminders:** a day before the deadline, students who haven't handed in get a reminder with that homework's late rule, e.g. "Due tomorrow, 10:00. Late work loses 50%." or "Late work is not accepted." Teachers can turn it off per assignment, and still send reminders by hand. Homework notices and reminders are emailed too once SMTP is set up; until then they appear only inside Upwise.
 - **Lesson alerts:** the teacher and enrolled students get an in-app alert before each class (30 minutes by default; set per class, or off). If email (SMTP) is configured, the alert is emailed too. No API key needed.
 - **The full LMS:** courses, classes, calendar, attendance, gradebook, messaging, announcements, planner, mistake notebook, journey, pet, shop and rewards.
 

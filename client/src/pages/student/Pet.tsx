@@ -98,7 +98,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-muted"><Chip tone="pink">{t(SPECIES_LABEL[p.species])}</Chip><Chip tone="peach">{t(BREED_LABEL(p.breed))}</Chip><Chip tone="lilac"><span className="capitalize">{t(p.personality)}</span></Chip><span className="hidden md:inline">{PERSONALITY[p.personality] ? t(PERSONALITY[p.personality]) : ""}</span></p>
           </div>
         </div>
-        <Link to="/pet/shop" className="btn btn-primary" data-tour="pet-shop-link"><Icon name="bag" size={14} /> {t("Shop")}<span className="ml-1 inline-flex items-center gap-1 rounded-lg bg-white/25 px-1.5 py-0.5 font-pixel"><Coin size={13} />{d.stats.coins}</span></Link>
+        <Link to="/pet/shop" className="btn btn-primary" data-tour="pet-shop-link"><Icon name="bag" size={14} /> {t("Shop")}<span className="ml-1 inline-flex items-center gap-1 rounded-lg bg-white/25 px-1.5 py-0.5 num"><Coin size={13} />{d.stats.coins}</span></Link>
       </div>
 
       <div className="row row-fill row-stretch g-4">
@@ -117,7 +117,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {meters.map(([l, v, tone, ic]) => (
-              <div key={l} className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name={ic} tone={tone} size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t(l)}</span><span className="font-pixel text-[0.8125rem]">{v}%</span></div><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /></div></div>))}
+              <div key={l} className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name={ic} tone={tone} size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t(l)}</span><span className="num text-[0.8125rem]">{v}%</span></div><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /></div></div>))}
             <div className="flex items-center gap-2 rounded-2xl bg-sunken px-2.5 py-2"><IconTile name="star" tone="lilac" size={28} /><div className="min-w-0 flex-1"><div className="flex justify-between text-[0.6875rem] font-semibold"><span>{t("Bond {n}", { n: p.bond_level })}</span><span>{p.bond_today}/60</span></div><ProgressBar value={bondPct} tone="lilac" label="Bond progress" /></div></div>
           </div>
           <p className="text-center text-xs text-muted" aria-live="polite">{p.asleep ? t("{name} is sleeping.", { name: p.name }) : t("{name} feels {mood}.", { name: p.name, mood: t(p.mood) })} {t("Pets never get sick or run away. They're just happier when you visit.")}</p>
@@ -227,7 +227,7 @@ export function Shop() { const t = useT();
             <div className="col-lg-auto lg:w-[13.5rem]"><nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
               {cats.map(([k, l]) => (
                 <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-white shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
-                  {t(l)}<span className={`font-pixel text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
+                  {t(l)}<span className={`num text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
                 </button>))}
             </nav></div>
             <div className="col-lg"><div className="scroll-y lg:pr-1" data-tour="shop-grid">
@@ -244,7 +244,7 @@ export function Shop() { const t = useT();
                         <div className="mb-2 text-[0.6875rem] text-muted">{it.consumable && it.owned ? t("You have {n}", { n: it.owned }) : it.category === "food" ? t("+{n} food", { n: it.effect.hunger }) : it.category === "toy" ? t("+{n} fun", { n: it.effect.happiness }) : it.room_slot ? `${t("Room")} · ${t(ROOM_SLOT_LABEL[it.room_slot] ?? it.room_slot)}` : " "}</div>
                         {have ? <span className="chip bg-success-soft text-success-ink mt-auto"><Icon name="check" size={11} />{t("Owned")}</span>
                           : it.locked ? <span className="chip mt-auto bg-sunken text-muted"><Icon name="lock" size={12} /> {t("Level {n}", { n: it.level })}</span>
-                          : <button className={`btn btn-sm mt-auto w-full ${short ? "btn-soft" : "btn-primary"}`} disabled={short} onClick={() => open(it)} title={short ? t("You need {n} more coins", { n: it.price - s.coins }) : undefined}><Coin size={13} /> <span className="font-pixel text-sm">{it.price}</span></button>}
+                          : <button className={`btn btn-sm mt-auto w-full ${short ? "btn-soft" : "btn-primary"}`} disabled={short} onClick={() => open(it)} title={short ? t("You need {n} more coins", { n: it.price - s.coins }) : undefined}><Coin size={13} /> <span className="num text-sm">{it.price}</span></button>}
                       </div>
                     );
                   })}
