@@ -26,4 +26,6 @@ COPY --from=client /app/client/dist /app/client/dist
 RUN mkdir -p /var/data && chown -R node:node /var/data /app
 USER node
 EXPOSE 4000
-CMD ["npx", "tsx", "src/index.ts"]
+# Node runs the server itself, with tsx loaded as a TypeScript loader. Going through npx would add two more Node
+# processes (about 125 MB), which Render's free plan (512 MB) can't spare while a scan is being read.
+CMD ["node", "--import", "tsx", "src/index.ts"]

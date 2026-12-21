@@ -1,6 +1,6 @@
 // DB-backed background jobs: survive restarts, dedupe identical work, retry with backoff,
 // and record every outcome so the UI can show real processing states.
-import { one, run, insert } from "../lib/db.js";
+import { one, all, run, insert } from "../lib/db.js";
 import { nowIso, uid } from "../lib/util.js";
 
 type Handler = (payload: any, job: { id: string; attempts: number }) => Promise<unknown>;
@@ -71,9 +71,26 @@ async function execute(job: any) {
 export async function startJobs() {
   if (started) return;
   started = true;
-  try { await run("UPDATE jobs SET status='queued', updated_at=? WHERE status='running'", [nowIso()]); } // crash recovery
-  catch (e: any) { console.error("[jobs] crash recovery failed:", e?.message ?? e); }
+  try { await recoverInterrupted(); } catch (e: any) { console.error("[jobs] crash recovery failed:", e?.message ?? e); }
   timer = setInterval(() => void tick(), 1000);
   kick();
 }
+/**
+ * Jobs left "running" were cut off when the server stopped. If a job was what stopped it (a scan too big for the
+ * server's memory), running it again at once would stop it again, and keep the site down. So a job that has used
+ * all its attempts fails with a message, and any other waits a minute, giving the site time to come back first.
+ */
+async function recoverInterrupted() {
+  const later = new Date(Date.now() + 60_000).toISOString();
+  for (const job of await all<any>("SELECT * FROM jobs WHERE status = 'running'")) {
+    if (Number(job.attempts) >= Number(job.max_attempts)) {
+      const msg = "This stopped the server while it was being processed, so it was not tried again. Try a smaller or clearer file.";
+      await run("UPDATE jobs SET status='failed', last_error=?, updated_at=? WHERE id=?", [msg, nowIso(), job.id]);
+      console.error(`[jobs] ${job.type} ${job.id} was interrupted ${job.attempts} times; marked failed`);
+      const onFail = handlers.get(job.type + ":failed");
+      if (onFail) await onFail(JSON.parse(job.payload_json), { id: job.id, attempts: Number(job.attempts) }).catch(() => undefined);
+    } else await run("UPDATE jobs SET status='queued', run_after=?, updated_at=? WHERE id=?", [later, nowIso(), job.id]);
+  }
+}
+
 export function stopJobs() { if (timer) clearInterval(timer); started = false; }

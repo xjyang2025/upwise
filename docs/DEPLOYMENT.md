@@ -74,6 +74,14 @@ Render rebuilds the service on every push to `main`.
 
 **About Render's free plan:** the service goes to sleep after about 15 minutes without visitors, and the first visit afterwards takes up to a minute to wake it. Your data is safe while it sleeps. Background work only runs while it is awake: lesson reminders due during a sleep are not sent, and a timed essay whose time ran out is submitted the next time the server wakes or the student opens it. The keep-awake workflow keeps it awake during the day. For reminders that always arrive on time, day and night, use a paid instance (Starter), which never sleeps.
 
+### If the site shows "502 Bad Gateway"
+
+Render shows this page when the Upwise server isn't running. Open the service in the Render dashboard and check **Logs**:
+
+- **A message about running out of memory**: the free plan's 512 MB ran out, usually while a large scanned PDF or photo was being read. Render restarts the server by itself. Upwise frees the scanner's memory a minute after each scan, and stops retrying a file that keeps stopping the server, but very large scans can still be too much: upload typed PDFs or Word files, or move to a paid instance with more memory.
+- **"can't reach the database yet"**: the server is running and waiting for the database, and pages show "Upwise is starting up" until it answers. Check in Neon that the project isn't suspended or over its free monthly allowance (**Billing** / **Usage**), and that `DATABASE_URL` on Render is still correct.
+- **A deploy failed**: open **Events**, then the failed deploy's log. Use **Manual Deploy › Deploy latest commit** after fixing it, or **Rollback** to the last working deploy.
+
 The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
 ## Option B: your own server
