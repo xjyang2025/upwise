@@ -545,4 +545,11 @@ export const ZH_TEACHER: Record<string, string> = {
   "Notify students now": "现在通知学生",
   "No notification is sent. Students still see it in their homework list.": "不会发送通知。学生仍能在作业列表中看到它。",
   "Getting it ready in advance? Set an “Opens” time under Edit → Dates & rules, and students are told when it opens.": "想提前准备？在“编辑 → 日期与规则”中设置开放时间，开放时才会通知学生。",
+  // Day-before reminders, attachment check
+  "Remind students the day before it's due": "截止前一天提醒学生",
+  "Only students who haven't handed in. The reminder states your late rule: {rule}": "只提醒还没交的学生。提醒中会写明你的迟交规则：{rule}",
+  "Late work is not accepted.": "不接受迟交。",
+  "Late work loses {n}%.": "迟交扣 {n}%。",
+  "Late work is accepted.": "接受迟交。",
+  "The instructions mention an attachment, but no file is attached. Add it under Attached materials below, or students won't find it.": "说明中提到了附件，但没有附上文件。请在下方“附加资料”中添加，否则学生找不到。",
 };

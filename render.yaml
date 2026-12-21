@@ -28,6 +28,19 @@ services:
       # Optional: your own admin password instead of a printed temporary one. Keep it here (private), never in the code.
       - key: INITIAL_ADMIN_PASSWORD
         sync: false
+      # Optional email (see docs/DEPLOYMENT.md). Without it, notices and reminders appear only inside Upwise.
+      # Enter the values in the Render dashboard (Environment), never in the code. If port 587 times out on the
+      # free plan, try 2525.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       # Optional AI (see README): set AI_PROVIDER=anthropic and ANTHROPIC_API_KEY in the dashboard.
       - key: AI_PROVIDER
         value: none

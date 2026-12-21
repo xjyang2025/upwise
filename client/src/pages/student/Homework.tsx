@@ -53,7 +53,7 @@ export function HomeworkList() { const t = useT();
                           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
                             <Chip>{t(KIND[a.kind] ?? a.kind)}</Chip>
                             <span className={new Date(a.due_at) < new Date() && !a.latest?.submitted_at ? "text-danger" : "text-muted"}>{dueLabel(a.due_at)}</span>
-                            {a.latest?.status === "released" && a.latest.score !== null && <span className="ml-auto font-pixel text-xl text-primary-ink">{pct(a.latest.score, a.latest.max_score)}%</span>}
+                            {a.latest?.status === "released" && a.latest.score !== null && <span className="ml-auto num text-xl text-primary-ink">{pct(a.latest.score, a.latest.max_score)}%</span>}
                           </div>
                         </div>
                       </Link>
@@ -64,10 +64,10 @@ export function HomeworkList() { const t = useT();
             <div className="col-lg-4 col-xl-3">
               <Window title="At a glance" icon="chart" bar="butter-soft" fill bodyClass="p-3 flex flex-col gap-3">
                 <Cols cols={{ xs: 2 }} g={2}>
-                  <button className="h-full rounded-2xl bg-info-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block font-pixel text-3xl text-info-ink">{todo.length}</span><span className="text-xs font-semibold">{t("To do")}</span></button>
-                  <button className="h-full rounded-2xl bg-danger-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block font-pixel text-3xl text-danger-ink">{overdue}</span><span className="text-xs font-semibold">{t("Overdue")}</span></button>
-                  <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block font-pixel text-3xl text-warn-ink">{thisWeek}</span><span className="text-xs font-semibold">{t("Due in 7 days")}</span></div>
-                  <button className="h-full rounded-2xl bg-success-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("done")}><span className="block font-pixel text-3xl text-success-ink">{avg === null ? "—" : `${avg}%`}</span><span className="text-xs font-semibold">{t("Average mark")}</span></button>
+                  <button className="h-full rounded-2xl bg-info-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block num text-3xl text-info-ink">{todo.length}</span><span className="text-xs font-semibold">{t("To do")}</span></button>
+                  <button className="h-full rounded-2xl bg-danger-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("todo")}><span className="block num text-3xl text-danger-ink">{overdue}</span><span className="text-xs font-semibold">{t("Overdue")}</span></button>
+                  <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block num text-3xl text-warn-ink">{thisWeek}</span><span className="text-xs font-semibold">{t("Due in 7 days")}</span></div>
+                  <button className="h-full rounded-2xl bg-success-soft p-3 text-left transition hover:-translate-y-0.5" onClick={() => setTab("done")}><span className="block num text-3xl text-success-ink">{avg === null ? "—" : `${avg}%`}</span><span className="text-xs font-semibold">{t("Average mark")}</span></button>
                 </Cols>
                 {next ? (
                   <div className="rounded-2xl bg-sunken p-3">
@@ -190,8 +190,8 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
   return (
     <Section title="Your result" icon="star" tone="butter">
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "3px solid rgb(var(--plum))" }}><span className="font-pixel text-3xl">{p}%</span></div>
-        <div><div className="font-pixel text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
+        <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "3px solid rgb(var(--plum))" }}><span className="num text-3xl">{p}%</span></div>
+        <div><div className="num text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
       </div>
       {s.feedback && <div className="mb-4 card-flat p-3.5"><div className="eyebrow mb-1">{t("Teacher's feedback")}</div><p className="whitespace-pre-wrap">{s.feedback}</p></div>}
       {s.rubric_scores && a.rubric && (
@@ -204,9 +204,10 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
       {s.results?.length > 0 && (
         <ul className="space-y-2">{s.results.map((r: any) => (
           <li key={r.item_id} className={`pxc border-2 p-3 ${r.final_result === "correct" ? "border-success/50 bg-success-soft/40" : r.final_result === "partial" ? "border-warn/60 bg-warn-soft/40" : "border-danger/50 bg-danger-soft/30"}`}>
-            <div className="flex items-start justify-between gap-2"><div className="flex items-start gap-2 font-semibold"><span className={`mt-0.5 ${r.final_result === "correct" ? "text-success" : r.final_result === "partial" ? "text-warn" : "text-danger"}`}><Icon name={r.final_result === "correct" ? "check" : r.final_result === "partial" ? "star" : "close"} size={14} label={r.final_result} /></span>Q{r.label}. {r.prompt}</div><span className="whitespace-nowrap font-pixel text-lg">{r.final_marks}/{r.marks}</span></div>
+            <div className="flex items-start justify-between gap-2"><div className="flex items-start gap-2 font-semibold"><span className={`mt-0.5 ${r.final_result === "correct" ? "text-success" : r.final_result === "partial" ? "text-warn" : "text-danger"}`}><Icon name={r.final_result === "correct" ? "check" : r.final_result === "partial" ? "star" : "close"} size={14} label={r.final_result} /></span>Q{r.label}. {r.prompt}</div><span className="whitespace-nowrap num text-lg">{r.final_marks}/{r.marks}</span></div>
             {r.image_file_id && <div className="mt-1.5"><QuestionImage id={r.image_file_id} label={r.label} /></div>}
             <div className="mt-1 text-sm">{t("Your answer:")} <span className="font-mono">{r.student_answer || <i className="text-muted">{t("blank")}</i>}</span></div>
+            {r.spelling && <div className="text-sm">{t("Check the spelling:")} <b>{r.spelling}</b></div>}
             {r.answer && r.final_result !== "correct" && <div className="text-sm">{t("Expected:")} <span className="font-mono">{r.answer}{r.unit ? ` ${r.unit}` : ""}</span></div>}
             {r.explanation && <div className="mt-1 whitespace-pre-wrap rounded-lg bg-sunken/70 px-2 py-1 text-sm text-muted"><b className="text-ink">{t("Working:")}</b> {r.explanation}</div>}
             {r.feedback && <div className="mt-1 text-sm"><b>{t("Teacher:")}</b> {r.feedback}</div>}
@@ -240,6 +241,19 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
   }, [answers]);
   const set = (k: string, v: string) => { dirty.current = true; setAnswers((x) => ({ ...x, [k]: v })); };
   const answered = a.questions.filter((qq: any) => String(answers[qq.label] ?? "").trim()).length;
+  const blank: string[] = a.questions.filter((qq: any) => !String(answers[qq.label] ?? "").trim()).map((qq: any) => qq.label);
+  const [showBlank, setShowBlank] = useState(false);
+  const jump = (label: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-q="${CSS.escape(label)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    (el.matches("input,textarea,select,button") ? el : el.querySelector<HTMLElement>("input,textarea,select,button"))?.focus({ preventScroll: true });
+  };
+  // Handing in is blocked until every question has an answer: list the blank ones and go to the first.
+  const tryHandIn = () => {
+    if (blank.length) { setShowBlank(true); jump(blank[0]); return; }
+    setShowBlank(false); setConfirm(true);
+  };
   const submit = async () => {
     setBusy(true);
     try {
@@ -248,12 +262,15 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
       toast.ok(r.late ? "Handed in (late)." : "Handed in! Your teacher will check it soon.");
       qc.invalidateQueries({ queryKey: ["assignment", a.id] }); qc.invalidateQueries({ queryKey: ["assignments"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["me"] });
       setConfirm(false);
-    } catch (e) { toast.err(e); } finally { setBusy(false); }
+    } catch (e: any) {
+      if (e?.details?.unanswered?.length) { setConfirm(false); setShowBlank(true); jump(e.details.unanswered[0]); }
+      toast.err(e);
+    } finally { setBusy(false); }
   };
   const canUpload = a.submission_modes.includes("upload");
   const renderOne = (qq: any) => (
-            <li key={qq.id} className="card-flat p-3.5 sm:p-4">
-              <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 font-pixel text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-white" : "bg-surface text-ink"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{t(qq.marks === 1 ? "{n} mark" : "{n} marks", { n: qq.marks })}</Chip></div>
+            <li key={qq.id} data-q={qq.label} className={`card-flat p-3.5 sm:p-4 ${showBlank && blank.includes(qq.label) ? "ring-2 ring-warn" : ""}`}>
+              <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 num text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-white" : "bg-surface text-ink"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{t(qq.marks === 1 ? "{n} mark" : "{n} marks", { n: qq.marks })}</Chip></div>
               {qq.instructions && <p className="mb-2 text-sm text-muted">{qq.instructions}</p>}
               {qq.image_file_id && <QuestionImage id={qq.image_file_id} label={qq.label} />}
               {qq.qtype === "mcq" && qq.options?.length ? (
@@ -274,16 +291,23 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
       {mode === "upload" ? <UploadForm a={a} kept={kept} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
           <ol className="space-y-4">{blocks(a.questions).map((b) => b.group ? (
-            <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} /></li>
+            <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} flag={showBlank} /></li>
           ) : renderOne(b.items[0]))}</ol>
           <div className="sticky bottom-[4.5rem] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
-            <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="font-pixel text-lg whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
-            <button className="btn btn-primary" disabled={!answered || preview} title={preview ? "Students hand in here. Disabled in preview." : undefined} onClick={() => setConfirm(true)}>{t("Hand in")}</button>
+            {showBlank && blank.length > 0 && (
+              <div role="alert" className="w-full text-sm">
+                <p className="font-semibold text-warn">{t(blank.length === 1 ? "Answer every question before handing in. {n} is still blank:" : "Answer every question before handing in. {n} are still blank:", { n: blank.length })}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">{blank.slice(0, 30).map((l) => <button key={l} type="button" className="btn btn-soft btn-sm tabular-nums" onClick={() => jump(l)} aria-label={t("Go to question {n}", { n: l })}>{l}</button>)}{blank.length > 30 && <span className="self-center text-muted">{t("and {n} more", { n: blank.length - 30 })}</span>}</div>
+                {canUpload && <p className="mt-1.5 text-xs text-muted">{t("Handing in a photo or PDF instead? Upwise can't check those for blanks, so make sure every answer is there.")}</p>}
+              </div>
+            )}
+            <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="text-lg font-semibold tabular-nums whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
+            <button className="btn btn-primary" disabled={preview} title={preview ? "Students hand in here. Disabled in preview." : blank.length ? t("Answer every question first") : undefined} onClick={tryHandIn}>{t("Hand in")}</button>
           </div>
         </>
       )}
       <Confirm open={confirm} title="Hand in your answers?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirm(false)}>
-        {answered < a.questions.length ? <p className="font-semibold text-warn">{t(a.questions.length - answered === 1 ? "You've left {n} question blank." : "You've left {n} questions blank.", { n: a.questions.length - answered })}</p> : <p>{t("All questions answered.")}</p>}
+        <p>{t("All questions answered.")}</p>
         {a.max_attempts === 1 && <p className="text-sm text-muted mt-1">{t("You only get one attempt at this.")}</p>}
         <TakeBackNote />
       </Confirm>
@@ -372,23 +396,23 @@ function GroupAnswer({ g, q, value, set, inline }: { g: any; q: any; value: stri
   const label = `Answer ${q.label}`;
   const width = inline ? { width: `${Math.max(6, Math.min(18, (value?.length ?? 0) + 3))}ch` } : undefined;
   if (g.bank?.length) return (
-    <select aria-label={label} className={`input ${inline ? "!inline-block !w-auto !py-0.5 !px-1.5 align-baseline" : "max-w-xs"}`} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)}>
+    <select aria-label={label} data-q={q.label} className={`input ${inline ? "!inline-block !w-auto !py-0.5 !px-1.5 align-baseline" : "max-w-xs"}`} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)}>
       <option value="">{inline ? "…" : t("Choose…")}</option>
       {g.bank.map((b: any) => g.kind === "match" ? <option key={b.id} value={b.id}>{b.id}) {b.text.length > 40 ? b.text.slice(0, 38) + "…" : b.text}</option> : <option key={b.id} value={b.text}>{b.text}</option>)}
     </select>);
-  return <input aria-label={label} className={`input ${inline ? "!inline-block !py-0.5 !px-1.5 align-baseline" : ""}`} style={width} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)} autoComplete="off" />;
+  return <input aria-label={label} data-q={q.label} className={`input ${inline ? "!inline-block !py-0.5 !px-1.5 align-baseline" : ""}`} style={width} value={value ?? ""} onChange={(e) => set(q.label, e.target.value)} autoComplete="off" />;
 }
 
-function GroupBlock({ g, items, answers, set }: { g: any; items: any[]; answers: Record<string, string>; set: (k: string, v: string) => void }) {
+function GroupBlock({ g, items, answers, set, flag }: { g: any; items: any[]; answers: Record<string, string>; set: (k: string, v: string) => void; flag?: boolean }) {
   const t = useT();
   const done = items.filter((q) => String(answers[q.label] ?? "").trim()).length;
   const marks = items.reduce((tp, q) => tp + (Number(q.marks) || 0), 0);
   const range = items.length > 1 ? `${items[0].label}–${items[items.length - 1].label}` : items[0].label;
   const heading = g.title || (g.kind === "gapfill" ? "Fill in the gaps" : g.kind === "match" ? "Match each one to a letter" : "Use a word from the box");
   return (
-    <div className="card-flat p-3.5 sm:p-4">
+    <div className={`card-flat p-3.5 sm:p-4 ${flag && done < items.length ? "ring-2 ring-warn" : ""}`}>
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 font-medium"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1.5 font-pixel text-sm pxc ${done === items.length ? "bg-primary text-white" : "bg-surface text-ink"}`}>{range}</span>{heading}</div>
+        <div className="flex items-center gap-2.5 font-medium"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1.5 num text-sm pxc ${done === items.length ? "bg-primary text-white" : "bg-surface text-ink"}`}>{range}</span>{heading}</div>
         <span className="text-xs text-muted">{done}/{items.length} · {t(marks === 1 ? "{n} mark" : "{n} marks", { n: marks })}</span>
       </div>
       {items[0].instructions && <p className="mb-2 text-sm text-muted">{items[0].instructions}</p>}

@@ -38,7 +38,7 @@ function Intro({ x, go }: { x: any; go: () => void }) { const t = useT();
       {x.instructions && <div className="px-card p-4 sm:p-6"><div className="eyebrow mb-2">{t("Before you start")}</div><RichText text={x.instructions} className="leading-relaxed" /></div>}
       {x.sections?.length > 0 && <div className="px-card p-4 sm:p-6">
         <div className="eyebrow mb-2">{t("Levels")}</div>
-        <ol className="space-y-1.5">{x.sections.map((sec: any, i: number) => <li key={sec.id} className="flex items-center gap-2"><span className="grid h-6 min-w-6 place-items-center bg-peach-soft font-pixel text-sm pxc">{i + 1}</span><span className="font-semibold">{sec.title}</span>{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}<span className="text-sm text-muted">{t(sec.count === 1 ? "{n} question" : "{n} questions", { n: sec.count })}</span>{x.passPct != null && i > 0 && <Icon name="lock" size={13} />}</li>)}</ol>
+        <ol className="space-y-1.5">{x.sections.map((sec: any, i: number) => <li key={sec.id} className="flex items-center gap-2"><span className="grid h-6 min-w-6 place-items-center bg-peach-soft num text-sm pxc">{i + 1}</span><span className="font-semibold">{sec.title}</span>{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}<span className="text-sm text-muted">{t(sec.count === 1 ? "{n} question" : "{n} questions", { n: sec.count })}</span>{x.passPct != null && i > 0 && <Icon name="lock" size={13} />}</li>)}</ol>
         {x.passPct != null && <p className="mt-2 text-sm text-muted">{t("Score at least {pct}% on a level to open the next one.", { pct: x.passPct })}</p>}
       </div>}
       <div className="flex justify-end"><button className="btn btn-primary" onClick={go}><Icon name="play" size={14} /> {open ? t("Carry on") : t("Start")}</button></div>
@@ -58,6 +58,8 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   const [answers, setAnswers] = useState<Ans>(() => s.saved ?? {});
   const [view, setView] = useState<any>(s.view);
   const [levelMsg, setLevelMsg] = useState<Record<string, { pct: number; passed: boolean }>>({});
+  // After "Check this level": which answers were right or wrong (wrong ones with a hint). Cleared for an answer once it changes.
+  const [levelFb, setLevelFb] = useState<Record<string, any>>({});
   const gated = view.passPct != null && view.sections?.length > 1;
   const [feedback, setFeedback] = useState<Record<string, any>>({});
   const [result, setResult] = useState<any>(null);
@@ -66,7 +68,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   const toast = useToast(); const qc = useQueryClient();
   const start = useRef(Date.now());
   useEffect(() => { const h = window.setInterval(() => setElapsed(Math.round((Date.now() - start.current) / 1000)), 1000); return () => window.clearInterval(h); }, []);
-  const set = (k: string, v: any) => setAnswers((a) => ({ ...a, [k]: v }));
+  const set = (k: string, v: any) => { setAnswers((a) => ({ ...a, [k]: v })); setLevelFb((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; }); };
   const check = async (itemId: string, answer: any) => {
     try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
     catch (e) { toast.err(e); }
@@ -89,10 +91,12 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
       const mine = view.items.filter((i: any) => i.section === sectionId).map((i: any) => i.id);
       const r = await api.post(`${base}section`, { attempt_id: s.attempt_id, section_id: sectionId, ...(preview ? { passed: view.sections.filter((x: any) => x.passed).map((x: any) => x.id) } : {}), answers: Object.fromEntries(mine.filter((k: string) => answers[k] !== undefined).map((k: string) => [k, answers[k]])) });
       setLevelMsg((m) => ({ ...m, [sectionId]: { pct: r.pct, passed: r.passed } })); setView(r.view);
+      if (!r.passed) setLevelFb((f) => ({ ...f, ...Object.fromEntries((r.items ?? []).map((x: any) => [x.id, { ...x, level: true }])) }));
+      else setLevelFb((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !mine.includes(k))));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} />;
-  const fb = s.type === "practice" || gated ? {} : feedback;
+  const fb = gated ? levelFb : s.type === "practice" ? {} : feedback;
   const instant = !gated && s.type !== "practice";
   const item = (it: any, i: number) => {
     const kind = s.type === "practice" ? it.kind : s.type;
@@ -109,7 +113,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
       {preview && <PreviewBanner id={id} />}
       <PageHeader back={preview ? `/teach/activities/${id}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <Instructions text={s.instructions} />
-      <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="font-pixel text-lg text-muted">{done}/{total}</span></div>
+      <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="num text-lg text-muted">{done}/{total}</span></div>
       {levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
         const its = view.items.filter((i: any) => i.section === sec.id);
         const msg = levelMsg[sec.id];
@@ -120,7 +124,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
             {its.map((it: any) => item(it, n++))}
             {gated && !sec.passed && view.sections[view.sections.length - 1].id !== sec.id && <div className="flex flex-wrap items-center gap-3">
               <button className="btn btn-soft" disabled={busy || !its.some((i: any) => answers[i.id] !== undefined)} onClick={() => checkLevel(sec.id)}><Icon name="check" size={14} /> {t("Check this level")}</button>
-              {msg && !msg.passed && <span role="status" className="text-sm font-semibold text-danger-ink">{t("You scored {pct}%. You need {need}% to open the next level. Change your answers and check again.", { pct: msg.pct, need: view.passPct })}</span>}
+              {msg && !msg.passed && <span role="status" className="text-sm font-semibold text-danger-ink">{t("You scored {pct}%. You need {need}% to open the next level. Fix the answers marked below and check again.", { pct: msg.pct, need: view.passPct })}</span>}
             </div>}
             {msg?.passed && <p role="status" className="text-sm font-semibold text-success-ink">{t("You scored {pct}%. Next level open!", { pct: msg.pct })}</p>}
           </section>);
@@ -149,15 +153,17 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   );
 }
 
-const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft font-pixel text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
+const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
 function Feedback({ fb }: { fb?: any }) { const t = useT();
   if (!fb) return null;
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
     <div className={`mt-2 pxc p-2 text-sm anim-pop ${tone}`} role="status">
-      <b>{fb.review ? t("Your teacher will check this one.") : fb.correct ? t("Correct!") : fb.score > 0 ? t("Partly right.") : t("Not quite.")}</b>
+      <b>{fb.review ? t("Your teacher will check this one.") : fb.correct ? t("Correct!") : fb.score > 0 || fb.partly ? t("Partly right.") : t("Not quite.")}</b>
+      {fb.level && !fb.correct && !fb.review && fb.hint && <span> {t("Hint:")} {t(fb.hint, fb.hint_vars)}</span>}
+      {fb.spelling && <div>{t("Check the spelling:")} <b>{fb.spelling}</b></div>}
       {!fb.correct && !fb.review && fb.expected !== undefined && <span> {t("Answer:")} <b>{Array.isArray(fb.expected) ? fb.expected.join(", ") : String(fb.expected === true ? "True" : fb.expected === false ? "False" : fb.expected)}</b></span>}
-      {fb.feedback && !fb.review && <div className="text-muted">{fb.feedback}</div>}
+      {fb.feedback && !fb.review && !fb.level && <div className="text-muted">{fb.feedback}</div>}
     </div>
   );
 }
@@ -168,7 +174,7 @@ function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; s
     <div className="mb-6">
       <Q n={n}>{it.prompt}{it.multi && <span className="ml-2 text-xs text-muted">{t("(choose all that apply)")}</span>}</Q>
       <div className="grid gap-2 sm:grid-cols-2">{it.options.map((o: any) => (
-        <button type="button" key={o.id} disabled={!!fb} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`pxc border-2 p-3 text-left text-sm font-semibold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
+        <button type="button" key={o.id} disabled={!!fb && !fb.level} onClick={() => toggle(o.id)} aria-pressed={sel.includes(o.id)} className={`pxc border-2 p-3 text-left text-sm font-semibold transition ${sel.includes(o.id) ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}>{o.text}</button>))}</div>
       {check && !fb && sel.length > 0 && <button className="btn btn-soft btn-sm mt-2" onClick={check}>{t("Check")}</button>}
       <Feedback fb={fb} />
     </div>
@@ -177,7 +183,7 @@ function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; s
 function TrueFalse({ n, it, v, set, fb }: { n: number; it: any; v?: boolean; set: (v: boolean) => void; fb?: any }) { const t = useT();
   return (
     <div className="mb-6"><Q n={n}>{it.statement}</Q>
-      <div className="flex gap-2">{[true, false].map((b) => <button key={String(b)} disabled={!!fb} className={`btn ${v === b ? "btn-primary" : "btn-soft"}`} onClick={() => set(b)}>{b ? t("True") : t("False")}</button>)}</div>
+      <div className="flex gap-2">{[true, false].map((b) => <button key={String(b)} disabled={!!fb && !fb.level} className={`btn ${v === b ? "btn-primary" : "btn-soft"}`} onClick={() => set(b)}>{b ? t("True") : t("False")}</button>)}</div>
       <Feedback fb={fb} /></div>
   );
 }
@@ -189,8 +195,8 @@ function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; 
   const parts = String(it.text).split("___");
   const vals = v ?? Array(it.blanks).fill("");
   return (
-    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb} className="mx-1 inline-block w-36 pxc border-2 border-edge bg-surface px-2 py-0.5 font-semibold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
-        {parts.length === 1 && <input aria-label={t("Answer")} disabled={!!fb} className="input mt-2" value={vals[0] ?? ""} onChange={(e) => set([e.target.value])} />}</span></Q>
+    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb && !fb.level} className="mx-1 inline-block w-36 pxc border-2 border-edge bg-surface px-2 py-0.5 font-semibold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
+        {parts.length === 1 && <input aria-label={t("Answer")} disabled={!!fb && !fb.level} className="input mt-2" value={vals[0] ?? ""} onChange={(e) => set([e.target.value])} />}</span></Q>
       {check && !fb && vals.some((x) => x) && <button className="btn btn-soft btn-sm" onClick={check}>{t("Check")}</button>}
       <Feedback fb={fb} /></div>
   );
@@ -198,7 +204,7 @@ function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; 
 function Short({ n, prompt, v, set, fb, check }: { n: number; prompt: string; v?: string; set: (v: string) => void; fb?: any; check?: () => void }) { const t = useT();
   return (
     <div className="mb-6"><Q n={n}>{prompt}</Q>
-      <div className="flex gap-2"><input className="input" disabled={!!fb} value={v ?? ""} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check && v) check(); }} />{check && !fb && v && <button className="btn btn-soft" onClick={check}>{t("Check")}</button>}</div>
+      <div className="flex gap-2"><input className="input" disabled={!!fb && !fb.level} value={v ?? ""} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check && v) check(); }} />{check && !fb && v && <button className="btn btn-soft" onClick={check}>{t("Check")}</button>}</div>
       <Feedback fb={fb} /></div>
   );
 }
@@ -252,7 +258,7 @@ function Ordering({ it, v, set }: { it: any; v?: string[]; set: (v: string[]) =>
       <ol className="space-y-2">{order.map((sid, i) => (
         <li key={sid} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, i); setDrag(null); }}
           className="flex cursor-grab items-center gap-2 pxc border-2 border-edge bg-surface p-2 active:cursor-grabbing">
-          <span className="grid h-7 w-7 shrink-0 place-items-center bg-primary-soft font-pixel text-sm text-primary-ink pxc">{i + 1}</span>
+          <span className="grid h-7 w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc">{i + 1}</span>
           <span className="flex-1 text-sm">{text(sid)}</span>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label={t("Move up")} disabled={i === 0} onClick={() => move(i, i - 1)}><span className="inline-flex -rotate-90"><Icon name="arrow" size={13} /></span></button>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label={t("Move down")} disabled={i === order.length - 1} onClick={() => move(i, i + 1)}><span className="inline-flex rotate-90"><Icon name="arrow" size={13} /></span></button>
@@ -379,7 +385,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
       <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
         <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
         <div className="relative mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
-        <p className="relative font-pixel text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
+        <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">{t("This attempt was already finished.")}</p>}
@@ -391,6 +397,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
           <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
             <div className="font-semibold">{i + 1}. {x.question ?? ""}</div>
             <div className="flex flex-wrap items-center gap-1.5">{x.review ? t("Your teacher will check this.") : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />{t("Correct")}</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />{t("Not quite.")}</span> {x.expected !== undefined && <>{t("Answer:")} <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
+            {x.spelling && <div>{t("Check the spelling:")} <b>{x.spelling}</b></div>}
             {x.feedback && !x.review && <div className="text-muted">{x.feedback}</div>}
           </li>))}</ul>
       )}

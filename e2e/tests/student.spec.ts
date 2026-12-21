@@ -31,7 +31,19 @@ test.describe("student", () => {
     await inputs.first().waitFor();
     const n = await inputs.count();
     expect(n).toBeGreaterThan(0);
+    // With blanks, "Hand in" lists them and goes to the first one; the server refuses too.
+    await page.getByRole("button", { name: "Hand in" }).first().click();
+    await expect(page.getByRole("alert").filter({ hasText: "Answer every question before handing in" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(inputs.first()).toBeFocused();
+    const partial = await api(page, "POST", `/assignments/${hw.id}/submit`, { answers: { "1": "17" } });
+    expect(partial.status).toBe(400);
+    expect(partial.body.details?.unanswered?.length).toBeGreaterThan(0);
     for (let i = 0; i < n; i++) await inputs.nth(i).fill("17");
+    await expect(page.getByRole("alert").filter({ hasText: "Answer every question" })).toBeVisible(); // the multiple-choice question is still blank
+    const choices = page.getByRole("radiogroup");
+    for (let i = 0; i < await choices.count(); i++) await choices.nth(i).getByRole("radio").first().check();
+    await expect(page.getByRole("alert").filter({ hasText: "Answer every question" })).toHaveCount(0);
     await expect(page.getByText(/Draft saved/)).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Hand in" }).first().click();
     await page.getByRole("dialog").getByRole("button", { name: "Hand in" }).click();

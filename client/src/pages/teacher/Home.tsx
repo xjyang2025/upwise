@@ -33,13 +33,13 @@ export default function TeachHome() { const t = useT();
                 <li key={i}><Link to={w.link} className="row-item group">
                   <IconTile name={(QUEUE_ICON[w.kind] ?? "flag") as any} tone={w.priority >= 3 ? "pink" : w.priority === 2 ? "peach" : "sky"} size={40} />
                   <span className="min-w-0 flex-1"><span className="block font-semibold">{w.title}</span><span className="block text-xs text-muted">{w.detail}</span></span>
-                  {w.count > 1 && <span className="chip bg-primary text-white font-pixel">{w.count}</span>}<span className="text-faint transition-transform group-hover:translate-x-0.5"><Icon name="arrow" size={14} /></span>
+                  {w.count > 1 && <span className="chip bg-primary text-white num">{w.count}</span>}<span className="text-faint transition-transform group-hover:translate-x-0.5"><Icon name="arrow" size={14} /></span>
                 </Link></li>))}</ul>)}
           </Window></div>
           <div className="col-md-6 col-xl-4"><div className="flex min-h-0 flex-col gap-4">
             <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="xl:min-h-0 xl:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">{t("Calendar")}</Link>}>
               {d.today.length === 0 ? <Empty compact title="No lessons today" icon="calendar" /> : <ul className="space-y-2">{d.today.map((l: any) => (
-                <li key={l.id}><Link to={`/teach/lessons/${l.id}`} className="row-item"><span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 font-pixel text-[0.9375rem] text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}>{fmtTime(l.starts_at)}</span><span className="min-w-0 flex-1"><b className="block truncate">{l.title}</b><span className="text-xs text-muted">{l.class_name}{l.room ? ` · ${l.room}` : ""}</span></span>{l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>}</Link></li>))}</ul>}
+                <li key={l.id}><Link to={`/teach/lessons/${l.id}`} className="row-item"><span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 num text-[0.9375rem] text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}>{fmtTime(l.starts_at)}</span><span className="min-w-0 flex-1"><b className="block truncate">{l.title}</b><span className="text-xs text-muted">{l.class_name}{l.room ? ` · ${l.room}` : ""}</span></span>{l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>}</Link></li>))}</ul>}
             </Window>
             <Window title="Your classes" icon="users" bar="sage-soft" fill className="xl:min-h-0 xl:flex-[2_1_0]" bodyClass="p-3">
               <ul className="space-y-2">{d.classes.map((k: any) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item !py-2"><i className={`h-3 w-3 rounded-full ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="flex-1 font-semibold">{k.name}</span><span className="text-xs text-muted">{t("{n} students", { n: k.students })}</span></Link></li>)}</ul>

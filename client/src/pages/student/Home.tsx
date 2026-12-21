@@ -49,14 +49,14 @@ export default function StudentHome() { const t = useT();
             <div className="col-lg-5"><Window tour="home-classes" title="Upcoming classes" icon="calendar" bar="sky-soft" fill bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">{t("Calendar")}</Link>}>
                 {d.next_lessons.length === 0 ? <Empty compact title="No upcoming lessons" icon="calendar" /> : <ul className="space-y-1.5">{d.next_lessons.map((l: any) => (
                   <li key={l.id} className="flex items-center gap-3 rounded-xl p-1.5 hover:bg-sunken">
-                    <span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}><span className="font-pixel text-[0.9375rem] leading-none">{fmtTime(l.starts_at)}</span></span>
+                    <span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}><span className="num text-[0.9375rem] leading-none">{fmtTime(l.starts_at)}</span></span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{l.class_name ?? l.title}</span><span className="block truncate text-xs text-muted">{fmtDate(l.starts_at)}{l.room ? ` · ${l.room}` : ""}{l.class_name && l.title ? ` · ${l.title}` : ""}</span></span>
                     {l.link_url && <a className="btn btn-soft btn-sm btn-icon" href={l.link_url} target="_blank" rel="noopener noreferrer" aria-label={t("Join link")} title={t("Join link")}><Icon name="link" size={13} /></a>}
                   </li>))}</ul>}
               </Window></div>
             <div className="col-lg-7"><Window title="New marks" icon="chart" bar="sage-soft" fill bodyClass="p-3" actions={<Link to="/grades" className="btn-quiet !py-0.5 text-xs">{t("All grades")}</Link>}>
                 {d.grades.length === 0 ? <p className="text-sm text-muted">{t("No marked work returned yet.")}</p> : <ul className="space-y-1.5">{d.grades.map((g: any) => (
-                  <li key={g.id}><Link to={`/homework/${g.assignment_id}`} className="row-item justify-between !py-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{g.title}</span><span className="text-xs text-muted">{relTime(g.released_at)}</span></span><span className="font-pixel text-xl text-primary-ink">{pct(g.score, g.max_score)}%</span></Link></li>))}</ul>}
+                  <li key={g.id}><Link to={`/homework/${g.assignment_id}`} className="row-item justify-between !py-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{g.title}</span><span className="text-xs text-muted">{relTime(g.released_at)}</span></span><span className="num text-xl text-primary-ink">{pct(g.score, g.max_score)}%</span></Link></li>))}</ul>}
               </Window></div>
             <div className="col-lg-5"><Window title="Announcements" icon="pin" bar="pink-soft" fill bodyClass="p-3" actions={<Link to="/announcements" className="btn-quiet !py-0.5 text-xs">{t("See all")}</Link>}>
                 {!d.announcements?.length ? <p className="text-sm text-muted">{t("No announcements right now.")}</p> : <ul className="space-y-2">{d.announcements.slice(0, 3).map((a: any) => (

@@ -86,7 +86,7 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
           return (
             <div role="gridcell" key={ymd(d)} aria-selected={isSel} tabIndex={0} onClick={() => onSelect(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(d); } }}
               className={`paper-cell cal-cell relative flex min-h-[4rem] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[7rem] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
-              <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 font-pixel text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
+              <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 num text-sm ${isToday ? "pxc bg-pink text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
@@ -113,7 +113,7 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
         return (
           <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[5.25rem] bg-surface/60 p-1.5 md:min-h-[16.25rem] ${isToday ? "!bg-pink-soft/60" : ""}`}>
             <header className="mb-1.5 flex items-baseline gap-1.5 border-b-2 border-dashed border-edge pb-1">
-              <span className={`font-pixel text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
+              <span className={`num text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
               <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
               {isToday && <span className="ml-auto pxc bg-pink px-1.5 text-[0.625rem] font-semibold uppercase text-white">{t("Today")}</span>}
             </header>
@@ -147,7 +147,7 @@ export function Agenda({ title, items, empty, action }: { title: string; items: 
           <button type="button" onClick={() => open(e)} className="flex w-full items-stretch overflow-hidden pxc bg-cream text-left hover:brightness-[.98]" style={{ backgroundColor: "rgb(var(--cream))" }}>
             <span className={`grid w-14 shrink-0 place-items-center py-1.5 text-center text-white ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : e.kind === "event" ? "bg-warn" : COLOUR_BG[e.colour] ?? "bg-primary"}`}>
               <span className="text-[0.625rem] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
-              <span className="font-pixel text-2xl leading-none">{e.at.getDate()}</span>
+              <span className="num text-2xl leading-none">{e.at.getDate()}</span>
               <span className="text-[0.625rem] font-semibold uppercase tracking-wider">{e.at.toLocaleDateString(dateLocale(), { month: "short" })}</span>
             </span>
             <span className="relative min-w-0 flex-1 px-2.5 py-1.5">

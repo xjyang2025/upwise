@@ -5,7 +5,8 @@ import crypto from "node:crypto";
 import { h, parse } from "../lib/http.js";
 import { all, insert, one, run, tx, update } from "../lib/db.js";
 import { requireRole, hashPassword, passwordProblems } from "../lib/auth.js";
-import { badRequest, conflict, notFound, nowIso, parseJson, uid, mapAsync, forEachAsync } from "../lib/util.js";
+import { config } from "../lib/config.js";
+import { addDays, badRequest, conflict, dayKey, dowOf, notFound, nowIso, parseJson, uid, mapAsync, forEachAsync, zonedTime } from "../lib/util.js";
 import { audit } from "../lib/audit.js";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "../lib/settings.js";
 import { aiStatus } from "../services/ai/index.js";
@@ -22,18 +23,21 @@ const tempPassword = () => `Up${crypto.randomInt(100000, 999999)}${"abcdefghjkmn
 
 admin.get("/admin/overview", h(async () => {
   const n = async (sql: string, p: unknown[] = []) => (await one<{ n: number }>(sql, p))!.n;
-  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  // "This week" is the calendar week (Monday to Sunday) in the centre's time zone, not the last 7 days.
+  const today = dayKey(new Date(), config.timezone), monday = addDays(today, -dowOf(today));
+  const weekStart = zonedTime(monday, "00:00", config.timezone).toISOString(), weekEnd = zonedTime(addDays(monday, 7), "00:00", config.timezone).toISOString();
   return {
     users: await all<any>("SELECT role, status, COUNT(*) n FROM users GROUP BY role, status"),
     // Everyone who teaches: teacher accounts plus administrators who have a class of their own.
     teaching: await n("SELECT COUNT(*) n FROM users u WHERE u.status='active' AND (u.role='teacher' OR (u.role='admin' AND EXISTS (SELECT 1 FROM classes k WHERE k.teacher_id=u.id AND k.archived=0)))"),
     teaching_admins: await n("SELECT COUNT(*) n FROM users u WHERE u.status='active' AND u.role='admin' AND EXISTS (SELECT 1 FROM classes k WHERE k.teacher_id=u.id AND k.archived=0)"),
     classes: await n("SELECT COUNT(*) n FROM classes WHERE archived=0"), courses: await n("SELECT COUNT(*) n FROM courses WHERE archived=0"),
-    lessons_week: await n("SELECT COUNT(*) n FROM lessons WHERE starts_at >= ? AND starts_at < ? AND status!='cancelled'", [weekAgo, nowIso()]),
-    submissions_week: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),
+    // Lessons of active (not archived) classes, the whole week including those still to come.
+    lessons_week: await n("SELECT COUNT(*) n FROM lessons l JOIN classes k ON k.id=l.class_id WHERE k.archived=0 AND l.starts_at >= ? AND l.starts_at < ? AND l.status!='cancelled'", [weekStart, weekEnd]),
+    submissions_week: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ? AND submitted_at < ?", [weekStart, weekEnd]),
     awaiting_review: await n("SELECT COUNT(*) n FROM submissions WHERE status='needs_review'"),
-    attendance_rate: await (async () => { const r = await one<any>("SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) p, COUNT(*) t FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.starts_at >= ?", [new Date(Date.now() - 30 * 864e5).toISOString()]); return r.t ? Math.round((r.p / r.t) * 100) : null; })(),
-    unrecorded_attendance: await n("SELECT COUNT(*) n FROM lessons WHERE ends_at < ? AND status!='cancelled' AND attendance_recorded_at IS NULL AND starts_at > ?", [nowIso(), new Date(Date.now() - 14 * 864e5).toISOString()]),
+    attendance_rate: await (async () => { const r = await one<any>("SELECT SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END) p, COUNT(*) t FROM attendance a JOIN lessons l ON l.id=a.lesson_id JOIN classes k ON k.id=l.class_id WHERE k.archived=0 AND l.starts_at >= ?", [new Date(Date.now() - 30 * 864e5).toISOString()]); return r.t ? Math.round((r.p / r.t) * 100) : null; })(),
+    unrecorded_attendance: await n("SELECT COUNT(*) n FROM lessons l JOIN classes k ON k.id=l.class_id WHERE k.archived=0 AND l.ends_at < ? AND l.status!='cancelled' AND l.attendance_recorded_at IS NULL AND l.starts_at > ?", [nowIso(), new Date(Date.now() - 14 * 864e5).toISOString()]),
     stale_drafts: await all<any>(`SELECT a.id, a.title, a.due_at, u.name owner FROM assignments a LEFT JOIN users u ON u.id=a.created_by WHERE a.status='draft' AND a.due_at < ? ORDER BY a.due_at LIMIT 10`, [new Date(Date.now() + 7 * 864e5).toISOString()]),
     // Failures older than a week have usually been dealt with (the file re-uploaded); the system status page still lists them.
     jobs: await all<any>("SELECT status, COUNT(*) n FROM jobs WHERE status <> 'failed' OR updated_at >= ? GROUP BY status", [new Date(Date.now() - 7 * 86_400_000).toISOString()]),

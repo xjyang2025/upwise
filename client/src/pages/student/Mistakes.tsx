@@ -64,7 +64,7 @@ function Review(
         <div className="py-6 text-center"><Vignette seed="review-done" pick={2} size={96} /><p className="h2 mt-2">{done ? `Reviewed ${done} card${done > 1 ? "s" : ""}!` : t("Nothing due right now")}</p><p className="text-muted">{t("Cards you found hard come back sooner.")}</p><button className="btn btn-primary mt-4" onClick={close}>{t("Done")}</button></div>
       ) : (
         <div>
-          <div className="mb-3 flex items-center gap-3"><span className="font-pixel text-sm text-muted whitespace-nowrap">{i + 1} / {list.length}</span><div className="flex-1"><ProgressBar value={i} max={list.length} tone="pink" label="Review progress" /></div><Chip tone="sky">{cur.course_name ?? t("General")}</Chip></div>
+          <div className="mb-3 flex items-center gap-3"><span className="num text-sm text-muted whitespace-nowrap">{i + 1} / {list.length}</span><div className="flex-1"><ProgressBar value={i} max={list.length} tone="pink" label="Review progress" /></div><Chip tone="sky">{cur.course_name ?? t("General")}</Chip></div>
           <div className="card-flat p-5"><p className="text-lg font-medium leading-relaxed">{cur.question}</p></div>
           {!show ? <button className="btn btn-primary mt-4" onClick={() => setShow(true)}>{t("Show answer")}</button> : (
             <div className="mt-3">

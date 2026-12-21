@@ -29,9 +29,9 @@ export default function Gradebook() { const t = useT();
         <div className="row row-fill row-stretch g-4">
           <div className="col-lg-4 col-xl-3"><Window title="Class summary" icon="chart" bar="butter-soft" fill bodyClass="p-3 space-y-3">
             <Cols cols={{ xs: 3, lg: 1, xl: 1 }} g={2}>
-              <div className="h-full rounded-2xl bg-sage-soft p-3"><span className="block font-pixel text-3xl text-sage-ink">{avg === null ? "—" : `${avg}%`}</span><span className="text-xs font-semibold">{t("Class average")}</span></div>
-              <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block font-pixel text-3xl text-warn-ink">{toMark}</span><span className="text-xs font-semibold">{t("Waiting to be marked")}</span></div>
-              <div className="h-full rounded-2xl bg-danger-soft p-3"><span className="block font-pixel text-3xl text-danger-ink">{missing}</span><span className="text-xs font-semibold">{t("Missing hand-ins")}</span></div>
+              <div className="h-full rounded-2xl bg-sage-soft p-3"><span className="block num text-3xl text-sage-ink">{avg === null ? "—" : `${avg}%`}</span><span className="text-xs font-semibold">{t("Class average")}</span></div>
+              <div className="h-full rounded-2xl bg-warn-soft p-3"><span className="block num text-3xl text-warn-ink">{toMark}</span><span className="text-xs font-semibold">{t("Waiting to be marked")}</span></div>
+              <div className="h-full rounded-2xl bg-danger-soft p-3"><span className="block num text-3xl text-danger-ink">{missing}</span><span className="text-xs font-semibold">{t("Missing hand-ins")}</span></div>
             </Cols>
             <div><p className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t("Weights")}</p><div className="flex flex-wrap gap-2 text-sm">{Object.entries(g.weights).map(([k, v]) => <span key={k} className="pxc bg-sunken px-2 py-0.5 font-semibold capitalize">{k} {v as number}%</span>)}</div></div>
             <p className="text-xs text-muted">{t("Missing = past due with no hand-in. L = handed in late. Click a mark to open the hand-in.")}</p>

@@ -25,7 +25,7 @@ export default function Grades() { const t = useT();
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{g.courses.map((c: any) => (
               <div key={c.course_id} className="rounded-2xl bg-sunken p-4">
                 <div className="flex items-start justify-between gap-2"><h3 className="font-display text-[1.0625rem] font-semibold leading-tight">{c.name}</h3><span className={`icon-tile !h-8 !w-8 bg-${TILE[c.colour] ?? "primary"}-soft text-${TILE[c.colour] ?? "primary"}-ink`}><Icon name="book" size={15} /></span></div>
-                <div className="mb-3 mt-1 flex items-end justify-between"><span className="font-pixel text-4xl">{c.overall ?? "—"}{c.overall !== null && "%"}</span><span className="text-xs text-muted">{t("weighted overall")}</span></div>
+                <div className="mb-3 mt-1 flex items-end justify-between"><span className="num text-4xl">{c.overall ?? "—"}{c.overall !== null && "%"}</span><span className="text-xs text-muted">{t("weighted overall")}</span></div>
                 <ul className="space-y-2 text-sm">{Object.entries(c.weights).map(([cat, w]) => (
                   <li key={cat}><div className="flex justify-between capitalize"><span>{t(cat)} <span className="text-muted">({w as number}%)</span></span><b>{c.by_category[cat] !== undefined ? `${c.by_category[cat]}%` : t("No marks yet")}</b></div>{c.by_category[cat] !== undefined && <ProgressBar value={c.by_category[cat]} tone={c.colour} />}</li>))}</ul>
                 <p className="mt-2 text-xs text-muted">{t("Categories without marks yet are left out of the overall, not counted as zero.")}</p>

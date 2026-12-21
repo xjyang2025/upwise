@@ -68,7 +68,7 @@ function Notifications() {
     <div className="relative" ref={ref} data-tour="notifications">
       <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setOpen(!open)} aria-label={`${t("Notifications")}${unread ? ` (${unread})` : ""}`} aria-expanded={open}>
         <Icon name="bell" size={18} />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 font-pixel text-[0.625rem] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 num text-[0.625rem] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
         <div className="window pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
@@ -112,7 +112,7 @@ function LevelCard() {
   const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
   return (
     <Link to="/journey" className="block rounded-2xl bg-butter-soft p-3 transition hover:-translate-y-0.5" style={{ border: "1.5px solid rgb(var(--butter) / .6)" }}>
-      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 font-pixel text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} {t("XP")}</span></div>
+      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 num text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} {t("XP")}</span></div>
       <div className="mt-1.5"><ProgressBar value={into} max={span} tone="butter" label={t("Progress to next level")} /></div>
     </Link>
   );

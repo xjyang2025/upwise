@@ -36,6 +36,18 @@ export async function sendEmail(to: string, subject: string, body: string, relat
     return { id, status: "failed" as const };
   }
 }
+/**
+ * In-app notification, plus an email to the same person when email is set up on the server.
+ * Until SMTP is configured, people only see it inside Upwise. The email goes once: only if the in-app one was new.
+ */
+export async function notifyAndEmail(userId: string, type: string, title: string, body: string | null, link: string, dedupeKey?: string) {
+  const fresh = await notify(userId, type, title, body, link, dedupeKey);
+  if (!fresh || !emailConfigured()) return fresh;
+  const u = await one<{ email: string; status: string }>("SELECT email, status FROM users WHERE id=?", [userId]);
+  if (u?.status === "active" && /@/.test(u.email ?? "") && !/@upwise\.demo$/i.test(u.email))
+    void sendEmail(u.email, title, `${body ? `${body}\n\n` : ""}See it in Upwise${config.publicUrl ? `: ${config.publicUrl}${link}` : "."}`, `${type}:${link}`, null).catch(() => undefined);
+  return fresh;
+}
 export const unreadCount = async (userId: string) => (await one<{ n: number }>("SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read_at IS NULL", [userId]))!.n;
 
 /**

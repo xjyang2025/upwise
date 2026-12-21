@@ -135,7 +135,7 @@ function Register({ k }: { k: any }) { const t = useT();
       <Query q={q}>{(r: any) => r.lessons.length === 0 ? <Empty title="No lessons this month" /> : (
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>{t("Student")}</th>{r.lessons.map((l: any) => <th key={l.id} className="text-center"><Link to={`/teach/lessons/${l.id}`} className="link">{fmtDate(l.starts_at)}</Link></th>)}</tr></thead><tbody>
           {r.students.map((s: any) => <tr key={s.id}><td className="font-semibold">{s.name}</td>{r.lessons.map((l: any) => { const m = r.marks.find((x: any) => x.lesson_id === l.id && x.student_id === s.id); return <td key={l.id} className="text-center">{m ? <span title={t(m.status)} aria-label={t(m.status)} className={`inline-grid h-6 w-6 place-items-center pxc font-pixel text-sm ${tone[m.status]}`}>{sym[m.status]}</span> : <span className="text-faint">{l.status === "cancelled" ? "—" : "·"}</span>}</td>; })}</tr>)}
-        </tbody></table><p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">{Object.entries(sym).map(([k, v]) => <span key={k} className="inline-flex items-center gap-1"><span className={`inline-grid h-5 w-5 place-items-center pxc font-pixel text-xs ${tone[k]}`}>{v}</span>{k}</span>)}<span>{t("“·” not recorded")}</span></p></div>)}</Query>
+        </tbody></table><p className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">{Object.entries(sym).map(([k, v]) => <span key={k} className="inline-flex items-center gap-1"><span className={`inline-grid h-5 w-5 place-items-center pxc num text-xs ${tone[k]}`}>{v}</span>{k}</span>)}<span>{t("“·” not recorded")}</span></p></div>)}</Query>
     </Section>
   );
 }

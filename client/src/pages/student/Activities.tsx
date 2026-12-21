@@ -30,7 +30,7 @@ export default function Activities() { const t = useT();
                 <p className="text-sm text-muted">{a.course_name}{a.topic_title ? ` · ${a.topic_title}` : ""}</p>
                 <div className="mt-auto flex items-center justify-between pt-4 text-xs font-medium text-muted">
                   <span>{a.due_at ? dueLabel(a.due_at) : a.attempts ? `Played ${a.attempts}×` : t("Not played yet")}</span>
-                  {a.best !== null && a.max ? <span className="font-pixel text-lg text-primary-ink">{t("Best")} {Math.round((a.best / a.max) * 100)}%</span> : <span className="btn btn-primary btn-sm">{t("Play")}<Icon name="play" size={12} /></span>}
+                  {a.best !== null && a.max ? <span className="num text-lg text-primary-ink">{t("Best")} {Math.round((a.best / a.max) * 100)}%</span> : <span className="btn btn-primary btn-sm">{t("Play")}<Icon name="play" size={12} /></span>}
                 </div>
               </Link>))}</Cols>)}
           </Window>);

@@ -3,7 +3,7 @@
 import { all, run } from "../lib/db.js";
 import { config } from "../lib/config.js";
 import { nowIso } from "../lib/util.js";
-import { emailConfigured, notify, sendEmail } from "./notify.js";
+import { emailConfigured, notify, notifyAndEmail, sendEmail } from "./notify.js";
 import { recipientsOf } from "../lib/access.js";
 
 const MAX_ALERT_MIN = 10080; // one week — the largest alert the class editor offers
@@ -43,8 +43,55 @@ export async function sendOpeningNotices(now = new Date()) {
   let sent = 0;
   for (const a of due) {
     if (!(await run("UPDATE assignments SET notify_at=NULL WHERE id=? AND notify_at IS NOT NULL", [a.id])).changes) continue;
-    for (const s of await recipientsOf(a.id)) { await notify(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`); sent++; }
+    for (const s of await recipientsOf(a.id)) { await notifyAndEmail(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`); sent++; }
   }
   return sent;
 }
 export const dueText = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: config.timezone });
+
+const REMIND_BEFORE_MS = 24 * 3600_000;
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: config.timezone, ...o }).format(new Date(iso));
+const dayKey = (d: Date) => fmt(d.toISOString(), { year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** "Late work is not accepted." / "Late work loses 50%." / "Late work is accepted until 3 Mar, 18:00." — the homework's own rule. */
+export function lateRule(a: { allow_late: any; late_penalty_pct?: number | null; late_cutoff_at?: string | null }) {
+  if (!Number(a.allow_late)) return "Late work is not accepted.";
+  const pct = Number(a.late_penalty_pct) || 0;
+  const until = a.late_cutoff_at ? ` until ${fmt(a.late_cutoff_at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
+  if (pct > 0) return `Late work loses ${pct}%${until ? ` and is accepted only${until}` : ""}.`;
+  return until ? `Late work is accepted${until}.` : "Late work is accepted.";
+}
+
+/** "Due tomorrow, 10:00. Late work loses 50%." (or "Due today, …" / the date when it is further off). */
+export function reminderText(a: { due_at: string; allow_late: any; late_penalty_pct?: number | null; late_cutoff_at?: string | null }, now = new Date()) {
+  const due = new Date(a.due_at);
+  const time = fmt(a.due_at, { hour: "2-digit", minute: "2-digit" });
+  const day = dayKey(due) === dayKey(now) ? "today" : dayKey(due) === dayKey(new Date(now.getTime() + 86400_000)) ? "tomorrow" : fmt(a.due_at, { weekday: "short", day: "numeric", month: "short" });
+  return due < now ? `The deadline was ${dueText(a.due_at)}. ${lateRule(a)}` : `Due ${day}, ${time}. ${lateRule(a)}`;
+}
+
+/** Students on the assignment who haven't handed anything in. */
+export async function notHandedIn(assignmentId: string) {
+  const done = new Set((await all<{ student_id: string }>("SELECT DISTINCT student_id FROM submissions WHERE assignment_id=? AND submitted_at IS NOT NULL", [assignmentId])).map((r) => r.student_id));
+  return (await recipientsOf(assignmentId)).filter((r) => !done.has(r.id));
+}
+
+/**
+ * One day before the deadline, reminds students who haven't handed in. Once per due time; skipped when the work
+ * was published (or opened) less than a day before it is due, since students were only just told about it,
+ * and for paper work (kind offline), which isn't handed in through Upwise.
+ */
+export async function sendDueReminders(now = new Date()) {
+  const due = await all<any>(`SELECT id, title, category, kind, due_at, allow_late, late_penalty_pct, late_cutoff_at, available_from, published_at FROM assignments
+    WHERE status='published' AND auto_remind=1 AND kind <> 'offline' AND notify_at IS NULL AND due_at > ? AND due_at <= ? AND (due_reminded_for IS NULL OR due_reminded_for <> due_at)`,
+    [now.toISOString(), new Date(now.getTime() + REMIND_BEFORE_MS).toISOString()]);
+  let sent = 0;
+  for (const a of due) {
+    if (!(await run("UPDATE assignments SET due_reminded_for=due_at WHERE id=? AND (due_reminded_for IS NULL OR due_reminded_for <> due_at)", [a.id])).changes) continue;
+    const toldAt = Math.max(new Date(a.published_at ?? 0).getTime(), a.available_from ? new Date(a.available_from).getTime() : 0);
+    if (new Date(a.due_at).getTime() - toldAt < REMIND_BEFORE_MS) continue;
+    const body = reminderText(a, now);
+    for (const s of await notHandedIn(a.id)) if (await notifyAndEmail(s.id, "reminder", `Reminder: ${a.title}`, body, `/homework/${a.id}`, `due:${a.id}:${a.due_at}`)) sent++;
+  }
+  return sent;
+}

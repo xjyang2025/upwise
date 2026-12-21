@@ -9,10 +9,11 @@ import { assignmentFor, isRecipient, recipientsOf, staffClassIds, studentClassId
 import { audit } from "../lib/audit.js";
 import { storeFile, fileRow } from "../services/storage.js";
 import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, rawScore, rubricCoverage } from "../services/marking/service.js";
-import { notify, notifyHandIn, sendEmail } from "../services/notify.js";
+import { notifyAndEmail, notifyHandIn, sendEmail } from "../services/notify.js";
 import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
 import { getSettings } from "../lib/settings.js";
-import { dueText } from "../services/reminders.js";
+import { dueText, notHandedIn, reminderText } from "../services/reminders.js";
+import { spellingSlip } from "../services/marking/engine.js";
 import { essayCfg, startSession, getSession, saveDraft, setPaused, submitSession, extendSession, sessionState } from "../services/writing.js";
 
 export const assignments = Router();
@@ -29,7 +30,7 @@ const AsgBody = z.object({
   course_id: z.string(), topic_id: z.string().nullable().optional(), lesson_id: z.string().nullable().optional(), title: z.string().trim().min(1).max(160),
   instructions: z.string().max(10_000).nullable().optional(), kind: z.enum(["questions", "file", "essay", "activity", "offline"]), category: z.enum(["homework", "quiz", "exam", "essay"]).default("homework"),
   answer_key_id: z.string().nullable().optional(), activity_id: z.string().nullable().optional(), rubric_id: z.string().nullable().optional(), max_marks: z.number().min(0).max(1000).optional(),
-  available_from: zDate.nullable().optional(), due_at: zDate, allow_late: z.boolean().optional(), late_cutoff_at: zDate.nullable().optional(), late_penalty_pct: z.number().min(0).max(100).optional(),
+  available_from: zDate.nullable().optional(), due_at: zDate, allow_late: z.boolean().optional(), late_cutoff_at: zDate.nullable().optional(), late_penalty_pct: z.number().min(0).max(100).optional(), auto_remind: z.boolean().optional(),
   max_attempts: z.number().int().min(1).max(10).optional(), show_answers: z.boolean().optional(), submission_modes: z.array(z.enum(["online", "upload"])).min(1).optional(),
   essay: EssayBody.optional(), class_ids: z.array(z.string()).min(1), student_ids: z.array(z.string()).optional(),
   material_ids: z.array(z.string()).max(20).optional(),
@@ -150,7 +151,7 @@ assignments.patch("/assignments/:id", staff, h(async (req) => {
   await tx(async () => { await update("assignments", a.id, { ...rowFrom(body), ...notifyAt }); await setTargets(a.id, body.class_ids, body.student_ids); await setMaterials(a.id, a.course_id, body.material_ids); });
   if (body.due_at && body.due_at !== a.due_at) {
     await audit(req, "assignment.deadline_change", "assignment", a.id, { old: a.due_at, new: body.due_at, reason });
-    if (a.status === "published") for (const s of await recipientsOf(a.id)) await notify(s.id, "deadline", `New due date: ${a.title}`, `Now due ${new Date(body.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.`, `/homework/${a.id}`);
+    if (a.status === "published") for (const s of await recipientsOf(a.id)) await notifyAndEmail(s.id, "deadline", `New due date: ${a.title}`, `Now due ${dueText(body.due_at)}.`, `/homework/${a.id}`);
   } else await audit(req, "assignment.update", "assignment", a.id, body);
   return { ok: true };
 }));
@@ -178,7 +179,7 @@ assignments.post("/assignments/:id/publish", staff, h(async (req) => {
   const max = await maxMarksFor(a);
   await run("UPDATE assignments SET status='published', published_at=?, max_marks=?, notify_at=? WHERE id=?", [nowIso(), max, notifyMode === "now" && opensLater ? a.available_from : null, a.id]);
   if (a.kind === "activity") await run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?) WHERE id=?", [nowIso(), a.activity_id]);
-  if (notifyMode === "now" && !opensLater) for (const s of await recipientsOf(a.id)) await notify(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`);
+  if (notifyMode === "now" && !opensLater) for (const s of await recipientsOf(a.id)) await notifyAndEmail(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`);
   await audit(req, "assignment.publish", "assignment", a.id, { notify: notifyMode, ...(notifyMode === "now" && opensLater ? { notify_at: a.available_from } : {}) });
   return { ok: true, notified: notifyMode === "now" && !opensLater, notify_at: notifyMode === "now" && opensLater ? a.available_from : null };
 }));
@@ -192,7 +193,7 @@ assignments.post("/assignments/:id/duplicate", staff, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
   const id = uid("a_");
   await tx(async () => {
-    const { id: _i, status, published_at, created_at, created_by, notify_at: _n, ...rest } = a;
+    const { id: _i, status, published_at, created_at, created_by, notify_at: _n, due_reminded_for: _r, ...rest } = a;
     await insert("assignments", { ...rest, id, title: `${a.title} (copy)`, status: "draft", created_by: req.user!.id, created_at: nowIso() });
     for (const r of await all<any>("SELECT class_id FROM assignment_classes WHERE assignment_id=?", [a.id])) await insert("assignment_classes", { assignment_id: id, class_id: r.class_id });
     await run("INSERT INTO assignment_materials (assignment_id, material_id, position) SELECT ?, material_id, position FROM assignment_materials WHERE assignment_id=?", [id, a.id]);
@@ -281,8 +282,12 @@ async function studentSubmission(s: any, a: any) {
     released_at: s.released_at, score: released ? s.score : null, max_score: released ? s.max_score : null, penalty_pct: released ? s.penalty_pct : null, feedback: released || s.status === "returned" ? s.feedback : null,
   };
   if (released) {
-    out.results = (await all<any>(`SELECT ar.item_id, ar.student_answer, ar.final_marks, ar.final_result, ar.feedback, k.label, k.prompt, k.marks, k.answer, k.alternatives_json, k.explanation, k.unit, k.image_file_id FROM answer_results ar JOIN key_items k ON k.id=ar.item_id
-      WHERE ar.submission_id=? ORDER BY k.position`, [s.id])).map((r) => ({ ...r, answer: a.show_answers ? r.answer : null, alternatives_json: undefined, explanation: a.show_answers ? r.explanation : null }));
+    out.results = (await all<any>(`SELECT ar.item_id, ar.student_answer, ar.final_marks, ar.final_result, ar.feedback, k.label, k.prompt, k.marks, k.answer, k.alternatives_json, k.explanation, k.unit, k.image_file_id, k.qtype, k.case_sensitive FROM answer_results ar JOIN key_items k ON k.id=ar.item_id
+      WHERE ar.submission_id=? ORDER BY k.position`, [s.id])).map(({ qtype, case_sensitive, ...r }) => {
+      // A word answer given marks despite a small spelling slip: show the right spelling (it's the student's own answer, so this is safe even with answers hidden).
+      const spelling = qtype === "short" && ["correct", "partial"].includes(r.final_result) ? spellingSlip(r.student_answer, [r.answer, ...parseJson<string[]>(r.alternatives_json, [])], !!Number(case_sensitive)) : null;
+      return { ...r, answer: a.show_answers ? r.answer : null, alternatives_json: undefined, explanation: a.show_answers ? r.explanation : null, ...(spelling ? { spelling } : {}) };
+    });
     out.rubric_scores = parseJson(s.rubric_scores_json, null);
   }
   if (released || s.status === "returned") out.comments = await all<any>("SELECT c.id, c.quote, c.body, c.created_at, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]);
@@ -359,7 +364,10 @@ assignments.post("/assignments/:id/submit", student, upload.single("file"), h(as
   } else {
     answers = parse(z.object({ answers: z.record(z.string(), z.any()) }), typeof req.body.answers === "string" ? { answers: JSON.parse(req.body.answers) } : req.body).answers;
     const items = await keyItems(a.answer_key_id);
-    if (!Object.values(answers).some((v) => String(v ?? "").trim())) throw badRequest("Answer at least one question before handing in.");
+    // Every question needs an answer before handing in (a photo or PDF upload can't be checked this way, so it skips this).
+    const filled = (v: unknown) => (Array.isArray(v) ? v.some((x) => String(x ?? "").trim()) : String(v ?? "").trim() !== "");
+    const unanswered = items.filter((i) => !filled(answers[i.label])).map((i) => i.label);
+    if (unanswered.length) throw badRequest(`Answer every question before handing in. Still blank: ${unanswered.length > 8 ? `${unanswered.slice(0, 8).join(", ")} and ${unanswered.length - 8} more` : unanswered.join(", ")}.`, { unanswered });
     for (const k of Object.keys(answers)) if (!items.some((i) => i.label === k)) delete answers[k];
   }
   const now = nowIso(), late = new Date(now) > new Date(a.due_at);
@@ -529,7 +537,7 @@ assignments.post("/submissions/:id/return", staff, h(async (req) => {
   const { s, a } = await subFor(req);
   const b = parse(z.object({ message: z.string().trim().min(3).max(2000) }), req.body);
   await run("UPDATE submissions SET status='returned', feedback=?, updated_at=? WHERE id=?", [b.message, nowIso(), s.id]);
-  await notify(s.student_id, "homework", `Please revise: ${a.title}`, b.message, `/homework/${a.id}`);
+  await notifyAndEmail(s.student_id, "homework", `Please revise: ${a.title}`, b.message, `/homework/${a.id}`);
   await audit(req, "submission.return", "submission", s.id);
   return { ok: true };
 }));
@@ -572,9 +580,9 @@ assignments.post("/assignments/:id/bulk", staff, h(async (req) => {
     });
     return { accepted: n };
   }
-  const submitted = new Set(latest.filter((s) => s.submitted_at).map((s) => s.student_id));
-  const missing = (await recipientsOf(a.id)).filter((r) => !submitted.has(r.id));
-  for (const m of missing) await notify(m.id, "reminder", `Reminder: ${a.title}`, `Due ${new Date(a.due_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`, `/homework/${a.id}`, `remind:${a.id}:${nowIso().slice(0, 13)}`);
+  const missing = await notHandedIn(a.id);
+  const text = reminderText(a);
+  for (const m of missing) await notifyAndEmail(m.id, "reminder", `Reminder: ${a.title}`, text, `/homework/${a.id}`, `remind:${a.id}:${nowIso().slice(0, 13)}`);
   return { reminded: missing.length };
 }));
 

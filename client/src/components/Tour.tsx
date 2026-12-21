@@ -187,7 +187,7 @@ function TourRunner({ def, onDone }: { def: TourDef; onDone: () => void }) {
           <div className="window-bar" style={{ ["--bar" as any]: "rgb(var(--butter-soft))" }}>
             <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
             <span className="flex-1 truncate text-[0.875rem]">{t(def.title)}</span>
-            <span className="font-pixel text-xs text-muted">{i + 1}/{def.steps.length}</span>
+            <span className="num text-xs text-muted">{i + 1}/{def.steps.length}</span>
           </div>
           <div className="flex gap-3 p-4">
             <span className="shrink-0 -mt-1" aria-hidden="true" dangerouslySetInnerHTML={{ __html: guide }} />
@@ -227,7 +227,7 @@ function HelpCenter({ open, onClose, role, seen, onStart, onReset }: { open: boo
     </>}>
       <p className="text-sm text-muted">{t("Each page has a short walkthrough. Pick one to replay it, or press the Guide button on any page.")}</p>
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-sunken p-3">
-        <span className="font-pixel text-2xl text-primary-ink">{done}/{list.length}</span>
+        <span className="num text-2xl text-primary-ink">{done}/{list.length}</span>
         <div className="flex-1"><div className="bar"><span className="bg-primary" style={{ width: `${list.length ? (done / list.length) * 100 : 0}%` }} /></div></div>
         <span className="text-xs text-muted">{t(AREA[role] ?? "Guides")}</span>
       </div>

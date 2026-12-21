@@ -165,6 +165,8 @@ img, svg { max-width: 100%; }
   /* ── Type */
   .chip { @apply inline-flex items-center gap-1 px-2.5 py-[4px] text-[11.5px] font-semibold whitespace-nowrap leading-none rounded-full; }
   .pixel { @apply font-pixel; letter-spacing: .01em; }
+  /* Numbers (scores, counts, dates, times) use the normal font, with even-width digits so columns line up. */
+  .num { @apply font-sans font-semibold tabular-nums; letter-spacing: 0; }
   .h1 { @apply font-display text-[26px] sm:text-[30px] font-semibold leading-[1.15] text-ink; letter-spacing: -.01em; }
   .h2 { @apply font-display text-[18px] font-semibold leading-tight text-ink; }
   .h3 { @apply font-semibold text-base text-ink; }
@@ -233,7 +235,7 @@ img, svg { max-width: 100%; }
 .menu-item { @apply flex w-full items-center gap-2.5 px-2 py-1.5 text-sm font-medium text-ink rounded-xl text-left; }
 .menu-item:hover { @apply bg-sunken; }
 
-.hud { @apply inline-flex shrink-0 items-center gap-1.5 px-2.5 h-9 whitespace-nowrap font-pixel text-[17px] text-ink; border-radius: 10px; background: rgb(var(--cream)); border: 2px solid rgb(var(--plum)); box-shadow: 0 2px 0 rgb(var(--plum)); transition: transform .1s; }
+.hud { @apply inline-flex shrink-0 items-center gap-1.5 px-2.5 h-9 whitespace-nowrap font-sans font-semibold tabular-nums text-[15px] text-ink; border-radius: 10px; background: rgb(var(--cream)); border: 2px solid rgb(var(--plum)); box-shadow: 0 2px 0 rgb(var(--plum)); transition: transform .1s; }
 .hud:hover { transform: translateY(-1px); }
 .night .hud { border-color: rgb(var(--edge-strong)); box-shadow: 0 2px 0 rgb(0 0 0 / .6); }
 .sticker { animation: sticker 3s steps(2) infinite; }
