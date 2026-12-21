@@ -4,7 +4,11 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fmtDate, relTime } from "../../lib/format";
 import { Chip, Empty, Icon, PageHeader, Query, Section } from "../../components/ui";
+import { downloadUrl, FileLink } from "../../components/FileViewer";
 import { useT } from "../../lib/i18n";
+
+/** Phones and tablets show nothing, or only page 1, when a PDF is put inside a page. */
+const TOUCH = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; fallbackText?: string | null }) { const t = useT();
   const q = useQuery({ queryKey: ["preview", fileId], queryFn: () => api.get(`/files/${fileId}/preview`), enabled: !!fileId, staleTime: 600_000 });
@@ -14,15 +18,14 @@ export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; 
       <div>
         {p.kind === "html" && <div className="prose-essay" dangerouslySetInnerHTML={{ __html: p.html }} />}
         {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[0.9375rem] leading-relaxed">{p.text || t("This file has no readable text.")}</pre>}
-        {/* Phone browsers don't show a PDF inside a page (the frame stays blank), so they get a button instead. */}
         {p.kind === "pdf" && <>
-          <iframe title={p.name} src={p.url} className="hidden h-[75vh] w-full pxc border-2 border-edge bg-white md:block" />
-          <div className="rounded-2xl bg-sunken p-4 text-sm md:hidden"><p className="mb-2 text-muted">{t("PDFs open in your phone's viewer.")}</p><a className="btn btn-primary btn-sm" href={p.url} target="_blank" rel="noopener noreferrer"><Icon name="file" size={14} /> {t("Open the PDF")}</a></div>
+          <iframe title={p.name} src={p.url} className={`hidden h-[75vh] w-full pxc border-2 border-edge bg-white ${TOUCH ? "" : "md:block"}`} />
+          <div className={`rounded-2xl bg-sunken p-4 text-sm ${TOUCH ? "" : "md:hidden"}`}><FileLink fileId={fileId} name={p.name} kind="pdf" className="btn btn-primary"><Icon name="file" size={14} /> {t("Open the PDF")}</FileLink></div>
         </>}
         {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] max-w-full pxc border-2 border-edge" />}
         <div className="mt-3 flex flex-wrap gap-2">
-          {(p.kind === "pdf" || p.kind === "image") && <a className="btn btn-soft btn-sm hidden md:inline-flex" href={p.url} target="_blank" rel="noopener noreferrer"><Icon name="eye" size={14} /> {t("Open in new tab")}</a>}
-          <a className="btn btn-soft btn-sm" href={`/api/files/${fileId}`} download={p.name}><Icon name="file" size={14} /> {t("Download {name}", { name: p.name })}</a>
+          {(p.kind === "pdf" || p.kind === "image") && <FileLink fileId={fileId} name={p.name} kind={p.kind} className={`btn btn-soft btn-sm ${p.kind === "pdf" ? `hidden ${TOUCH ? "" : "md:inline-flex"}` : ""}`}><Icon name="eye" size={14} /> {t("Full screen")}</FileLink>}
+          <a className="btn btn-soft btn-sm" href={downloadUrl(fileId)} download={p.name}><Icon name="file" size={14} /> {t("Download {name}", { name: p.name })}</a>
         </div>
       </div>
     )}</Query>
