@@ -7,7 +7,7 @@ Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees) | `npm test` (with `DATABASE_URL` set) | **70 / 70 pass** |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, job recovery) | `npm test` (with `DATABASE_URL` set) | **71 / 71 pass** |
 | End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **40 / 40 pass** (about 1.7 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -54,6 +54,11 @@ Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - A per-month class charges its fee once, if the student was enrolled at any time that month. Per-term classes are left out.
 - Past lessons with no register taken are counted, so the admin is warned that a bill may be short.
 - Discounts, extra charges and payments add up to the amount still to pay.
+
+**Background jobs after a restart (`tests/jobs.test.ts`)**
+
+- A job that was cut off on its last attempt (for example, a scan too big for the server's memory) is marked failed and its uploader is told, instead of being run again and stopping the server again.
+- Other interrupted jobs wait a minute before running again, so the site is back first.
 
 **Setting homework (teacher feedback, `tests/homeworkSetup.test.ts`)**
 
