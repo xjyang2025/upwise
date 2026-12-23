@@ -145,7 +145,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             {p.next_reward && <p className="text-sm text-muted">{t(p.next_reward.at - p.streak === 1 ? "1 more day for {coins} coins and {food} meals" : "{n} more days for {coins} coins and {food} meals", { n: p.next_reward.at - p.streak, coins: p.next_reward.coins, food: p.next_reward.food })}</p>}</div></div>
             <div className="mt-2.5 flex gap-1" aria-hidden="true">{Array.from({ length: Math.min(14, p.next_reward?.at ?? 14) }, (_, k, of = Math.min(14, p.next_reward?.at ?? 14)) => <i key={k} className={`h-2 flex-1 rounded-full ${k < Math.round((p.streak / (p.next_reward?.at ?? 14)) * of) ? "bg-streak" : "bg-plum/10"}`} />)}</div>
             <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>{p.rest_days > 0 ? t(Number(p.rest_days) === 1 ? "1 rest day saved for a day you miss" : "{n} rest days saved for days you miss", { n: p.rest_days }) : t("7 days in a row earn a rest day")}</span>{!p.paused && <button className="link" onClick={() => setAsk(true)}>{t("Going away?")}</button>}</p></section></>}
-          <section className="card px-5 py-4">
+          <section className={`card px-5 py-4 ${tab === "care" && p.asleep ? "hidden" : ""}`}>
           <div data-tour="pet-panel">
           {tab === "care" && (
             <div className="grid gap-x-6 gap-y-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
