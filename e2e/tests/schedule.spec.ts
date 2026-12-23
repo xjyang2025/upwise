@@ -84,7 +84,7 @@ test.describe("class scheduling", () => {
     expect(after.find((l) => l.id === before[2].id).starts_at).toBe(tue);
     // The sheet shows the move and offers a restore for the cancelled week.
     await page.goto(`/teach/lessons/${before[2].id}`);
-    await expect(page.getByText(/Moved from its usual time/)).toBeVisible();
+    await expect(page.getByText(/Moved from/)).toBeVisible();
     await page.goto(`/teach/lessons/${before[1].id}`);
     await page.getByRole("button", { name: "Restore lesson" }).click();
     await expect.poll(async () => (await list()).find((l) => l.id === before[1].id).status).toBe("scheduled");

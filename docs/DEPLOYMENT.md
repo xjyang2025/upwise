@@ -84,6 +84,10 @@ Render shows this page when the Upwise server isn't running. Open the service in
 
 The same `Dockerfile` works on Railway, Fly.io or any Docker host. Set `DATABASE_URL`, set `COOKIE_SECURE=true` behind HTTPS, and set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_NAME` for the first start.
 
+## A separate demo copy
+
+`render.demo.yaml` puts a sample copy online with its own database and made-up people, so it can be explored without touching a live site. In Render choose **New › Blueprint**, pick this repository and branch, and set the Blueprint path to `render.demo.yaml`. The sign-in page then offers **Enter as a tutor** and **Enter as a student**. Never point `DEMO_DATABASE_URL` at a real centre's database; the sample data is only added when the database is empty.
+
 ## Option B: your own server
 
 ## 1. Install and build

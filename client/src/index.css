@@ -87,7 +87,7 @@ img, svg { max-width: 100%; }
   .paper-cell { background: transparent; border-right: 1px solid rgb(var(--line)); border-bottom: 1px solid rgb(var(--line)); }
   .paper-cell:nth-child(7n) { border-right: 0; }
   @media (min-width: 1024px) {
-    .cal-fit { height: calc(100dvh - 7.5rem); display: flex; flex-direction: column; overflow: hidden; }
+    .cal-fit { height: calc(100dvh - 7.875rem); display: flex; flex-direction: column; overflow: hidden; }
     .cal-fit .cal-body { flex: 1 1 0; min-height: 0; }
     .cal-fit .cal-fill { height: 100%; min-height: 0; display: flex; flex-direction: column; }
     .cal-fit .cal-grow { flex: 1 1 0; min-height: 0; }

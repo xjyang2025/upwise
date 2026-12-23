@@ -17,6 +17,13 @@ test.describe.serial("private tutoring", () => {
     await expect(page.getByRole("dialog", { name: "Student added" })).toBeVisible();
     const s = ((await api(page, "GET", "/teach/students")).body as any); const list = s.items ?? s;
     studentId = list.find((x: any) => x.name === "Nora Lim").id;
+    const k = ((await api(page, "GET", `/teach/students/${studentId}`)).body.classes as any[])[0];
+    const at = (d: number, h: number) => { const x = new Date(Date.now() + d * 864e5); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+    const slots = [{ starts_at: at(30, 7), duration_min: 45 }, { starts_at: at(33, 6), duration_min: 60 }];
+    expect((await api(page, "POST", `/classes/${k.id}/lessons/book`, { slots })).status).toBe(200);
+    expect((await api(page, "POST", `/classes/${k.id}/lessons/book`, { slots: [slots[0]] })).status).toBe(409); // clash is caught
+    await page.goto(`/teach/students/${studentId}`);
+    await expect(page.getByText("Next lesson")).toBeVisible();
     await noErrors(page);
   });
 
@@ -44,7 +51,7 @@ test.describe.serial("private tutoring", () => {
 
   test("feedback is saved for the student, private notes stay with the tutor", async ({ page, browser }) => {
     await login(page, USERS.tan);
-    const put = await api(page, "PUT", `/lessons/${lessonId}/writeup`, { recap: "Photo cards", notes: "SECRET-TUTOR-NOTE", feedback: [{ student_id: (await api(page, "GET", `/lessons/${lessonId}`)).body.roster[0].student_id, effort: 4, went_well: "Confident answers", next_step: "Learn five time phrases", private_note: "SECRET-PRIVATE" }] });
+    const put = await api(page, "PUT", `/lessons/${lessonId}/writeup`, { recap: "Photo cards", notes: "SECRET-TUTOR-NOTE", students: [{ student_id: (await api(page, "GET", `/lessons/${lessonId}`)).body.roster[0].id, effort: 4, went_well: "Confident answers", next_step: "Learn five time phrases", private_note: "SECRET-PRIVATE" }] });
     expect(put.status).toBe(200);
     const ctx = await browser.newContext(); const p2 = await ctx.newPage(); await login(p2, USERS.mei);
     const seen = JSON.stringify((await api(p2, "GET", `/lessons/${lessonId}`)).body);
