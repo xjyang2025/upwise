@@ -300,16 +300,16 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         <button className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(draftKey(x.id)); setDraft(null); }}>{t("Discard")}</button>
       </div>}
       <Section title="Settings" icon="gear" tone="lilac">
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-4 lg:grid-cols-2"><div className="grid content-start gap-3 sm:grid-cols-2">
           <Field label="Title"><input className="input" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
           {sections.length ? <Field label="Difficulty"><p className="pt-2 text-sm text-muted">{t("Set for each level below.")}</p></Field>
             : <Field label="Difficulty"><select className="input" value={meta.difficulty} onChange={(e) => setMeta({ ...meta, difficulty: e.target.value })}>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>}
           <Field label="Purpose"><select className="input" value={meta.purpose} onChange={(e) => setMeta({ ...meta, purpose: e.target.value })}>{["practice", "revision", "challenge", "homework"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>
           <Field label="Time limit (min, optional)"><input className="input" type="number" min={1} max={180} value={meta.timeLimitMin} onChange={(e) => setMeta({ ...meta, timeLimitMin: e.target.value })} /></Field>
         </div>
-        <div className="mt-3"><NotesEditor label={t("Instructions / notes for students (optional)")} value={meta.instructions} onChange={(v) => setMeta({ ...meta, instructions: v })}
+        <div><NotesEditor label={t("Instructions / notes for students (optional)")} value={meta.instructions} onChange={(v) => setMeta({ ...meta, instructions: v })}
           placeholder={t("What to do, tips, or links to read first. For example:\n- Read [the notes](https://…) before you start\n- **Level 2** needs full sentences")}
-          hint={t("Students see this before they start and can open it while they work. Use the buttons for bold, italic, bullet points and links.")} /></div>
+          hint={t("Students see this before they start and can open it while they work. Use the buttons for bold, italic, bullet points and links.")} /></div></div>
       </Section>
       {canLevel && <Section title="Levels" icon="target" tone="peach">
         {!sections.length ? <div className="flex flex-wrap items-center gap-3">
@@ -355,7 +355,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           {sel.length > 0 && dirty && <span className="text-xs text-muted">{t("Save your changes first, then copy or move.")}</span>}
         </div>
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t("Students have played this activity, so the questions are locked. Duplicate it to make changes.")}</p>}
-        <ol className="space-y-3">
+        <ol className="grid items-start gap-3 lg:grid-cols-2">
           {items.map((it, i) => {
             const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
             // A question being written for the first time isn't nagged until a save; anything else shows why it needs fixing.
@@ -364,9 +364,9 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
             const head = sec && (i === 0 || (sections.find((s) => s.id === items[i - 1].section) ?? sections[0]).id !== sec.id);
             return (
               <React.Fragment key={it.id}>
-              {head && <li className="flex items-center gap-2 pt-2 font-semibold"><Icon name="target" size={14} />{sec.title || t("Untitled level")}{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}</li>}
+              {head && <li className="col-span-full flex items-center gap-2 pt-2 font-semibold"><Icon name="target" size={14} />{sec.title || t("Untitled level")}{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}</li>}
               <li ref={(el) => { refs.current[it.id] = el; }} data-testid={`question-${i + 1}`} style={{ scrollMarginTop: 80 }}
-                className={`pxc border-2 p-3 ${drag && drag.over === i && drag.from !== i ? "border-primary" : showProbs && tried ? "border-danger" : "border-edge"} ${drag?.from === i ? "opacity-50" : ""}`}
+                className={`pxc min-w-0 border-2 p-3 ${isOpen && (FIELDS[kind] ?? []).length !== 2 ? "lg:col-span-2" : ""} ${drag && drag.over === i && drag.from !== i ? "border-primary" : showProbs && tried ? "border-danger" : "border-edge"} ${drag?.from === i ? "opacity-50" : ""}`}
                 draggable={!locked && armed === it.id}
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ from: i, over: i }); }}
                 onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.over !== i) setDrag({ ...drag, over: i }); }}

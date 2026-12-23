@@ -11,6 +11,7 @@ import { NewReport, ReportRow } from "./Reports";
 import { BookLessons } from "../../components/Booking";
 import { useT } from "../../lib/i18n";
 import { srv } from "../../lib/server-text";
+import { Flow, Wide } from "../../components/Flow";
 
 export default function StudentProfile() { const t = useT();
   const { id } = useParams();
@@ -29,18 +30,15 @@ export default function StudentProfile() { const t = useT();
       <Tabs tabs={[["overview", "Overview"], ["lessons", "Lessons"], ["work", "Work"], ["reports", t("Reports ({n})", { n: reports.data?.length ?? 0 })]]} value={tab} onChange={setTab} />
       {tab === "overview" && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{facts.map(([l, v, n], i) => <Stat key={l} label={l} value={v} sub={n} icon={["chart", "check", "flame", "notebook"][i]} tone={["sage", "butter", "peach", "lilac"][i]} />)}</div>
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <div className="space-y-5">
-            <Section icon="trend" tone="sage" title="Marks over time">{marks.length > 1 ? <TrendChart label={t("Marks over time")} points={marks.map((x: any) => ({ label: x.title, value: Math.round((x.score / x.max_score) * 100), note: fmtDate(x.submitted_at), detail: `${x.score}/${x.max_score}` }))} /> : <Empty compact icon="chart" title="Not enough marks yet">{t("The chart starts after two marked pieces of work.")}</Empty>}</Section>
-            {s.classes.map((k: any) => k.topics.length > 0 && <Section key={k.id} icon="book" tone="lilac" title={k.course_name} sub="Topics so far"><BarRows empty="No scores yet" rows={k.topics.map((x: any) => ({ id: x.id, label: x.title, value: x.student.mastery, tone: x.student.mastery !== null && x.student.mastery < 60 ? "danger" : x.student.state === "catchup" || (x.student.mastery ?? 100) < 70 ? "warn" : "primary", note: x.student.reasons.length ? x.student.reasons.map(srv).join(" · ") : undefined }))} /></Section>)}
-          </div>
-          <div className="space-y-5">
+        <Flow>
+            <Wide><Section icon="trend" tone="sage" title="Marks over time">{marks.length > 1 ? <TrendChart label={t("Marks over time")} points={marks.map((x: any) => ({ label: x.title, value: Math.round((x.score / x.max_score) * 100), note: fmtDate(x.submitted_at), detail: `${x.score}/${x.max_score}` }))} /> : <Empty compact icon="chart" title="Not enough marks yet">{t("The chart starts after two marked pieces of work.")}</Empty>}</Section></Wide>
             <Section icon="calendar" tone="sky" title="Next lesson">{next ? <Link to={`/teach/lessons/${next.id}`} className="flex items-center gap-3 hover:underline"><i className={`h-10 w-1 rounded-full ${COLOUR_BG[next.colour] ?? "bg-primary"}`} /><span><b className="block">{fmtDateTime(next.starts_at)}</b><span className="text-sm text-muted">{next.title}</span></span></Link> : <p className="text-muted">{t("Nothing booked.")} {solo && <button className="link" onClick={() => setBook(solo)}>{t("Book a lesson")}</button>}</p>}</Section>
             <Section icon="users" tone="peach" title="Parent or guardian" action={<button className="btn-quiet" onClick={() => setEdit(true)}><Icon name="edit" size={14} />{t("Edit")}</button>}>{s.guardian_name || s.guardian_email || s.guardian_phone ? <ul className="space-y-1.5"><li className="font-semibold">{s.guardian_name}</li>{s.guardian_email && <li><a className="link break-all" href={`mailto:${s.guardian_email}`}>{s.guardian_email}</a></li>}{s.guardian_phone && <li><a className="link" href={`tel:${s.guardian_phone}`}>{s.guardian_phone}</a></li>}</ul> : <p className="text-muted">{t("Add a contact so you can send reports home.")}</p>}</Section>
+            {s.classes.map((k: any) => k.topics.length > 0 && <Section key={k.id} icon="book" tone="lilac" title={k.course_name} sub="Topics so far"><BarRows empty="No scores yet" rows={k.topics.map((x: any) => ({ id: x.id, label: x.title, value: x.student.mastery, tone: x.student.mastery !== null && x.student.mastery < 60 ? "danger" : x.student.state === "catchup" || (x.student.mastery ?? 100) < 70 ? "warn" : "primary", note: x.student.reasons.length ? x.student.reasons.map(srv).join(" · ") : undefined }))} /></Section>)}
             <StudentPayments id={s.id} />
             {s.pet && <PetBreak id={s.id} pet={s.pet} />}
             <Section icon="gamepad" tone="butter" title="Practice">{!s.activity.length ? <p className="text-muted">{t("No activities played yet.")}</p> : <ul className="rows">{s.activity.slice(0, 5).map((a: any, i: number) => <li key={i} className="flex items-baseline justify-between gap-3 !py-2"><span className="min-w-0"><span className="block truncate">{a.title}</span><span className="text-sm text-muted">{relTime(a.finished_at)}</span></span><b className="num">{a.score}/{a.max_score}</b></li>)}</ul>}</Section>
-          </div></div></>}
+        </Flow></>}
       {tab === "lessons" && <Section icon="calendar" tone="sky" title="Lessons so far" sub="Attendance and what you wrote, newest first">{!past.length ? <Empty compact title="No lessons yet" icon="calendar" /> : <ul className="rows">{past.map((l: any) => <li key={l.id} className="grid gap-x-5 gap-y-1 !py-4 sm:grid-cols-[7rem_1fr_auto]"><span className="text-muted">{fmtDate(l.starts_at, { weekday: "short", day: "numeric", month: "short" })}</span>
           <div className="min-w-0 space-y-1"><Link to={`/teach/lessons/${l.id}`} className="font-semibold hover:underline">{l.title}</Link>{l.recap && <p>{l.recap}</p>}{l.went_well && <p><b className="font-semibold">{t("Went well:")}</b> {l.went_well}</p>}{l.next_step && <p><b className="font-semibold">{t("Next:")}</b> {l.next_step}</p>}{l.private_note && <p className="flex items-start gap-1.5 text-sm text-muted"><Icon name="lock" size={13} className="mt-1" />{l.private_note}</p>}{l.note && <p className="text-sm text-muted">{l.note}</p>}</div>
           <span className="flex items-start gap-2">{l.effort !== null && <Chip tone="butter">{t("Effort")} {Number(l.effort)}/5</Chip>}{l.status ? <StatusChip s={l.status} /> : <Chip>{t("No register")}</Chip>}</span></li>)}</ul>}</Section>}

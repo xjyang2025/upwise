@@ -120,13 +120,15 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (f.kind !== "questions" || f.answer_key_id) && (f.kind !== "activity" || f.activity_id);
   if (!courses.data || !classes.data) return <Spinner label="Loading your courses and classes…" />;
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
         <div role="group" aria-label={t("Kind of work")} className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
           <button key={k} type="button" aria-pressed={f.kind === k} aria-label={t(l)} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc flex flex-col border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{t(l)}</b><span id={`kind-${k}`} className="mt-0.5 text-[0.8125rem] leading-snug text-muted">{t(d)}</span></button>))}</div>
         {submitted && <p className="mt-2 text-xs text-muted">{t("Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.")}</p>}
       </Section>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="space-y-4">
       {!a && (lessons.data?.length ?? 0) > 0 && <Section title="Set from a lesson" icon="calendar" tone="sky" sub="Fills in the class, topic, a title and the due time (the start of that class's next lesson).">
         <select className="input" aria-label={t("Set from a lesson")} value={fromLesson} onChange={(e) => { const l = lessons.data.find((x: any) => x.id === e.target.value); if (l) applyLesson(l); else setFromLesson(""); }}>
           <option value="">{t("Choose a lesson…")}</option>
@@ -148,6 +150,8 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           {mentionsAttachment(f.instructions) && !f.material_ids.length && <p role="status" className="mt-1.5 pxc bg-warn-soft p-2 text-sm"><Icon name="alert" size={14} className="mr-1 inline" />{t("The instructions mention an attachment, but no file is attached. Add it under Attached materials below, or students won't find it.")}</p>}</Field>
         {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
+      </div>
+      <div className="space-y-4">
       {f.kind === "questions" && (
         <Section title="Marking" icon="check" tone="sage">
           <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
@@ -166,7 +170,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       {f.kind === "essay" && (
         <Section title="Writing settings" icon="pencil" tone="peach">
           <Field label="Prompt (shown at the top of the editor)"><textarea className="input" value={f.essay.prompt ?? ""} onChange={(e) => setE("prompt", e.target.value)} /></Field>
-          <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Field label="Min words"><input className="input" type="number" value={f.essay.min_words ?? ""} onChange={(e) => setE("min_words", e.target.value)} /></Field>
             <Field label="Max words"><input className="input" type="number" value={f.essay.max_words ?? ""} onChange={(e) => setE("max_words", e.target.value)} /></Field>
             <Field label="Time limit (min)" hint="Blank = untimed"><input className="input" type="number" value={f.essay.time_limit_min ?? ""} onChange={(e) => setE("time_limit_min", e.target.value)} /></Field>
@@ -194,6 +198,8 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
         {f.kind !== "offline" && <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={f.auto_remind} onChange={(e) => set("auto_remind", e.target.checked)} /><span><b>{t("Remind students the day before it's due")}</b><span className="block text-xs text-muted">{t("Only students who haven't handed in. The reminder states your late rule: {rule}", { rule: t(!f.allow_late ? "Late work is not accepted." : Number(f.late_penalty_pct) > 0 ? "Late work loses {n}%." : "Late work is accepted.", { n: Number(f.late_penalty_pct) }) })}</span></span></label>}
         {dueChanged && <div className="mt-3"><Field label="Reason for changing the due date (recorded in the audit log)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("e.g. Lesson cancelled")} /></Field></div>}
       </Section>
+      </div>
+      </div>
       <div className="flex justify-end gap-2"><Link className="btn btn-ghost" to={a ? `/teach/assignments/${a.id}` : "/teach/assignments"}>{t("Cancel")}</Link><button className="btn btn-primary" disabled={busy || !ready} onClick={save}>{busy ? t("Saving…") : a ? t("Save changes") : t("Save draft")}</button></div>
     </div>
   );

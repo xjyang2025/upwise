@@ -114,29 +114,24 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) { const t = useT(
   // Reading tasks: a long brief gets half the screen (students can switch), and stays in view while they answer.
   const longRead = String(a.instructions ?? "").length > 600 || (a.materials ?? []).length > 0;
   const [wide, setWide] = useBriefWidth(longRead);
+  const side = longRead && !released; // short instructions sit above the work, so nothing is left empty beside it
   return (
     <div className="space-y-4">
       <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{t(KIND[a.kind] ?? a.kind)}</Chip><span>{t(new Date(a.due_at) < new Date() ? "Was due {when}" : "Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.allow_late ? <span className="text-xs">{t("Late work accepted")}{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">{t("No late work")}</span>}</span>} />
       <div className="row g-4 items-start">
-      <aside className={`${wide ? "col-lg-6" : "col-lg-4"} space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto`} data-tour="hw-brief">
-        <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3" actions={<button type="button" className="btn-quiet hidden !py-0.5 text-xs lg:inline-flex" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? t("Narrower") : t("Wider")}</button>}>
-          {a.instructions ? <RichText text={a.instructions} className="text-[0.9375rem] leading-relaxed" /> : <p className="text-sm text-muted">{t("No extra instructions. Follow the task on the right.")}</p>}
+      <aside className={side ? `${wide ? "col-lg-6" : "col-lg-4"} side-pane space-y-4` : "col-12 space-y-4"} data-tour="hw-brief">
+        <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3" actions={side && <button type="button" className="btn-quiet hidden !py-0.5 text-xs lg:inline-flex" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? t("Narrower") : t("Wider")}</button>}>
+          {a.instructions ? <RichText text={a.instructions} className="text-[0.9375rem] leading-relaxed" /> : <p className="text-sm text-muted">{t("No extra instructions.")}</p>}
           <AttachedMaterials items={a.materials} />
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-2xl bg-sunken p-3 text-sm">
-            <dt className="text-muted">{t("Course")}</dt><dd className="font-semibold">{a.course.name}</dd>
-            <dt className="text-muted">{t("Type")}</dt><dd>{t(KIND[a.kind] ?? a.kind)}</dd>
-            <dt className="text-muted">{t("Due")}</dt><dd>{fmtDateTime(a.due_at)}</dd>
-            <dt className="text-muted">{t("Late work")}</dt><dd>{a.allow_late ? `${t("Accepted")}${a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}` : t("Not accepted")}</dd>
-          </dl>
         </Window>
         {a.not_open && <Notice tone="info" icon="clock">{t("This opens {when}.", { when: fmtDateTime(a.available_from) })}</Notice>}
         {returned && latest.feedback && <Notice tone="warn" icon="replay" title="Your teacher returned this for another go"><p className="whitespace-pre-wrap">{latest.feedback}</p></Notice>}
       </aside>
-      <div className={`${wide ? "col-lg-6" : "col-lg-8"} space-y-4`}>
+      <div className={side ? `${wide ? "col-lg-6" : "col-lg-8"} space-y-4` : "col-12 space-y-4"}>
       {released && <Results a={a} s={released} />}
       {latest?.submitted_at && !released && !returned && <Pending a={a} s={latest} preview={preview} />}
       <div data-tour="hw-submit" className="space-y-4">
-      {a.kind === "questions" && showForm && <QuestionForm a={a} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} kept={keptFile} />}
+      {a.kind === "questions" && showForm && <QuestionForm a={a} roomy={!side} preview={preview} draft={latest?.status === "draft" ? latest.answers : undefined} kept={keptFile} />}
       {a.kind === "questions" && preview && !a.questions.length && <Notice tone="warn" icon="alert">{t("No questions yet: attach an answer key with questions so students have something to answer online.")}</Notice>}
       {preview && a.kind !== "questions" && a.kind !== "offline" && <Notice tone="info" icon="eye">{a.kind === "essay" ? t("Students start a writing session here (with your timer and word limits).") : a.kind === "activity" ? (a.activity ? t("Students open the activity “{title}” from here.", { title: a.activity.title }) : t("Students open the activity from here.")) : t("Students upload their file here.")} {t("The preview stops before anything is saved.")}</Notice>}
       {a.kind === "file" && showForm && !preview && <UploadForm a={a} kept={keptFile} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.txt" />}
@@ -194,6 +189,8 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
   const p = pct(s.score, s.max_score);
   return (
     <Section title="Your result" icon="star" tone="butter">
+      <div className={s.text_html ? "grid items-start gap-x-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" : ""}>
+      <div>
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}><span className="num text-3xl">{p}%</span></div>
         <div><div className="num text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
@@ -205,10 +202,12 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
           {a.rubric.criteria.map((c: any) => <tr key={c.id}><td><b>{c.label}</b><div className="text-xs text-muted">{c.description}</div></td><td className="text-right font-semibold">{s.rubric_scores[c.id] ?? "—"} / {c.max}</td></tr>)}
         </tbody></table>
       )}
-      {s.text_html && <div className="prose-essay mb-4 pxc border border-edge p-4" dangerouslySetInnerHTML={{ __html: s.text_html }} />}
       {s.comments?.length > 0 && <div className="mb-4 space-y-2">{s.comments.map((c: any) => <div key={c.id} className="pxc border-l-4 border-primary bg-primary-soft p-2 text-sm">{c.quote && <q className="block italic text-muted">{c.quote}</q>}<b>{c.author}:</b> {c.body}</div>)}</div>}
+      </div>
+      {s.text_html && <div className="prose-essay mb-4 pxc border border-edge p-4" dangerouslySetInnerHTML={{ __html: s.text_html }} />}
+      </div>
       {s.results?.length > 0 && (
-        <ul className="space-y-2">{s.results.map((r: any) => (
+        <ul className="grid items-start gap-2.5 lg:grid-cols-2">{s.results.map((r: any) => (
           <li key={r.item_id} className={`pxc border-2 p-3 ${r.final_result === "correct" ? "border-success/50 bg-success-soft/40" : r.final_result === "partial" ? "border-warn/60 bg-warn-soft/40" : "border-danger/50 bg-danger-soft/30"}`}>
             <div className="flex items-start justify-between gap-2"><div className="flex items-start gap-2 font-semibold"><span className={`mt-0.5 ${r.final_result === "correct" ? "text-success" : r.final_result === "partial" ? "text-warn" : "text-danger"}`}><Icon name={r.final_result === "correct" ? "check" : r.final_result === "partial" ? "star" : "close"} size={14} label={r.final_result} /></span>Q{r.label}. {r.prompt}</div><span className="whitespace-nowrap num text-lg">{r.final_marks}/{r.marks}</span></div>
             {r.image_file_id && <div className="mt-1.5"><QuestionImage id={r.image_file_id} label={r.label} /></div>}
@@ -224,7 +223,7 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
   );
 }
 
-function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<string, string>; preview?: boolean; kept?: any }) { const t = useT();
+function QuestionForm({ a, draft, preview, kept, roomy }: { roomy?: boolean; a: any; draft?: Record<string, string>; preview?: boolean; kept?: any }) { const t = useT();
   const [answers, setAnswers] = useState<Record<string, string>>(draft ?? {});
   const [saved, setSaved] = useState<string | null>(null);
   const [saveErr, setSaveErr] = useState(false);
@@ -307,8 +306,8 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
       {mode === "upload" ? <UploadForm a={a} kept={kept} accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc,.txt" inline hint="Photos of handwritten work are fine. We'll read your answers and your teacher checks anything unclear." /> : (
         <>
           {pages && <ExerciseNav pages={pages} page={page} answers={answers} goPage={goPage} next={blank.find((l) => pageOf(l) === page) ?? blank.find((l) => pageOf(l) > page) ?? blank[0]} jump={jump} />}
-          <ol className="space-y-4">{(pages ? pages[page].blocks : allBlocks).map((b) => b.group ? (
-            <li key={b.key}><GroupBlock g={b.group} items={b.items} answers={answers} set={set} flag={showBlank} /></li>
+          <ol className={`grid gap-3 ${roomy ? "lg:grid-cols-2" : ""}`}>{(pages ? pages[page].blocks : allBlocks).map((b) => b.group ? (
+            <li key={b.key} className="col-span-full"><GroupBlock g={b.group} items={b.items} answers={answers} set={set} flag={showBlank} /></li>
           ) : renderOne(b.items[0]))}</ol>
           {pages && <div className="mt-3 flex flex-wrap justify-between gap-2">
             <button type="button" className="btn btn-soft" disabled={page === 0} onClick={() => goPage(page - 1)}>‹ {t("Previous exercise")}</button>

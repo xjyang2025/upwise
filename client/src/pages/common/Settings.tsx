@@ -6,6 +6,7 @@ import { useTour } from "../../components/Tour";
 import { useT } from "../../lib/i18n";
 import { LangCards } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
+import { Flow } from "../../components/Flow";
 
 export default function Settings() {
   const { user, refresh } = useAuth();
@@ -26,11 +27,10 @@ export default function Settings() {
   };
   const join = async () => { try { const r = await api.post("/join", { code }); toast.ok(r.already ? `You're already in ${r.name}.` : `Joined ${r.name}!`); setCode(""); } catch (e) { toast.err(e); } };
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader icon="gear" tone="muted" title="Settings" sub={`${user.name} · ${user.email}`} />
       {!!user.must_change_password && <div className="card mb-4 p-4 bg-warn-soft font-semibold">{tr("Please choose a new password — your account was set up with a temporary one.")}</div>}
-      <div className="row g-4 items-start">
-      <div className="col-lg-6 space-y-4">
+      <Flow min={320}>
       <Section title="Display & accessibility" icon="eye" tone="sky">
         {[["night", "Night mode", "Darker colours for evening study."], ["reduceMotion", "Reduce motion", "Turns off animations, including the pet's."], ["largeText", "Larger text", "Makes all text a little bigger."]].map(([k, l, d]) => (
           <label key={k} className="flex items-center justify-between gap-4 border-b border-edge/60 py-3 last:border-0">
@@ -40,30 +40,27 @@ export default function Settings() {
         ))}
       </Section>
       <Section title="Language" icon="globe" tone="lilac" ><LangCards /></Section>
+      {!user.sample && <Section title="Change password" icon="lock" tone="pink">
+        <form onSubmit={change} className="grid gap-3">
+          <Field label="Current"><input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
+          <Field label="New password"><input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="Confirm"><input className="input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          <div><button className="btn btn-primary" disabled={busy || !pw.current || !pw.next}>{tr("Update password")}</button></div>
+        </form>
+      </Section>}
       <Section title="Guides & help" icon="help" tone="butter" sub="Walkthroughs show the first time you open each page.">
         <div className="flex flex-wrap gap-2">
           {available && <button className="btn btn-soft btn-sm" onClick={() => start(available.id)}><Icon name="play" size={13} />{tr("Replay this page's guide")}</button>}
           <button className="btn btn-primary btn-sm" onClick={openHelp}><Icon name="book" size={13} />{tr("Open all guides")}</button>
         </div>
       </Section>
-      </div>
-      <div className="col-lg-6 space-y-4">
       <Section title="App" icon="download" tone="primary"><InstallCard /></Section>
       {user.role === "student" && (
         <Section title="Join a class" icon="key" tone="butter">
           <div className="flex gap-2"><input className="input uppercase" placeholder={tr("Class code, e.g. ABC-1234")} value={code} onChange={(e) => setCode(e.target.value)} /><button className="btn btn-primary" disabled={code.length < 3} onClick={join}>{tr("Join")}</button></div>
         </Section>
       )}
-      {!user.sample && <Section title="Change password" icon="lock" tone="pink">
-        <form onSubmit={change} className="grid gap-3 sm:grid-cols-3">
-          <Field label="Current"><input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-          <Field label="New password"><input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
-          <Field label="Confirm"><input className="input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
-          <div className="sm:col-span-3"><button className="btn btn-primary" disabled={busy || !pw.current || !pw.next}>{tr("Update password")}</button></div>
-        </form>
-      </Section>}
-      </div>
-      </div>
+      </Flow>
     </div>
   );
 }

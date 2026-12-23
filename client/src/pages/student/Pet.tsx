@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
+import { Chip, Coin, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
 import { Sticker } from "../../components/Scenery";
 import { Art, EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim, type PetPlace } from "../../components/Pet";
 import { fmtDate } from "../../lib/format";
@@ -109,9 +109,9 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
         </div>
         <div className="flex gap-2"><button className="btn btn-ghost" onClick={() => setHelp(true)}><Icon name="help" size={15} />{t("How care works")}</button><Link to="/pet/shop" className="btn btn-soft" data-tour="pet-shop-link"><Icon name="bag" size={15} />{t("Shop")}<span className="num inline-flex items-center gap-1"><Coin size={14} />{d.stats.coins}</span></Link></div>
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="space-y-4" data-tour="pet-stage">
-          <div className={`relative mx-auto w-full overflow-hidden rounded-[1.25rem] border border-line shadow-soft lg:max-w-[calc((100dvh-15rem)*192/112)] care-room care-${p.paused ? "paused" : p.stage}`}>
+      <div className="pet-home grid items-start gap-4 lg:gap-5">
+        <div className="space-y-3" data-tour="pet-stage">
+          <div className={`relative w-full overflow-hidden rounded-[1.25rem] border border-line shadow-soft care-room care-${p.paused ? "paused" : p.stage}`}>
             <RoomStage layout={d.room} items={items} night={isNight} place={place} edit={tab === "room"} selected={tab === "room" ? slot : null} onPick={setSlot} label={t("{name}'s home", vars)}
               pet={
                 <button type="button" className="care-pet relative block w-full" disabled={p.paused} onClick={() => !busy && care(p.asleep ? "wake" : "pet")} aria-label={p.asleep ? t("Wake {name}", vars) : t("Pat {name}", vars)} title={p.asleep ? t("Wake up") : t("Pat")}>
@@ -122,35 +122,36 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
               } />
             <span className={`absolute left-3 top-3 z-10 chip !text-sm shadow-soft ${S.chip}`}><Icon name={p.paused ? "pause" : S.icon} size={14} />{t(p.paused ? "On a break" : p.asleep && !ill ? "Asleep" : S.word)}</span>
           </div>
-          <section aria-live="polite" className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl px-5 py-4 ${p.paused ? "bg-info-soft" : S.box}`}>
+          <section aria-live="polite" className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl px-5 py-3 ${p.paused ? "bg-info-soft" : S.box}`}>
             <div className="min-w-[15rem] flex-1"><h2 className="font-display text-lg font-extrabold">{t(p.paused ? "{name} is on a break" : p.stage === "hungry" ? "{name} is hungry" : p.stage === "poorly" ? "{name} feels poorly" : p.stage === "critical" ? "{name} is in the clinic" : p.fed_today ? "{name} has eaten today" : "{name} is ready for today's meal", vars)}</h2>
               <p>{p.paused ? t("Everything waits until {when}. Come back any time.", { when: fmtDate(p.paused_until) }) : p.stage === "critical" ? t("Three good days bring {name} home: a meal and a little learning each day. Nothing you've earned is lost.", vars) : p.stage === "poorly" ? t("A few days without enough food have caught up. Keep {name} full and health comes back by itself.", vars) : p.stage === "hungry" ? t("A meal now stops {name} from getting unwell.", vars) : p.fed_today ? t("Full for about {n} more hours.", { n: p.hours_left }) : t("Dinner is due within about {n} hours.", { n: Math.max(1, p.hours_left) })}</p></div>
             {p.paused ? <button className="btn btn-primary" onClick={() => pause(0)}>{t("End the break")}</button> : p.asleep ? <button className="btn btn-primary" disabled={busy} onClick={() => care("wake")}><Icon name="sun" size={15} />{t("Wake up")}</button> : (foods.length > 0 || p.free_bowl) && p.hunger < 95 ? <button className="btn btn-primary btn-lg" disabled={busy} onClick={eat}>{foods[0] ? <ItemThumb item={foods[0].item} size={24} /> : <Icon name="gift" size={16} />}{t(foods[0] ? "Feed {name}" : "Give the free bowl", vars)}</button> : p.hunger < 95 && <Link to="/homework" className="btn btn-primary">{t("Earn food by learning")}</Link>}
           </section>
+          <div className="grid auto-cols-fr grid-flow-col gap-2" role="group" aria-label={t("Care")}>
+                {(p.asleep ? [["wake", "Wake up", "sun"], ["pet", "Gentle pat", "heart"]] : p.stage === "critical" ? [["pet", "Gentle pat", "heart"], ["water", "Water", "water"], ["sleep", "Bedtime", "moon"]] : [["pet", "Pat", "heart"], ["play", "Play", "ball"], ["water", "Water", "water"], ["dance", "Dance", "music"], ["sleep", "Bedtime", "moon"]]).map(([a, l, ic]) => (
+                  <button key={a} className="card flex min-h-[3.25rem] flex-col items-center justify-center gap-1 px-1 transition sm:flex-row sm:gap-2 hover:bg-primary-soft disabled:opacity-50" disabled={busy || p.paused} onClick={() => care(a)}><Icon name={ic} size={20} /><span className="text-sm font-semibold">{t(l)}</span></button>))}
+              </div>
           {p.recovery && !p.paused && <section className="card p-5"><h2 className="h2">{t("Getting better")}</h2><ol className="mt-3 grid grid-cols-3 gap-2">{Array.from({ length: p.recovery.of }, (_, k) => { const on = k < p.recovery.done; return <li key={k} className={`rounded-xl p-3 text-center ${on ? "bg-success-soft text-success-ink" : "bg-sunken text-muted"}`}><Icon name={on ? "check" : "heart"} size={18} /><span className="block text-sm font-semibold">{t("Day {n}", { n: k + 1 })}</span></li>; })}</ol>
             <ul className="mt-3 space-y-1.5"><Todo on={p.fed_today}>{t("A meal today")}</Todo><Todo on={p.learned_today}>{t("A little learning today")} {!p.learned_today && <Link className="link" to="/activities">{t("Practise for five minutes")}</Link>}</Todo></ul></section>}
         </div>
-        <div className="space-y-4">
-          <section className="card space-y-3.5 p-5" aria-label={t("How {name} is doing", vars)}>
+        <div className="space-y-3">
+          <div data-tour="pet-tabs"><Tabs tabs={[["care", "Care"], ["wardrobe", "Wardrobe"], ["room", "Room"]]} value={tab} onChange={setTab} /></div>
+          {tab === "care" && <>
+          <section className="card space-y-2.5 px-5 py-4" aria-label={t("How {name} is doing", vars)}>
             {([["Health", p.health, p.health < 60 ? "danger" : "success", "pulse"], ["Food", p.hunger, p.hunger <= 25 ? "warn" : "peach", "bone"], ["Happiness", p.happiness, "pink", "heart"], ["Energy", p.energy, "sky", "bolt"]] as [string, number, string, string][]).filter(([l]) => !(l === "Health" && p.gentle)).map(([l, v, tone, ic]) => (
               <div key={l} className="grid grid-cols-[1.5rem_5.5rem_1fr_2.25rem] items-center gap-2"><span className="text-muted"><Icon name={ic} size={16} /></span><span className="text-sm font-semibold">{t(l)}</span><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /><span className="num text-right text-sm">{v}</span></div>))}
           </section>
-          <section className="card p-5"><div className="flex items-center gap-3"><Sticker name={p.streak >= 14 ? "bluebells" : p.streak >= 7 ? "daisies" : p.streak >= 3 ? "cactus" : "catpot"} size={64} /><div className="min-w-0 flex-1"><p className="font-display text-lg font-extrabold leading-tight">{t(p.streak === 1 ? "Fed 1 day in a row" : "Fed {n} days in a row", { n: p.streak })}</p>
+          <section className="card px-5 py-4"><div className="flex items-center gap-3"><Sticker name={p.streak >= 14 ? "bluebells" : p.streak >= 7 ? "daisies" : p.streak >= 3 ? "cactus" : "catpot"} size={52} /><div className="min-w-0 flex-1"><p className="font-display text-lg font-extrabold leading-tight">{t(p.streak === 1 ? "Fed 1 day in a row" : "Fed {n} days in a row", { n: p.streak })}</p>
             {p.next_reward && <p className="text-sm text-muted">{t(p.next_reward.at - p.streak === 1 ? "1 more day for {coins} coins and {food} meals" : "{n} more days for {coins} coins and {food} meals", { n: p.next_reward.at - p.streak, coins: p.next_reward.coins, food: p.next_reward.food })}</p>}</div></div>
-            <div className="mt-3 flex gap-1" aria-hidden="true">{Array.from({ length: Math.min(14, p.next_reward?.at ?? 14) }, (_, k, of = Math.min(14, p.next_reward?.at ?? 14)) => <i key={k} className={`h-2 flex-1 rounded-full ${k < Math.round((p.streak / (p.next_reward?.at ?? 14)) * of) ? "bg-streak" : "bg-plum/10"}`} />)}</div>
-            <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>{p.rest_days > 0 ? t(Number(p.rest_days) === 1 ? "1 rest day saved for a day you miss" : "{n} rest days saved for days you miss", { n: p.rest_days }) : t("7 days in a row earn a rest day")}</span>{!p.paused && <button className="link" onClick={() => setAsk(true)}>{t("Going away?")}</button>}</p></section>
-          <section className="card p-5">
-          <div data-tour="pet-tabs" className="mb-4"><Tabs tabs={[["care", "Care"], ["wardrobe", "Wardrobe"], ["room", "Room"]]} value={tab} onChange={setTab} /></div>
+            <div className="mt-2.5 flex gap-1" aria-hidden="true">{Array.from({ length: Math.min(14, p.next_reward?.at ?? 14) }, (_, k, of = Math.min(14, p.next_reward?.at ?? 14)) => <i key={k} className={`h-2 flex-1 rounded-full ${k < Math.round((p.streak / (p.next_reward?.at ?? 14)) * of) ? "bg-streak" : "bg-plum/10"}`} />)}</div>
+            <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>{p.rest_days > 0 ? t(Number(p.rest_days) === 1 ? "1 rest day saved for a day you miss" : "{n} rest days saved for days you miss", { n: p.rest_days }) : t("7 days in a row earn a rest day")}</span>{!p.paused && <button className="link" onClick={() => setAsk(true)}>{t("Going away?")}</button>}</p></section></>}
+          <section className="card px-5 py-4">
           <div data-tour="pet-panel">
           {tab === "care" && (
-            <div className="space-y-4">
-              {!p.asleep && <div><div className="mb-1.5 flex items-baseline justify-between gap-4"><h3 className="h3 shrink-0 whitespace-nowrap">{t("Food bowl")}</h3><span className="text-right text-sm text-muted">{t("Homework, lessons and practice earn more")}</span></div>
-                {foods.length ? <div className="flex flex-wrap gap-2">{foods.map((f) => <button key={f.item_code} className="btn btn-soft" disabled={busy || p.paused || p.hunger >= 95} onClick={() => care("feed", f.item_code)} title={t(f.item?.name ?? "")}><ItemThumb item={f.item} size={26} /><span className="num">×{f.qty}</span></button>)}</div>
+            <div className="grid gap-x-6 gap-y-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
+              {!p.asleep && <div><h3 className="h3 mb-1.5">{t("Food bowl")}</h3>
+                {foods.length ? <div className="flex flex-wrap gap-2">{foods.map((f) => <button key={f.item_code} className="btn btn-soft" disabled={busy || p.paused || p.hunger >= 95} onClick={() => care("feed", f.item_code)} title={t(f.item?.name ?? "")}><ItemThumb item={f.item} size={26} /><span className="num">×{f.qty}</span></button>)}<span className="min-w-[8rem] flex-1 self-center text-sm text-muted">{t("Homework, lessons and practice earn more")}</span></div>
                   : <p className="text-muted">{t(p.free_bowl ? "No food left, so today's bowl is free." : "No food left. Hand in homework, come to a lesson or practise to earn some.")}</p>}</div>}
-              <div className="grid grid-cols-3 gap-2">
-                {(p.asleep ? [["wake", "Wake up", "sun"], ["pet", "Gentle pat", "heart"]] : p.stage === "critical" ? [["pet", "Gentle pat", "heart"], ["water", "Water", "water"], ["sleep", "Bedtime", "moon"]] : [["pet", "Pat", "heart"], ["play", "Play", "ball"], ["water", "Water", "water"], ["dance", "Dance", "music"], ["sleep", "Bedtime", "moon"]]).map(([a, l, ic]) => (
-                  <button key={a} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-xl bg-sunken transition hover:bg-primary-soft disabled:opacity-50" disabled={busy || p.paused} onClick={() => care(a)}><Icon name={ic} size={20} /><span className="text-sm font-semibold">{t(l)}</span></button>))}
-              </div>
               {!p.asleep && !ill && owned("toy").length > 0 && <div><h3 className="h3 mb-1.5">{t("Toys")}</h3><div className="flex flex-wrap gap-2">{owned("toy").map((f) => <button key={f.item_code} className="btn btn-soft btn-sm" disabled={busy || p.paused} onClick={() => care("toy", f.item_code)}><ItemThumb item={f.item} size={24} />{t(f.item?.name ?? "")}</button>)}</div></div>}
             </div>
           )}
@@ -178,7 +179,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
                 <button key={s} onClick={() => setSlot(s)} aria-pressed={slot === s} className={`chip !py-1.5 !text-xs transition ${slot === s ? "bg-primary text-primary-on" : "bg-sunken text-ink hover:bg-primary-soft"}`}>{t(ROOM_SLOT_LABEL[s])}</button>))}</div>
               <div>
                 <h3 className="eyebrow mb-1.5">{t("{slot}: your items", { slot: t(ROOM_SLOT_LABEL[slot]) })}</h3>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {!FIXED.includes(slot) && <button className={TILE_BTN(!d.room[slot])} aria-pressed={!d.room[slot]} onClick={() => setRoom(slot, null)}><span className="grid h-12 w-12 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-xs font-semibold">{t("Empty")}</span></button>}
                   {optionsFor(slot).map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={d.room[slot] === it.code} className={TILE_BTN(d.room[slot] === it.code)} onClick={() => setRoom(slot, it.code)}><ItemThumb item={it} size={48} /><span className="line-clamp-2 text-xs font-semibold">{t(it.name)}</span></button>)}
                 </div>
@@ -226,11 +227,14 @@ export function CareGuide({ gentle }: { gentle?: boolean }) { const t = useT();
 }
 
 const RARITY_TONE: Record<string, string> = { common: "muted", rare: "info", epic: "lilac", legendary: "warn" };
-const CATS: [string, string][] = [["all", "All"], ["food", "Food"], ["toy", "Toys"], ["hat", "Hats"], ["accessory", "Collars and badges"], ["breed", "Looks"], ["decor", "Room"], ["powerup", "Power-ups"]];
+/** The same three groups as the pet's own page. */
+const CATS: [string, string, string[]][] = [["care", "Care", ["food", "toy", "powerup"]], ["wardrobe", "Wardrobe", ["hat", "accessory", "breed"]], ["room", "Room", ["decor"]], ["all", "All", []]];
+
+const inCat = (i: any, k: string) => k === "all" || !!CATS.find(([c]) => c === k)?.[2].includes(i.category);
 
 export function Shop() { const t = useT();
   const shop = useShop(); const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.get("/pet") });
-  const [cat, setCat] = useState("all"); const [confirm, setConfirm] = useState<any>(null); const [busy, setBusy] = useState(false);
+  const [cat, setCat] = useState("care"); const [confirm, setConfirm] = useState<any>(null); const [busy, setBusy] = useState(false);
   const qc = useQueryClient(); const toast = useToast();
   const reqId = useRef<string>("");
   const buy = async () => {
@@ -246,14 +250,12 @@ export function Shop() { const t = useT();
   const open = (it: any) => { reqId.current = (crypto as any).randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`; setConfirm(it); };
   return (
     <Query q={shop}>{(s: any) => {
-      const list = s.items.filter((i: any) => i.available && i.price !== null && (cat === "all" || i.category === cat) && !i.species_mismatch);
-      const counts = new Map<string, number>();
-      for (const i of s.items) if (i.available && i.price !== null && !i.species_mismatch) counts.set(i.category, (counts.get(i.category) ?? 0) + 1);
-      const cats = CATS.filter(([k]) => k === "all" || counts.get(k));
+      const list = s.items.filter((i: any) => i.available && i.price !== null && inCat(i, cat) && !i.species_mismatch);
+      const count = (k: string) => s.items.filter((i: any) => i.available && i.price !== null && inCat(i, k) && !i.species_mismatch).length;
       return (
         <div className="flex flex-col gap-3">
-          <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] bg-sky-soft px-6 py-6">
-            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["room/house_wood", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-36 xl:w-44" : "mb-2 hidden h-[4.5rem] w-auto min-[1400px]:block"} />)}</div>
+          <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] bg-sky-soft px-6 py-3.5">
+            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["room/house_wood", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-32" : "mb-1 hidden h-14 w-auto min-[1400px]:block"} />)}</div>
             <div className="relative" data-tour="page-header">
               <Link to="/pet" className="link inline-flex items-center gap-1 text-xs"><Icon name="back" size={11} />{pet.data?.pet?.name ? t("Back to {name}", { name: pet.data.pet.name }) : t("Back to your pet")}</Link>
               <h1 className="h1">{t("Pet shop")}</h1>
@@ -261,23 +263,22 @@ export function Shop() { const t = useT();
             </div>
             <span className="hud relative bg-butter-soft !h-12 !px-4 !text-2xl" data-tour="shop-wallet" aria-label={t("{n} coins", { n: s.coins })}><Coin size={22} /> {s.coins}</span>
           </div>
-          <div className="row row-stretch g-3">
-            <div className="col-lg-auto lg:w-[13.5rem]"><nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:overflow-y-auto">
-              {cats.map(([k, l]) => (
+          <nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-1.5 no-scrollbar">
+              {CATS.filter(([k]) => count(k)).map(([k, l]) => (
                 <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-primary-on shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
-                  {t(l)}<span className={`num text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{k === "all" ? [...counts.values()].reduce((a, b) => a + b, 0) : counts.get(k)}</span>
+                  {t(l)}<span className={`num text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{count(k)}</span>
                 </button>))}
-            </nav></div>
-            <div className="col-lg"><div className="scroll-y lg:pr-1" data-tour="shop-grid">
+          </nav>
+          <div data-tour="shop-grid">
               {list.length === 0 ? <Empty title="Nothing here right now" /> : (
-                <Cols cols={{ xs: 2, sm: 3, xl: 4, xxl: 5 }}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))]">
                   {list.map((it: any) => {
                     const have = !it.consumable && it.owned > 0;
                     const short = it.price > s.coins;
                     return (
                       <div key={it.code} className={`card lift flex flex-col items-center p-3 text-center ${it.locked ? "opacity-60" : ""}`}>
                         <div className="flex w-full items-center justify-between"><Chip tone={RARITY_TONE[it.rarity] ?? "muted"} className="text-xs capitalize">{t(it.rarity)}</Chip>{it.season && <Chip tone="peach" className="text-xs capitalize">{t(it.season)}</Chip>}</div>
-                        <div className="my-2 grid h-20 w-full place-items-center rounded-xl bg-sunken"><ItemThumb item={it} size={60} /></div>
+                        <div className="my-1.5 grid h-[4.5rem] w-full place-items-center rounded-xl bg-sunken"><ItemThumb item={it} size={56} /></div>
                         <div className="text-sm font-semibold leading-tight">{t(it.name)}</div>
                         <div className="mb-2 text-xs text-muted">{it.consumable && it.owned ? t("You have {n}", { n: it.owned }) : it.category === "food" ? t("+{n} food", { n: it.effect.hunger }) : it.category === "toy" ? t("+{n} fun", { n: it.effect.happiness }) : it.room_slot ? `${t("Room")} · ${t(ROOM_SLOT_LABEL[it.room_slot] ?? it.room_slot)}` : " "}</div>
                         {have ? <span className="chip bg-success-soft text-success-ink mt-auto"><Icon name="check" size={11} />{t("Owned")}</span>
@@ -286,9 +287,8 @@ export function Shop() { const t = useT();
                       </div>
                     );
                   })}
-                </Cols>
+                </div>
               )}
-            </div></div>
           </div>
           <Modal open={!!confirm} onClose={() => setConfirm(null)} title={t("Buy {name}?", { name: t(confirm?.name ?? "") })} footer={<><button className="btn btn-ghost" onClick={() => setConfirm(null)}>{t("Cancel")}</button><button className="btn btn-primary" disabled={busy} onClick={buy}>{busy ? t("Buying…") : <>{t("Buy for")} <Coin /> {confirm?.price}</>}</button></>}>
             {confirm && <div className="flex items-center gap-4"><span className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-sunken"><ItemThumb item={confirm} size={80} /></span><p>{t("You'll have {n} coins left.", { n: s.coins - confirm.price })}{confirm.category === "breed" ? ` ${t("You can switch your pet to this look in the wardrobe.")}` : confirm.room_slot ? ` ${t("Place it from the Room tab in your pet's home.")}` : ""}</p></div>}

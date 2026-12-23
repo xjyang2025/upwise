@@ -89,8 +89,13 @@ img, svg { max-width: 100%; }
   .paper { @apply frame; background-color: rgb(var(--surface)); }
   .paper-cell { background: transparent; border-right: 1px solid rgb(var(--line)); border-bottom: 1px solid rgb(var(--line)); }
   .paper-cell:nth-child(7n) { border-right: 0; }
+  /* Cards packed into columns by components/Flow.tsx. */
+  .flow { display: grid; column-gap: 20px; grid-auto-rows: 1px; align-items: start; }
+  .flow > * { display: grid; min-width: 0; }
   @media (min-width: 1024px) {
-    .cal-fit { height: calc(100dvh - 7.875rem); display: flex; flex-direction: column; overflow: hidden; }
+    /* A short column beside a long one stays in view while the long one scrolls. */
+    .side-pane { position: sticky; top: calc(4.5rem + var(--bar, 0rem)); max-height: calc(100dvh - 5.25rem - var(--bar, 0rem)); overflow-y: auto; align-self: start; }
+    .cal-fit { height: calc(100dvh - 7.875rem - var(--bar, 0rem)); display: flex; flex-direction: column; overflow: hidden; }
     .cal-fit .cal-body { flex: 1 1 0; min-height: 0; }
     .cal-fit .cal-fill { height: 100%; min-height: 0; display: flex; flex-direction: column; }
     .cal-fit .cal-grow { flex: 1 1 0; min-height: 0; }
@@ -102,7 +107,7 @@ img, svg { max-width: 100%; }
     .cal-fit .cal-agenda > ul { min-height: 0; overflow-y: auto; padding-right: 2px; }
     .cal-fit .cozy { flex-shrink: 0; }
     /* Two-pane tools (messages) fill the window and scroll inside; every other page is as tall as its content. */
-    .fit-screen { height: calc(100dvh - 7.5rem); min-height: 30rem; display: flex; flex-direction: column; }
+    .fit-screen { height: calc(100dvh - 7.5rem - var(--bar, 0rem)); min-height: 30rem; display: flex; flex-direction: column; }
     .fit-screen > .row { flex: 1 1 0; min-height: 0; }
     .fit-screen > .row > [class*="col"] { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
     .fit-screen > .row > [class*="col"] > * { flex: 1 1 0; min-height: 0; }
@@ -164,7 +169,7 @@ img, svg { max-width: 100%; }
   /* ── Tables */
   .tbl { @apply w-full border-separate border-spacing-0 text-[0.9375rem]; }
   .tbl th { position: sticky; top: 0; z-index: 1; @apply whitespace-nowrap bg-surface px-3 py-2.5 text-left text-[0.8125rem] font-semibold text-muted; border-bottom: 1px solid rgb(var(--edge)); }
-  .tbl td { @apply px-3 py-3 align-middle; border-bottom: 1px solid rgb(var(--line)); }
+  .tbl td { @apply px-3 py-2 align-middle; border-bottom: 1px solid rgb(var(--line)); }
   .tbl tbody tr:last-child td { border-bottom: 0; }
   .tbl tbody tr:hover td { background: rgb(var(--sunken) / .8); }
 
@@ -203,6 +208,7 @@ img, svg { max-width: 100%; }
 .night .side { --nav-hover: rgb(255 255 255 / .06); }
 .nav-item { @apply relative flex items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-semibold; min-height: 2.5rem; color: var(--nav-ink, rgb(var(--muted))); transition: background-color .15s, color .15s; }
 @media (min-width: 1024px) and (max-height: 860px) { .side .nav-item { min-height: 2.05rem; } .side .nav-group { margin-top: .5rem; padding-bottom: .1rem; } }
+@media (min-width: 1024px) and (max-height: 740px) { .side .nav-item { min-height: 1.8rem; } .side .nav-group { margin-top: .15rem; padding-top: .25rem; padding-bottom: 0; } }
 .nav-item:hover { color: var(--nav-strong, rgb(var(--ink))); background: var(--nav-hover, rgb(var(--sunken))); }
 .nav-item .nav-ico { @apply grid shrink-0 place-items-center; width: 1.25rem; transition: transform .25s var(--ease); }
 .nav-item:hover .nav-ico { transform: scale(1.12) rotate(-5deg); }
@@ -294,6 +300,8 @@ img, svg { max-width: 100%; }
 @keyframes twinkle { 50% { opacity: .45; } }
 
 /* ───────── the pet's room: flat pixel pieces on one wall and floor */
+/* The room is as big as the window allows with the care buttons still in view below it; the panel takes the rest. */
+@media (min-width: 1024px) { .pet-home { grid-template-columns: clamp(28rem, calc((100dvh - 19.25rem - var(--bar, 0rem)) * 192 / 112), calc(100% - 22.25rem)) minmax(0, 1fr); } }
 .home-stage { position: relative; isolation: isolate; width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; background: rgb(var(--sunken)); }
 .home-stage::-webkit-scrollbar { display: none; }
 .home-room { position: relative; overflow: hidden; width: 168%; aspect-ratio: 192 / 112; }

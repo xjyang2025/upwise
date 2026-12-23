@@ -2,7 +2,7 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
-import { Chip, Coin, Cols, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
+import { Chip, Coin, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
 import { TOPIC_TONE } from "./Courses";
 import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
@@ -18,25 +18,19 @@ export default function Journey() { const t = useT();
       return (
         <div className="flex flex-col gap-4">
           <PageHeader icon="map" tone="sage" sticker="badge" title="Learning journey" sub="Your path through each course, your achievements, and everything you've earned." />
-          <Cols cols={{ xs: 2, sm: 4 }} className="shrink-0">
-            <Stat label="Level" value={s.level} icon="star" tone="butter" sub={<span className="block w-24 pt-1"><ProgressBar value={lvl} tone="butter" label="Progress to next level" /></span>} />
-            <Stat label="Total XP" value={s.xp} icon="bolt" tone="lilac" />
-            <Stat label="Streak" value={t(s.streak === 1 ? "{n} day" : "{n} days", { n: s.streak })} icon="flame" tone="peach" sub={t("Best {n}", { n: s.longest_streak })} />
-            <Stat label="Achievements" value={`${j.achievements.filter((a: any) => a.earned_at).length}/${j.achievements.length}`} icon="medal" tone="pink" />
-          </Cols>
-          <div className="row row-stretch g-4">
-          <div className="col-lg-7"><Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" fill bodyClass="p-3 space-y-3">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div><Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" bodyClass="p-3 space-y-2.5">
           {j.courses.length === 0 && <div className="flex flex-col items-center gap-3 py-8 text-center"><Sticker name="monstera" size={140} /><p className="text-sm text-muted">{t("Join a course to see your path through it.")}</p></div>}
           {j.courses.map((k: any) => (
-            <div key={k.id} className="rounded-2xl bg-sunken/70 p-3">
+            <div key={k.id} className="rounded-2xl bg-sunken/70 p-2.5">
               <h3 className="mb-2 flex items-center gap-2 font-display font-extrabold"><span className={`icon-tile !h-7 !w-7 bg-${TILE[k.colour] ?? "sage"}-soft text-${TILE[k.colour] ?? "sage"}-ink`}><Icon name="map" size={14} /></span>{k.course_name}</h3>
-              <div className="grid grid-cols-2 gap-2 pt-1 xl:grid-cols-3">{k.topics.map((tp: any, i: number) => {
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.4rem,1fr))]">{k.topics.map((tp: any, i: number) => {
                 const st = tp.student?.state ?? tp.state; const [label, tone] = TOPIC_TONE[st] ?? ["", "muted"];
                 return (
                   <div key={tp.id} className="flex">
-                    <div className={`relative flex w-full min-w-0 flex-col rounded-2xl border-2 bg-surface p-3 ${st === "current" ? "border-primary bg-primary-soft" : st === "catchup" ? "border-warn bg-warn-soft" : st === "done" ? "border-success/60 bg-sage-soft/50" : "border-edge bg-sunken/60"}`}>
+                    <div className={`relative flex w-full min-w-0 flex-col rounded-2xl border-2 bg-surface px-3 py-2 ${st === "current" ? "border-primary bg-primary-soft" : st === "catchup" ? "border-warn bg-warn-soft" : st === "done" ? "border-success/60 bg-sage-soft/50" : "border-edge bg-sunken/60"}`}>
                       <div className="mb-1 flex items-center justify-between"><span className="font-display font-extrabold text-sm text-muted">{t("Stage")} {i + 1}</span><span className={st === "done" ? "text-success" : st === "current" ? "text-primary-ink" : st === "catchup" ? "text-warn" : "text-faint"}><Icon name={st === "done" ? "check" : st === "current" ? "flag" : st === "catchup" ? "alert" : "lock"} size={14} /></span></div>
-                      <div className="mb-2 font-semibold leading-tight [overflow-wrap:anywhere]">{tp.title}</div>
+                      <div className="mb-1.5 text-[0.9375rem] font-semibold leading-tight [overflow-wrap:anywhere]">{tp.title}</div>
                       <div className="mt-auto flex flex-wrap items-center gap-1"><Chip tone={tone}>{t(label)}</Chip>{tp.student?.mastery != null && <span className="text-xs">{tp.student.mastery}%</span>}</div>
                     </div>
                   </div>
@@ -45,9 +39,16 @@ export default function Journey() { const t = useT();
             </div>
           ))}
           </Window></div>
-          <div className="col-lg-5"><Window tour="journey-missions" title={side === "missions" ? "Today's missions" : side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "missions" ? "target" : side === "badges" ? "trophy" : "coin"} bar="butter-soft" fill bodyClass="p-3"
+          <div className="contents lg:block lg:space-y-4">
+          <div className="grid grid-cols-2 gap-3 max-lg:-order-1">
+            <Stat label="Level" value={s.level} sub={<span className="block w-24 pt-1"><ProgressBar value={lvl} tone="butter" label="Progress to next level" /></span>} />
+            <Stat label="Total XP" value={s.xp} />
+            <Stat label="Streak" value={t(s.streak === 1 ? "{n} day" : "{n} days", { n: s.streak })} sub={t("Best {n}", { n: s.longest_streak })} />
+            <Stat label="Achievements" value={`${j.achievements.filter((a: any) => a.earned_at).length}/${j.achievements.length}`} />
+          </div>
+          <Window tour="journey-missions" title={side === "missions" ? "Today's missions" : side === "badges" ? "Achievements" : "Recent rewards"} icon={side === "missions" ? "target" : side === "badges" ? "trophy" : "coin"} bar="butter-soft" bodyClass="p-3"
             actions={<div className="font-sans"><Tabs tabs={[["missions", "Today"], ["badges", "Badges"], ["rewards", "Rewards"]]} value={side} onChange={setSide} /></div>}>
-            {side === "missions" ? <Missions /> : side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{j.achievements.map((a: any) => (
+            {side === "missions" ? <Missions /> : side === "badges" ? <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">{j.achievements.map((a: any) => (
               <li key={a.code} className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 ${a.earned_at ? "border-coin bg-butter-soft" : "border-edge bg-sunken/50 opacity-70"}`}>
                 <IconTile name={a.earned_at ? a.icon : "lock"} tone={a.earned_at ? "butter" : "muted"} size={36} />
                 <span className="min-w-0"><span className="block text-sm font-semibold">{t(a.title)}</span><span className="block text-xs text-muted">{t(a.desc)}</span>{a.earned_at && <span className="text-xs font-semibold text-butter-ink">{t("Earned {when}", { when: relTime(a.earned_at) })}</span>}</span>

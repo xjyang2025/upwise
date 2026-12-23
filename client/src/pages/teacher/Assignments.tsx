@@ -23,7 +23,7 @@ export function Assignments() { const t = useT();
           <Window tour="asg-list" title="Set work" icon="clipboard" bar="peach-soft" fill  bodyClass="p-3 sm:p-4"
             actions={<div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 font-sans">{review > 0 && <Chip tone="warn">{t("{n} to review", { n: review })}</Chip>}{forgotten > 0 && status !== "draft" && <button className="chip bg-danger-soft text-danger-ink" onClick={() => setStatus("draft")}>{t(forgotten > 1 ? "{n} drafts due soon" : "{n} draft due soon", { n: forgotten })}</button>}<Tabs tabs={[["active", t("Published ({n})", { n: n("active") })], ["draft", t("Drafts ({n})", { n: n("draft") })], ["closed", "Closed"], ["all", "All"]]} value={status} onChange={setStatus} /></div>}>
           {rows.length === 0 ? <Empty title="Nothing here" icon="note">{status === "draft" ? t("Drafts you save appear here until you publish them.") : t("Set work with New assignment.")}</Empty> : (
-          <Cols cols={{ xs: 1, xxl: 2 }} g={2}>{rows.map((a) => {
+          <Cols cols={{ xs: 1, lg: 2 }} g={2}>{rows.map((a) => {
             const c = a.counts; const toReview = c.needs_review; const ready = c.ready;
             return (
               <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex h-full flex-wrap items-center gap-3 p-3 hover:bg-sunken">

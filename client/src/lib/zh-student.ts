@@ -66,7 +66,7 @@ export const ZH_STUDENT: Record<string, string> = {
   "Late work accepted": "接受迟交",
   "No late work": "不接受迟交",
   "The brief": "作业说明",
-  "No extra instructions. Follow the task on the right.": "没有额外说明。按照右侧的任务完成即可。",
+  "No extra instructions.": "没有额外说明。",
   "Late work": "迟交",
   "Not accepted": "不接受",
   "This opens {when}.": "将于 {when} 开放。",

@@ -18,15 +18,15 @@ export default function Audit() {
 }
 
 function AuditLog() { const t = useT();
-  const [action, setAction] = useState("");
+  const [action, setAction] = useState(""); const [show, setShow] = useState(15);
   const q = useQuery({ queryKey: ["audit", action], queryFn: () => api.get(`/admin/audit${action ? `?action=${encodeURIComponent(action)}` : ""}`) });
   return (
     <Window title="Recent changes" icon="archive" bar="lilac-soft" fill className="lg:flex-1 lg:min-h-0" bodyClass="p-0 !overflow-auto" actions={<select className="input h-8 w-auto" value={action} onChange={(e) => setAction(e.target.value)} aria-label={t("Filter")}><option value="">{t("All actions")}</option>{["user", "grade", "submission", "assignment", "answer_key", "settings", "export", "fee", "course", "class", "auth"].map((a) => <option key={a} value={a}>{t(a.replace("_", " "))}</option>)}</select>}>
       <Query q={q}>{(rows: any[]) => !rows.length ? <p className="p-4 text-muted">{t("Nothing logged.")}</p> : (
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>{t("When")}</th><th>{t("Who")}</th><th>{t("What they did")}</th><th className="w-1/3">{t("Details")}</th></tr></thead><tbody>
-          {rows.map((r) => <tr key={r.id}><td className="whitespace-nowrap text-sm">{fmtDateTime(r.created_at)}</td><td className="text-sm">{r.actor_name ?? t("System")}</td><td title={`${r.action}${r.entity_id ? ` · ${r.entity_id}` : ""}`}>{auditText(r.action)}</td>
+          {rows.slice(0, show).map((r) => <tr key={r.id}><td className="whitespace-nowrap text-sm">{fmtDateTime(r.created_at)}</td><td className="text-sm">{r.actor_name ?? t("System")}</td><td title={`${r.action}${r.entity_id ? ` · ${r.entity_id}` : ""}`}>{auditText(r.action)}</td>
             <td className="text-sm text-muted [overflow-wrap:anywhere]">{auditDetails(r.details)}</td></tr>)}
-        </tbody></table></div>)}</Query>
+        </tbody></table>{rows.length > show && <div className="p-3 text-center"><button className="btn btn-soft btn-sm" onClick={() => setShow(show + 30)}>{t("Show more")}</button></div>}</div>)}</Query>
     </Window>
   );
 }

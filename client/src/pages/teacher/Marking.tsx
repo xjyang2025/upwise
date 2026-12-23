@@ -46,9 +46,9 @@ function MarkingView({ s }: { s: any }) { const t = useT();
       {s.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-3 font-semibold"><PxDots className="bg-plum" /> {t("Reading and marking… this updates by itself.")}</div>}
       {s.extraction_note && <div className="card bg-info-soft p-3 text-sm">{s.extraction_note}</div>}
       <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : essayMode ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(21rem,1fr)]" : ""}`}>
-        {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-2 xl:self-start"><div className="max-h-[80vh] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
+        {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-20 xl:self-start"><div className="max-h-[calc(100dvh-10rem)] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
         {essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
-        <div className={`space-y-4 ${essayMode ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto lg:pr-1" : ""}`}>
+        <div className={`space-y-4 ${essayMode ? "side-pane lg:pr-1" : ""}`}>
           {isQuestions && (
             <Section icon="check" tone="sky" title={t("Answers · {a}/{b}", { a: s.totals?.s ?? 0, b: s.totals?.m ?? s.max_score })} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t(pending > 1 ? "{n} answers need your decision before release." : "{n} answer needs your decision before release.", { n: pending })}</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">{t("All answers have a mark.")}</p>}

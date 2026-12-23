@@ -26,10 +26,10 @@ export default function Users() { const t = useT();
           <thead><tr><th>{t("Name")}</th><th>{t("Email")}</th><th>{role === "student" ? t("Classes") : role === "teacher" ? t("Teaching") : ""}</th>{role === "student" && <th className="sm:max-lg:hidden">{t("Guardian")}</th>}<th className="sm:max-lg:hidden">{t("Last sign-in")}</th><th>{t("Status")}</th><th /></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
-              <td className="font-semibold">{u.name}{u.must_change_password ? <Chip tone="info" className="ml-2">{t("temp password")}</Chip> : null}</td>
+              <td className="font-semibold lg:min-w-[9.5rem]">{u.name}{u.must_change_password ? <Chip tone="info" className="ml-2">{t("temp password")}</Chip> : null}</td>
               <td className="text-sm">{u.email}</td>
               <td className="text-sm sm:min-w-[11rem]">{u.classes ?? u.teaching ?? "—"}</td>
-              {role === "student" && <td className="text-sm sm:max-lg:hidden">{u.guardian_name ?? "—"}</td>}
+              {role === "student" && <td className="text-sm sm:max-lg:hidden lg:min-w-[7rem]">{u.guardian_name ?? "—"}</td>}
               <td className="text-sm text-muted sm:max-lg:hidden">{u.last_login ? relTime(u.last_login) : t("Never")}</td>
               <td><Chip tone={u.status === "active" ? "success" : "muted"}>{t(u.status)}</Chip></td>
               <td><button className="btn btn-ghost btn-sm" onClick={() => setEdit(u)}>{t("Edit")}</button></td>

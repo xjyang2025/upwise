@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { Chip, COLOUR_BG, Empty, Field, Icon, IconTile, Modal, PageHeader, ProgressBar, Query, useToast, Window } from "../../components/ui";
 import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
+import { WeekBoard } from "../../components/CalendarKit";
 
 export default function Planner() { const t = useT();
   const q = useQuery({ queryKey: ["planner"], queryFn: () => api.get("/planner") });
@@ -27,8 +28,8 @@ export default function Planner() { const t = useT();
   return (
     <div className="flex flex-col gap-4">
       <PageHeader icon="flag" tone="butter" sticker="clock" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> {t("Add a task")}</button>} />
-      <div className="row row-stretch g-4">
-        <div className="col-lg-6 col-xl-7"><Window tour="planner-list" title="Your plan" icon="flag" bar="butter-soft" fill bodyClass="p-3 sm:p-4"
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="space-y-5"><Window tour="planner-list" title="Your plan" icon="flag" bar="butter-soft" bodyClass="p-3 sm:p-4"
           actions={q.data?.length ? <span className="flex items-center gap-2 font-sans text-xs text-muted"><span className="w-20"><ProgressBar value={doneN} max={q.data.length} tone="success" label="Tasks done" /></span>{t("{n}/{total} done", { n: doneN, total: q.data.length })}</span> : null}>
           <Query q={q}>{(tasks: any[]) => tasks.length === 0 ? <Empty title="Nothing planned yet" icon="calendar">{t("Add a task, or pick a suggestion.")}</Empty> : (
             <ul className="space-y-2">{tasks.map((task) => (
@@ -47,8 +48,8 @@ export default function Planner() { const t = useT();
                 <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setEdit({ ...task, scheduled_at: task.scheduled_at ? isoLocalInput(new Date(task.scheduled_at)) : "", course_id: task.course_id ?? "" })} aria-label={t("Edit")}><Icon name="edit" size={14} /></button>
                 <button className="btn btn-ghost btn-sm btn-icon text-danger" onClick={() => del(task.id)} aria-label={t("Delete")}><Icon name="trash" size={14} /></button>
               </li>))}</ul>)}</Query>
-        </Window></div>
-        <div className="col-lg-6 col-xl-5"><Window title="Suggestions" icon="sparkle" bar="lilac-soft" fill bodyClass="p-3 sm:p-4">
+        </Window><WeekBoard staff={false} /></div>
+        <div><Window title="Suggestions" icon="sparkle" bar="lilac-soft" bodyClass="p-3 sm:p-4">
           <p className="mb-2 text-sm text-muted">{t("Based on your deadlines, catch-up topics and mistake notebook.")}</p>
           <Query q={sugg}>{(list: any[]) => list.length === 0 ? <p className="text-sm text-muted">{t("No suggestions right now.")}</p> : (
             <ul className="space-y-2">{list.slice(0, 6).map((s) => (
