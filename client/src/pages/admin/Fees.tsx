@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { dateLocale, fmtDate, money } from "../../lib/format";
 import { Chip, Cols, Empty, Field, Icon, Modal, PageHeader, Query, Stat, Tabs, useToast } from "../../components/ui";
 import { tr, useT } from "../../lib/i18n";
+import { PaymentsBoard } from "../teacher/Payments";
 
 const METHODS = ["transfer", "paynow", "cash", "card", "other"];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -16,12 +17,12 @@ const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateStrin
 const toCents = (v: string) => Math.round(Number(v) * 100);
 
 export default function Fees() {
-  const [tab, setTab] = useState<"monthly" | "term">("monthly");
+  const [tab, setTab] = useState<"monthly" | "term" | "students">("monthly");
   return (
     <div className="flex flex-col gap-4">
       <PageHeader icon="coin" tone="butter" title="Fees" sub="Monthly bills are worked out from the registers. Upwise records payments; it doesn't take card payments."
-        actions={<Tabs tabs={[["monthly", "Monthly"], ["term", "Term fees"]]} value={tab} onChange={setTab} />} />
-      {tab === "monthly" ? <Monthly /> : <TermFees />}
+        actions={<Tabs tabs={[["monthly", "Monthly"], ["term", "Term fees"], ["students", "By student"]]} value={tab} onChange={setTab} />} />
+      {tab === "monthly" ? <Monthly /> : tab === "term" ? <TermFees /> : <PaymentsBoard />}
     </div>
   );
 }

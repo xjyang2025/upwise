@@ -63,6 +63,14 @@ export async function seedTutoring({ rachel, S, C, ago, centre }: { rachel: Who;
     [3, "19:00", 30, "Photo card: past tense"], [8, "17:30", 30, "Mock speaking test"],
   ]);
 
+  // Everyone pays their own way: Oliver in packs of ten lessons, Mei per lesson for speaking practice.
+  const rec = { recorded_by: rachel.id, created_at: ago(30) }, month = today.slice(0, 7);
+  await insert("fee_plans", { id: uid("fpl_"), class_id: ok, student_id: S.oliver.id, from_month: "2020-01", fee_mode: "custom", fee_cents: 0, note: "10 lessons at a time, paid in advance", own: 1, created_by: rachel.id, created_at: ago(56) });
+  await insert("fee_adjustments", { id: uid("fa_"), class_id: ok, student_id: S.oliver.id, month: null, amount_cents: 45000, note: "10 lessons", ...rec });
+  await insert("fee_payments", { id: uid("fp_"), class_id: ok, student_id: S.oliver.id, month: null, amount_cents: 30000, method: "transfer", paid_on: addDays(today, -20), note: "First part", ...rec });
+  await run("UPDATE classes SET fee_mode='lesson', fee_cents=3500 WHERE id=?", [mk]);
+  await insert("fee_payments", { id: uid("fp_"), class_id: mk, student_id: S.mei.id, month, amount_cents: 3500, method: "cash", paid_on: today, note: null, ...rec });
+
   // What happened in class lessons: a shared recap for each, and a word for Mei on a few.
   const RECAP: Record<string, string[]> = {
     en: ["Told apart what a text says and what it suggests, using three short adverts.", "Timed skimming, then scanning for facts in a travel article.", "Cut a 300-word passage to 90 words without losing the point.", "Looked at how one verb can change the mood of a sentence.", "Similes and metaphors in a storm scene, and what each one adds.", "Planned and wrote a full Question 2 answer in 20 minutes."],

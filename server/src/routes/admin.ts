@@ -14,7 +14,7 @@ import { emailConfigured } from "../services/notify.js";
 import { ensureStats } from "../services/rewards.js";
 import { CATALOG } from "../services/catalog.js";
 import { attendanceSummary } from "../services/progress.js";
-import { MONTH_RE, monthlyStatements } from "../services/fees.js";
+import { MONTH_RE, monthlyStatements, paymentBoard, thisMonth } from "../services/fees.js";
 
 export const admin = Router();
 admin.use(requireRole("admin"));
@@ -163,10 +163,8 @@ admin.put("/admin/settings", h(async (req) => {
 // ───────────────────────── fees
 // Term fees: one fee per enrolment in a class billed by term.
 admin.get("/admin/fees", h(async () => {
-  const rows = await all<any>(`SELECT k.id class_id, k.name class_name, k.fee_cents, u.id student_id, u.name student_name, e.start_date,
-    (SELECT COALESCE(SUM(amount_cents),0) FROM fee_payments f WHERE f.class_id=k.id AND f.student_id=u.id AND f.month IS NULL) paid_cents
-    FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN users u ON u.id=e.student_id WHERE e.status='active' AND k.fee_mode='term' AND k.fee_cents > 0 ORDER BY k.name, u.name`);
-  return { rows: rows.map((r) => ({ ...r, outstanding_cents: Math.max(0, r.fee_cents - r.paid_cents) })), currency: (await getSettings()).centre.currency };
+  const rows = (await paymentBoard(thisMonth(), null)).filter((r) => r.mode === "term" && r.active && r.total_cents > 0).sort((a, b) => a.class_name.localeCompare(b.class_name) || a.student_name.localeCompare(b.student_name));
+  return { rows: rows.map((r) => ({ class_id: r.class_id, class_name: r.class_name, student_id: r.student_id, student_name: r.student_name, fee_cents: r.total_cents, paid_cents: r.paid_cents, outstanding_cents: r.outstanding_cents })), currency: (await getSettings()).centre.currency };
 }));
 const PayFields = { amount_cents: z.number().int().min(1), method: z.enum(["cash", "card", "transfer", "paynow", "other"]), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(200).nullable().optional() };
 admin.post("/admin/fees", h(async (req) => {

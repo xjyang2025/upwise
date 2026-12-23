@@ -25,7 +25,7 @@ const NAV: Record<string, { group?: string; items: Item[] }[]> = {
   ],
   teacher: [
     { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/classes", label: "Classes", icon: "school" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
-    { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/materials", label: "Materials", icon: "folder" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/insights", label: "Insights", icon: "trend" }, { to: "/teach/reports", label: "Progress reports", icon: "file" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
+    { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/materials", label: "Materials", icon: "folder" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/insights", label: "Insights", icon: "trend" }, { to: "/teach/reports", label: "Progress reports", icon: "file" }, { to: "/teach/payments", label: "Payments", icon: "coin" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
     { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
   ],
 };
@@ -164,7 +164,7 @@ function AccountMenu() {
 }
 
 const CREATE: Item[] = [
-  { to: "/teach/assignments/new", label: "New assignment", icon: "clipboard" }, { to: "/teach/reports?new=1", label: "Progress report", icon: "file" }, { to: "/teach/students?new=1", label: "Add student", icon: "adduser" }, { to: "/teach/activities?new=write", label: "New activity", icon: "gamepad" },
+  { to: "/teach/assignments/new", label: "New assignment", icon: "clipboard" }, { to: "/teach/reports?new=1", label: "Progress report", icon: "file" }, { to: "/teach/students?new=1", label: "Add student", icon: "adduser" }, { to: "/teach/payments?new=1", label: "Record payment", icon: "coin" }, { to: "/teach/activities?new=write", label: "New activity", icon: "gamepad" },
   { to: "/teach/materials?new=1", label: "Upload material", icon: "upload" }, { to: "/announcements?new=1", label: "Post announcement", icon: "megaphone" }, { to: "/calendar?new=1", label: "Add event", icon: "calendar" },
 ];
 /** Staff can start any common job from any page. */

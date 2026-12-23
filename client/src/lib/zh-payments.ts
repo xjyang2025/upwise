@@ -1,0 +1,22 @@
+// Chinese for payments a tutor records themselves.
+export const ZH_PAYMENTS: Record<string, string> = {
+  "Payments": "收费", "Payment": "付款", "Record what each student pays, your way. Upwise keeps the record; it doesn't take money.": "按您自己的方式记录每位学生的付款。Upwise 只做记录，不会代收款项。",
+  "Record payment": "记录付款", "Record": "记录", "Received": "已收", "Still to pay": "待付", "Left from the month before": "上个月未付", "See {month}": "查看{month}", "Nothing left over": "没有未付款项",
+  "1 lesson has no register yet, so it isn't counted.": "有 1 节课尚未考勤，因此未计入。", "{n} lessons have no register yet, so they aren't counted.": "有 {n} 节课尚未考勤，因此未计入。",
+  "Payments received": "已收付款", "To pay ({n})": "待付（{n}）", "No students to bill yet": "还没有需要收费的学生", "Add a student and choose how they pay. Their payments appear here.": "添加学生并选择付款方式，付款记录会显示在这里。",
+  "Everyone has paid": "所有人都已付款", "How they pay": "付款方式", "Charged for": "收费项目", "Paid": "已付", "Record payment from {name}": "记录{name}的付款", "Change how {name} pays": "更改{name}的付款方式", "Choose how they pay": "选择付款方式", "Not set yet": "尚未设置",
+  "Per lesson": "按节", "Per month": "按月", "Per semester": "按学期", "Our own arrangement": "自行约定", "Own arrangement": "自行约定", "per lesson": "每节课", "per month": "每月", "per semester": "每学期",
+  "Each lesson they attend is added up for the month.": "按当月实际上课节数累计。", "The same amount every month.": "每月金额相同。", "One amount for the whole term or semester.": "整个学期一次性收费。", "Lesson packs, deposits or anything else. You add what is owed.": "课时包、押金或其他方式，由您填写应付金额。",
+  "1 change": "1 项调整", "{n} changes": "{n} 项调整", "1 lesson since the last payment": "上次付款后已上 1 节课", "{n} lessons since the last payment": "上次付款后已上 {n} 节课", "The semester": "本学期", "1 lesson": "1 节课", "{n} lessons": "{n} 节课",
+  "Everything still to pay": "全部待付", "Correct a payment": "更正付款", "Payment from {name}": "{name}的付款", "Choose a student…": "选择学生…", "For the month of": "所属月份", "Goes towards": "用于", "This semester's fee": "本学期学费", "Their own arrangement": "自行约定的费用",
+  "Optional. Only you and the administrator see it.": "选填。仅您和管理员可见。", "How {name} pays": "{name}的付款方式", "Same as the class": "与班级相同", "Starting from": "开始月份", "Earlier months keep what they were billed.": "之前月份的账单保持不变。",
+  "What did you agree?": "约定内容", "e.g. 10 lessons at a time, paid in advance": "例如：每次预付 10 节课", "Who is this for?": "适用于", "Only {name}": "仅{name}", "Everyone in {name}": "{name}的所有学生", "Students with an arrangement of their own keep it.": "已单独约定的学生不受影响。",
+  "{amount} is still to pay under the old arrangement and won't carry over. Record it first, or add it again afterwards.": "原付款方式下仍有 {amount} 待付，不会自动转入。请先记录付款，或之后重新添加。",
+  "Added.": "已添加。", "Removed.": "已移除。", "All payments": "所有付款", "Monthly fee": "月费", "Semester fee": "学期费", "Remove this payment?": "移除这笔付款？", "{amount} on {date} will no longer count. The activity log keeps a copy.": "{date} 的 {amount} 将不再计入。操作记录会保留一份副本。",
+  "What they owe": "应付费用", "Nothing added yet. Add what they owe below.": "还没有内容，请在下方添加应付费用。", "Nothing to pay yet.": "暂无应付费用。", "Add to pay": "增加应付", "e.g. 10 lessons": "例如：10 节课", "e.g. Next semester": "例如：下学期", "e.g. Workbook": "例如：练习册",
+  "Recorded by the office": "由管理员记录", "Recorded by the office for all classes": "由管理员为所有班级统一记录", "recorded by {name}": "由{name}记录", "No payments this month": "本月没有付款", "for {month}": "{month}的费用", "By student": "按学生", "See all": "查看全部",
+  "Nothing is billed by itself. Add what is owed under Fees › By student.": "不会自动计费。请在“学费 › 按学生”中添加应付费用。",
+  "Tutors can add their own students and classes, and record payments": "老师可以自行添加学生和班级，并记录付款",
+  "Your administrator looks after payments here.": "这里的收费由管理员负责。", "The office recorded this, so only an administrator can change it.": "此记录由管理员添加，只有管理员可以更改。", "Enter an amount.": "请输入金额。", "Choose a date.": "请选择日期。", "Choose a month.": "请选择月份。", "Say what it's for.": "请说明用途。", "That student isn't enrolled in the class.": "该学生不在此班级中。",
+  "Cash": "现金", "Bank transfer": "银行转账", "PayNow": "PayNow", "Card": "银行卡", "Other": "其他",
+};

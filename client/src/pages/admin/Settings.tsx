@@ -35,7 +35,7 @@ function SettingsForm({ d }: { d: any }) { const t = useT();
         <div className="mt-3 space-y-2">
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.allowStudentSignup} onChange={(e) => upd("centre", { allowStudentSignup: e.target.checked })} /> {t("Students can create their own accounts")}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.allowTeacherSignup} onChange={(e) => upd("centre", { allowTeacherSignup: e.target.checked })} /> {t("Teachers can sign up with the centre code")}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.tutorsManage} onChange={(e) => upd("centre", { tutorsManage: e.target.checked })} /> {t("Tutors can add their own students and classes")}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={s.centre.tutorsManage} onChange={(e) => upd("centre", { tutorsManage: e.target.checked })} /> {t("Tutors can add their own students and classes, and record payments")}</label>
         </div>
       </Section>}
       {tab === "marking" && <Section title="Marking safety" icon="shield" tone="sage">

@@ -71,6 +71,7 @@ const Insights = L(() => import("./pages/teacher/Insights"));
 const ProgressReports = L(() => import("./pages/teacher/Reports"), "Reports");
 const ReportEditor = L(() => import("./pages/teacher/Reports"), "ReportEditor");
 const SharedReport = L(() => import("./pages/common/SharedReport"));
+const Payments = L(() => import("./pages/teacher/Payments"));
 const Assistant = L(() => import("./pages/teacher/Assistant"));
 const Landing = L(() => import("./pages/common/Landing"));
 // admin
@@ -181,6 +182,7 @@ function App() {
         {r("/teach/reports/:id", <ReportEditor />, T)}
         {r("/teach/students/:id", <StudentProfile />, T)}
         {r("/teach/assistant", <Assistant />, T)}
+        {r("/teach/payments", <Payments />, T)}
         {r("/admin", <AdminHome />, A)}
         {r("/admin/users", <Users />, A)}
         {r("/admin/courses", <AdminCourses />, A)}

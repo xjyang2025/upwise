@@ -9,6 +9,7 @@ import { badRequest, conflict, dowOf, forbidden, notFound, nowIso, uid, zonedTim
 import { canViewCourse, isStaff, staffClassIds, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { config } from "../lib/config.js";
+import { setClassFee, thisMonth } from "../services/fees.js";
 import { classTopics, studentTopics, classStudentTopics, classAttendance, overdueHomework } from "../services/progress.js";
 import { notify } from "../services/notify.js";
 import { grant } from "../services/rewards.js";
@@ -157,7 +158,7 @@ const ClassBody = z.object({
   repeat: RepeatRule.nullable().optional(), alert_min: z.number().int().min(0).max(10080).nullable().optional(),
   day_of_week: z.number().int().min(0).max(6).nullable().optional(), start_time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), duration_min: z.number().int().min(15).max(480).optional(),
   term_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), term_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), fee_cents: z.number().int().min(0).optional(),
-  fee_mode: z.enum(["lesson", "month", "term"]).optional(), // how fee_cents is charged: per lesson attended, per month or per term
+  fee_mode: z.enum(["lesson", "month", "term", "custom"]).optional(), // how fee_cents is charged: per lesson attended, per month, per term, or the tutor's own arrangement
   generate_lessons: z.boolean().optional(),
 });
 academics.post("/classes", admin, h(async (req) => {
@@ -179,9 +180,12 @@ academics.patch("/classes/:id", staff, h(async (req) => {
   if (!await teachesClass(req.user!, k.id)) throw forbidden();
   const b = parse(ClassBody.partial().extend({ archived: z.boolean().optional() }), req.body);
   if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || ((b.fee_cents !== undefined || b.fee_mode !== undefined || b.archived !== undefined) && !(await getSettings()).centre.tutorsManage))) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
-  const { generate_lessons, repeat, ...rest } = b;
+  const { generate_lessons, repeat, fee_cents, fee_mode, ...rest } = b;
   const before = { room: k.room, link_url: k.link_url };
   await update("classes", k.id, { ...rest, ...(repeat !== undefined ? repeatCols(repeat, b.term_start ?? k.term_start) : {}) });
+  // A new fee counts from this month; months already billed keep the old one.
+  const fee = { fee_mode: fee_mode ?? k.fee_mode, fee_cents: fee_cents ?? Number(k.fee_cents), note: k.fee_note };
+  if (fee.fee_mode !== k.fee_mode || fee.fee_cents !== Number(k.fee_cents)) await setClassFee(k.id, thisMonth(), fee, req.user!.id);
   // Upcoming lessons that still use the class's old location/link follow the new one; lessons edited one by one keep theirs.
   const now = nowIso();
   if (b.room !== undefined && b.room !== before.room) await run("UPDATE lessons SET room=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(room,'')=COALESCE(?,'')", [b.room, k.id, now, before.room]);

@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { fmtDate, fmtDateTime, relTime } from "../../lib/format";
 import { Avatar, Chip, COLOUR_BG, Empty, Field, Icon, Modal, PageHeader, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
 import { BarRows, TrendChart } from "../../components/Charts";
+import { StudentPayments } from "./Payments";
 import { NewReport, ReportRow } from "./Reports";
 import { BookLessons } from "../../components/Booking";
 import { useT } from "../../lib/i18n";
@@ -36,6 +37,7 @@ export default function StudentProfile() { const t = useT();
           <div className="space-y-5">
             <Section icon="calendar" tone="sky" title="Next lesson">{next ? <Link to={`/teach/lessons/${next.id}`} className="flex items-center gap-3 hover:underline"><i className={`h-10 w-1 rounded-full ${COLOUR_BG[next.colour] ?? "bg-primary"}`} /><span><b className="block">{fmtDateTime(next.starts_at)}</b><span className="text-sm text-muted">{next.title}</span></span></Link> : <p className="text-muted">{t("Nothing booked.")} {solo && <button className="link" onClick={() => setBook(solo)}>{t("Book a lesson")}</button>}</p>}</Section>
             <Section icon="users" tone="peach" title="Parent or guardian" action={<button className="btn-quiet" onClick={() => setEdit(true)}><Icon name="edit" size={14} />{t("Edit")}</button>}>{s.guardian_name || s.guardian_email || s.guardian_phone ? <ul className="space-y-1.5"><li className="font-semibold">{s.guardian_name}</li>{s.guardian_email && <li><a className="link break-all" href={`mailto:${s.guardian_email}`}>{s.guardian_email}</a></li>}{s.guardian_phone && <li><a className="link" href={`tel:${s.guardian_phone}`}>{s.guardian_phone}</a></li>}</ul> : <p className="text-muted">{t("Add a contact so you can send reports home.")}</p>}</Section>
+            <StudentPayments id={s.id} />
             {s.pet && <PetBreak id={s.id} pet={s.pet} />}
             <Section icon="gamepad" tone="butter" title="Practice">{!s.activity.length ? <p className="text-muted">{t("No activities played yet.")}</p> : <ul className="rows">{s.activity.slice(0, 5).map((a: any, i: number) => <li key={i} className="flex items-baseline justify-between gap-3 !py-2"><span className="min-w-0"><span className="block truncate">{a.title}</span><span className="text-sm text-muted">{relTime(a.finished_at)}</span></span><b className="num">{a.score}/{a.max_score}</b></li>)}</ul>}</Section>
           </div></div></>}

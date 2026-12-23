@@ -101,8 +101,8 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) { const t =
         <ScheduleFields s={sched} onChange={setSched} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Fee" hint={t("Leave empty if the class is free.")}><input className="input" type="number" min={0} step="0.01" value={f.fee} onChange={set("fee")} /></Field>
-          <Field label="Charged" hint={t(f.fee_mode === "lesson" ? "Billed monthly: the fee × lessons attended that month." : f.fee_mode === "month" ? "Billed monthly: the same fee each month the student is enrolled." : "One fee per enrolment, recorded under Fees › Term fees.")}>
-            <select className="input" value={f.fee_mode} onChange={set("fee_mode")}><option value="lesson">{t("Per lesson attended")}</option><option value="month">{t("Per month")}</option><option value="term">{t("Per term")}</option></select></Field>
+          <Field label="Charged" hint={t(f.fee_mode === "lesson" ? "Billed monthly: the fee × lessons attended that month." : f.fee_mode === "month" ? "Billed monthly: the same fee each month the student is enrolled." : f.fee_mode === "custom" ? "Nothing is billed by itself. Add what is owed under Fees › By student." : "One fee per enrolment, recorded under Fees › Term fees.")}>
+            <select className="input" value={f.fee_mode} onChange={set("fee_mode")}><option value="lesson">{t("Per lesson attended")}</option><option value="month">{t("Per month")}</option><option value="term">{t("Per term")}</option><option value="custom">{t("Our own arrangement")}</option></select></Field>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.generate_lessons} onChange={set("generate_lessons")} /> {isNew ? t("Create the lessons now (flags clashes)") : t("Update lessons to match (adds missing ones, removes untouched upcoming ones that no longer fit, flags clashes)")}</label>
       </div>
