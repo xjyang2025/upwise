@@ -20,6 +20,7 @@ export default function AdminHome() { const t = useT();
             <Link to="/admin/users" className="btn btn-primary"><Icon name="plus" size={14} />{t("Add people")}</Link>
             <Link to="/admin/courses" className="btn btn-soft"><Icon name="school" size={14} />{t("Courses")}</Link>
             <Link to="/admin/timetable" className="btn btn-soft"><Icon name="calendar" size={14} />{t("Timetable")}</Link>
+            <Link to="/admin/try" className="btn btn-soft"><Icon name="eye" size={14} />{t("Try as tutor or student")}</Link>
             <Link to="/announcements" className="btn btn-soft"><Icon name="pin" size={14} />{t("Announce")}</Link>
           </div>} />
         </div>

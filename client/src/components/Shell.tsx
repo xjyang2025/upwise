@@ -8,12 +8,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { relTime } from "../lib/format";
-import { Avatar, Coin, Icon, Logo } from "./ui";
+import { Avatar, Coin, Icon, Logo, useToast } from "./ui";
 import { Spot } from "./Scenery";
 import { CommandPalette, SearchButton } from "./Search";
 import { useT } from "../lib/i18n";
 import { srv } from "../lib/server-text";
 import { GuideButton, useTour } from "./Tour";
+
+import { openSample } from "../pages/admin/TryIt";
 
 type Item = { to: string; label: string; icon: string; end?: boolean };
 const NAV: Record<string, { group?: string; items: Item[] }[]> = {
@@ -21,17 +23,17 @@ const NAV: Record<string, { group?: string; items: Item[] }[]> = {
     { items: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "pencil" }, { to: "/activities", label: "Practice", icon: "gamepad" }, { to: "/courses", label: "Courses", icon: "book" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
     { group: "My learning", items: [{ to: "/planner", label: "Planner", icon: "note" }, { to: "/mistakes", label: "Mistake notebook", icon: "notebook" }, { to: "/grades", label: "Grades", icon: "chart" }, { to: "/journey", label: "Journey", icon: "map" }, { to: "/materials", label: "Materials", icon: "folder" }] },
     { group: "Fun", items: [{ to: "/pet", label: "My pet", icon: "paw", end: true }, { to: "/pet/shop", label: "Shop", icon: "bag" }] },
-    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
+    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }, { to: "/feedback", label: "Send feedback", icon: "idea" }] },
   ],
   teacher: [
     { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/classes", label: "Classes", icon: "school" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
     { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/materials", label: "Materials", icon: "folder" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/insights", label: "Insights", icon: "trend" }, { to: "/teach/reports", label: "Progress reports", icon: "file" }, { to: "/teach/payments", label: "Payments", icon: "coin" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
-    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
+    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }, { to: "/feedback", label: "Send feedback", icon: "idea" }] },
   ],
 };
 NAV.admin = [
   { items: [{ to: "/admin", label: "Centre overview", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "school" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }] },
-  { group: "Operations", items: [{ to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
+  { group: "Operations", items: [{ to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/feedback", label: "Feedback", icon: "idea" }, { to: "/admin/try", label: "Try as tutor or student", icon: "eye" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
   { group: "Teaching", items: [{ to: "/teach", label: "Teaching view", icon: "book" }, { to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }] },
   { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
 ];
@@ -40,7 +42,7 @@ NAV.admin_teacher = [
   { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/classes", label: "Classes", icon: "school" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
   { group: "Teaching", items: NAV.teacher[1].items },
   { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
-  { group: "Centre admin", items: [{ to: "/admin", label: "Centre overview", icon: "school", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "book" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
+  { group: "Centre admin", items: [{ to: "/admin", label: "Centre overview", icon: "school", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "book" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/feedback", label: "Feedback", icon: "idea" }, { to: "/admin/try", label: "Try as tutor or student", icon: "eye" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
 ];
 const MOBILE: Record<string, Item[]> = {
   student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "pencil" }, { to: "/activities", label: "Practice", icon: "gamepad" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
@@ -156,7 +158,7 @@ function AccountMenu() {
           <div className="px-divider my-1" />
           <button className="menu-item" onClick={() => { setOpen(false); openHelp(); }}><span className="icon-tile !h-7 !w-7 bg-butter-soft text-butter-ink"><Icon name="help" size={16} /></span>{t("Guides & help")}</button>
           <button className="menu-item" onClick={() => { setOpen(false); nav("/settings"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="gear" size={16} /></span>{t("Settings")}</button>
-          <button className="menu-item" onClick={async () => { await signOut(); nav("/login"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="logout" size={16} /></span>{t("Sign out")}</button>
+          <button className="menu-item" onClick={async () => { if (user.sample) return openSample(null); await signOut(); nav("/login"); }}><span className="icon-tile !h-7 !w-7 bg-sunken"><Icon name="logout" size={16} /></span>{t(user.sample ? "Back to administrator" : "Sign out")}</button>
         </div>
       )}
     </div>
@@ -193,6 +195,13 @@ function LoadingBar() { const t = useT();
   return <div className="loading-bar fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden" role="progressbar" aria-label={t("Loading")}><span /></div>;
 }
 
+/** Always in view while an administrator is trying a sample account, so nobody mistakes it for the real thing. */
+function SampleBar({ name, role }: { name: string; role: string }) { const t = useT(); const toast = useToast(); const [busy, setBusy] = useState(false);
+  const go = async (r: "teacher" | "student" | null) => { setBusy(true); try { await openSample(r); } catch (e) { toast.err(e); setBusy(false); } };
+  return <div role="status" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-plum px-3 py-2.5 text-surface sm:px-6 xl:px-8"><span className="flex min-w-0 flex-1 basis-60 items-center gap-2"><Icon name="eye" size={17} /><span><b>{t(role === "student" ? "Sample student: {name}" : "Sample tutor: {name}", { name })}</b> <span className="max-sm:hidden">{t("Nothing here reaches a real person.")}</span></span></span>
+    <span className="flex gap-2"><button className="btn btn-sm border-transparent bg-surface/15 text-surface hover:bg-surface/25" disabled={busy} onClick={() => go(role === "student" ? "teacher" : "student")}>{t(role === "student" ? "See the tutor" : "See the student")}</button><button className="btn btn-soft btn-sm" disabled={busy} onClick={() => go(null)}>{t("Back to administrator")}</button></span></div>;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { user } = useAuth();
@@ -204,7 +213,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const petNeeds = !!petQ.data?.pet?.needs_care && !petQ.data.pet.paused;
   const unread = (threads.data ?? []).filter((x: any) => x.unread > 0).length;
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(true); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
-  useEffect(() => setMenu(false), [loc.pathname]);
+  useEffect(() => { setMenu(false); if (loc.pathname !== "/feedback") sessionStorage.setItem("upwise.lastpage", loc.pathname); }, [loc.pathname]);
   if (!user) return null;
   const teachingAdmin = user.role === "admin" && !!(user as any).teaches;
   const groups = NAV[teachingAdmin ? "admin_teacher" : user.role];
@@ -256,6 +265,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <AccountMenu />
         </header>
         <LoadingBar />
+        {user.sample && <SampleBar name={user.name} role={user.role} />}
         <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[90rem] px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-10 xl:px-8">{children}</main>
       </div>
       <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"}`}>

@@ -1,6 +1,7 @@
 // DB-backed background jobs: survive restarts, dedupe identical work, retry with backoff,
 // and record every outcome so the UI can show real processing states.
-import { one, all, run, insert } from "../lib/db.js";
+import { sampleInUse } from "../lib/auth.js";
+import { one, all, run, insert, inReal, inSample, isSample } from "../lib/db.js";
 import { nowIso, uid } from "../lib/util.js";
 
 type Handler = (payload: any, job: { id: string; attempts: number }) => Promise<unknown>;
@@ -28,13 +29,14 @@ export async function enqueue(type: string, payload: unknown, opts: { dedupeKey?
 let running = 0, timer: NodeJS.Timeout | null = null, started = false, ticking = false;
 const CONCURRENCY = 2;
 
-function kick() { if (started) setImmediate(() => void tick()); }
+let sampleWork = false;
+function kick() { if (isSample()) sampleWork = true; if (started) setImmediate(() => void tick()); }
 
 /** Claims queued jobs up to the concurrency limit. One claim loop at a time; a database hiccup is logged and retried next second. */
 async function tick() {
   if (ticking) return;
   ticking = true;
-  try { await claim(); } catch (e: any) { console.error("[jobs] could not check the queue:", e?.message ?? e); } finally { ticking = false; }
+  try { await inReal(claim); if (sampleWork || sampleInUse()) { sampleWork = false; await inSample(claim); } } catch (e: any) { console.error("[jobs] could not check the queue:", e?.message ?? e); } finally { ticking = false; }
 }
 async function claim() {
   while (running < CONCURRENCY) {
@@ -43,7 +45,7 @@ async function claim() {
     const claimed = (await run("UPDATE jobs SET status='running', attempts=attempts+1, updated_at=? WHERE id=? AND status='queued'", [nowIso(), job.id])).changes;
     if (!claimed) continue;
     running++;
-    void execute(job).finally(() => { running--; kick(); });
+    void execute(job).catch((e) => console.error("[jobs]", e?.message ?? e)).finally(() => { running--; kick(); });
   }
 }
 

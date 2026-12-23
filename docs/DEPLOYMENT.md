@@ -186,6 +186,8 @@ Everything is in the database, so backing up the database backs up everything, u
 pg_dump "$DATABASE_URL" --format=custom --file="upwise-$(date +%F).dump"
 ```
 
+The first time an administrator opens a sample account, Upwise makes a second schema, `upwise_sample`, for the made-up tutors and students. The database user needs the right to create schemas. It is safe to drop that schema; it is made again when next needed. To leave it out of a backup, add `--exclude-schema=upwise_sample`.
+
 To restore into an empty database:
 
 ```bash

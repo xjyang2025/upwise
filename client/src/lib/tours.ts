@@ -100,6 +100,9 @@ export const TOURS: TourDef[] = [
   { id: "s-announcements", role: "student", path: "/announcements", match: /^\/announcements$/, title: "Announcements", summary: "News from your teachers and centre.", icon: "pin", steps: [
     { target: "page-header", title: "Noticeboard", body: "Important news from your teachers and the centre: changes, events and reminders." },
   ] },
+  { id: "s-feedback", role: "student", path: "/feedback", match: /^\/feedback$/, title: "Send feedback", summary: "Tell the administrator, with a picture.", icon: "idea", steps: [
+    { target: "page-header", title: "Send feedback", body: "Say what's wrong or what would help, and add a picture if you like. Only the administrator can read it." },
+  ] },
   { id: "s-settings", role: "student", path: "/settings", match: /^\/settings$/, title: "Settings", summary: "Your account, password and display.", icon: "gear", steps: [
     { target: "page-header", title: "Make Upwise yours", body: "Change your password, language, night mode, larger text and reduced motion here." },
   ] },
@@ -196,6 +199,9 @@ export const TOURS: TourDef[] = [
   { id: "t-announcements", role: "teacher", path: "/announcements", match: /^\/announcements$/, title: "Announcements", summary: "Post news to your classes.", icon: "pin", steps: [
     { target: "page-header", title: "Announcements", body: "Post news to one class or all of them. Students are notified straight away." },
   ] },
+  { id: "t-feedback", role: "teacher", path: "/feedback", match: /^\/feedback$/, title: "Send feedback", summary: "Tell the administrator, with a picture.", icon: "idea", steps: [
+    { target: "page-header", title: "Send feedback", body: "Say what's wrong or what would help, and add a picture if you like. Only the administrator can read it." },
+  ] },
   { id: "t-settings", role: "teacher", path: "/settings", match: /^\/settings$/, title: "Settings", summary: "Account and display preferences.", icon: "gear", steps: [
     { target: "page-header", title: "Settings", body: "Change your password, language and display preferences." },
   ] },
@@ -220,6 +226,12 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "a-fees", role: "admin", path: "/admin/fees", match: /^\/admin\/fees$/, title: "Fees", summary: "Track invoices and payments.", icon: "coin", steps: [
     { target: "page-header", title: "Fees", body: "Record fees and payments and see who still owes." },
+  ] },
+  { id: "a-feedback", role: "admin", path: "/admin/feedback", match: /^\/admin\/feedback$/, title: "Feedback", summary: "What students and tutors have told you.", icon: "idea", steps: [
+    { target: "page-header", title: "Feedback", body: "Read each one, look at its picture and mark it as sorted. The sender sees that you have." },
+  ] },
+  { id: "a-try", role: "admin", path: "/admin/try", match: /^\/admin\/try$/, title: "Try as tutor or student", summary: "See Upwise as your tutors and students do.", icon: "eye", steps: [
+    { target: "page-header", title: "Try as tutor or student", body: "Open the sample tutor or the sample student. A bar at the top brings you back here." },
   ] },
   { id: "a-reports", role: "admin", path: "/admin/reports", match: /^\/admin\/reports$/, title: "Reports", summary: "Attendance, grades and engagement.", icon: "chart", steps: [
     { target: "page-header", title: "Reports", body: "See attendance, grades and engagement across the centre, and export them." },

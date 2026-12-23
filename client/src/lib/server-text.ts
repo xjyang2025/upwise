@@ -12,6 +12,7 @@ const P: [RegExp, string][] = [
   [/^Achievement unlocked: (?<title>.+)$/, "Achievement unlocked: {title}"], [/^New activity: (?<title>.+)$/, "New activity: {title}"], [/^New material: (?<title>.+)$/, "New material: {title}"], [/^New homework: (?<title>.+)$/, "New homework: {title}"], [/^Marked: (?<title>.+)$/, "Marked: {title}"],
   [/^(?<name>.+) handed in: (?<title>.+)$/, "{name} handed in: {title}"], [/^Level up! You're now level (?<n>\d+)$/, "Level up! You're now level {n}"], [/^(?:New message|Message) from (?<name>.+)$/, "New message from {name}"], [/^(?<name>.+) joined (?<title>.+)$/, "{name} joined {title}"], [/^You've joined (?<title>.+)$/, "You've joined {title}"], [/^Exam scheduled: (?<title>.+)$/, "Exam scheduled: {title}"], [/^Due (?<n>.+): (?<title>.+)$/, "Due {n}: {title}"],
   [/^Your tutor can't move this lesson: (?<title>.+)$/, "Your tutor can't move this lesson: {title}"], [/^Feedback from your lesson: (?<title>.+)$/, "Feedback from your lesson: {title}"],
+  [/^Feedback from (?<name>.+)$/, "Feedback from {name}"],
   [/^(?<name>.+) is double-booked$/, "{name} is double-booked"],
   [/^Work on: (?<title>.+)$/, "Work on: {title}"], [/^Review (?<n>\d+) mistake cards$/, "Review {n} mistake cards"], [/^Review: (?<title>.+)$/, "Review: {title}"], [/^Revise for (?<title>.+)$/, "Revise for {title}"], [/^(?<n>\d+) card is due for review$/, "{n} card is due for review"], [/^(?<n>\d+) cards are due for review$/, "{n} cards are due for review"], [/^Exam on (?<when>.+)$/, "Exam on {when}"], [/^Due (?<when>.+)$/, "Due {when}"],
 ];

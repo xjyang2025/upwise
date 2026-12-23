@@ -80,11 +80,24 @@ function bind(sql: string, p?: P) {
   return { text: c.text, values: (Array.isArray(p) ? p : [p]).map(val) };
 }
 
-const txClient = new AsyncLocalStorage<pg.PoolClient>();
+const txClient = new AsyncLocalStorage<pg.PoolClient | undefined>();
+
+// The administrator's sample accounts live in a schema of their own beside the real one, with the same tables. A request
+// is in one or the other, never both: inside inSample() no query can see or change a real record, and the other way round.
+export const sampleSchema = `${dbSchema || "upwise"}_sample`;
+const schemaStore = new AsyncLocalStorage<string | undefined>();
+export const isSample = () => !!schemaStore.getStore();
+export const inSample = <T>(fn: () => T): T => txClient.run(undefined, () => schemaStore.run(sampleSchema, fn));
+export const inReal = <T>(fn: () => T): T => txClient.run(undefined, () => schemaStore.run(undefined, fn));
+/** Opens a transaction in the right schema. SET LOCAL ends with it, so a shared connection never stays pointed at the sample. */
+const begin = (client: pg.PoolClient) => client.query(isSample() ? `BEGIN; SET LOCAL search_path TO ${sampleSchema}` : "BEGIN");
 async function q(sql: string, p?: P) {
   const { text, values } = bind(sql, p);
   const client = txClient.getStore();
-  try { return await (client ?? pool()).query(text, values); }
+  try {
+    if (!client && isSample()) return await tx(() => txClient.getStore()!.query(text, values));
+    return await (client ?? pool()).query(text, values);
+  }
   catch (e: any) { e.message = `${e.message}\n  in SQL: ${text.replace(/\s+/g, " ").slice(0, 300)}`; throw e; }
 }
 
@@ -92,14 +105,14 @@ export const one = async <T = any>(sql: string, p?: P) => (await q(sql, p)).rows
 export const all = async <T = any>(sql: string, p?: P) => (await q(sql, p)).rows as T[];
 export const run = async (sql: string, p?: P) => ({ changes: (await q(sql, p)).rowCount ?? 0 });
 /** Raw query: for multi-statement SQL such as migrations. */
-export const exec = async (sql: string) => { await (txClient.getStore() ?? pool()).query(sql); };
+export const exec = async (sql: string): Promise<void> => { if (!txClient.getStore() && isSample()) return tx(() => exec(sql)); await (txClient.getStore() ?? pool()).query(sql); };
 
 /** Run fn inside one transaction. Nested calls join the outer transaction. */
 export async function tx<T>(fn: () => Promise<T>): Promise<T> {
   if (txClient.getStore()) return fn();
   const client = await pool().connect();
   try {
-    await client.query("BEGIN");
+    await begin(client);
     const r = await txClient.run(client, fn);
     await client.query("COMMIT");
     return r;
@@ -118,7 +131,8 @@ export async function migrate() {
   await tx(async () => {
     // One server at a time applies migrations.
     await exec("SELECT pg_advisory_xact_lock(4242001)");
-    if (dbSchema) await exec(`CREATE SCHEMA IF NOT EXISTS ${dbSchema}`);
+    const schema = schemaStore.getStore() ?? dbSchema;
+    if (schema) await exec(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
     await exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
     const done = new Set((await all("SELECT name FROM schema_migrations")).map((r: any) => r.name));
     for (const [f, sql] of migrations()) {

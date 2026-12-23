@@ -79,6 +79,9 @@ const AdminHome = L(() => import("./pages/admin/Home"));
 const Users = L(() => import("./pages/admin/Users"));
 const AdminCourses = L(() => import("./pages/admin/Courses"));
 const Timetable = L(() => import("./pages/admin/Timetable"));
+const TryIt = L(() => import("./pages/admin/TryIt"));
+const AdminFeedback = L(() => import("./pages/admin/Feedback"));
+const Feedback = L(() => import("./pages/common/Feedback"));
 const Fees = L(() => import("./pages/admin/Fees"));
 const Reports = L(() => import("./pages/admin/Reports"));
 const AdminSettings = L(() => import("./pages/admin/Settings"));
@@ -183,7 +186,10 @@ function App() {
         {r("/teach/students/:id", <StudentProfile />, T)}
         {r("/teach/assistant", <Assistant />, T)}
         {r("/teach/payments", <Payments />, T)}
+        {r("/feedback", <Feedback />, ["student", "teacher"])}
         {r("/admin", <AdminHome />, A)}
+        {r("/admin/try", <TryIt />, A)}
+        {r("/admin/feedback", <AdminFeedback />, A)}
         {r("/admin/users", <Users />, A)}
         {r("/admin/courses", <AdminCourses />, A)}
         {r("/admin/timetable", <Timetable />, A)}

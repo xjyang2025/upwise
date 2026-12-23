@@ -54,14 +54,14 @@ export default function Settings() {
           <div className="flex gap-2"><input className="input uppercase" placeholder={tr("Class code, e.g. ABC-1234")} value={code} onChange={(e) => setCode(e.target.value)} /><button className="btn btn-primary" disabled={code.length < 3} onClick={join}>{tr("Join")}</button></div>
         </Section>
       )}
-      <Section title="Change password" icon="lock" tone="pink">
+      {!user.sample && <Section title="Change password" icon="lock" tone="pink">
         <form onSubmit={change} className="grid gap-3 sm:grid-cols-3">
           <Field label="Current"><input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
           <Field label="New password"><input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
           <Field label="Confirm"><input className="input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
           <div className="sm:col-span-3"><button className="btn btn-primary" disabled={busy || !pw.current || !pw.next}>{tr("Update password")}</button></div>
         </form>
-      </Section>
+      </Section>}
       </div>
       </div>
     </div>

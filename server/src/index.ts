@@ -2,7 +2,8 @@
 import path from "node:path";
 import http from "node:http";
 import { config } from "./lib/config.js";
-import { migrate, closeDb, databaseUrl } from "./lib/db.js";
+import { migrate, closeDb, databaseUrl, inSample } from "./lib/db.js";
+import { sampleInUse } from "./lib/auth.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
@@ -43,11 +44,12 @@ if (isMain || process.env.UPWISE_BOOT === "demo") {
   ready = true;
   if (problem) console.log("[startup] database reachable again; Upwise is ready");
 
-  const sweep = setInterval(async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
+  const rounds = async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
     try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); }
     try { await sendPetWarnings(); } catch (e) { console.error("[pet warnings]", e); }
     try { await sendOpeningNotices(); } catch (e) { console.error("[opening notices]", e); }
-    try { await sendDueReminders(); } catch (e) { console.error("[due reminders]", e); } }, 15_000);
+    try { await sendDueReminders(); } catch (e) { console.error("[due reminders]", e); } };
+  const sweep = setInterval(async () => { await rounds(); if (sampleInUse()) await inSample(rounds); }, 15_000);
   const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => { void closeDb().finally(() => process.exit(0)); }); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 }

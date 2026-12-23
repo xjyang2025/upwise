@@ -7,9 +7,10 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, job recovery) | `npm test` (with `DATABASE_URL` set) | **96 / 96 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **51 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, job recovery) | `npm test` (with `DATABASE_URL` set) | **112 / 112 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **57 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
+| Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
 | Full crawl after the move to PostgreSQL | every page reachable per role, desktop and phone (276 page visits) | **No server errors**; one bug found and fixed (below) |

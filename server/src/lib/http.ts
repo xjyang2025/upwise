@@ -3,11 +3,13 @@ import multer from "multer";
 import { z } from "zod";
 import { badRequest, HttpError } from "./util.js";
 import { config } from "./config.js";
+import { inReal, inSample } from "./db.js";
 
 type Req = Request<Record<string, string>>;
 export const h = (fn: (req: Req, res: Response) => unknown): RequestHandler => async (req, res, next) => {
   try {
-    const out = await fn(req as unknown as Req, res);
+    // Said outright for every request: reading an upload can lose track of which side of the wall it began on.
+    const out = await (req.sample ? inSample : inReal)(async () => fn(req as unknown as Req, res));
     if (!res.headersSent) res.json(out ?? { ok: true });
   } catch (e) { next(e); }
 };

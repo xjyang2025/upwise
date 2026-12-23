@@ -4,7 +4,7 @@ Upwise is a learning platform for private tutors, teaching one-to-one or in grou
 
 - **Students** do homework and timed essays, practise with games made from their lessons, and look after a pet that depends on them.
 - **Tutors** add students, book lessons at any time, record attendance and feedback, set and mark work, and send parents progress reports. The marking engine suggests marks and is careful about what it is unsure of.
-- **Administrators** run the centre: people, classes, timetable, fees, reports and settings.
+- **Administrators** run the centre: people, classes, timetable, fees, reports and settings. They can also open Upwise as a sample tutor or sample student, and read the feedback people send.
 
 Anyone can run their own copy. A new installation starts empty, with no built-in accounts or passwords. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
 
