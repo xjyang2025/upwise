@@ -255,7 +255,7 @@ export function Shop() { const t = useT();
       return (
         <div className="flex flex-col gap-3">
           <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] bg-sky-soft px-6 py-6">
-            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 md:flex" aria-hidden="true">{["home/house", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-44" : "mb-2 h-[4.5rem] w-auto"} />)}</div>
+            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["home/house", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-36 xl:w-44" : "mb-2 hidden h-[4.5rem] w-auto min-[1400px]:block"} />)}</div>
             <div className="relative" data-tour="page-header">
               <Link to="/pet" className="link inline-flex items-center gap-1 text-xs"><Icon name="back" size={11} />{pet.data?.pet?.name ? t("Back to {name}", { name: pet.data.pet.name }) : t("Back to your pet")}</Link>
               <h1 className="h1">{t("Pet shop")}</h1>

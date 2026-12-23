@@ -19,9 +19,10 @@ export const TOURS: TourDef[] = [
   // ───────── student
   { id: "s-home", role: "student", path: "/", match: /^\/$/, title: "Welcome to your study room", summary: "Homework that's due, your week, new marks and your pet.", icon: "home", steps: [
     { title: "Hi! This is your home base", body: "Each day starts here. It shows only what matters today: homework that's due and your next classes." },
-    { target: "home-hero", title: "Today at a glance", body: "How much homework is left, when your next class is, and how your pet is doing." },
+    { target: "home-hero", title: "Today at a glance", body: "What to start with today, and how your pet is doing." },
+    { target: "home-week", title: "The week so far", body: "Lessons and deadlines, day by day. Tap a day in the small month to see what's on it." },
     { target: "home-due", title: "Due soon", body: "Homework with the nearest deadlines. Red means overdue, so start with those." },
-    { target: "home-classes", title: "Upcoming classes", body: "Your next lessons with the time and room. Tap the link button to join an online class." },
+    { target: "home-classes", title: "Your month", body: "Dots mark lessons and deadlines. Pick a day to see it. Your next lessons are listed below, with a button to join online ones." },
     ...shellStudent,
   ] },
   { id: "s-homework", role: "student", path: "/homework", match: /^\/homework$/, title: "Homework", summary: "See everything you've been set and hand work in.", icon: "note", steps: [
@@ -80,12 +81,12 @@ export const TOURS: TourDef[] = [
   { id: "s-pet", role: "student", path: "/pet", match: /^\/pet$/, title: "Your pet's room", summary: "Care for your pet, dress them up and decorate.", icon: "paw", steps: [
     { target: "pet-stage", title: "Meet your pet", body: "Feed it once a day. The label and the message under the room always tell you how it feels and what to do next." },
     { title: "Food comes from learning", body: "Homework, lessons and practice earn food. Feed your pet several days in a row to win coins and extra meals.", tip: "Going away? Give your pet a break so your streak is safe." },
-    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: outfits, hats and accessories. Room: arrange furniture and change the wallpaper." },
+    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: looks, a cap, collars and badges. Room: arrange the bedroom and the kitchen." },
     { target: "pet-shop-link", title: "Get more items", body: "Spend the coins you earn from studying in the shop." },
   ] },
   { id: "s-shop", role: "student", path: "/pet/shop", match: /^\/pet\/shop$/, title: "Pet shop", summary: "Spend coins on food, outfits and furniture.", icon: "bag", steps: [
     { target: "shop-wallet", title: "Your coins", body: "Coins come from homework, practice and daily missions." },
-    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, outfits and hats for the wardrobe, and furniture, wallpaper and floors for the room." },
+    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, looks, collars and badges for the wardrobe, and furniture for the bedroom and the kitchen." },
     { target: "shop-grid", title: "Buy something", body: "Tap Buy on an item. It goes straight into your pet's room or wardrobe." },
   ] },
   { id: "s-calendar", role: "student", path: "/calendar", match: /^\/calendar$/, title: "Calendar", summary: "Your lessons and deadlines.", icon: "calendar", steps: [
@@ -106,7 +107,7 @@ export const TOURS: TourDef[] = [
   // ───────── teacher
   { id: "t-home", role: "teacher", also: ["admin"], path: "/teach", match: /^\/teach$/, title: "Your teaching day", summary: "Today's lessons and what needs marking.", icon: "home", steps: [
     { title: "Welcome to your desk", body: "This page shows what matters today: your lessons, work waiting to be marked and quick ways to create things." },
-    { target: "t-today", title: "Today's lessons", body: "What you teach today. Open a lesson to take attendance and write notes and feedback." },
+    { target: "t-today", title: "Your month", body: "Dots mark lessons and deadlines. Pick a day to see it, or look below for what you teach next." },
     { target: "t-marking", title: "Waiting for you", body: "Submissions that need marking or reviewing. Start with the oldest.", tip: "AI suggestions are drafts. Nothing reaches students until you release it." },
     { target: "t-quick", title: "Common jobs", body: "Write a progress report, add a student or set homework. The Create button at the top has the rest." },
     ...shellStaff,

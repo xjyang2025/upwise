@@ -44,7 +44,7 @@ export default function StudentHome() { const t = useT();
           {d.catchup?.length > 0 && <Link to="/journey" className="flex items-center gap-3 rounded-2xl bg-warn-soft px-5 py-3 text-warn-ink"><Icon name="alert" size={17} /><span className="min-w-0 flex-1 font-semibold">{t(d.catchup.length === 1 ? "1 topic to catch up on: {names}" : "{n} topics to catch up on: {names}", { n: d.catchup.length, names: d.catchup.map((c: any) => c.title).join(", ") })}</span><Icon name="arrow" size={15} /></Link>}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <div className="space-y-5">
-              <WeekBoard staff={false} />
+              <WeekBoard staff={false} tour="home-week" />
               <Window tour="home-due" title="Homework" icon="pencil" bar="peach-soft" bodyClass="px-2.5 pb-3" actions={<Link to="/homework" className="btn-quiet">{t("All homework")}</Link>}>
                 {d.due.length === 0 ? <Empty title="You're all caught up" icon="check" compact /> : (
                   <ul className="rows">{d.due.map((a: any) => (

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dateLocale, money } from "../../lib/format";
 import { linkProblem, schedBody, schedFrom, ScheduleFields, type Sched } from "../../components/Schedule";
-import { Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, Query, Section, useToast } from "../../components/ui";
+import { Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, Query, COLOUR_SOFT, Section, TILE, useToast } from "../../components/ui";
 import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
 
@@ -27,7 +27,7 @@ export default function AdminCourses() { const t = useT();
       <PageHeader icon="book" tone="sage" title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> {t("New course")}</button>} />
       <Query q={q}>{(cs: any[]) => !cs.length ? <Empty title="No courses yet" action={<button className="btn btn-primary" onClick={() => setCourse({})}>{t("Create the first course")}</button>} /> : (
         <div className="space-y-4">{cs.map((c) => (
-          <Section key={c.id} title={<span className="flex items-center gap-2"><span className={`grid h-8 w-8 place-items-center pxc ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={16} /></span>{c.name} <span className="text-sm font-semibold text-muted">{c.code}</span></span>}
+          <Section key={c.id} icon={c.icon === "calc" ? "calculator" : c.icon ?? "book"} tone={TILE[c.colour]} title={<span className="flex items-center gap-2">{c.name} <span className="text-sm font-semibold opacity-80">{c.code}</span></span>}
             action={<div className="flex gap-1"><button className="btn btn-ghost btn-sm" onClick={() => setTopics(c)}>{t("Topics ({n})", { n: c.topics.length })}</button><button className="btn btn-ghost btn-sm" onClick={() => setCourse(c)}>{t("Edit")}</button><button className="btn btn-soft btn-sm" onClick={() => setKlass({ course_id: c.id })}>{t("+ Class")}</button></div>}>
             <p className="mb-2 text-sm text-muted">{c.subject}{c.level ? ` · ${c.level}` : ""} · {t("weights:")} {Object.entries(c.grading).map(([k, v]) => `${t(k)} ${v}%`).join(", ")}</p>
             {!c.classes.length ? <p className="text-sm text-muted">{t("No classes yet.")}</p> : (

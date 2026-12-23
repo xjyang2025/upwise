@@ -78,7 +78,7 @@ function SettingsForm({ d }: { d: any }) { const t = useT();
           <fieldset className="mb-4 grid gap-3 sm:grid-cols-2"><legend className="label">{t("What happens when a pet isn't fed")}</legend>
             {([["full", "Real stakes", "Pets get hungry, then poorly, then need the clinic. Three good days bring them home."], ["gentle", "Gentle", "Pets get hungry but never fall ill."]] as const).map(([k, l, b]) => <label key={k} className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${s.pets.care === k ? "border-primary bg-primary-soft" : "border-line"}`}><input type="radio" name="care" checked={s.pets.care === k} onChange={() => upd("pets", { care: k })} /><span><b className="block">{t(l)}</b><span className="text-sm text-muted">{t(b)}</span></span></label>)}
           </fieldset>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={s.pets.allowBreedSwitch} onChange={(e) => upd("pets", { allowBreedSwitch: e.target.checked })} /> {t("Students can change their pet's breed or colour (cat, dog or rabbit stays the same)")}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={s.pets.allowBreedSwitch} onChange={(e) => upd("pets", { allowBreedSwitch: e.target.checked })} /> {t("Students can change their pet's look (a cat stays a cat, a dog stays a dog)")}</label>
         </Section>
         <Section title="Shop items" icon="bag" tone="butter">
           <table className="tbl"><thead><tr><th>{t("Item")}</th><th>{t("Category")}</th><th>{t("Level")}</th><th className="w-28">{t("Price")}</th><th>{t("On sale")}</th></tr></thead><tbody>

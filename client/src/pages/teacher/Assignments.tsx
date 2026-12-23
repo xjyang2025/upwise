@@ -172,7 +172,7 @@ function OfflineScores({ a, onSaved }: { a: any; onSaved: () => void }) { const 
   };
   const bulk = async () => { try { const r = await api.post(`/assignments/${a.id}/bulk`, { action: "release_ready" }); toast.ok(t("Released {n}.", { n: r.released })); onSaved(); } catch (e) { toast.err(e); } };
   return (
-    <Section title={t("Enter scores (out of {n})", { n: a.max_marks })} action={<button className="btn btn-success btn-sm" disabled={!a.counts.ready} onClick={bulk}>{t("Release ready ({n})", { n: a.counts.ready })}</button>}>
+    <Section icon="edit" tone="butter" title={t("Enter scores (out of {n})", { n: a.max_marks })} action={<button className="btn btn-success btn-sm" disabled={!a.counts.ready} onClick={bulk}>{t("Release ready ({n})", { n: a.counts.ready })}</button>}>
       <table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Score")}</th><th>{t("Status")}</th></tr></thead><tbody>
         {a.students.map((r: any) => <tr key={r.student_id}><td className="font-semibold">{r.name}</td><td><input className="input w-24" type="number" min={0} max={a.max_marks} step="0.5" value={scores[r.student_id] ?? ""} onChange={(e) => setScores({ ...scores, [r.student_id]: e.target.value })} aria-label={`Score for ${r.name}`} /></td><td>{r.submission ? <StatusChip s={r.submission.status} /> : "—"}</td></tr>)}
       </tbody></table>

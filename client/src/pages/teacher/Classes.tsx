@@ -6,7 +6,7 @@ import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { linkProblem } from "../../components/Schedule";
 import { BookLessons } from "../../components/Booking";
 import { srv } from "../../lib/server-text";
-import { Avatar, Chip, COLOUR_BG, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, useToast } from "../../components/ui";
+import { Avatar, Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, TILE, useToast } from "../../components/ui";
 import { useT } from "../../lib/i18n";
 
 
@@ -19,13 +19,12 @@ export function Classes() { const t = useT();
       <PageHeader title="Classes" sub="Groups and one-to-one students, with their next lesson." actions={make} />
       <Query q={q}>{(ks: any[]) => { const groups = ks.filter((k) => k.format !== "solo"), solo = ks.filter((k) => k.format === "solo"); return ks.length === 0 ? <Empty title="No classes yet" icon="users" action={make}>{t("Make a class for a group, or add a one-to-one student from the Students page.")}</Empty> : <>
         {groups.length > 0 && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-tour="cls-list">{groups.map((k) => (
-          <Link key={k.id} to={`/teach/classes/${k.id}`} className="card lift flex flex-col p-5">
-            <span className="flex items-center gap-2 text-sm text-muted"><i className={`h-2.5 w-2.5 rounded-full ${COLOUR_BG[k.colour] ?? "bg-primary"}`} />{k.course_name}</span>
-            <h2 className="mt-1 font-display text-xl font-extrabold leading-snug">{k.name}</h2>
-            <p className="mt-1 text-sm text-muted">{k.schedule || t("Lessons booked one at a time")}</p>
-            <div className="mt-auto flex items-end justify-between gap-3 pt-5"><span><span className="block text-sm text-muted">{t("Next lesson")}</span><b>{k.next_lesson_at ? fmtDateTime(k.next_lesson_at) : t("Not booked")}</b></span><span className="text-right"><b className="num text-xl">{k.students}</b><span className="block text-sm text-muted">{t(k.students === 1 ? "student" : "students")}</span></span></div>
+          <Link key={k.id} to={`/teach/classes/${k.id}`} className="card lift flex flex-col overflow-hidden">
+            <span className={`course-cover block px-5 pb-3.5 pt-4 ${COLOUR_SOFT[TILE[k.colour] ?? "primary"]} text-${TILE[k.colour] ?? "primary"}-ink`}><span className="relative z-[1] block text-sm">{k.course_name}</span><h2 className="relative z-[1] mt-0.5 font-display text-xl font-extrabold leading-snug">{k.name}</h2></span>
+            <p className="px-5 pt-3 text-sm text-muted">{k.schedule ? srv(k.schedule) : t("Lessons booked one at a time")}</p>
+            <div className="mt-auto flex items-end justify-between gap-3 px-5 pb-4 pt-4"><span><span className="block text-sm text-muted">{t("Next lesson")}</span><b>{k.next_lesson_at ? fmtDateTime(k.next_lesson_at) : t("Not booked")}</b></span><span className="text-right"><b className="num text-xl">{k.students}</b><span className="block text-sm text-muted">{t(k.students === 1 ? "student" : "students")}</span></span></div>
           </Link>))}</div>}
-        {solo.length > 0 && <Section title="One-to-one"><ul className="rows">{solo.map((k) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item hover:bg-sunken"><Avatar name={k.name} size={40} /><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b><span className="text-sm text-muted">{t("{n} min", { n: k.duration_min })}{k.room ? ` · ${k.room}` : ""}</span></span><span className="text-right text-sm"><span className="block text-muted">{t("Next lesson")}</span><b>{k.next_lesson_at ? fmtDateTime(k.next_lesson_at) : t("Not booked")}</b></span></Link></li>)}</ul></Section>}
+        {solo.length > 0 && <Section icon="users" tone="peach" title="One-to-one"><ul className="rows">{solo.map((k) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item hover:bg-sunken"><Avatar name={k.name} size={40} /><span className="min-w-0 flex-1"><b className="block truncate">{k.name}</b><span className="text-sm text-muted">{t("{n} min", { n: k.duration_min })}{k.room ? ` · ${k.room}` : ""}</span></span><span className="text-right text-sm"><span className="block text-muted">{t("Next lesson")}</span><b>{k.next_lesson_at ? fmtDateTime(k.next_lesson_at) : t("Not booked")}</b></span></Link></li>)}</ul></Section>}
       </>; }}</Query>
       {add && <NewClass classes={q.data ?? []} onClose={() => setAdd(false)} />}
     </div>
@@ -50,7 +49,7 @@ export function ClassDetail() { const t = useT();
   return (
     <Query q={q}>{(k: any) => (
       <div className="space-y-4">
-        <PageHeader back="/teach/classes" title={k.name} sub={<span className="flex flex-wrap items-center gap-x-2">{k.course_name} · {k.teacher_name}{k.room ? ` · ${k.room}` : ""}{k.schedule ? ` · ${k.schedule}` : ""}{k.link_url && <a className="link inline-flex items-center gap-1" href={k.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} />{t("Class link")}</a>}</span>}
+        <PageHeader back="/teach/classes" title={k.name} sub={<span className="flex flex-wrap items-center gap-x-2">{k.course_name} · {k.teacher_name}{k.room ? ` · ${k.room}` : ""}{k.schedule ? ` · ${srv(k.schedule)}` : ""}{k.link_url && <a className="link inline-flex items-center gap-1" href={k.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={12} />{t("Class link")}</a>}</span>}
           actions={<><Link className="btn btn-primary" to={`/teach/assignments/new?course=${k.course_id}&class=${k.id}`}><Icon name="plus" size={14} /> {t("Set work")}</Link><Link className="btn btn-soft" to={`/teach/gradebook/${k.id}`}><Icon name="chart" size={14} /> {t("Gradebook")}</Link><JoinCode k={k} /></>} />
         <Tabs tabs={[["roster", t("Students ({n})", { n: k.roster.length })], ["lessons", "Lessons"], ["register", "Register"], ["progress", "Topic progress"]]} value={tab} onChange={setTab} />
         {tab === "roster" && <Roster k={k} />}
@@ -103,7 +102,7 @@ function Lessons({ k }: { k: any }) { const t = useT();
   const q = useQuery({ queryKey: ["lessons", k.id], queryFn: () => api.get(`/lessons?class_id=${k.id}`) });
   const [add, setAdd] = useState(false); const [book, setBook] = useState(false);
   return (
-    <Section title="Lessons" action={<span className="flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => setAdd(true)}>{t("Plan one in detail")}</button><button className="btn btn-primary btn-sm" onClick={() => setBook(true)}><Icon name="book_lesson" size={14} />{t("Book lessons")}</button></span>}>
+    <Section icon="calendar" tone="sky" title="Lessons" action={<span className="flex gap-2"><button className="btn btn-soft btn-sm" onClick={() => setAdd(true)}>{t("Plan one in detail")}</button><button className="btn btn-primary btn-sm" onClick={() => setBook(true)}><Icon name="book_lesson" size={14} />{t("Book lessons")}</button></span>}>
       <Query q={q}>{(ls: any[]) => ls.length === 0 ? <Empty compact icon="calendar" title="No lessons booked">{t("Book lessons at any day and time. They don't have to repeat.")}</Empty> : (
         <table className="tbl"><thead><tr><th>{t("When")}</th><th>{t("Lesson")}</th><th>{t("Topic")}</th><th>{t("Status")}</th><th>{t("Register")}</th></tr></thead><tbody>
           {ls.map((l) => <tr key={l.id} className={new Date(l.starts_at).toDateString() === new Date().toDateString() ? "bg-primary-soft" : ""}><td className="whitespace-nowrap">{fmtDateTime(l.starts_at)}</td><td><Link className="link font-semibold" to={`/teach/lessons/${l.id}`}>{l.title}</Link></td><td>{l.topic_title ?? "—"}</td><td><StatusChip s={l.status} /></td><td>{l.attendance_recorded_at ? <span className="text-success-ink"><Icon name="check" size={13} label="Register taken" /></span> : new Date(l.starts_at) < new Date() && l.status !== "cancelled" ? <span className="font-semibold text-warn">{t("Due")}</span> : ""}</td></tr>)}

@@ -143,7 +143,6 @@ export const ZH_ADMIN: Record<string, string> = {
   "Label": "名称",
   "Remove mission": "删除任务",
   "+ Mission": "+ 任务",
-  "Students can change their pet's breed or colour (cat, dog or rabbit stays the same)": "学生可以更换宠物的品种或颜色（猫、狗或兔子的种类不变）",
   "Category": "类别",
   "Price": "价格",
   "On sale": "在售",

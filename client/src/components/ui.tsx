@@ -154,7 +154,7 @@ export function Section({ title, action, children, className = "", icon, tone, s
       {(title || action) && (
         <header className="panel-head">
           {icon && <Icon name={icon} size={16} />}
-          <div className="min-w-0 flex-1">{title && <h2 className="h2 min-w-0">{tn(title)}</h2>}{sub && <p className="mt-0.5 text-sm opacity-85">{tn(sub)}</p>}</div>
+          <div className="min-w-[7rem] flex-1">{title && <h2 className="h2 min-w-0">{tn(title)}</h2>}{sub && <p className="mt-0.5 text-sm opacity-85">{tn(sub)}</p>}</div>
           {action}
         </header>
       )}
@@ -309,7 +309,7 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
 /** One headline number: label, figure, a line of context, and a soft tile that says what kind of number it is. */
 export const Stat = ({ label, value, icon, tone = "primary", sub, to }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode; to?: string }) => { const tn = useTn();
   const body = <>
-    <div className="min-w-0 flex-1"><div className="text-sm leading-tight text-muted">{tn(label)}</div><div className="num mt-1 text-[1.625rem] leading-none text-ink">{tn(value)}</div>{sub && <div className="mt-1.5 truncate text-[0.8125rem] leading-tight text-muted">{tn(sub)}</div>}</div>
+    <div className="min-w-0 flex-1"><div className="text-sm leading-tight text-muted">{tn(label)}</div><div className="num mt-1 text-[1.625rem] leading-none text-ink">{tn(value)}</div>{sub && <div className="mt-1.5 text-[0.8125rem] sm:truncate leading-tight text-muted">{tn(sub)}</div>}</div>
     {icon && <IconTile name={icon} tone={tone} size={44} className="max-sm:!h-9 max-sm:!w-9" />}
   </>;
   const cls = "card flex items-center gap-3 p-3.5 sm:px-4";

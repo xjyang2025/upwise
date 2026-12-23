@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { relTime } from "../../lib/format";
 import { Chip, Coin, Cols, Icon, IconTile, PageHeader, ProgressBar, Query, Stat, Tabs, TILE, Window } from "../../components/ui";
 import { TOPIC_TONE } from "./Courses";
+import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
 import { Missions } from "../../components/Missions";
 
@@ -52,7 +53,7 @@ export default function Journey() { const t = useT();
                 <span className="min-w-0"><span className="block text-sm font-semibold">{t(a.title)}</span><span className="block text-xs text-muted">{t(a.desc)}</span>{a.earned_at && <span className="text-xs font-semibold text-butter-ink">{t("Earned {when}", { when: relTime(a.earned_at) })}</span>}</span>
               </li>))}</ul>
             : <ul className="space-y-1.5 text-sm">{j.timeline.length === 0 ? <li className="text-muted">{t("Nothing yet — finish an activity or hand in homework.")}</li> : j.timeline.map((e: any, i: number) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{e.reason}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} {t("XP")}</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul>}
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1.5"><span>{srv(e.reason)}</span><span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">{e.xp ? <Chip tone="lilac">+{e.xp} {t("XP")}</Chip> : null}{e.coins ? <Chip tone="butter"><Coin size={11} />+{e.coins}</Chip> : null}{relTime(e.created_at)}</span></li>))}</ul>}
           </Window></div>
           </div>
         </div>

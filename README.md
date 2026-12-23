@@ -161,7 +161,7 @@ Student file uploads (photos of handwritten homework) are read with the built-in
 
 ```
 client/   React 18 + Vite + Tailwind web app (TanStack Query, React Router, TipTap)
-  src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room, icons
+  public/art/       pictures of the pets, their home and shop items (see docs/PET_ART.md)
   src/pages/        student/, teacher/, admin/, common/
 server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-postgres
   src/app.ts        the Express app; src/index.ts runs it as a server
@@ -221,15 +221,8 @@ docs/     product plan, tracker, testing report, deployment
 - Feeding streaks pay coins and meals. Rest days cover a missed day, students can pause their pet for up to 10 days a month, and tutors can pause it for illness or travel.
 - Administrators can choose **Gentle** care, where pets get hungry but never fall ill. The rules are in `server/src/services/pets.ts`.
 
-## Artwork
+## Look and artwork
 
-All pixel art is drawn in code and was written for this project. It lives in `client/src/pixel/`:
+The look ("Quiet Desk") is an organised planner: white cards on cream, a light sidebar, the week and month near the top, and five muted colours (sage, dusty blue, sand, peach, rosewood) that stand for courses and kinds of work. Tokens and classes are in `client/src/index.css`; shared parts in `client/src/components/ui.tsx`, `CalendarKit.tsx`, `Charts.tsx` and `Scenery.tsx`.
 
-- `pet.js`: the pets (cat, dog and rabbit only), with breeds, outfits and animations.
-- `kit.js`: the room, shop items and shop scene.
-- `client/src/brand/logo.js`: the sticker logo, also used to render the app icons.
-- `client/src/lib/icons.ts`: interface icons, from the open-source Lucide set (ISC licence). The interface uses no emoji.
-- `client/src/components/Grove.tsx`: the landscape behind the home, sign-in and welcome pages, and the small empty-state drawings. It follows the time of day.
-- `scenes.js`: a dusk valley with stepped hills, a cosy night room, and garden, classroom, library and study banners (day and night), plus the props the pets rest on in empty states.
-
-The look ("Study Grove") is warm paper, forest green and soft pastels, with a painted landscape for students and a quieter white sidebar for tutors. Pixel art is kept for the pet, its room and the shop; everything people read or work in is smooth and plain. Night mode covers every page. All of it is original; no game logos, characters or artwork are used. Fonts are self-hosted from npm, with no Google Fonts requests: **Nunito** for headings and numbers and **Atkinson Hyperlegible Next** for body text, both under the SIL Open Font License. **No third-party sprite assets are included or redistributed.** If you license a sprite pack such as ToffeeCraft, add it under its own licence and keep its licence file next to the assets.
+Pets, rooms and furniture are pictures supplied by the project owner, in `client/public/art/`. **Check the rights before opening the app to students:** see [`docs/PET_ART.md`](docs/PET_ART.md).

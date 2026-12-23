@@ -1,14 +1,14 @@
 # Testing report
 
-Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). Everything below was run against the current code, and the results are copied from those runs.
+Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). The type-checks, build, unit tests, end-to-end run and layout check are from that date. The other rows are from earlier runs and say what was checked then.
 
 | Suite | Command | Result |
 |---|---|---|
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, job recovery) | `npm test` (with `DATABASE_URL` set) | **71 / 71 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **40 / 40 pass** (about 1.7 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, job recovery) | `npm test` (with `DATABASE_URL` set) | **96 / 96 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **51 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
 | No database configured | started with `NODE_ENV=production` and no `DATABASE_URL` | Refuses to start, with a message saying what to set |
@@ -16,6 +16,7 @@ Last full run: 12 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Route crawl, all roles | scripted Playwright crawl, described below | **50 / 50 pages clean** |
 | Phone layout (iPhone 13 viewport) | scripted overflow check | **15 / 15 pages fit**, after the fixes listed below |
 | Visual review after the redesign | full-page screenshots of every page per role, at desktop (1360 px) and phone width, plus night mode | Reviewed by eye. Fixed: clipped selection rings (now an inset style), the sidebar scene covering nav items on short screens, ragged tab rows on phones (now scroll sideways), the level chip overlapping the header on phones, and scenes not following night mode |
+| Layout after the "Quiet Desk" redesign | every page per role at 1440 px, main pages at 820 px and 390 px, night mode and Chinese | No page errors and no sideways scrolling. Fixed: shop banner pictures over its title on tablets, class lesson buttons over their heading on phones |
 | File reading | PNG (OCR), PDF and DOCX answer keys uploaded through the API | All 4 answers extracted correctly from each file. All three keys waited for teacher review. |
 
 ## Unit tests (`server/tests`)

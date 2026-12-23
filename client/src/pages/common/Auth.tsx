@@ -1,4 +1,4 @@
-// Sign in, sign up and password pages: the form on paper, beside the grove at the current time of day.
+// Sign in, sign up and password pages: the form on paper, beside the pets and their home.
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
       <div className={`relative h-36 shrink-0 overflow-hidden sm:h-44 lg:order-2 lg:h-auto lg:flex-1 lg:p-3`}>
         <div className="absolute inset-0 overflow-hidden lg:inset-3 lg:rounded-[1.75rem]">
           <div className="cover h-full !rounded-none !border-0 lg:!rounded-[1.75rem]" aria-hidden="true">
+            <img src="/art/home/preview.webp" alt="" className="absolute bottom-[24%] left-1/2 hidden w-[64%] max-w-[42rem] -translate-x-1/2 [@media(min-height:760px)_and_(min-width:1024px)]:block" />
             <div className="absolute inset-x-0 bottom-3 flex items-end justify-center gap-3 lg:gap-6">
               <img src="/art/home/tower.webp" alt="" className="h-28 w-auto max-sm:hidden lg:h-44" />
               {PETS.map((p) => <span key={p} className="w-[4.5rem] lg:w-24"><PetSprite look={{ breed: p }} size={96} /></span>)}

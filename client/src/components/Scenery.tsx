@@ -6,7 +6,7 @@ const TALL: Record<string, number> = { "home/tower": 9, "home/tree": 8.5, "plant
 export function Cover({ things = [], children, className = "", tour }: { things?: string[]; children: React.ReactNode; className?: string; tour?: string }) {
   return (
     <section className={`cover ${className}`} data-tour={tour}>
-      <div className="cover-things max-md:hidden" style={{ right: "1.5rem" }} aria-hidden="true">{things.map((k) => <img key={k} src={`/art/${k}.webp`} alt="" style={{ height: `${TALL[k] ?? 5}rem` }} />)}</div>
+      <div className="cover-things max-lg:hidden" style={{ right: "1.5rem" }} aria-hidden="true">{things.map((k) => <img key={k} src={`/art/${k}.webp`} alt="" style={{ height: `${TALL[k] ?? 5}rem` }} />)}</div>
       {children}
     </section>
   );

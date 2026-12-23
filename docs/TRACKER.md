@@ -6,9 +6,9 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 
 | Item | Where |
 |---|---|
-| Visual identity, **redesigned** as "Study Grove": warm paper, forest green and soft pastels, a painted landscape that follows the time of day, smooth icons and type, pixel art only for the pet, room and shop, night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/components/Grove.tsx` |
-| **Sign-in page**: clean centred card with the sticker logo, language switch and the three pets | `pages/common/Auth.tsx` |
-| Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
+| Visual identity, **redesigned** as "Quiet Desk": white cards on cream, a light sidebar, tinted heading bands, the week and month near the top, stat tiles and charts, five muted planner colours, night mode throughout | `client/src/index.css`, `tailwind.config.js`, `client/src/components/Grove.tsx` |
+| **Sign-in page**: clean centred card with the logo, language switch, the pets and their home | `pages/common/Auth.tsx` |
+| 10 pets (5 cats, 5 dogs) and a two-room home, from pictures supplied by the owner | `client/public/art/`, `docs/PET_ART.md` |
 | Pet care, now with real stakes: hunger, health, a clinic and a three-day recovery, streak rewards, rest days and breaks. A pet never dies or leaves. | `server/src/services/pets.ts` |
 | Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |
 | Class join codes and the teacher centre code | `routes/auth.ts`, `routes/academics.ts` |
@@ -25,7 +25,7 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 | One hard-coded quiz | **11 activity types** generated from the teacher's materials, with source tracking (verified), always drafts, teacher edit and publish (verified), analytics |
 | Month calendar | Day, week and month views; events; lesson moves with clash detection; an admin timetable with teacher and room clashes |
 | A course also served as the class | Separate **Course** (syllabus and topics) and **Class** (teacher, schedule, roster, fees) |
-| 5 animals plus novelty skins | **Exactly cat, dog and rabbit**, with breeds, colours, outfits, hats, accessories and personalities. **17 animation states.** Species is locked; breed can be switched if the admin allows it. |
+| 5 animals plus novelty skins | **5 cats and 5 dogs**, with a cap, collars, badges, a bedroom and a kitchen. Earlier looks are retired: their coins are refunded once and a new look is free |
 | Dashboards with static KPIs | A **teacher work queue** sorted by urgency; student "due soon", missions and radar |
 | In-memory state that reset on reload | PostgreSQL with migrations and a DB-backed job queue. Survives restarts and redeploys. |
 
@@ -72,7 +72,7 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 | Application: server and client | `server/`, `client/` |
 | Database schema and migrations | `server/src/db/migrations/` |
 | Authentication and access control | `server/src/lib/auth.ts`, `server/src/lib/access.ts` |
-| Pixel sprites (original, written in code) | `client/src/pixel/` |
+| Pet and home pictures (supplied by the owner, rights to be confirmed) | `client/public/art/`, `docs/PET_ART.md` |
 | `.env.example` | `server/.env.example` |
 | Setup instructions and README | `README.md` |
 | Sample data for development | `npm run seed`: password and codes are generated per run and printed in the terminal; nothing is stored in the repository |
@@ -106,4 +106,4 @@ These are known gaps. None of them is presented as working in the app.
 - **Scale.** One server process with PostgreSQL is right for one centre. Background jobs and timers run inside that process, so run one instance.
 - **Real handwriting.** Built-in OCR reads clean writing; messy handwriting depends on teacher review. AI vision is used for answer keys but not yet for student uploads.
 - **Not automated in E2E:** an accessibility audit (axe or a screen reader), playing every activity type in the browser, essay expiry, and offline essay mode. These are implemented but only partly tested.
-- **Licensed sprite packs.** ToffeeCraft-style art was used as inspiration only; no third-party assets are bundled. A centre that licenses a pack can add it with its licence.
+- **Rights to the pet and home pictures are not confirmed.** They came from sheets supplied by the owner; see `docs/PET_ART.md`. Check them before opening the app to students.

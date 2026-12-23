@@ -76,7 +76,7 @@ export default function TeachHome() { const t = useT();
             <MiniMonth staff tour="t-today">
               <p className="px-1 text-sm font-semibold text-muted">{t("Today's lessons")}</p>
               {d.today.length === 0 ? <p className="px-1 py-1 text-sm text-muted">{t("No lessons today")}</p> : <ul className="rows">{d.today.map((l: any) => <li key={l.id}><LessonRow l={l} /></li>)}</ul>}
-              {d.next_lessons.length > 0 && <><p className="mt-2 px-1 text-sm font-semibold text-muted">{t("Next")}</p><ul className="rows">{d.next_lessons.slice(0, 3).map((l: any) => <li key={l.id}><LessonRow l={l} showDay /></li>)}</ul></>}
+              {d.next_lessons.length > 0 && <><p className="mt-2 px-1 text-sm font-semibold text-muted">{t("Coming up")}</p><ul className="rows">{d.next_lessons.slice(0, 3).map((l: any) => <li key={l.id}><LessonRow l={l} showDay /></li>)}</ul></>}
             </MiniMonth>
             <Window title="Attendance, last 30 days" icon="users" bar="butter-soft" bodyClass="px-4 pb-4">
               {d.attendance.total === 0 ? <p className="text-muted">{t("No registers taken yet.")}</p> : <Donut label={t("Attendance, last 30 days")} centre={`${d.attendance.rate}%`} note="attended" parts={[{ label: "Present", value: d.attendance.present, tone: "sage" }, { label: "Late", value: d.attendance.late, tone: "butter" }, { label: "Absent", value: d.attendance.absent, tone: "danger" }, { label: "Excused", value: d.attendance.excused, tone: "edge-strong" }]} />}

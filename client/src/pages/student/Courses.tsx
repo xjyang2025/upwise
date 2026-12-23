@@ -17,7 +17,7 @@ export function CourseCard({ c, small }: { c: any; small?: boolean }) { const t 
     <Link to={`/courses/${c.id}`} className="card lift flex h-full flex-col overflow-hidden">
       <div className={`course-cover flex items-end px-4 ${small ? "h-[4.25rem] pb-3" : "h-24 pb-4"} ${COLOUR_SOFT[tone] ?? "bg-sunken"}`}><span className={`relative z-[1] grid place-items-center rounded-full bg-surface text-${tone}-ink ${small ? "h-10 w-10" : "h-12 w-12"}`}><Icon name={c.icon === "calc" ? "calculator" : c.icon || "book"} size={small ? 18 : 22} /></span></div>
       <div className="flex flex-1 flex-col p-4 pt-3"><h3 className="font-display text-base font-extrabold leading-tight">{c.name}</h3>
-        <p className="mb-3 mt-1 text-sm text-muted">{k ? (small && now ? t("Now: {title}", { title: now.title }) : `${k.teacher_name} · ${t(`${DAYS[k.day_of_week]}s`)} ${k.start_time}`) : c.subject}</p>
+        <p className="mb-3 mt-1 text-sm text-muted">{k ? (small && now ? t("Now: {title}", { title: now.title }) : [k.teacher_name, k.start_time && `${t(`${DAYS[k.day_of_week]}s`)} ${k.start_time}`].filter(Boolean).join(" · ")) : c.subject}</p>
         <div className="mt-auto"><div className="mb-1 flex justify-between text-[0.8125rem] text-muted"><span>{t("Course progress")}</span><span className="num text-ink">{t("{n}/{total} topics", { n: covered, total: topics.length })}</span></div><ProgressBar value={covered} max={Math.max(1, topics.length)} tone={tone} label="Topics covered" /></div>
         {!small && catchup > 0 && <p className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-warn-ink"><Icon name="alert" size={14} />{t(catchup > 1 ? "{n} topics to catch up on" : "{n} topic to catch up on", { n: catchup })}</p>}
       </div>

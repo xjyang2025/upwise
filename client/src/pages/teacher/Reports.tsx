@@ -63,7 +63,7 @@ export function Reports() { const t = useT();
     <div className="space-y-4">
       <PageHeader title="Progress reports" sub="Attendance, homework, results and your own words, ready for parents." actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={14} />{t("New report")}</button>} />
       <Query q={q}>{(rs) => !rs.length ? <Empty title="No reports yet" icon="file" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>{t("Make the first one")}</button>}>{t("Choose a student and a period. Upwise gathers the figures and drafts the wording for you to check.")}</Empty> : (
-        <Section title="Your reports" action={rs.length > 6 && <SearchBox value={s} onChange={setS} label="Find a report" placeholder="Find a student…" />}>
+        <Section icon="file" tone="sky" title="Your reports" action={rs.length > 6 && <SearchBox value={s} onChange={setS} label="Find a report" placeholder="Find a student…" />}>
           <ul className="rows">{rs.filter((r) => r.student_name.toLowerCase().includes(s.toLowerCase())).map((r) => <li key={r.id}><ReportRow r={r} /></li>)}</ul></Section>)}</Query>
       <NewReport open={open} onClose={close} />
     </div>

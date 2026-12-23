@@ -50,7 +50,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
         {essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
         <div className={`space-y-4 ${essayMode ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto lg:pr-1" : ""}`}>
           {isQuestions && (
-            <Section title={t("Answers · {a}/{b}", { a: s.totals?.s ?? 0, b: s.totals?.m ?? s.max_score })} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
+            <Section icon="check" tone="sky" title={t("Answers · {a}/{b}", { a: s.totals?.s ?? 0, b: s.totals?.m ?? s.max_score })} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t(pending > 1 ? "{n} answers need your decision before release." : "{n} answer needs your decision before release.", { n: pending })}</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">{t("All answers have a mark.")}</p>}
               <ul className="space-y-3">{s.results.map((r: any) => <AnswerRow key={r.id} r={r} released={released} withReason={withReason} onSaved={refresh} />)}</ul>
             </Section>
@@ -214,7 +214,7 @@ function GradePanel({ s, released, withReason, onSaved }: { s: any; released: bo
     catch (e) { toast.err(e); }
   });
   return (
-    <Section title={s.rubric ? t("Mark · {a}/{b}", { a: total, b: s.rubric.reduce((a: number, c: any) => a + c.max, 0) }) : t("Mark · out of {n}", { n: s.max_score })}>
+    <Section icon="badge" tone="butter" title={s.rubric ? t("Mark · {a}/{b}", { a: total, b: s.rubric.reduce((a: number, c: any) => a + c.max, 0) }) : t("Mark · out of {n}", { n: s.max_score })}>
       {ai && <div className="mb-3 pxc border-2 border-lilac bg-lilac-soft p-3 text-sm"><b>{t("AI suggestion")}</b> <span className="text-xs text-muted">{t("({provider} — suggestions only; you decide)", { provider: ai.provider })}</span>{ai.strengths?.length > 0 && <p className="mt-1"><b>{t("Strengths:")}</b> {ai.strengths.join("; ")}</p>}{ai.next_steps?.length > 0 && <p><b>{t("Next steps:")}</b> {ai.next_steps.join("; ")}</p>}</div>}
       {s.rubric ? (
         <table className="tbl"><thead><tr><th>{t("Criterion")}</th><th className="w-28">{t("Score")}</th></tr></thead><tbody>

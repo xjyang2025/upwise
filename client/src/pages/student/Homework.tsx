@@ -359,7 +359,7 @@ function UploadForm({ a, accept, inline, hint, kept }: { a: any; accept: string;
       {file && <div className="flex items-center justify-between gap-2 card-flat p-2.5 text-sm"><span className="truncate font-semibold">{file.name} · {(file.size / 1024).toFixed(0)} KB</span><button className="btn btn-primary btn-sm" disabled={busy} onClick={send}>{busy ? t("Uploading…") : t("Hand in this file")}</button></div>}
     </div>
   );
-  return inline ? body : <Section title="Upload your work">{body}</Section>;
+  return inline ? body : <Section icon="upload" tone="sky" title="Upload your work">{body}</Section>;
 }
 
 function EssayStart({ a, kept }: { a: any; kept?: any }) { const t = useT();

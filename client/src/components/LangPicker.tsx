@@ -23,8 +23,8 @@ export function LangCards() { const t = useT();
     <div role="radiogroup" aria-label={t("Language")} className="grid gap-3 sm:grid-cols-2">
       {LANGS.map((l) => (
         <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} onClick={() => setLang(l.code)} lang={l.code === "zh" ? "zh-Hans" : "en"}
-          className={`card lift p-4 text-left ${lang === l.code ? "!bg-pink-soft is-sel" : ""}`}>
-          <span className="flex items-center justify-between"><span className="font-display font-extrabold text-2xl">{l.label}</span>{lang === l.code && <span className="grid h-6 w-6 place-items-center bg-pink text-primary-on pxc"><Icon name="check" size={12} /></span>}</span>
+          className={`card lift p-4 text-left ${lang === l.code ? "!bg-primary-soft is-sel" : ""}`}>
+          <span className="flex items-center justify-between"><span className="font-display font-extrabold text-2xl">{l.label}</span>{lang === l.code && <span className="grid h-6 w-6 place-items-center bg-primary text-primary-on pxc"><Icon name="check" size={12} /></span>}</span>
           <span className="mt-1 block text-sm text-muted">{sample[l.code]}</span>
         </button>
       ))}

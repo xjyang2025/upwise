@@ -79,15 +79,15 @@ export function MonthGrid({ cursor, items, selected, onSelect, emptyLabel }: { c
   return (
     <div className="paper cal-fill p-2 sm:p-3">
       <div className="grid grid-cols-7 pb-1 text-center font-display font-extrabold text-[0.8125rem] uppercase tracking-wider">
-        {WD.map((d, i) => <div key={d} className={i >= 5 ? "text-pink-ink" : "text-muted"}>{t(d)}</div>)}
+        {WD.map((d) => <div key={d} className="text-muted">{t(d)}</div>)}
       </div>
-      <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t-2 border-dashed border-edge/80">
+      <div role="grid" data-tour="cal-grid" aria-label={cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })} ref={gridRef} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }} className="cal-grow grid grid-cols-7 border-t border-line">
         {days.map((d) => {
           const list = byDay.get(ymd(d)) ?? [], inMonth = d.getMonth() === cursor.getMonth(), isToday = sameDay(d, today), isSel = !!selected && sameDay(d, selected);
           return (
             <div role="gridcell" key={ymd(d)} aria-selected={isSel} tabIndex={0} onClick={() => onSelect(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(d); } }}
-              className={`paper-cell cal-cell relative flex min-h-[4rem] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[7rem] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-pink-soft/50 hover:bg-pink-soft/70" : "hover:bg-surface/70"}`}>
-              <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 num text-sm ${isToday ? "pxc bg-pink text-primary-on" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
+              className={`paper-cell cal-cell relative flex min-h-[4rem] cursor-pointer flex-col gap-0.5 p-1 transition-colors sm:min-h-[7rem] sm:p-1.5 ${inMonth ? "" : "opacity-45"} ${isSel ? "!bg-lilac-soft/80 outline outline-2 -outline-offset-2 outline-lilac" : isToday ? "bg-primary-soft/60 hover:bg-primary-soft" : "hover:bg-surface/70"}`}>
+              <span className={`mb-0.5 inline-grid h-6 min-w-6 place-items-center self-start px-1 num text-sm ${isToday ? "rounded-full bg-primary text-primary-on" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               {/* Phones: coloured dots. Larger screens: readable pills. */}
               <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">{list.slice(0, 4).map((e) => <i key={e.kind + e.key} className={`h-1.5 w-1.5 ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : COLOUR_BG[e.colour] ?? "bg-primary"}`} />)}</div>
               <div className="hidden space-y-0.5 sm:block">
@@ -112,11 +112,11 @@ export function WeekColumns({ days, items, emptyLabel = "No class" }: { days: Da
       {days.map((d) => {
         const list = items.filter((e) => sameDay(e.at, d)), isToday = sameDay(d, today);
         return (
-          <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[5.25rem] bg-surface/60 p-1.5 md:min-h-[16.25rem] ${isToday ? "!bg-pink-soft/60" : ""}`}>
+          <section key={ymd(d)} aria-label={d.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} className={`cal-col pxc min-h-[5.25rem] bg-surface/60 p-1.5 md:min-h-[16.25rem] ${isToday ? "!bg-primary-soft/60" : ""}`}>
             <header className="mb-1.5 flex items-baseline gap-1.5 border-b-2 border-dashed border-edge pb-1">
-              <span className={`num text-xl leading-none ${isToday ? "text-pink-ink" : "text-ink"}`}>{d.getDate()}</span>
+              <span className={`num text-xl leading-none ${isToday ? "text-primary-ink" : "text-ink"}`}>{d.getDate()}</span>
               <span className="text-xs font-semibold uppercase tracking-wider text-muted">{d.toLocaleDateString(dateLocale(), { weekday: "short" })}</span>
-              {isToday && <span className="ml-auto pxc bg-pink px-1.5 text-xs font-semibold uppercase text-primary-on">{t("Today")}</span>}
+              {isToday && <span className="ml-auto pxc bg-primary px-1.5 text-xs font-semibold uppercase text-primary-on">{t("Today")}</span>}
             </header>
             <div className="space-y-1">
               {list.map((e) => (
@@ -207,9 +207,9 @@ export function MiniMonth({ staff, children, tour }: { staff: boolean; children?
 export function Agenda({ title, items, empty, action }: { title: string; items: CalItem[]; empty: string; action?: React.ReactNode }) {
   const t = useT(); const { open, sheet } = useOpen();
   return (
-    <section className="card cal-agenda p-3">
-      <div className="mb-2 flex shrink-0 items-center gap-2"><span className="tape" aria-hidden="true" /><h2 className="h2 flex-1">{t(title)}</h2>{action}</div>
-      {items.length ? <ul className="space-y-2">{items.map((e) => (
+    <section className="panel cal-agenda" style={{ ["--band" as any]: "var(--sage-soft)", ["--band-ink" as any]: "var(--sage-ink)" }}>
+      <header className="panel-head shrink-0"><Icon name="clock" size={16} /><h2 className="h2 flex-1">{t(title)}</h2>{action}</header>
+      {items.length ? <ul className="space-y-2 px-3 pb-3">{items.map((e) => (
         <li key={e.kind + e.key}>
           <button type="button" onClick={() => open(e)} className="flex w-full items-stretch overflow-hidden pxc bg-cream text-left hover:brightness-[.98]" style={{ backgroundColor: "rgb(var(--cream))" }}>
             <span className={`grid w-14 shrink-0 place-items-center py-1.5 text-center text-white ${e.cancelled ? "bg-faint" : e.kind === "deadline" ? "bg-danger" : e.kind === "event" ? "bg-warn" : COLOUR_BG[e.colour] ?? "bg-primary"}`}>
@@ -225,7 +225,7 @@ export function Agenda({ title, items, empty, action }: { title: string; items: 
             </span>
           </button>
         </li>))}</ul>
-        : <p className="text-sm text-muted">{t(empty)}</p>}
+        : <p className="px-4 pb-4 text-sm text-muted">{t(empty)}</p>}
       {sheet}
     </section>
   );

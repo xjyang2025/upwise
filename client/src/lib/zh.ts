@@ -8,6 +8,7 @@ import { ZH_STUDENT } from "./zh-student";
 import { ZH_TEACHER } from "./zh-teacher";
 import { ZH_ERRORS } from "./zh-errors";
 import { ZH_TOURS } from "./zh-tours";
+import { ZH_HOME } from "./zh-home";
 import { ZH_TUTORING } from "./zh-tutoring";
 
 const BASE: Record<string, string> = {
@@ -126,7 +127,7 @@ const BASE: Record<string, string> = {
 
   "Maths": "数学", "English": "英语", "Physics": "物理", "Chemistry": "化学", "Biology": "生物", "History": "历史", "Geography": "地理",
   "Computing": "计算机", "Languages": "外语", "Art": "美术",
-  "cat": "小猫", "dog": "小狗", "rabbit": "小兔",
+  "cat": "小猫", "dog": "小狗",
   "Level": "等级", "That didn't load": "加载失败",
   "Forgot password?": "忘记密码？", "Forgot your password?": "忘记密码了？", "Check your email": "请查收邮件",
   "If {email} has an Upwise account, we've sent a link to reset the password. It works once and expires in 1 hour.": "如果 {email} 有 Upwise 账号，我们已发送重置密码的链接。链接只能使用一次，1 小时后失效。",
@@ -219,4 +220,4 @@ const BASE: Record<string, string> = {
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
 
-export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING };
+export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_HOME };
