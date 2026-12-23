@@ -347,820 +347,1048 @@
   "name": "French bulldog"
  },
  {
-  "code": "kitchen_oak",
+  "code": "flat_wall_cream",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "kitchen",
-   "art": "oak/kitchen"
+   "slot": "walls",
+   "art": "room/wall_cream"
   },
-  "name": "Oak kitchen"
+  "name": "Cream wall"
  },
  {
-  "code": "kitchen_rose",
+  "code": "flat_wall_sage",
   "category": "decor",
-  "price": 220,
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "walls",
+   "art": "room/wall_sage"
+  },
+  "name": "Sage stripes"
+ },
+ {
+  "code": "flat_wall_blue",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "walls",
+   "art": "room/wall_blue"
+  },
+  "name": "Blue with dots"
+ },
+ {
+  "code": "flat_wall_rose",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "walls",
+   "art": "room/wall_rose"
+  },
+  "name": "Rose stripes"
+ },
+ {
+  "code": "flat_wall_gingham",
+  "category": "decor",
+  "price": 120,
   "rarity": "rare",
   "level": 2,
   "effect": {
-   "slot": "kitchen",
-   "art": "rose/kitchen"
+   "slot": "walls",
+   "art": "room/wall_gingham"
   },
-  "name": "Rose kitchen"
+  "name": "Butter gingham"
  },
  {
-  "code": "home_bed",
+  "code": "flat_wall_starry",
+  "category": "decor",
+  "price": 160,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "walls",
+   "art": "room/wall_starry"
+  },
+  "name": "Starry lilac"
+ },
+ {
+  "code": "flat_floor_oak",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "bed",
-   "art": "home/bed"
+   "slot": "boards",
+   "art": "room/floor_oak"
   },
-  "name": "Cosy bed"
+  "name": "Oak boards"
  },
  {
-  "code": "home_dresser",
+  "code": "flat_floor_walnut",
+  "category": "decor",
+  "price": 100,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "boards",
+   "art": "room/floor_walnut"
+  },
+  "name": "Walnut boards"
+ },
+ {
+  "code": "flat_floor_white",
+  "category": "decor",
+  "price": 100,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "boards",
+   "art": "room/floor_white"
+  },
+  "name": "White boards"
+ },
+ {
+  "code": "flat_floor_tiles",
+  "category": "decor",
+  "price": 140,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "boards",
+   "art": "room/floor_tiles"
+  },
+  "name": "Garden tiles"
+ },
+ {
+  "code": "flat_window",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "window",
+   "art": "room/window"
+  },
+  "name": "Sunny window"
+ },
+ {
+  "code": "flat_window_curtains",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "window",
+   "art": "room/window_curtains"
+  },
+  "name": "Rose curtains"
+ },
+ {
+  "code": "flat_window_blue",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "window",
+   "art": "room/window_blue"
+  },
+  "name": "Blue curtains"
+ },
+ {
+  "code": "flat_window_wood",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "window",
+   "art": "room/window_wood"
+  },
+  "name": "Wooden window"
+ },
+ {
+  "code": "flat_window_round",
+  "category": "decor",
+  "price": 150,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "window",
+   "art": "room/window_round"
+  },
+  "name": "Round window"
+ },
+ {
+  "code": "flat_picture_paw",
+  "category": "decor",
+  "price": 40,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/picture_paw"
+  },
+  "name": "Paw picture"
+ },
+ {
+  "code": "flat_picture_hills",
+  "category": "decor",
+  "price": 50,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/picture_hills"
+  },
+  "name": "Hills picture"
+ },
+ {
+  "code": "flat_wall_clock",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/wall_clock"
+  },
+  "name": "Wall clock"
+ },
+ {
+  "code": "flat_cork_board",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/cork_board"
+  },
+  "name": "Cork board"
+ },
+ {
+  "code": "flat_wall_shelf",
+  "category": "decor",
+  "price": 120,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "wall",
+   "art": "room/wall_shelf"
+  },
+  "name": "Wall shelf"
+ },
+ {
+  "code": "flat_bunting",
+  "category": "decor",
+  "price": 80,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "hang",
+   "art": "room/bunting"
+  },
+  "name": "Bunting"
+ },
+ {
+  "code": "flat_fairy_lights",
+  "category": "decor",
+  "price": 120,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "hang",
+   "art": "room/fairy_lights"
+  },
+  "name": "Fairy lights"
+ },
+ {
+  "code": "flat_ivy",
+  "category": "decor",
+  "price": 140,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "hang",
+   "art": "room/ivy"
+  },
+  "name": "Trailing ivy"
+ },
+ {
+  "code": "flat_bookcase",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
    "slot": "storage",
-   "art": "home/dresser"
+   "art": "room/bookcase"
+  },
+  "name": "Full bookcase"
+ },
+ {
+  "code": "flat_dresser",
+  "category": "decor",
+  "price": 120,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "storage",
+   "art": "room/dresser"
   },
   "name": "Chest of drawers"
  },
  {
-  "code": "home_wardrobe",
+  "code": "flat_cubes",
+  "category": "decor",
+  "price": 140,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "storage",
+   "art": "room/cubes"
+  },
+  "name": "Cube shelf"
+ },
+ {
+  "code": "flat_desk",
+  "category": "decor",
+  "price": 180,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "storage",
+   "art": "room/desk"
+  },
+  "name": "Study desk"
+ },
+ {
+  "code": "flat_wardrobe",
   "category": "decor",
   "price": 160,
   "rarity": "rare",
   "level": 2,
   "effect": {
    "slot": "storage",
-   "art": "home/wardrobe"
+   "art": "room/wardrobe"
   },
   "name": "Mirror wardrobe"
  },
  {
-  "code": "home_vanity",
+  "code": "flat_fireplace",
   "category": "decor",
-  "price": 220,
-  "rarity": "rare",
-  "level": 3,
+  "price": 300,
+  "rarity": "epic",
+  "level": 5,
   "effect": {
    "slot": "storage",
-   "art": "home/vanity"
+   "art": "room/fireplace"
   },
-  "name": "Dressing table"
+  "name": "Fireplace"
  },
  {
-  "code": "home_nightstand",
+  "code": "flat_armchair_sage",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "bedside",
-   "art": "home/nightstand"
+   "slot": "side",
+   "art": "room/armchair_sage"
   },
-  "name": "Bedside table"
+  "name": "Sage armchair"
  },
  {
-  "code": "home_side_lamp",
+  "code": "flat_armchair_blue",
+  "category": "decor",
+  "price": 120,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "side",
+   "art": "room/armchair_blue"
+  },
+  "name": "Blue armchair"
+ },
+ {
+  "code": "flat_beanbag",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "side",
+   "art": "room/beanbag"
+  },
+  "name": "Lilac beanbag"
+ },
+ {
+  "code": "flat_lamp_table",
+  "category": "decor",
+  "price": 110,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "side",
+   "art": "room/lamp_table"
+  },
+  "name": "Lamp table"
+ },
+ {
+  "code": "flat_floor_lamp",
+  "category": "decor",
+  "price": 100,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "side",
+   "art": "room/floor_lamp"
+  },
+  "name": "Floor lamp"
+ },
+ {
+  "code": "flat_plant_monstera",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "plant",
+   "art": "room/plant_monstera"
+  },
+  "name": "Monstera"
+ },
+ {
+  "code": "flat_plant_fern",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "plant",
+   "art": "room/plant_fern"
+  },
+  "name": "Fern basket"
+ },
+ {
+  "code": "flat_plant_aloe",
   "category": "decor",
   "price": 60,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "bedside",
-   "art": "home/side_lamp"
+   "slot": "plant",
+   "art": "room/plant_aloe"
   },
-  "name": "Lamp table"
+  "name": "Aloe"
  },
  {
-  "code": "home_ottoman",
+  "code": "flat_plant_spider",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "plant",
+   "art": "room/plant_spider"
+  },
+  "name": "Spider plant"
+ },
+ {
+  "code": "flat_plant_cactus",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "plant",
+   "art": "room/plant_cactus"
+  },
+  "name": "Flowering cactus"
+ },
+ {
+  "code": "flat_plant_fig",
+  "category": "decor",
+  "price": 140,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "plant",
+   "art": "room/plant_fig"
+  },
+  "name": "Rubber fig"
+ },
+ {
+  "code": "flat_tea_table",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "seat",
-   "art": "home/ottoman"
+   "slot": "table",
+   "art": "room/tea_table"
   },
-  "name": "Footstool"
+  "name": "Tea table"
  },
  {
-  "code": "home_armchair",
+  "code": "flat_games_table",
   "category": "decor",
-  "price": 150,
+  "price": 130,
   "rarity": "rare",
   "level": 2,
   "effect": {
-   "slot": "seat",
-   "art": "home/armchair"
+   "slot": "table",
+   "art": "room/games_table"
   },
-  "name": "Comfy armchair"
+  "name": "Games table"
  },
  {
-  "code": "home_rug",
+  "code": "flat_round_table",
+  "category": "decor",
+  "price": 150,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "table",
+   "art": "room/round_table"
+  },
+  "name": "Round table"
+ },
+ {
+  "code": "flat_rug_cream",
   "category": "decor",
   "price": 0,
   "rarity": "common",
   "level": 1,
   "effect": {
    "slot": "rug",
-   "art": "home/rug"
+   "art": "room/rug_cream"
   },
-  "name": "Soft rug"
+  "name": "Cream rug"
  },
  {
-  "code": "home_print_light",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "wall",
-   "art": "home/print_light"
-  },
-  "name": "Leaf print"
- },
- {
-  "code": "home_print_dark",
-  "category": "decor",
-  "price": 50,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "wall",
-   "art": "home/print_dark"
-  },
-  "name": "Dark leaf print"
- },
- {
-  "code": "home_frame_leaf",
-  "category": "decor",
-  "price": 70,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "wall",
-   "art": "home/frame_leaf"
-  },
-  "name": "Wooden frame"
- },
- {
-  "code": "home_shelf",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "shelf",
-   "art": "home/shelf"
-  },
-  "name": "Book shelf"
- },
- {
-  "code": "home_tray",
+  "code": "flat_rug_stripe",
   "category": "decor",
   "price": 80,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "shelf",
-   "art": "home/tray"
+   "slot": "rug",
+   "art": "room/rug_stripe"
   },
-  "name": "Candle shelf"
+  "name": "Striped rug"
  },
  {
-  "code": "home_rubber_plant",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "plant",
-   "art": "home/rubber_plant"
-  },
-  "name": "Rubber plant"
- },
- {
-  "code": "plant_monstera",
+  "code": "flat_rug_round",
   "category": "decor",
   "price": 90,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "plant",
-   "art": "plant/monstera"
+   "slot": "rug",
+   "art": "room/rug_round"
   },
-  "name": "Monstera"
+  "name": "Round sage rug"
  },
  {
-  "code": "plant_fern",
-  "category": "decor",
-  "price": 90,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "plant",
-   "art": "plant/fern"
-  },
-  "name": "Fern basket"
- },
- {
-  "code": "plant_aloe",
-  "category": "decor",
-  "price": 60,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "plant",
-   "art": "plant/aloe"
-  },
-  "name": "Aloe"
- },
- {
-  "code": "plant_spider",
-  "category": "decor",
-  "price": 70,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "plant",
-   "art": "plant/spider"
-  },
-  "name": "Spider plant"
- },
- {
-  "code": "plant_fig",
-  "category": "decor",
-  "price": 140,
-  "rarity": "rare",
-  "level": 2,
-  "effect": {
-   "slot": "plant",
-   "art": "plant/fig"
-  },
-  "name": "Rubber fig"
- },
- {
-  "code": "home_basket",
-  "category": "decor",
-  "price": 50,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "floor",
-   "art": "home/basket"
-  },
-  "name": "Laundry basket"
- },
- {
-  "code": "home_planter",
-  "category": "decor",
-  "price": 60,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "floor",
-   "art": "home/planter"
-  },
-  "name": "Leafy planter"
- },
- {
-  "code": "pet_carrier",
-  "category": "decor",
-  "price": 90,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "floor",
-   "art": "home/carrier"
-  },
-  "name": "Travel carrier"
- },
- {
-  "code": "pet_post",
-  "category": "decor",
-  "price": 100,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "floor",
-   "art": "home/post"
-  },
-  "name": "Scratching post"
- },
- {
-  "code": "pet_swing",
+  "code": "flat_rug_paw",
   "category": "decor",
   "price": 120,
   "rarity": "rare",
   "level": 2,
   "effect": {
-   "slot": "floor",
-   "art": "home/swing_post"
+   "slot": "rug",
+   "art": "room/rug_paw"
   },
-  "name": "Swing post"
+  "name": "Paw rug"
  },
  {
-  "code": "pet_cave",
+  "code": "flat_bed_cream",
   "category": "decor",
-  "price": 160,
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bed",
+   "art": "room/bed_cream"
+  },
+  "name": "Soft cushion"
+ },
+ {
+  "code": "flat_bed_blue",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bed",
+   "art": "room/bed_blue"
+  },
+  "name": "Blue cushion"
+ },
+ {
+  "code": "flat_bed_box",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bed",
+   "art": "room/bed_box"
+  },
+  "name": "Best box ever"
+ },
+ {
+  "code": "flat_bed_basket",
+  "category": "decor",
+  "price": 110,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bed",
+   "art": "room/bed_basket"
+  },
+  "name": "Wicker bed"
+ },
+ {
+  "code": "flat_carrier",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bed",
+   "art": "room/carrier"
+  },
+  "name": "Travel carrier"
+ },
+ {
+  "code": "flat_cave",
+  "category": "decor",
+  "price": 140,
   "rarity": "rare",
   "level": 2,
   "effect": {
-   "slot": "floor",
-   "art": "home/cave"
+   "slot": "bed",
+   "art": "room/cave"
   },
   "name": "Snug cave"
  },
  {
-  "code": "pet_house",
+  "code": "flat_house_wood",
+  "category": "decor",
+  "price": 180,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "bed",
+   "art": "room/house_wood"
+  },
+  "name": "Wooden pet house"
+ },
+ {
+  "code": "flat_house_rose",
+  "category": "decor",
+  "price": 240,
+  "rarity": "epic",
+  "level": 4,
+  "effect": {
+   "slot": "bed",
+   "art": "room/house_rose"
+  },
+  "name": "Rose cottage"
+ },
+ {
+  "code": "flat_post_teal",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "tower",
+   "art": "room/post_teal"
+  },
+  "name": "Teal scratching post"
+ },
+ {
+  "code": "flat_post_rose",
+  "category": "decor",
+  "price": 80,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "tower",
+   "art": "room/post_rose"
+  },
+  "name": "Rose scratching post"
+ },
+ {
+  "code": "flat_post_wood",
+  "category": "decor",
+  "price": 80,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "tower",
+   "art": "room/post_wood"
+  },
+  "name": "Low scratching post"
+ },
+ {
+  "code": "flat_swing_wood",
+  "category": "decor",
+  "price": 120,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "tower",
+   "art": "room/swing_wood"
+  },
+  "name": "Swing post"
+ },
+ {
+  "code": "flat_tree_wood",
+  "category": "decor",
+  "price": 220,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "slot": "tower",
+   "art": "room/tree_wood"
+  },
+  "name": "Climbing tree"
+ },
+ {
+  "code": "flat_tower_wood",
+  "category": "decor",
+  "price": 240,
+  "rarity": "epic",
+  "level": 4,
+  "effect": {
+   "slot": "tower",
+   "art": "room/tower_wood"
+  },
+  "name": "Lookout tower"
+ },
+ {
+  "code": "flat_tower_green",
+  "category": "decor",
+  "price": 280,
+  "rarity": "epic",
+  "level": 5,
+  "effect": {
+   "slot": "tower",
+   "art": "room/tower_green"
+  },
+  "name": "Forest tower"
+ },
+ {
+  "code": "flat_tower_grey",
+  "category": "decor",
+  "price": 320,
+  "rarity": "epic",
+  "level": 6,
+  "effect": {
+   "slot": "tower",
+   "art": "room/tower_grey"
+  },
+  "name": "Cloud tower"
+ },
+ {
+  "code": "flat_bowl_food",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bowls",
+   "art": "room/bowl_food"
+  },
+  "name": "Full bowl"
+ },
+ {
+  "code": "flat_bowls_double",
+  "category": "decor",
+  "price": 50,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bowls",
+   "art": "room/bowls_double"
+  },
+  "name": "Double bowls"
+ },
+ {
+  "code": "flat_fountain",
+  "category": "decor",
+  "price": 110,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "bowls",
+   "art": "room/fountain"
+  },
+  "name": "Water fountain"
+ },
+ {
+  "code": "flat_kibble",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "bowls",
+   "art": "room/kibble"
+  },
+  "name": "Food bag"
+ },
+ {
+  "code": "flat_toy_basket",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/toy_basket"
+  },
+  "name": "Toy basket"
+ },
+ {
+  "code": "flat_book_pile",
+  "category": "decor",
+  "price": 60,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/book_pile"
+  },
+  "name": "Pile of books"
+ },
+ {
+  "code": "flat_tray",
+  "category": "decor",
+  "price": 50,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/tray"
+  },
+  "name": "Litter tray"
+ },
+ {
+  "code": "flat_mouse",
+  "category": "decor",
+  "price": 40,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/mouse"
+  },
+  "name": "Toy mouse on the floor"
+ },
+ {
+  "code": "flat_ball",
+  "category": "decor",
+  "price": 30,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/ball"
+  },
+  "name": "Green ball"
+ },
+ {
+  "code": "flat_pumpkin",
+  "category": "decor",
+  "price": 80,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "corner",
+   "art": "room/pumpkin"
+  },
+  "name": "Pumpkin"
+ },
+ {
+  "code": "flat_gallery",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/gallery"
+  },
+  "name": "Picture wall"
+ },
+ {
+  "code": "flat_walk_hooks",
+  "category": "decor",
+  "price": 90,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "wall",
+   "art": "room/walk_hooks"
+  },
+  "name": "Walk hooks"
+ },
+ {
+  "code": "flat_trail_pearls",
+  "category": "decor",
+  "price": 0,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "trail",
+   "art": "room/trail_pearls"
+  },
+  "name": "String of pearls"
+ },
+ {
+  "code": "flat_trail_ivy",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "trail",
+   "art": "room/trail_ivy"
+  },
+  "name": "Hanging ivy"
+ },
+ {
+  "code": "flat_trail_pothos",
+  "category": "decor",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "trail",
+   "art": "room/trail_pothos"
+  },
+  "name": "Hanging pothos"
+ },
+ {
+  "code": "flat_paper_lantern",
+  "category": "decor",
+  "price": 120,
+  "rarity": "rare",
+  "level": 2,
+  "effect": {
+   "slot": "trail",
+   "art": "room/paper_lantern"
+  },
+  "name": "Paper lantern"
+ },
+ {
+  "code": "flat_kennel",
   "category": "decor",
   "price": 200,
   "rarity": "rare",
   "level": 3,
   "effect": {
-   "slot": "floor",
-   "art": "home/house"
+   "slot": "bed",
+   "art": "room/kennel"
   },
-  "name": "Pet house"
+  "name": "Bone-roof kennel"
  },
  {
-  "code": "pet_tree",
-  "category": "decor",
-  "price": 260,
-  "rarity": "epic",
-  "level": 4,
-  "effect": {
-   "slot": "floor",
-   "art": "home/tree"
-  },
-  "name": "Climbing tree"
- },
- {
-  "code": "pet_tower",
-  "category": "decor",
-  "price": 300,
-  "rarity": "epic",
-  "level": 5,
-  "effect": {
-   "slot": "floor",
-   "art": "home/tower"
-  },
-  "name": "Lookout tower"
- },
- {
-  "code": "oak_fridge",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "fridge",
-   "art": "oak/fridge"
-  },
-  "name": "Oak fridge"
- },
- {
-  "code": "oak_cooker",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "cooker",
-   "art": "oak/cooker"
-  },
-  "name": "Oak cooker"
- },
- {
-  "code": "oak_sink",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "sink",
-   "art": "oak/sink"
-  },
-  "name": "Oak sink"
- },
- {
-  "code": "oak_table",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "table",
-   "art": "oak/table"
-  },
-  "name": "Oak table and chairs"
- },
- {
-  "code": "oak_mat",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "mat",
-   "art": "oak/mat"
-  },
-  "name": "Oak gingham mat"
- },
- {
-  "code": "oak_counter",
-  "category": "decor",
-  "price": 130,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "cabinet",
-   "art": "oak/counter"
-  },
-  "name": "Oak long cabinet"
- },
- {
-  "code": "oak_cupboard",
-  "category": "decor",
-  "price": 80,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "cabinet",
-   "art": "oak/cupboard"
-  },
-  "name": "Oak cupboard"
- },
- {
-  "code": "oak_rack",
-  "category": "decor",
-  "price": 70,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "rack",
-   "art": "oak/rack"
-  },
-  "name": "Oak utensil rack"
- },
- {
-  "code": "oak_frame",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "kwall",
-   "art": "oak/frame"
-  },
-  "name": "Oak sprig picture"
- },
- {
-  "code": "oak_clock",
-  "category": "decor",
-  "price": 60,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "kwall",
-   "art": "oak/clock"
-  },
-  "name": "Oak wall clock"
- },
- {
-  "code": "oak_hanging",
-  "category": "decor",
-  "price": 80,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "hanging",
-   "art": "oak/hanging"
-  },
-  "name": "Oak hanging plant"
- },
- {
-  "code": "oak_pot",
-  "category": "decor",
-  "price": 50,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "oak/pot"
-  },
-  "name": "Oak cooking pot"
- },
- {
-  "code": "oak_recipes",
-  "category": "decor",
-  "price": 40,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "oak/recipes"
-  },
-  "name": "Oak recipe book"
- },
- {
-  "code": "oak_mug",
-  "category": "decor",
-  "price": 0,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "oak/mug"
-  },
-  "name": "Oak heart mug"
- },
- {
-  "code": "oak_plates",
-  "category": "decor",
-  "price": 35,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "oak/plates"
-  },
-  "name": "Oak plates"
- },
- {
-  "code": "oak_utensils",
-  "category": "decor",
-  "price": 45,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "oak/utensils"
-  },
-  "name": "Oak utensil jar"
- },
- {
-  "code": "rose_fridge",
+  "code": "flat_jump_hoop",
   "category": "decor",
   "price": 140,
-  "rarity": "common",
+  "rarity": "rare",
   "level": 2,
   "effect": {
-   "slot": "fridge",
-   "art": "rose/fridge"
+   "slot": "tower",
+   "art": "room/jump_hoop"
   },
-  "name": "Rose fridge"
+  "name": "Jump hoop"
  },
  {
-  "code": "rose_cooker",
+  "code": "flat_ball_box",
   "category": "decor",
-  "price": 140,
-  "rarity": "common",
-  "level": 2,
+  "price": 180,
+  "rarity": "rare",
+  "level": 3,
   "effect": {
-   "slot": "cooker",
-   "art": "rose/cooker"
+   "slot": "tower",
+   "art": "room/ball_box"
   },
-  "name": "Rose cooker"
+  "name": "Ball box"
  },
  {
-  "code": "rose_sink",
+  "code": "flat_toys_mix",
   "category": "decor",
-  "price": 120,
+  "price": 0,
   "rarity": "common",
-  "level": 2,
+  "level": 1,
   "effect": {
-   "slot": "sink",
-   "art": "rose/sink"
+   "slot": "toys",
+   "art": "room/toys_mix"
   },
-  "name": "Rose sink"
+  "name": "Bone and ball"
  },
  {
-  "code": "rose_table",
-  "category": "decor",
-  "price": 160,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "table",
-   "art": "rose/table"
-  },
-  "name": "Rose table and chairs"
- },
- {
-  "code": "rose_mat",
-  "category": "decor",
-  "price": 70,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "mat",
-   "art": "rose/mat"
-  },
-  "name": "Rose gingham mat"
- },
- {
-  "code": "rose_counter",
-  "category": "decor",
-  "price": 130,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "cabinet",
-   "art": "rose/counter"
-  },
-  "name": "Rose long cabinet"
- },
- {
-  "code": "rose_cupboard",
-  "category": "decor",
-  "price": 80,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "cabinet",
-   "art": "rose/cupboard"
-  },
-  "name": "Rose cupboard"
- },
- {
-  "code": "rose_rack",
-  "category": "decor",
-  "price": 70,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "rack",
-   "art": "rose/rack"
-  },
-  "name": "Rose utensil rack"
- },
- {
-  "code": "rose_frame",
-  "category": "decor",
-  "price": 50,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "kwall",
-   "art": "rose/frame"
-  },
-  "name": "Rose tulip picture"
- },
- {
-  "code": "rose_clock",
-  "category": "decor",
-  "price": 60,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "kwall",
-   "art": "rose/clock"
-  },
-  "name": "Rose wall clock"
- },
- {
-  "code": "rose_hanging",
-  "category": "decor",
-  "price": 80,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "hanging",
-   "art": "rose/hanging"
-  },
-  "name": "Rose hanging plant"
- },
- {
-  "code": "rose_pot",
-  "category": "decor",
-  "price": 50,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "tabletop",
-   "art": "rose/pot"
-  },
-  "name": "Rose cooking pot"
- },
- {
-  "code": "rose_recipes",
-  "category": "decor",
-  "price": 40,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "tabletop",
-   "art": "rose/recipes"
-  },
-  "name": "Rose recipe book"
- },
- {
-  "code": "rose_mug",
+  "code": "flat_toy_bone",
   "category": "decor",
   "price": 30,
   "rarity": "common",
-  "level": 2,
+  "level": 1,
   "effect": {
-   "slot": "tabletop",
-   "art": "rose/mug"
+   "slot": "toys",
+   "art": "room/toy_bone"
   },
-  "name": "Rose heart mug"
+  "name": "Big bone"
  },
  {
-  "code": "rose_plates",
+  "code": "flat_toy_tennis",
   "category": "decor",
-  "price": 35,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "tabletop",
-   "art": "rose/plates"
-  },
-  "name": "Rose plates"
- },
- {
-  "code": "rose_utensils",
-  "category": "decor",
-  "price": 45,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "tabletop",
-   "art": "rose/utensils"
-  },
-  "name": "Rose utensil jar"
- },
- {
-  "code": "plant_pothos",
-  "category": "decor",
-  "price": 110,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "hanging",
-   "art": "plant/pothos"
-  },
-  "name": "Hanging pothos"
- },
- {
-  "code": "plant_ivy",
-  "category": "decor",
-  "price": 110,
-  "rarity": "common",
-  "level": 2,
-  "effect": {
-   "slot": "hanging",
-   "art": "plant/ivy"
-  },
-  "name": "Trailing ivy"
- },
- {
-  "code": "plant_orchid",
-  "category": "decor",
-  "price": 80,
+  "price": 40,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "tabletop",
-   "art": "plant/orchid"
+   "slot": "toys",
+   "art": "room/toy_tennis"
   },
-  "name": "Pink orchid"
+  "name": "Tennis balls"
  },
  {
-  "code": "plant_cactus",
+  "code": "flat_toy_yarn",
+  "category": "decor",
+  "price": 40,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "slot": "toys",
+   "art": "room/toy_yarn"
+  },
+  "name": "Balls of yarn"
+ },
+ {
+  "code": "flat_toy_rope",
   "category": "decor",
   "price": 50,
   "rarity": "common",
   "level": 1,
   "effect": {
-   "slot": "tabletop",
-   "art": "plant/cactus"
+   "slot": "toys",
+   "art": "room/toy_rope"
   },
-  "name": "Flowering cactus"
- },
- {
-  "code": "plant_pilea",
-  "category": "decor",
-  "price": 55,
-  "rarity": "common",
-  "level": 1,
-  "effect": {
-   "slot": "tabletop",
-   "art": "plant/pilea"
-  },
-  "name": "Pilea"
+  "name": "Tug rope"
  },
  {
   "code": "collect_trophy",
@@ -1169,8 +1397,8 @@
   "rarity": "epic",
   "level": 1,
   "effect": {
-   "slot": "tabletop",
-   "art": "plant/bonsai"
+   "slot": "plant",
+   "art": "room/plant_bonsai"
   },
   "name": "Halfway bonsai",
   "earned": "halfway"
@@ -1195,8 +1423,8 @@
   "rarity": "legendary",
   "level": 1,
   "effect": {
-   "slot": "tabletop",
-   "art": "plant/kitty"
+   "slot": "plant",
+   "art": "room/plant_kitty"
   },
   "name": "Kitty planter",
   "earned": "perfect_5"
@@ -1208,10 +1436,10 @@
   "rarity": "rare",
   "level": 1,
   "effect": {
-   "slot": "hanging",
-   "art": "plant/pearls"
+   "slot": "storage",
+   "art": "room/dresser_globe"
   },
-  "name": "String of pearls",
+  "name": "Explorer's globe",
   "earned": "improver"
  }
 ]

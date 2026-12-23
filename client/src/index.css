@@ -32,6 +32,7 @@
   color-scheme: light;
 }
 .night {
+  --logo: #9dbbd8;
   --canvas: 26 29 35; --surface: 36 40 48; --sunken: 31 35 42; --line: 52 57 67; --edge: 69 75 87; --edge-strong: 112 119 133;
   --ink: 236 236 232; --muted: 186 191 201; --faint: 148 154 166; --plum: 10 12 16; --cream: 43 47 56;
   --primary: 146 180 213; --primary-soft: 47 61 78; --primary-ink: 184 211 238; --on-primary: 22 32 44;
@@ -250,7 +251,7 @@ img, svg { max-width: 100%; }
 @keyframes blink { 0%, 95% { opacity: 0; } 96%, 98.5% { opacity: 1; } 99% { opacity: 0; } }
 .pet-sleeping .pet-move, .pet-tired .pet-move { animation: slumber 4.6s ease-in-out infinite; }
 @keyframes slumber { 0%, 100% { transform: scale(1.03, .93); } 50% { transform: scale(1.015, .965); } }
-.pet-sad .pet-move, .pet-crying .pet-move { animation: droop 4s ease-in-out infinite; }
+.pet-sad .pet-move, .pet-crying .pet-move, .pet-hungry .pet-move, .pet-ill .pet-move { animation: droop 4s ease-in-out infinite; }
 @keyframes droop { 0%, 100% { transform: scale(1.01, .96); } 50% { transform: scale(1.01, .945) rotate(-1.2deg); } }
 .pet-happy .pet-move { animation: hop 1.1s cubic-bezier(.3, 0, .5, 1) infinite; }
 .pet-celebrating .pet-move, .pet-playing .pet-move { animation: hop .62s cubic-bezier(.3, 0, .5, 1) infinite; }
@@ -290,18 +291,32 @@ img, svg { max-width: 100%; }
 .fx-confetti i { position: absolute; top: -8px; width: 6px; height: 6px; animation: confall 1.6s linear infinite; }
 @keyframes twinkle { 50% { opacity: .45; } }
 
-/* ───────── the pet's home: a bedroom and a kitchen */
-.home-stage { position: relative; width: 100%; overflow: hidden; aspect-ratio: 375 / 470; padding: 2.5% 2%; background: linear-gradient(180deg, rgb(var(--sage-soft)), rgb(var(--sunken))); }
-.home-rooms { position: relative; width: calc(760 / 375 * 100%); aspect-ratio: 760 / 462; transition: transform .45s cubic-bezier(.3, 0, .2, 1); }
-.home-rooms.view-kitchen { transform: translateX(calc(-385 / 760 * 100%)); }
-@media (min-width: 640px) { .home-stage { aspect-ratio: auto; padding: 1.6% 2.5%; } .home-rooms { width: 100%; } .home-rooms.view-kitchen { transform: none; } }
+/* ───────── the pet's room: flat pixel pieces on one wall and floor */
+.home-stage { position: relative; isolation: isolate; width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; background: rgb(var(--sunken)); }
+.home-stage::-webkit-scrollbar { display: none; }
+.home-room { position: relative; overflow: hidden; width: 168%; aspect-ratio: 192 / 112; }
+.home-stage.is-fit .home-room { width: 100%; }
+@media (min-width: 640px) { .home-stage { overflow: hidden; } .home-room { width: 100%; } }
+/* The dogs were drawn a little smaller in their frame than the cats; in the room both stand the same height. */
+.home-pet .is-dog > span:first-of-type { transform: scale(1.1); transform-origin: 50% 97%; }
+.home-sky { overflow: hidden; background: linear-gradient(#bcdcee, #e4f1f5); }
+.home-sky i { position: absolute; left: 12%; top: 24%; width: 40%; height: 8.4%; background: #fff; box-shadow: .35rem -.3rem 0 -.02rem #fff; animation: cloud 26s linear infinite; }
+.home-sky i + i { left: 56%; top: 56%; width: 28%; animation-duration: 38s; opacity: .8; }
+@keyframes cloud { 0% { transform: translateX(-180%); } 100% { transform: translateX(260%); } }
 .home-piece { transition: transform .15s; }
-.home-piece.is-edit { border-radius: 8px; cursor: pointer; }
+.home-piece.is-edit { border-radius: 6px; cursor: pointer; }
 .home-piece.is-edit:hover { transform: translateY(-3px); }
-.home-piece.is-on { outline: 2.5px solid rgb(var(--primary)); outline-offset: 3px; background: rgb(var(--primary) / .12); }
-.is-night .home-shell, .is-night .home-piece { filter: brightness(.6) saturate(.85); }
+.home-piece.is-on { outline: 2.5px solid rgb(var(--primary)); outline-offset: 3px; background: rgb(var(--primary) / .14); }
+.home-pet { transition: left .7s cubic-bezier(.4, 0, .2, 1), bottom .7s cubic-bezier(.4, 0, .2, 1); }
+.is-night .home-shell, .is-night .home-piece { filter: brightness(.62) saturate(.85) hue-rotate(-6deg); }
 .is-night .home-pet { filter: brightness(.86); }
-.home-glow { position: absolute; inset: 0; pointer-events: none; z-index: 9; background: radial-gradient(circle at 21% 38%, rgb(255 208 128 / .34), transparent 17%), radial-gradient(circle at 73% 40%, rgb(255 208 128 / .16), transparent 20%); }
+.is-night .home-sky { background: linear-gradient(#26314f, #46557c); }
+.is-night .home-sky i { width: 6%; height: 7%; left: 24%; top: 26%; background: #f7efc9; box-shadow: 1.6rem 1rem 0 -.05rem #f7efc9, 2.6rem -.3rem 0 -.05rem #f7efc9; animation: twinkle 3s ease-in-out infinite; }
+.is-night .home-sky i + i { display: none; }
+.home-glow { position: absolute; z-index: 9; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, rgb(255 210 132 / .42), transparent 68%); }
+.fx-bubble { animation: bob 2.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8%); } }
+.fx-sweat { animation: tear 2.2s ease-in infinite; }
 @keyframes confall { to { transform: translateY(160px) rotate(270deg); opacity: 0; } }
 @keyframes pop { 0% { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes rise { 0% { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -381,3 +396,72 @@ img, svg { max-width: 100%; }
 @media (max-width: 640px) { .overflow-x-auto > .tbl { min-width: 44rem; } }
 :where(textarea.input) { min-height: 5.25rem; }
 textarea.input { field-sizing: content; max-height: 60vh; }
+
+/* The owl in the logo blinks when you point at it. */
+.owl-eyes { transform-box: fill-box; transform-origin: 50% 50%; }
+a:hover .owl-eyes, .owl-awake .owl-eyes { animation: owl-blink 4.2s ease-in-out infinite; }
+@keyframes owl-blink { 0%, 42%, 50%, 100% { transform: scaleY(1); } 46% { transform: scaleY(.08); } }
+
+/* ───────── the front page. The opening is one wide pixel wall and floor; `--px` is the size of one room pixel. */
+.landing { overflow-x: clip; }
+.land-h2 { font: 800 clamp(1.9rem, 3.6vw, 2.9rem)/1.08 "Nunito Variable", sans-serif; letter-spacing: -.02em; text-wrap: balance; }
+.land-p { font-size: 1.0625rem; line-height: 1.65; color: rgb(var(--muted)); }
+.land-band { background: rgb(var(--cream)); border-block: 1px solid rgb(var(--line)); }
+.land-top { position: fixed; inset: 0 0 auto; z-index: 40; transition: background-color .3s, box-shadow .3s; }
+.land-top.is-solid { background: rgb(var(--canvas) / .94); box-shadow: 0 1px 0 rgb(var(--line)); }
+.open { --px: 2.35px; position: relative; display: flex; flex-direction: column; min-height: 100svh; overflow: hidden; background: #efe2db; }
+.open-title { font: 800 clamp(2.6rem, 6.1vw, 4.9rem)/1.02 "Nunito Variable", sans-serif; letter-spacing: -.03em; }
+.open-room { position: relative; flex: 1 1 auto; margin-top: 1.5rem; min-height: calc(var(--px) * 165); }
+.open-floor { position: absolute; inset: auto 0 0; height: calc(var(--px) * 46); background: url(/art/room/floor_oak.webp) 0 0 / calc(var(--px) * 192) auto repeat-x; }
+.open-set { position: absolute; right: 0; bottom: calc(var(--px) * 46); width: 100%; height: 0; }
+@media (max-width: 1023px) { .open-set { right: calc(50% - var(--px) * 96); width: calc(var(--px) * 192); } }
+@media (max-width: 639px) { .open { --px: calc(100vw / 192); } .open-room { min-height: calc(var(--px) * 122); } .open-bunting { display: none; } .land-top .seg button, .land-top [role=radio] { white-space: nowrap; padding-inline: .6rem; } .story-stage { top: 4.1rem; padding-block: .5rem; margin-inline: -1.25rem; padding-inline: 1.25rem; background: inherit; } .story { --stage: rgb(var(--canvas)); } .story-stage { background: var(--stage); transition: background-color .9s; } }
+@media (min-width: 640px) and (max-width: 1023px) { .open { --px: 3.6px; } }
+@media (min-width: 1024px) {
+  .open { --px: min(.29vw, .5vh); }
+  .open-room { position: absolute; inset: 0; margin: 0; }
+  .open-set { right: 3vw; }
+}
+.night .open { background: #4a4552; } .night .open-floor, .night .open-piece { filter: brightness(.62) saturate(.85); }
+@keyframes open-drop { 0% { transform: translateY(calc(var(--px) * -26)); opacity: 0; } 62% { transform: translateY(0) scale(1.03, .95); opacity: 1; } 82% { transform: scale(.99, 1.02); } 100% { transform: none; } }
+.open-piece { transform-origin: 50% 100%; animation: open-drop .62s var(--ease) both; }
+@keyframes open-hop { 0% { transform: translateX(calc(var(--px) * 40)); opacity: 0; } 25% { transform: translate(calc(var(--px) * 28), calc(var(--px) * -9)); opacity: 1; } 50% { transform: translateX(calc(var(--px) * 15)); } 75% { transform: translate(calc(var(--px) * 6), calc(var(--px) * -6)); } 100% { transform: none; } }
+.open-pet { animation: open-hop .95s ease-in-out both; border-radius: 1rem; }
+@keyframes open-line { from { transform: translateY(105%); } }
+.open-line { animation: open-line .8s var(--ease) both; }
+@keyframes open-rise { from { transform: translateY(1.1rem); opacity: 0; } }
+.open-rise { animation: open-rise .7s var(--ease) both; }
+.reveal { opacity: 0; transform: translateY(1.75rem); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.reveal.is-in { opacity: 1; transform: none; }
+
+/* The day: the room stays put while the hours go by, and evening falls on the whole section. */
+.story { background: rgb(var(--canvas)); color: rgb(var(--ink)); transition: background-color .9s, color .9s; padding-bottom: 5rem; }
+.story-stage { position: sticky; top: 4.5rem; z-index: 5; margin-top: 2rem; }
+.story-step { display: flex; min-height: 62svh; flex-direction: column; justify-content: center; transition: opacity .45s; }
+@media (min-width: 1024px) {
+  .story-stage { align-self: start; top: calc(50vh - 13rem); margin-top: 6vh; padding-bottom: 3rem; }
+  .story-step { min-height: 78vh; opacity: .28; } .story-step.is-now { opacity: 1; }
+}
+.home-shell, .home-piece { transition: filter .9s; }
+@keyframes story-card { from { transform: translateY(1.5rem) scale(.96); opacity: 0; } }
+.story-card { animation: story-card .5s var(--ease) both; }
+@keyframes story-pop { from { transform: scale(.6); opacity: 0; } }
+.story-pop, .story-tick { animation: story-pop .38s cubic-bezier(.3, 1.5, .5, 1) both; }
+.story-line { stroke-dasharray: 1; animation: story-line 1.3s .15s ease-out both; }
+@keyframes story-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.role-tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: .3rem; border-radius: 1.1rem; background: rgb(var(--plum) / .07); }
+.night .role-tabs { background: rgb(255 255 255 / .08); }
+.role-tabs i { position: absolute; top: .3rem; bottom: .3rem; left: .3rem; width: calc((100% - .6rem) / 3); border-radius: .85rem; background: rgb(var(--surface)); box-shadow: var(--shadow-card); transition: transform .4s var(--ease); }
+.role-tabs button { position: relative; min-height: 2.75rem; padding: 0 1.35rem; font: 800 1rem "Nunito Variable", sans-serif; }
+.role-panel { animation: role-panel .5s var(--ease) both; }
+@keyframes role-panel { from { opacity: 0; clip-path: inset(0 0 22% 0 round 1.75rem); } to { opacity: 1; clip-path: inset(0 0 0 0 round 1.75rem); } }
+.role-item { animation: open-rise .5s var(--ease) both; }
+
+/* Front page to sign-in: the owl and the pets' room travel from one page to the other. */
+.vt-logo { view-transition-name: upwise-logo; }
+.vt-scene { view-transition-name: upwise-scene; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
+::view-transition-group(upwise-scene), ::view-transition-group(upwise-logo) { animation-duration: .65s; animation-timing-function: cubic-bezier(.3, .8, .2, 1); }
+::view-transition-old(upwise-scene), ::view-transition-new(upwise-scene) { height: 100%; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .open-piece, .open-pet, .open-line, .open-rise, .story-card, .story-pop, .story-tick, .story-line, .role-panel, .role-item { animation: none !important; } .reveal { opacity: 1; transform: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }

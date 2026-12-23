@@ -72,6 +72,7 @@ const ProgressReports = L(() => import("./pages/teacher/Reports"), "Reports");
 const ReportEditor = L(() => import("./pages/teacher/Reports"), "ReportEditor");
 const SharedReport = L(() => import("./pages/common/SharedReport"));
 const Assistant = L(() => import("./pages/teacher/Assistant"));
+const Landing = L(() => import("./pages/common/Landing"));
 // admin
 const AdminHome = L(() => import("./pages/admin/Home"));
 const Users = L(() => import("./pages/admin/Users"));
@@ -113,6 +114,14 @@ function HomeRedirect() {
   return <StudentHome />;
 }
 
+/** The front page: visitors meet Upwise first; anyone signed in goes straight to their own home. The installed app opens on sign-in. */
+function Front() {
+  const { user, loading } = useAuth();
+  if (loading) return <Spinner />;
+  if (!user) return window.matchMedia("(display-mode: standalone)").matches ? <Navigate to="/login" replace /> : <Landing />;
+  return <Gate><Shell><HomeRedirect /></Shell></Gate>;
+}
+
 function App() {
   const S = ["student"], T = ["teacher", "admin"], A = ["admin"];
   const r = (path: string, el: React.ReactNode, roles?: string[]) => <Route key={path} path={path} element={<Gate roles={roles}><Shell>{el}</Shell></Gate>} />;
@@ -126,7 +135,7 @@ function App() {
         <Route path="/r/:token" element={<SharedReport />} />
         <Route path="/welcome" element={<Gate roles={["student", "teacher"]}><Onboarding /></Gate>} />
         <Route path="/adopt" element={<Gate roles={S}><Adopt /></Gate>} />
-        {r("/", <HomeRedirect />)}
+        <Route path="/" element={<Front />} />
         {r("/settings", <Settings />)}
         {r("/messages", <Messages />)}
         {r("/messages/:id", <Messages />)}

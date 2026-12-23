@@ -48,7 +48,7 @@ npm start
 
 Open http://localhost:4000 and sign in. Then, as the administrator:
 
-1. **Settings:** set the centre name and a **teacher sign-up code**. Teachers can't sign up until you set one.
+1. **Settings:** set the centre name and a **teacher sign-up code**. Teachers can't sign up until you set one, and the welcome page then tells tutors to ask you for an account.
 2. **Courses & classes:** create classes. Each class gets its own join code for students.
 3. **People:** add teachers and students, or let them sign up with the codes.
 
@@ -225,4 +225,4 @@ docs/     product plan, tracker, testing report, deployment
 
 The look ("Quiet Desk") is an organised planner: white cards on cream, a light sidebar, the week and month near the top, and five muted colours (sage, dusty blue, sand, peach, rosewood) that stand for courses and kinds of work. Tokens and classes are in `client/src/index.css`; shared parts in `client/src/components/ui.tsx`, `CalendarKit.tsx`, `Charts.tsx` and `Scenery.tsx`.
 
-Pets, rooms and furniture are pictures supplied by the project owner, in `client/public/art/`. **Check the rights before opening the app to students:** see [`docs/PET_ART.md`](docs/PET_ART.md).
+Visitors see a welcome page at `/`; anyone signed in goes straight to their own home. Pets and part of the furniture are pictures supplied by the project owner, and the rest was drawn to match, in `client/public/art/`. **Check the rights before opening the app to students:** see [`docs/PET_ART.md`](docs/PET_ART.md).

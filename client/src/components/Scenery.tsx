@@ -1,12 +1,14 @@
 // Covers built from the supplied plants and pet furniture, and small desk still-lifes for empty states (drawn as SVG).
 import React from "react";
+import { ROOM } from "../lib/pet-art";
 
-const TALL: Record<string, number> = { "home/tower": 9, "home/tree": 8.5, "plant/fig": 8, "plant/monstera": 6, "plant/pothos": 4.5, "plant/fern": 5, "plant/cactus": 3.6, "plant/spider": 4.6, "plant/bonsai": 4.6 };
+/** Room pieces keep the pixel size of a pet that is 7rem wide. */
+const CELL = 7 / 28.3;
 /** A wide, calm banner: things stand on its floor at the right, words go on the left. */
 export function Cover({ things = [], children, className = "", tour }: { things?: string[]; children: React.ReactNode; className?: string; tour?: string }) {
   return (
     <section className={`cover ${className}`} data-tour={tour}>
-      <div className="cover-things max-lg:hidden" style={{ right: "1.5rem" }} aria-hidden="true">{things.map((k) => <img key={k} src={`/art/${k}.webp`} alt="" style={{ height: `${TALL[k] ?? 5}rem` }} />)}</div>
+      <div className="cover-things max-lg:hidden" style={{ right: "1.5rem" }} aria-hidden="true">{things.map((k) => <img key={k} src={`/art/room/${k}.webp`} alt="" style={{ height: `${ROOM[`room/${k}`][1] * CELL * 0.8}rem` }} />)}</div>
       {children}
     </section>
   );

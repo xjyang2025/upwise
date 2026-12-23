@@ -11,12 +11,26 @@ export const BREEDS: Record<Species, string[]> = {
   dog: ["dog_golden", "dog_corgi", "dog_dalmatian", "dog_collie", "dog_frenchie"],
 };
 export const PERSONALITIES = ["cheerful", "curious", "calm", "playful", "brave"] as const;
-/** Spots in the pet's home: a bedroom and a kitchen, side by side. `kitchen` is the kitchen itself, which is never empty. */
-export const ROOM_SLOTS = ["bed", "bedside", "storage", "seat", "rug", "wall", "shelf", "plant", "floor", "kitchen", "fridge", "cooker", "sink", "cabinet", "table", "tabletop", "mat", "rack", "kwall", "hanging"] as const;
-/** A new pet's home (free). */
+/** Spots in the pet's room. `FIXED_SLOTS` always hold something: a room needs a wall, a floor and a window. */
+export const ROOM_SLOTS = ["walls", "boards", "window", "wall", "hang", "storage", "side", "plant", "table", "rug", "bed", "tower", "bowls", "corner", "trail", "toys"] as const;
+export const FIXED_SLOTS = ["walls", "boards", "window"];
+/** A new pet's room (free). Cats and dogs share one room and one furniture collection. */
 export const DEFAULT_ROOM: Record<string, string> = {
-  bed: "home_bed", bedside: "home_nightstand", storage: "home_dresser", seat: "home_ottoman", rug: "home_rug", wall: "home_print_light", shelf: "home_shelf", plant: "home_rubber_plant",
-  kitchen: "kitchen_oak", fridge: "oak_fridge", cooker: "oak_cooker", sink: "oak_sink", table: "oak_table", tabletop: "oak_mug", mat: "oak_mat", kwall: "oak_frame",
+  walls: "flat_wall_cream",
+  boards: "flat_floor_oak",
+  window: "flat_window",
+  wall: "flat_gallery",
+  storage: "flat_bookcase",
+  side: "flat_armchair_sage",
+  plant: "flat_plant_monstera",
+  table: "flat_tea_table",
+  rug: "flat_rug_cream",
+  bed: "flat_bed_cream",
+  tower: "flat_post_teal",
+  bowls: "flat_bowl_food",
+  corner: "flat_toy_basket",
+  trail: "flat_trail_pearls",
+  toys: "flat_toys_mix",
 };
 export const FREE_DEFAULTS = [...new Set(Object.values(DEFAULT_ROOM))];
 

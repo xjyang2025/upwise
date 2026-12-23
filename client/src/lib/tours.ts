@@ -81,12 +81,12 @@ export const TOURS: TourDef[] = [
   { id: "s-pet", role: "student", path: "/pet", match: /^\/pet$/, title: "Your pet's room", summary: "Care for your pet, dress them up and decorate.", icon: "paw", steps: [
     { target: "pet-stage", title: "Meet your pet", body: "Feed it once a day. The label and the message under the room always tell you how it feels and what to do next." },
     { title: "Food comes from learning", body: "Homework, lessons and practice earn food. Feed your pet several days in a row to win coins and extra meals.", tip: "Going away? Give your pet a break so your streak is safe." },
-    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: looks, a cap, collars and badges. Room: arrange the bedroom and the kitchen." },
+    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: looks, a cap, collars and badges. Room: choose the wall, floor and furniture." },
     { target: "pet-shop-link", title: "Get more items", body: "Spend the coins you earn from studying in the shop." },
   ] },
   { id: "s-shop", role: "student", path: "/pet/shop", match: /^\/pet\/shop$/, title: "Pet shop", summary: "Spend coins on food, outfits and furniture.", icon: "bag", steps: [
     { target: "shop-wallet", title: "Your coins", body: "Coins come from homework, practice and daily missions." },
-    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, looks, collars and badges for the wardrobe, and furniture for the bedroom and the kitchen." },
+    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, looks, collars and badges for the wardrobe, and furniture for the room." },
     { target: "shop-grid", title: "Buy something", body: "Tap Buy on an item. It goes straight into your pet's room or wardrobe." },
   ] },
   { id: "s-calendar", role: "student", path: "/calendar", match: /^\/calendar$/, title: "Calendar", summary: "Your lessons and deadlines.", icon: "calendar", steps: [

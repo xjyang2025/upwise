@@ -45,7 +45,7 @@ auth.get("/public", h(async () => {
   // Real centre numbers for the sign-in page (counts only, no personal data).
   return {
     demo: await demoAccounts(),
-    centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup },
+    centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup && s.centre.centreCode.length >= 4 },
     insights: {
       lessonsThisWeek: await n("SELECT COUNT(*) n FROM lessons WHERE status != 'cancelled' AND starts_at >= ? AND starts_at <= ?", [weekAgo, now]),
       submissionsThisWeek: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),

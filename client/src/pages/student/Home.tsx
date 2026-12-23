@@ -23,7 +23,7 @@ export default function StudentHome() { const t = useT();
       const petLine = !pet ? "" : pet.paused ? t("{name} is on a break", { name: pet.name }) : pet.stage === "critical" ? t("{name} is in the clinic", { name: pet.name }) : pet.stage === "poorly" ? t("{name} feels poorly", { name: pet.name }) : pet.stage === "hungry" ? t("{name} is hungry", { name: pet.name }) : pet.fed_today ? t("{name} has eaten today", { name: pet.name }) : t("{name} is ready for dinner", { name: pet.name });
       return (
         <div className="flex flex-col gap-5">
-          <Cover tour="home-hero" things={["plant/monstera", "home/tree", "plant/cactus"]} className={pet ? "[&_.cover-things]:lg:!right-[14.5rem]" : ""}>
+          <Cover tour="home-hero" things={["plant_monstera", "armchair_sage", "plant_cactus"]} className={pet ? "[&_.cover-things]:lg:!right-[14.5rem]" : ""}>
             <div className="flex min-h-[10rem] items-end justify-between gap-3 pb-2 pl-5 pr-3 pt-5 sm:pl-7 sm:pr-7">
               <div className="min-w-0 flex-1 self-center pb-5 md:max-w-[26rem] lg:max-w-[30rem]" data-tour="page-header">
                 <p className="text-sm font-semibold text-muted">{new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -32,7 +32,7 @@ export default function StudentHome() { const t = useT();
               </div>
               {pet && <Link to="/pet" className={`group flex w-[7.5rem] shrink-0 flex-col items-center gap-1.5 text-center sm:w-[11rem] care-${pet.paused ? "paused" : pet.stage}`} aria-label={petLine}>
                 <span className={`rounded-xl px-2.5 py-1 text-[0.8125rem] font-bold leading-tight ${pet.needs_care && !pet.paused ? "bg-butter-soft text-butter-ink shadow-soft" : "bg-surface text-ink"}`}>{petLine}</span>
-                <span className="care-pet block transition-transform group-hover:-translate-y-1"><PetSprite look={pet} anim={pet.paused || pet.stage === "critical" ? "sleeping" : MOOD_ANIM[pet.mood] ?? "idle"} size={112} /></span></Link>}
+                <span className="care-pet block transition-transform group-hover:-translate-y-1"><PetSprite look={pet} anim={pet.paused || pet.stage === "critical" ? (pet.paused ? "sleeping" : "ill") : MOOD_ANIM[pet.mood] ?? "idle"} size={112} /></span></Link>}
             </div>
           </Cover>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">

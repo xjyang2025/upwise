@@ -1,7 +1,7 @@
 // Upwise service worker. It makes the site installable and lets the app shell open quickly.
 // Privacy: it never caches API responses or uploaded files; only the static app (HTML, JS, CSS, fonts, icons).
-const CACHE = "upwise-shell-v5";
-const SHELL = ["/", "/manifest.webmanifest?v=5", "/icons/icon-192.png?v=5", "/favicon.svg?v=5"];
+const CACHE = "upwise-shell-v6";
+const SHELL = ["/", "/manifest.webmanifest?v=6", "/icons/icon-192.png?v=6", "/favicon.svg?v=6"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

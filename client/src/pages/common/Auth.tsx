@@ -7,9 +7,7 @@ import { tr, useT } from "../../lib/i18n";
 import { Field, Icon, Logo } from "../../components/ui";
 import { LangPicker } from "../../components/LangPicker";
 import { InstallButton } from "../../components/Install";
-import { PetSprite } from "../../components/Pet";
-
-const PETS = ["cat_calico", "dog_corgi", "cat_grey", "dog_golden"];
+import { PetSprite, RoomStage, SHOW_ROOM, showItems } from "../../components/Pet";
 
 const usePublic = () => useQuery({ queryKey: ["public"], queryFn: () => api.get("/auth/public"), staleTime: 300_000 });
 
@@ -21,13 +19,8 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
     <div className="safe-top flex min-h-screen flex-col bg-canvas lg:h-screen lg:flex-row">
       <div className={`relative h-36 shrink-0 overflow-hidden sm:h-44 lg:order-2 lg:h-auto lg:flex-1 lg:p-3`}>
         <div className="absolute inset-0 overflow-hidden lg:inset-3 lg:rounded-[1.75rem]">
-          <div className="cover h-full !rounded-none !border-0 lg:!rounded-[1.75rem]" aria-hidden="true">
-            <img src="/art/home/preview.webp" alt="" className="absolute bottom-[24%] left-1/2 hidden w-[64%] max-w-[42rem] -translate-x-1/2 [@media(min-height:760px)_and_(min-width:1024px)]:block" />
-            <div className="absolute inset-x-0 bottom-3 flex items-end justify-center gap-3 lg:gap-6">
-              <img src="/art/home/tower.webp" alt="" className="h-28 w-auto max-sm:hidden lg:h-44" />
-              {PETS.map((p) => <span key={p} className="w-[4.5rem] lg:w-24"><PetSprite look={{ breed: p }} size={96} /></span>)}
-              <img src="/art/plant/fig.webp" alt="" className="h-28 w-auto max-sm:hidden lg:h-40" />
-            </div>
+          <div className="cover vt-scene h-full !rounded-none !border-0 lg:!rounded-[1.75rem]" aria-hidden="true">
+            <div className="absolute bottom-0 left-1/2 w-full max-w-[60rem] -translate-x-1/2 lg:bottom-10 lg:w-[86%] lg:overflow-hidden lg:rounded-[1.25rem] lg:shadow-lift"><RoomStage fit layout={SHOW_ROOM} items={showItems(SHOW_ROOM)} pet={<PetSprite look={{ breed: "cat_tabby" }} anim="happy" size="100%" />} /></div>
           </div>
         </div>
         <div className="relative hidden p-10 xl:p-14 lg:block">
@@ -39,7 +32,7 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
       </div>
       <div className="flex min-h-0 flex-1 flex-col lg:w-[33rem] lg:flex-none lg:overflow-y-auto">
         <header className="flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
-          <Logo size={36} />
+          <Link to="/" className="vt-logo" aria-label={t("About Upwise")}><Logo size={36} /></Link>
           <div className="flex items-center gap-2"><InstallButton /><LangPicker /></div>
         </header>
         <main className="mx-auto flex w-full max-w-[27rem] flex-1 flex-col justify-center px-5 pb-8 sm:px-6">
@@ -117,10 +110,12 @@ export function Login() {
 
 export function Register() {
   const t = useT();
-  const [f, setF] = useState({ role: "student", name: "", email: "", password: "", joinCode: "", centreCode: "", yearLevel: "" });
+  const [sp] = useSearchParams(); const pub = usePublic();
+  const [f, setF] = useState({ role: sp.get("role") === "teacher" ? "teacher" : "student", name: "", email: "", password: "", joinCode: "", centreCode: "", yearLevel: "" });
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const nav = useNavigate(); const qc = useQueryClient();
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const closed = pub.data ? !(f.role === "teacher" ? pub.data.centre.allowTeacherSignup : pub.data.centre.allowStudentSignup) : false;
   const rules = [[f.password.length >= 8, "8+ characters"], [/\d/.test(f.password), "a number"], [/[a-z]/.test(f.password) && /[A-Z]/.test(f.password), "upper & lower case"]] as const;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(null); setBusy(true);
@@ -131,7 +126,7 @@ export function Register() {
   return (
     <AuthLayout>
       <h1 className="h1 mb-1">{t("Create your account")}</h1>
-      <p className="text-muted mb-5">{t("Join your class with the code your teacher gave you.")}</p>
+      <p className="text-muted mb-5">{t(f.role === "teacher" ? "Plan lessons, mark work and write reports." : "Join your class with the code your teacher gave you.")}</p>
       <div className="mb-4 grid grid-cols-2 gap-2">
         {(["student", "teacher"] as const).map((r) => (
           <button key={r} type="button" onClick={() => setF({ ...f, role: r })} className={`btn ${f.role === r ? "btn-primary" : "btn-soft"}`} aria-pressed={f.role === r}>
@@ -139,7 +134,13 @@ export function Register() {
           </button>
         ))}
       </div>
-      <form onSubmit={submit} className="space-y-3.5" noValidate>
+      {closed ? (
+        <div className="space-y-4 rounded-2xl bg-sky-soft p-5" role="status">
+          <p className="font-display text-lg font-extrabold">{t(f.role === "teacher" ? "Tutor accounts are opened by the administrator" : "Student sign-up is closed")}</p>
+          <p>{t(f.role === "teacher" ? "This keeps student records private. Ask the person who runs this Upwise site to add you, or to give you a sign-up code." : "Ask your tutor to add you. They can make your account in a minute.")}</p>
+          <Link to="/login" className="btn btn-primary">{t("I already have an account")}</Link>
+        </div>
+      ) : <form onSubmit={submit} className="space-y-3.5" noValidate>
         <Field label={t("Full name")}><input className="input" value={f.name} onChange={set("name")} autoComplete="name" /></Field>
         <Field label={t("Email")}><input className="input" type="email" value={f.email} onChange={set("email")} autoComplete="email" /></Field>
         <Field label={t("Password")} hint={<span className="flex flex-wrap gap-2" aria-label={t("Password rules")}>{rules.map(([ok, l]) => <span key={l} className={`inline-flex items-center gap-1 ${ok ? "text-success-ink font-semibold" : ""}`}><span className={`grid h-4 w-4 place-items-center rounded border ${ok ? "border-success bg-success text-primary-on" : "border-edge"}`}>{ok && <Icon name="check" size={10} />}</span>{t(l)}</span>)}</span>}>
@@ -152,7 +153,7 @@ export function Register() {
         )}
         {err && <p className="flex items-center gap-2 rounded-xl border border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-ink" role="alert"><Icon name="alert" size={14} />{tr(err)}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</button>
-      </form>
+      </form>}
       <p className="mt-5 text-sm text-muted">{t("Already have an account?")} <Link to="/login" className="link">{t("Sign in")}</Link></p>
     </AuthLayout>
   );

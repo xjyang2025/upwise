@@ -154,6 +154,7 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 
 **First run (`onboarding.spec.ts`)**
 
+- `e2e/tests/welcome.spec.ts`: visitors at `/` see the welcome page, its role tabs and pets respond, and it leads to sign-up. Tutor sign-up says so when no sign-up code has been set. Protected links still go to sign-in and come back.
 - The sign-in page shows no demo accounts, and switching to 简体中文 and back changes the button text.
 - A new teacher registers and goes through the welcome steps in Chinese, then lands on `/teach`:
   - The server has `onboarded: true`, `prefs.lang = "zh"` and the chosen subjects.

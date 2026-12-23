@@ -50,10 +50,10 @@ export const Avatar = ({ name, size = 36, className = "" }: { name: string; size
   </span>
 );
 
-/** The Upwise sticker mark and wordmark. `light` sets the word in white for dark backgrounds. */
+/** The Upwise owl and wordmark. `light` sets the word in white for dark backgrounds. */
 export const Logo = ({ size = 36, withText = true, light = false }: { size?: number; withText?: boolean; dark?: boolean; light?: boolean }) => { const t = useT(); return (
   <span className="inline-flex items-center gap-2.5">
-    <Svg html={logoMarkSvg(size, !withText)} className="inline-flex drop-shadow-sm" />
+    <Svg html={logoMarkSvg(size, !withText)} className="inline-flex" />
     {withText && <span className={`font-display font-extrabold leading-none tracking-tight ${light ? "text-white" : "text-ink"}`} style={{ fontSize: Math.round(size * 0.68) }}>{t("Upwise")}</span>}
   </span>
 ); };

@@ -10,7 +10,7 @@ import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";
 import { applyNeeds, addBond, drinkWater, freeBowl, pausePet, petFed, petView, petEvent, resumePet, RULES } from "../services/pets.js";
-import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, needsNewLook, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
+import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FIXED_SLOTS, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, needsNewLook, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
 import { studentTopics, attendanceSummary } from "../services/progress.js";
 import { audit } from "../lib/audit.js";
 
@@ -299,7 +299,7 @@ async function inventoryFor(id: string) { return await all<any>("SELECT item_cod
 /** The saved layout over the defaults. A spot the student cleared is saved as null and stays empty. */
 async function roomFor(id: string) {
   const saved = parseJson<Record<string, string | null>>((await one<any>("SELECT layout_json FROM rooms WHERE student_id=?", [id]))?.layout_json, {});
-  if (!saved.kitchen) return { ...DEFAULT_ROOM }; // a layout from the first room: start again in the new home
+  if (!saved.walls) return { ...DEFAULT_ROOM }; // a layout from an earlier room: start again in this one
   return Object.fromEntries(Object.entries({ ...DEFAULT_ROOM, ...saved }).filter(([slot, code]) => !code || roomSlot(item(code) ?? ({} as any)) === slot));
 }
 /** Free room items added after a student adopted their pet (new furniture sets) are given to them the next time they look. */
@@ -368,13 +368,13 @@ student.put("/room", h(async (req) => {
   const next: Record<string, string | null> = {};
   for (const [slot, code] of Object.entries(b.layout)) {
     if (!(ROOM_SLOTS as readonly string[]).includes(slot)) throw badRequest(`Unknown room spot: ${slot}`);
-    if (!code) { if (slot !== "kitchen") next[slot] = null; continue; }
+    if (!code) { if (!FIXED_SLOTS.includes(slot)) next[slot] = null; continue; }
     const it = item(code);
     if (!it || roomSlot(it) !== slot) throw badRequest(`${it?.name ?? code} doesn't fit there.`);
     if (!await one("SELECT 1 FROM inventory WHERE student_id=? AND item_code=? AND qty>0", [id, code])) throw badRequest(`You don't own ${it.name} yet.`);
     next[slot] = code;
   }
-  next.kitchen ??= DEFAULT_ROOM.kitchen;
+  for (const slot of FIXED_SLOTS) next[slot] ??= DEFAULT_ROOM[slot];
   await run("INSERT INTO rooms (student_id, layout_json, updated_at) VALUES (?,?,?) ON CONFLICT(student_id) DO UPDATE SET layout_json=excluded.layout_json, updated_at=excluded.updated_at", [id, JSON.stringify(next), nowIso()]);
   return { room: await roomFor(id) };
 }));

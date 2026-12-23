@@ -5,21 +5,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
-import { Art, EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, roomOf, type PetAnim } from "../../components/Pet";
+import { Art, EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim, type PetPlace } from "../../components/Pet";
 import { fmtDate } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 
 const LOOKS: Record<string, string> = { cat_tabby: "Orange tabby", cat_tuxedo: "Tuxedo", cat_calico: "Calico", cat_siamese: "Siamese", cat_grey: "Grey tabby", dog_golden: "Golden retriever", dog_corgi: "Corgi", dog_dalmatian: "Dalmatian", dog_collie: "Border collie", dog_frenchie: "French bulldog" };
 const speciesOf = (b: string) => b.split("_")[0];
 const PERSONALITY: Record<string, string> = { cheerful: "Always happy to see you", curious: "Loves new things to learn", calm: "Patient and gentle", playful: "Full of energy", brave: "Never gives up" };
-const ROOM_SLOT_LABEL: Record<string, string> = { bed: "Bed", bedside: "Bedside", storage: "Storage", seat: "Seat", rug: "Rug", wall: "Wall", shelf: "Shelf", plant: "Plant", floor: "Pet corner", kitchen: "Kitchen style", fridge: "Fridge", cooker: "Cooker", sink: "Sink", cabinet: "Cabinet", table: "Table", tabletop: "On the table", mat: "Mat", rack: "Rack", kwall: "Kitchen wall", hanging: "Hanging plant" };
+const ROOM_SLOT_LABEL: Record<string, string> = { walls: "Wallpaper", boards: "Floor", window: "Window", wall: "On the wall", hang: "Ceiling", storage: "Storage", side: "By the window", plant: "Plant", table: "Table", rug: "Rug", bed: "Pet bed", tower: "Play corner", bowls: "Bowls", corner: "Floor corner", trail: "Hanging plant", toys: "Toys on the floor" };
+const FIXED = ["walls", "boards", "window"];
 
 function useShop(enabled = true) { return useQuery({ queryKey: ["shop"], queryFn: () => api.get("/shop"), enabled }); }
 
 /** Plays a one-off event animation, then settles back into the mood animation; idles between walk/sit occasionally. */
 function useAnim(pet: any) {
   const ill = pet?.stage === "critical" || pet?.stage === "poorly";
-  const base: PetAnim = pet?.asleep || pet?.paused || pet?.stage === "critical" ? "sleeping" : MOOD_ANIM[pet?.mood] ?? "idle";
+  const base: PetAnim = pet?.stage === "critical" && !pet?.paused ? "ill" : pet?.asleep || pet?.paused ? "sleeping" : MOOD_ANIM[pet?.mood] ?? "idle";
   const [anim, setAnim] = useState<PetAnim>(base);
   const [flip, setFlip] = useState(false);
   const timer = useRef<number>();
@@ -52,23 +53,23 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
   const { anim, play, flip } = useAnim(p);
   const [busy, setBusy] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
-  const [slot, setSlot] = useState<string>("floor"); const [room, setRoomView] = useState<"bedroom" | "kitchen">("bedroom");
+  const [slot, setSlot] = useState<string>("storage");
   const shop = useShop();
   const items = useMemo(() => new Map<string, any>((shop.data?.items ?? []).map((i: any) => [i.code, i])), [shop.data]);
   const inv = d.inventory as { item_code: string; qty: number }[];
   const owned = (cat: string) => inv.map((i) => ({ ...i, item: items.get(i.item_code) })).filter((i) => i.item?.category === cat);
   const [help, setHelp] = useState(false); const [ask, setAsk] = useState(false);
   const [renaming, setRenaming] = useState(false); const [name, setName] = useState(p.name);
-  const [petRoom, setPetRoom] = useState<"bedroom" | "kitchen">("bedroom"); const walk = useRef<number>();
-  /** Meals and water are in the kitchen; everything else happens in the bedroom. */
-  const goTo = (r: "bedroom" | "kitchen", ms = 0) => { window.clearTimeout(walk.current); setPetRoom(r); setRoomView(r); if (ms) walk.current = window.setTimeout(() => { setPetRoom("bedroom"); setRoomView("bedroom"); }, ms); };
-  const pickSlot = (x: string) => { setSlot(x); setRoomView(roomOf(x)); };
+  const [away, setAway] = useState<PetPlace | null>(null); const walk = useRef<number>();
+  /** Meals and water are at the bowls, sleep and rest on the bed. */
+  const place: PetPlace = away ?? (p.asleep || p.paused || p.stage === "critical" ? "bed" : "floor");
+  const visit = (to: PetPlace, ms: number) => { window.clearTimeout(walk.current); setAway(to); walk.current = window.setTimeout(() => setAway(null), ms); };
   const refresh = () => { qc.invalidateQueries({ queryKey: ["pet"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["shop"] }); };
   const care = async (action: string, item_code?: string) => {
     setBusy(true);
     try {
       const r = await api.post("/pet/care", { action, item_code });
-      goTo(["feed", "bowl", "water"].includes(action) ? "kitchen" : "bedroom", ["feed", "bowl", "water"].includes(action) ? 4200 : 0);
+      if (["feed", "bowl", "water"].includes(action)) visit("bowl", 4200);
       play(EVENT_ANIM[r.event] ?? "happy", action === "sleep" ? 1500 : 2600);
       if (r.home) toast.ok(t("{name} is home from the clinic. Well done!", { name: p.name }));
       if (r.reward) toast.ok(t("{n} days in a row! +{coins} coins and {food} meals", { n: r.streak, coins: r.reward.coins, food: r.reward.food }));
@@ -109,8 +110,8 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-4" data-tour="pet-stage">
-          <div className={`relative mx-auto w-full overflow-hidden rounded-[1.25rem] border border-line shadow-soft lg:max-w-[calc((100dvh-15rem)*760/462)] care-room care-${p.paused ? "paused" : p.stage}`}>
-            <RoomStage layout={d.room} items={items} night={isNight} petRoom={petRoom} view={room} edit={tab === "room"} selected={tab === "room" ? slot : null} onPick={pickSlot} label={t("{name}'s home", vars)}
+          <div className={`relative mx-auto w-full overflow-hidden rounded-[1.25rem] border border-line shadow-soft lg:max-w-[calc((100dvh-15rem)*192/112)] care-room care-${p.paused ? "paused" : p.stage}`}>
+            <RoomStage layout={d.room} items={items} night={isNight} place={place} edit={tab === "room"} selected={tab === "room" ? slot : null} onPick={setSlot} label={t("{name}'s home", vars)}
               pet={
                 <button type="button" className="care-pet relative block w-full" disabled={p.paused} onClick={() => !busy && care(p.asleep ? "wake" : "pet")} aria-label={p.asleep ? t("Wake {name}", vars) : t("Pat {name}", vars)} title={p.asleep ? t("Wake up") : t("Pat")}>
                   <PetSprite look={p} anim={anim} size="100%" label={`${p.name}: ${t(S.word)}`} flip={flip} />
@@ -119,7 +120,6 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
                 </button>
               } />
             <span className={`absolute left-3 top-3 z-10 chip !text-sm shadow-soft ${S.chip}`}><Icon name={p.paused ? "pause" : S.icon} size={14} />{t(p.paused ? "On a break" : p.asleep && !ill ? "Asleep" : S.word)}</span>
-            <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 gap-1 rounded-xl bg-surface/90 p-1 shadow-soft sm:hidden">{(["bedroom", "kitchen"] as const).map((x) => <button key={x} type="button" aria-pressed={room === x} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${room === x ? "bg-primary text-primary-on" : "text-muted"}`} onClick={() => setRoomView(x)}>{t(x === "bedroom" ? "Bedroom" : "Kitchen")}</button>)}</div>
           </div>
           <section aria-live="polite" className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl px-5 py-4 ${p.paused ? "bg-info-soft" : S.box}`}>
             <div className="min-w-[15rem] flex-1"><h2 className="font-display text-lg font-extrabold">{t(p.paused ? "{name} is on a break" : p.stage === "hungry" ? "{name} is hungry" : p.stage === "poorly" ? "{name} feels poorly" : p.stage === "critical" ? "{name} is in the clinic" : p.fed_today ? "{name} has eaten today" : "{name} is ready for today's meal", vars)}</h2>
@@ -143,7 +143,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
           <div data-tour="pet-panel">
           {tab === "care" && (
             <div className="space-y-4">
-              {!p.asleep && <div><div className="mb-1.5 flex items-baseline justify-between"><h3 className="h3">{t("Food bowl")}</h3><span className="text-sm text-muted">{t("Homework, lessons and practice earn more")}</span></div>
+              {!p.asleep && <div><div className="mb-1.5 flex items-baseline justify-between gap-4"><h3 className="h3 shrink-0 whitespace-nowrap">{t("Food bowl")}</h3><span className="text-right text-sm text-muted">{t("Homework, lessons and practice earn more")}</span></div>
                 {foods.length ? <div className="flex flex-wrap gap-2">{foods.map((f) => <button key={f.item_code} className="btn btn-soft" disabled={busy || p.paused || p.hunger >= 95} onClick={() => care("feed", f.item_code)} title={t(f.item?.name ?? "")}><ItemThumb item={f.item} size={26} /><span className="num">×{f.qty}</span></button>)}</div>
                   : <p className="text-muted">{t(p.free_bowl ? "No food left, so today's bowl is free." : "No food left. Hand in homework, come to a lesson or practise to earn some.")}</p>}</div>}
               <div className="grid grid-cols-3 gap-2">
@@ -173,15 +173,12 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
           )}
           {tab === "room" && (
             <div className="space-y-3">
-              <div>
-                {(["bedroom", "kitchen"] as const).map((x) => <div key={x} className="mb-3"><h3 className="eyebrow mb-1.5">{t(x === "bedroom" ? "Bedroom" : "Kitchen")}</h3>
-                  <div className="flex flex-wrap gap-1.5">{Object.keys(ROOM_SLOT_LABEL).filter((s) => roomOf(s) === x).map((s) => (
-                    <button key={s} onClick={() => pickSlot(s)} aria-pressed={slot === s} className={`chip !py-1.5 !text-xs transition ${slot === s ? "bg-primary text-primary-on" : "bg-sunken text-ink hover:bg-primary-soft"}`}>{t(ROOM_SLOT_LABEL[s])}</button>))}</div></div>)}
-              </div>
+              <div className="flex flex-wrap gap-1.5">{Object.keys(ROOM_SLOT_LABEL).map((s) => (
+                <button key={s} onClick={() => setSlot(s)} aria-pressed={slot === s} className={`chip !py-1.5 !text-xs transition ${slot === s ? "bg-primary text-primary-on" : "bg-sunken text-ink hover:bg-primary-soft"}`}>{t(ROOM_SLOT_LABEL[s])}</button>))}</div>
               <div>
                 <h3 className="eyebrow mb-1.5">{t("{slot}: your items", { slot: t(ROOM_SLOT_LABEL[slot]) })}</h3>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3">
-                  {slot !== "kitchen" && <button className={TILE_BTN(!d.room[slot])} aria-pressed={!d.room[slot]} onClick={() => setRoom(slot, null)}><span className="grid h-12 w-12 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-xs font-semibold">{t("Empty")}</span></button>}
+                  {!FIXED.includes(slot) && <button className={TILE_BTN(!d.room[slot])} aria-pressed={!d.room[slot]} onClick={() => setRoom(slot, null)}><span className="grid h-12 w-12 place-items-center text-faint"><Icon name="close" size={18} /></span><span className="text-xs font-semibold">{t("Empty")}</span></button>}
                   {optionsFor(slot).map((it: any) => <button key={it.code} title={t(it.name)} aria-pressed={d.room[slot] === it.code} className={TILE_BTN(d.room[slot] === it.code)} onClick={() => setRoom(slot, it.code)}><ItemThumb item={it} size={48} /><span className="line-clamp-2 text-xs font-semibold">{t(it.name)}</span></button>)}
                 </div>
                 <Link to="/pet/shop" className="btn-quiet mt-2 text-xs"><Icon name="bag" size={12} />{t("Get more in the shop")}</Link>
@@ -214,7 +211,7 @@ export const STAGE = {
 } as const;
 const Todo = ({ on, children }: { on: boolean; children: React.ReactNode }) => <li className="flex items-center gap-2.5"><span className={`grid h-6 w-6 place-items-center rounded-full ${on ? "bg-success text-primary-on" : "border-2 border-edge-strong"}`}>{on && <Icon name="check" size={13} />}</span><span>{children}</span></li>;
 /** Medicine beside the pet while it is in the clinic. */
-const ClinicCare = () => <Art k="care/medicine" className="pointer-events-none absolute -right-[4%] bottom-0 w-[30%]" />;
+const ClinicCare = () => <Art k="care/bottle" className="pointer-events-none absolute -right-[22%] bottom-0 w-[31.8%] max-w-none" />;
 /** Every pet, to choose from. */
 const LookGrid = ({ breeds, value, onPick }: { breeds: Record<string, string[]>; value?: string; onPick: (b: string) => void }) => { const t = useT(); return (
   <div className="mt-4 space-y-4">{Object.entries(breeds).map(([sp, list]) => <div key={sp}><h2 className="h3 mb-2">{t(sp === "cat" ? "Cats" : "Dogs")}</h2>
@@ -255,7 +252,7 @@ export function Shop() { const t = useT();
       return (
         <div className="flex flex-col gap-3">
           <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] bg-sky-soft px-6 py-6">
-            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["home/house", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-36 xl:w-44" : "mb-2 hidden h-[4.5rem] w-auto min-[1400px]:block"} />)}</div>
+            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["room/house_wood", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-36 xl:w-44" : "mb-2 hidden h-[4.5rem] w-auto min-[1400px]:block"} />)}</div>
             <div className="relative" data-tour="page-header">
               <Link to="/pet" className="link inline-flex items-center gap-1 text-xs"><Icon name="back" size={11} />{pet.data?.pet?.name ? t("Back to {name}", { name: pet.data.pet.name }) : t("Back to your pet")}</Link>
               <h1 className="h1">{t("Pet shop")}</h1>

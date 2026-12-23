@@ -7,8 +7,10 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 | Item | Where |
 |---|---|
 | Visual identity, **redesigned** as "Quiet Desk": white cards on cream, a light sidebar, tinted heading bands, the week and month near the top, stat tiles and charts, five muted planner colours, night mode throughout | `client/src/index.css`, `tailwind.config.js`, `client/src/components/Grove.tsx` |
+| **Welcome page** for visitors at `/`: a day with Upwise told as you scroll, what tutors, students and parents can do, pets to try, and the way to sign in or sign up. English and Chinese | `pages/common/Landing.tsx` |
+| **New logo**: an owl whose body is a U, with matching app icons | `brand/logo.js`, `scripts/icons.mjs` |
 | **Sign-in page**: clean centred card with the logo, language switch, the pets and their home | `pages/common/Auth.tsx` |
-| 10 pets (5 cats, 5 dogs) and a two-room home, from pictures supplied by the owner | `client/public/art/`, `docs/PET_ART.md` |
+| 10 pets (5 cats, 5 dogs) that share one flat pixel room and one furniture collection | `client/public/art/`, `docs/PET_ART.md` |
 | Pet care, now with real stakes: hunger, health, a clinic and a three-day recovery, streak rewards, rest days and breaks. A pet never dies or leaves. | `server/src/services/pets.ts` |
 | Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |
 | Class join codes and the teacher centre code | `routes/auth.ts`, `routes/academics.ts` |
@@ -25,7 +27,7 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 | One hard-coded quiz | **11 activity types** generated from the teacher's materials, with source tracking (verified), always drafts, teacher edit and publish (verified), analytics |
 | Month calendar | Day, week and month views; events; lesson moves with clash detection; an admin timetable with teacher and room clashes |
 | A course also served as the class | Separate **Course** (syllabus and topics) and **Class** (teacher, schedule, roster, fees) |
-| 5 animals plus novelty skins | **5 cats and 5 dogs**, with a cap, collars, badges, a bedroom and a kitchen. Earlier looks are retired: their coins are refunded once and a new look is free |
+| 5 animals plus novelty skins | **5 cats and 5 dogs**, with a cap, collars, badges, and one pixel room with 16 spots to decorate. Earlier looks are retired: their coins are refunded once and a new look is free |
 | Dashboards with static KPIs | A **teacher work queue** sorted by urgency; student "due soon", missions and radar |
 | In-memory state that reset on reload | PostgreSQL with migrations and a DB-backed job queue. Survives restarts and redeploys. |
 
