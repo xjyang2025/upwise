@@ -2,12 +2,28 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDateTime } from "../../lib/format";
-import { Chip, COLOUR_BG, COLOUR_SOFT, Cols, Empty, Icon, PageHeader, ProgressBar, Query, TILE, Window } from "../../components/ui";
+import { Chip, COLOUR_SOFT, Empty, Icon, PageHeader, ProgressBar, Query, TILE, Window } from "../../components/ui";
 import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const TOPIC_TONE: Record<string, [string, string]> = { done: ["Covered", "success"], catchup: ["Catch up", "warn"], current: ["Now", "primary"], upcoming: ["Coming up", "muted"], practise: ["Practise more", "info"] };
+
+/** A course as an exercise book: coloured cover, where the class is now, and how much is covered. */
+export function CourseCard({ c, small }: { c: any; small?: boolean }) { const t = useT();
+  const k = c.classes[0], topics = k?.topics ?? [], covered = topics.filter((x: any) => x.state === "covered").length, catchup = topics.filter((x: any) => x.student?.state === "catchup").length;
+  const now = topics.find((x: any) => x.state === "current") ?? topics.find((x: any) => x.state !== "covered"), tone = TILE[c.colour] ?? "primary";
+  return (
+    <Link to={`/courses/${c.id}`} className="card lift flex h-full flex-col overflow-hidden">
+      <div className={`course-cover flex items-end px-4 ${small ? "h-[4.25rem] pb-3" : "h-24 pb-4"} ${COLOUR_SOFT[tone] ?? "bg-sunken"}`}><span className={`relative z-[1] grid place-items-center rounded-full bg-surface text-${tone}-ink ${small ? "h-10 w-10" : "h-12 w-12"}`}><Icon name={c.icon === "calc" ? "calculator" : c.icon || "book"} size={small ? 18 : 22} /></span></div>
+      <div className="flex flex-1 flex-col p-4 pt-3"><h3 className="font-display text-base font-extrabold leading-tight">{c.name}</h3>
+        <p className="mb-3 mt-1 text-sm text-muted">{k ? (small && now ? t("Now: {title}", { title: now.title }) : `${k.teacher_name} · ${t(`${DAYS[k.day_of_week]}s`)} ${k.start_time}`) : c.subject}</p>
+        <div className="mt-auto"><div className="mb-1 flex justify-between text-[0.8125rem] text-muted"><span>{t("Course progress")}</span><span className="num text-ink">{t("{n}/{total} topics", { n: covered, total: topics.length })}</span></div><ProgressBar value={covered} max={Math.max(1, topics.length)} tone={tone} label="Topics covered" /></div>
+        {!small && catchup > 0 && <p className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-warn-ink"><Icon name="alert" size={14} />{t(catchup > 1 ? "{n} topics to catch up on" : "{n} topic to catch up on", { n: catchup })}</p>}
+      </div>
+    </Link>
+  );
+}
 
 export function Courses() { const t = useT();
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
@@ -15,22 +31,7 @@ export function Courses() { const t = useT();
     <div>
       <PageHeader icon="book" tone="sage" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
       <Query q={q}>{(cs: any[]) => cs.length === 0 ? <Empty title="You're not in any classes yet" action={<Link to="/settings" className="btn btn-primary">{t("Join with a class code")}</Link>} /> : (
-        <Cols cols={{ xs: 1, md: 2, xl: 3 }} g={4} tour="course-list">{cs.map((c) => {
-          const k = c.classes[0]; const topics = k?.topics ?? [];
-          const covered = topics.filter((tp: any) => tp.state === "covered").length;
-          const catchup = topics.filter((tp: any) => tp.student?.state === "catchup").length;
-          return (
-            <Link key={c.id} to={`/courses/${c.id}`} className="card lift h-full overflow-hidden">
-              <div className={`flex items-center gap-3 p-4 ${COLOUR_SOFT[TILE[c.colour] ?? "primary"] ?? "bg-sunken"}`} style={{ borderBottom: "2px solid rgb(var(--line))" }}><span className={`grid h-12 w-12 place-items-center pxc ${COLOUR_BG[c.colour] ?? "bg-primary"} text-white`} style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}><Icon name={c.icon || "book"} size={24} /></span>
-                <div className="min-w-0"><h3 className="truncate font-display font-extrabold text-xl">{c.name}</h3><p className="text-sm text-muted">{k ? `${k.teacher_name} · ${t(`${DAYS[k.day_of_week]}s`)} ${k.start_time}` : c.subject}</p></div></div>
-              <div className="p-4">
-                <div className="mb-1 flex justify-between text-xs font-semibold"><span>{t("Course progress")}</span><span>{t("{n}/{total} topics", { n: covered, total: topics.length })}</span></div>
-                <ProgressBar value={covered} max={Math.max(1, topics.length)} tone={c.colour} />
-                {catchup > 0 && <p className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-warn-ink"><Icon name="alert" size={14} />{t(catchup > 1 ? "{n} topics to catch up on" : "{n} topic to catch up on", { n: catchup })}</p>}
-              </div>
-            </Link>
-          );
-        })}</Cols>)}</Query>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-tour="course-list">{cs.map((c) => <CourseCard key={c.id} c={c} />)}</div>)}</Query>
     </div>
   );
 }

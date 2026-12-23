@@ -13,6 +13,7 @@
 //   Streak     days in a row with a meal. Rest days are earned and used automatically when a day is missed.
 //   Pause      up to 10 days a month from the student (holiday, exams, illness); a tutor can pause for longer. Nothing falls
 //              while paused.
+import { item, needsNewLook } from "./catalog.js";
 import { all, one, run, tx, lock } from "../lib/db.js";
 import { config } from "../lib/config.js";
 import { addDays, badRequest, clamp, dayKey, nowIso } from "../lib/util.js";
@@ -33,7 +34,7 @@ export const BOND_DAILY_CAP = 60;
 export const STREAK_REWARDS: Record<number, { coins: number; food: number }> = { 3: { coins: 15, food: 1 }, 7: { coins: 40, food: 2 }, 14: { coins: 80, food: 3 }, 30: { coins: 160, food: 5 }, 60: { coins: 300, food: 8 }, 100: { coins: 500, food: 12 } };
 /** Meals earned with each kind of learning, by reward ledger prefix. */
 const FOOD_FOR: Record<string, number> = { hw: 2, "hw-ontime": 1, act: 1, "act-perfect": 1, mastered: 0, lesson: 2, "hw-great": 1, review: 1, plan: 0 };
-const FAVOURITE: Record<string, string> = { cat: "food_fish", dog: "food_cookie", rabbit: "food_carrot" };
+const FAVOURITE: Record<string, string> = { cat: "food_fish", dog: "food_cookie" };
 
 export type Stage = "thriving" | "well" | "hungry" | "poorly" | "critical";
 type Needs = { hunger: number; happiness: number; energy: number; health: number; asleep: boolean; critical: boolean };
@@ -102,7 +103,8 @@ export async function petView(studentId: string) {
   const paused = isPaused(p, Date.now()), stage = stageFor(n), next = [3, 7, 14, 30, 60, 100].find((x) => x > streakNow(p).streak) ?? null;
   const used = p.pause_month === d.slice(0, 7) ? Number(p.pause_used) : 0;
   return {
-    ...p, hunger: Math.round(n.hunger), happiness: Math.round(n.happiness), energy: Math.round(n.energy), health: Math.round(n.health), asleep: n.asleep ? 1 : 0, critical: n.critical ? 1 : 0,
+    ...p, hat: item(p.hat ?? "") ? p.hat : null, accessory: item(p.accessory ?? "") ? p.accessory : null, outfit: null, choose_look: needsNewLook(p.breed),
+    hunger: Math.round(n.hunger), happiness: Math.round(n.happiness), energy: Math.round(n.energy), health: Math.round(n.health), asleep: n.asleep ? 1 : 0, critical: n.critical ? 1 : 0,
     stage, mood: moodFor(n, n.asleep), bond_level: bondLevel(p.bond_xp), event: stage === "critical" || stage === "poorly" ? null : recent, needs_care: stage === "hungry" || stage === "poorly" || stage === "critical",
     hours_left: Math.round(hoursLeft(n)), fed_today: p.fed_day === d, learned_today: c("learn") > 0, food_left: Number(food?.n ?? 0), free_bowl: !paused && n.hunger <= 45 && !Number(food?.n ?? 0) && !c("bowl"), water_left: Math.max(0, RULES.waterPerDay - c("water")),
     streak: streakNow(p, d).streak, next_reward: next ? { at: next, ...STREAK_REWARDS[next] } : null, recovery: n.critical ? { done: Number(p.recovery_days), of: RULES.careDays, today: p.recovery_day === d } : null,
@@ -130,7 +132,7 @@ const counter = (studentId: string, key: string, n = 1) =>
 export async function giveFood(studentId: string, qty: number) {
   const p = await one<any>("SELECT species FROM pets WHERE student_id=?", [studentId]);
   if (!p || qty <= 0) return 0;
-  await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,?,?) ON CONFLICT(student_id, item_code) DO UPDATE SET qty = inventory.qty + excluded.qty", [studentId, FAVOURITE[p.species], qty, nowIso()]);
+  await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,?,?) ON CONFLICT(student_id, item_code) DO UPDATE SET qty = inventory.qty + excluded.qty", [studentId, FAVOURITE[p.species] ?? "food_fish", qty, nowIso()]);
   return qty;
 }
 /** Called with every reward that is actually paid: learning fills the food bowl. */

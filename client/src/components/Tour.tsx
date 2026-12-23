@@ -11,7 +11,6 @@ import { useAuth, type User } from "../lib/auth";
 import { useT } from "../lib/i18n";
 import { Icon, Modal } from "./ui";
 import { TOURS, tourFor, type TourDef } from "../lib/tours";
-import { renderPet } from "../pixel/pet.js";
 
 type Ctx = {
   start: (id: string) => void;
@@ -175,7 +174,6 @@ function TourRunner({ def, onDone }: { def: TourDef; onDone: () => void }) {
   }, [last, onDone]);
   useEffect(() => { pop.current?.querySelector<HTMLElement>("[data-primary]")?.focus(); }, [i]);
 
-  const guide = useMemo(() => renderPet({ skin: def.role === "student" ? "cat_calico" : "rabbit_snow" }, { action: last ? "cheer" : "idle", size: 44, animate: true }), [def.role, last]);
   return createPortal(
     <div aria-live="polite">
       {/* Clicks outside the popover are caught so the page underneath isn't changed mid-tour. */}
@@ -189,7 +187,7 @@ function TourRunner({ def, onDone }: { def: TourDef; onDone: () => void }) {
             <span className="num text-xs">{i + 1}/{def.steps.length}</span>
           </div>
           <div className="flex gap-3 px-5 pb-4 pt-2">
-            <span className="shrink-0 -mt-1" aria-hidden="true" dangerouslySetInnerHTML={{ __html: guide }} />
+            <img src={`/art/${last ? "wave/ginger" : def.role === "student" ? "wave/patch" : "wave/grey"}.webp`} alt="" className="mt-1 w-[4.5rem] shrink-0 self-start" />
             <div className="min-w-0">
               <h2 id="tour-title" className="font-display text-lg font-extrabold leading-snug">{t(step.title)}</h2>
               <p className="mt-1 text-sm text-muted">{t(step.body)}</p>

@@ -95,3 +95,18 @@ export function Ring({ value, size = 64, tone = "primary", label }: { value: num
     </span>
   );
 }
+
+/** Parts of a whole, with the counts written beside it so nothing depends on telling the colours apart. */
+export function Donut({ parts, centre, note, size = 132, label }: { parts: { label: string; value: number; tone: string }[]; centre: React.ReactNode; note?: string; size?: number; label: string }) {
+  const t = useT(); const all = parts.filter((p) => p.value > 0), total = all.reduce((a, p) => a + p.value, 0), r = size / 2 - 9, c = 2 * Math.PI * r, gap = all.length > 1 ? 3 : 0; let at = 0;
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${all.map((p) => `${t(p.label)} ${p.value}`).join(", ")}`}>
+        <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden="true"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--line))" strokeWidth="14" />
+          {all.map((p) => { const len = (p.value / total) * c, el = <circle key={p.label} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`rgb(var(--${p.tone}))`} strokeWidth="14" strokeDasharray={`${Math.max(1, len - gap)} ${c}`} strokeDashoffset={-at}><title>{`${t(p.label)}: ${p.value}`}</title></circle>; at += len; return el; })}</svg>
+        <span className="relative text-center"><span className="num block text-2xl leading-none">{centre}</span>{note && <span className="mt-0.5 block text-xs text-muted">{t(note)}</span>}</span>
+      </span>
+      <ul className="min-w-[8rem] flex-1 space-y-1.5 text-sm">{parts.map((p) => <li key={p.label} className="flex items-center gap-2"><i className={`h-2.5 w-2.5 shrink-0 rounded-full`} style={{ background: `rgb(var(--${p.tone}))` }} /><span className="flex-1 text-muted">{t(p.label)}</span><b className="num">{p.value}</b></li>)}</ul>
+    </div>
+  );
+}

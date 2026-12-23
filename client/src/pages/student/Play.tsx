@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
 import { Chip, Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, RichText, Spinner, useToast } from "../../components/ui";
-import { Landscape } from "../../components/Grove";
+import { Cover } from "../../components/Scenery";
 import { useT } from "../../lib/i18n";
 
 type Ans = Record<string, any>;
@@ -388,7 +388,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
     <div className="mx-auto max-w-3xl space-y-4">
       {preview && id && <PreviewBanner id={id} />}
       <div className="px-card relative overflow-hidden text-center">
-        <div className="relative h-32"><Landscape className="absolute inset-0 h-full w-full" /></div>
+        <Cover className="!rounded-none !border-0 h-24"><span /></Cover>
         <div className="px-6 pb-7">
         <div className="relative -mt-7 mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
         <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>

@@ -7,11 +7,9 @@ import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useT } from "../../lib/i18n";
 import { Icon, IconTile, Logo, Orb, Svg } from "../../components/ui";
-import { Landscape, useScene } from "../../components/Grove";
 import { logoMarkSvg } from "../../brand/logo.js";
 import { LangCards, LangPicker } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
-import { renderPet } from "../../pixel/pet.js";
 
 type Step = "lang" | "about" | "join" | "tour" | "subjects" | "start";
 const STUDENT: Step[] = ["lang", "about", "join", "tour"];
@@ -82,15 +80,13 @@ export default function Onboarding() {
   ];
   const greeting = step === "lang" ? t("Hi {name}! Let's get you set up — it takes about a minute.", { name: first })
     : step === "tour" ? t("How Upwise works") : step === "start" ? t("You're all set") : t("You've got this.");
-  const { dark } = useScene();
   const last = i === steps.length - 1;
 
   return (
-    <div className={`safe-top relative min-h-screen overflow-hidden ${dark ? "scene-dark" : ""}`}>
-      <Landscape className="fixed inset-0 h-full w-full" focus="center" />
+    <div className="safe-top backdrop relative min-h-screen overflow-hidden">
       <div className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6 sm:py-10">
         <header className="flex items-center justify-between gap-3">
-          <Logo size={32} light={dark} />
+          <Logo size={32} />
           <LangPicker />
         </header>
 
@@ -185,9 +181,7 @@ export default function Onboarding() {
           {isStudent && last && (
             <div className="mt-5 flex items-center gap-3 bg-pink-soft p-3 pxc2" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>
               <div className="flex -space-x-3" aria-hidden="true">
-                <Svg html={renderPet({ skin: "cat_tabby" }, { size: 44, action: "wave" })} />
-                <Svg html={renderPet({ skin: "dog_shiba" }, { size: 44, action: "idle" })} />
-                <Svg html={renderPet({ skin: "rabbit_lilac" }, { size: 44, action: "idle" })} />
+                {["cat_tabby", "dog_corgi", "cat_siamese"].map((p) => <img key={p} src={`/art/pet/${p}.webp`} alt="" className="h-12 w-12" />)}
               </div>
               <p className="font-semibold">{t("Last step: meet your pet!")}</p>
             </div>

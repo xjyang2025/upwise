@@ -77,7 +77,7 @@ export async function seedTutoring({ rachel, S, C, ago, centre }: { rachel: Who;
   // Mochi is on day six of the feeding streak and getting hungry; Arjun's pet shows a tutor what neglect looks like.
   const yesterday = addDays(today, -1);
   await run("UPDATE pets SET hunger=34, health=82, happiness=70, energy=74, needs_at=?, care_streak=6, best_care_streak=6, fed_day=?, last_event=NULL WHERE student_id=?", [new Date().toISOString(), yesterday, S.mei.id]);
-  await insert("pets", { student_id: S.arjun.id, name: "Biscuit", species: "dog", breed: "dog_beagle", personality: "brave", hunger: 4, health: 24, happiness: 30, energy: 60, needs_at: new Date().toISOString(), adopted_at: ago(40) });
+  await insert("pets", { student_id: S.arjun.id, name: "Biscuit", species: "dog", breed: "dog_corgi", personality: "brave", hunger: 4, health: 24, happiness: 30, energy: 60, needs_at: new Date().toISOString(), adopted_at: ago(40) });
   await grant(S.oliver.id, "sample:welcome", 120, 60, "Welcome");
 
   // Contacts, and two reports: one shared with a parent, one still being written.

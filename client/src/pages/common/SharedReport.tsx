@@ -6,7 +6,7 @@ import { api } from "../../lib/api";
 import { useLang } from "../../lib/i18n";
 import { LangPicker } from "../../components/LangPicker";
 import { Icon, Logo, Spinner, useToast } from "../../components/ui";
-import { Spot } from "../../components/Grove";
+import { Spot } from "../../components/Scenery";
 import { printSheet, ReportSheet, sheetToPdf } from "../../components/ReportSheet";
 
 export default function SharedReport() {

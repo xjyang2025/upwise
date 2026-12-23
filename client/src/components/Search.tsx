@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, qs } from "../lib/api";
 import { useT } from "../lib/i18n";
 import { Icon, IconTile, PxDots } from "./ui";
-import { Spot } from "./Grove";
+import { Spot } from "./Scenery";
 
 type Hit = { type: string; id: string; title: string; sub?: string | null; link: string; icon?: string };
 const KIND: Record<string, [string, string, string]> = {

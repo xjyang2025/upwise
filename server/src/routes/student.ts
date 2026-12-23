@@ -10,7 +10,7 @@ import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";
 import { applyNeeds, addBond, drinkWater, freeBowl, pausePet, petFed, petView, petEvent, resumePet, RULES } from "../services/pets.js";
-import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
+import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, needsNewLook, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
 import { studentTopics, attendanceSummary } from "../services/progress.js";
 import { audit } from "../lib/audit.js";
 
@@ -60,7 +60,8 @@ student.get("/me/dashboard", h(async (req) => {
     WHERE a.class_id IS NULL OR a.class_id IN (${inCls}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 3`, cls);
   const mistakesDue = (await one<{ n: number }>("SELECT COUNT(*) n FROM mistakes WHERE student_id=? AND mastered=0 AND due_at <= ?", [id, nowIso()]))!.n;
   const planner = await all<any>("SELECT * FROM planner_tasks WHERE student_id=? AND status='todo' AND (scheduled_at IS NULL OR substr(scheduled_at,1,10) <= ?) ORDER BY scheduled_at LIMIT 5", [id, addDays(today(), 1)]);
-  return { stats: await statsFor(id), pet: await petView(id), missions: await missions(id), due: (await dueWork(id)).slice(0, 6), next_lessons: nextLessons, grades, new_activities: newActivities, catchup, announcements, mistakes_due: mistakesDue, planner, classes: cls.length };
+  const average = (await one<{ v: number | null }>("SELECT AVG(score*100.0/NULLIF(max_score,0)) v FROM submissions WHERE student_id=? AND status='released'", [id]))!.v;
+  return { average: average === null ? null : Math.round(average), attendance: await attendanceSummary(id), stats: await statsFor(id), pet: await petView(id), missions: await missions(id), due: (await dueWork(id)).slice(0, 6), next_lessons: nextLessons, grades, new_activities: newActivities, catchup, announcements, mistakes_due: mistakesDue, planner, classes: cls.length };
 }));
 
 student.get("/me/grades", h(async (req) => {
@@ -209,17 +210,12 @@ student.post("/pet/adopt", h(async (req) => {
   if (await one("SELECT 1 FROM pets WHERE student_id=?", [id])) throw conflict("You already have a pet.");
   const b = parse(z.object({ name: z.string().trim().min(1).max(20), species: z.enum(SPECIES), breed: z.string(), personality: z.enum(PERSONALITIES) }), req.body);
   if (!BREEDS[b.species].includes(b.breed)) throw badRequest("Choose a breed for that animal.");
-  const br = item(b.breed);
-  if (br && br.price && br.price > 0 && br.code !== BREEDS[b.species][0]) {
-    // Starter breeds: first breed of each species is free; others must be bought later.
-    throw badRequest("Pick a starter look — other breeds can be unlocked in the shop.");
-  }
   await tx(async () => {
     await lock(`student:${id}`);
     if (await one("SELECT 1 FROM pets WHERE student_id=?", [id])) throw conflict("You already have a pet.");
     await insert("pets", { student_id: id, name: b.name, species: b.species, breed: b.breed, personality: b.personality, needs_at: nowIso(), adopted_at: nowIso(), hunger: 80, happiness: 80, energy: 90 });
     for (const code of [...FREE_DEFAULTS, b.breed]) await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [id, code, nowIso()]);
-    await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,3,?) ON CONFLICT DO NOTHING", [id, b.species === "dog" ? "food_cookie" : b.species === "cat" ? "food_fish" : "food_carrot", nowIso()]);
+    await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,3,?) ON CONFLICT DO NOTHING", [id, b.species === "dog" ? "food_cookie" : "food_fish", nowIso()]);
     await run("INSERT INTO rooms (student_id, layout_json, updated_at) VALUES (?,?,?) ON CONFLICT DO NOTHING", [id, JSON.stringify(DEFAULT_ROOM), nowIso()]);
     await run("UPDATE student_profiles SET onboarded=1 WHERE user_id=?", [id]);
   });
@@ -232,7 +228,10 @@ student.patch("/pet", h(async (req) => {
   const p = await one<any>("SELECT * FROM pets WHERE student_id=?", [id]);
   if (!p) throw notFound("Adopt a pet first.");
   const b = parse(z.object({ name: z.string().trim().min(1).max(20).optional(), breed: z.string().optional(), personality: z.enum(PERSONALITIES).optional() }), req.body);
-  if (b.breed && b.breed !== p.breed) {
+  if (b.breed && needsNewLook(b.breed)) throw badRequest("Choose a breed for that animal.");
+  if (b.breed && needsNewLook(p.breed)) { // the old look is gone, so the new one is free
+    await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [id, b.breed, nowIso()]);
+  } else if (b.breed && b.breed !== p.breed) {
     const s = (await getSettings()).pets;
     if (!s.allowBreedSwitch) throw badRequest("Changing your pet's look is turned off at your centre.");
     if (s.lockSpecies && speciesOf(b.breed) !== p.species) throw badRequest("Your pet's species can't be changed.");
@@ -298,7 +297,11 @@ student.post("/pet/resume", h(async (req) => { await resumePet(req.user!.id); re
 // ───────────────────────── shop, inventory, wardrobe, room
 async function inventoryFor(id: string) { return await all<any>("SELECT item_code, qty, acquired_at FROM inventory WHERE student_id=? AND qty > 0", [id]); }
 /** The saved layout over the defaults. A spot the student cleared is saved as null and stays empty. */
-async function roomFor(id: string) { return { ...DEFAULT_ROOM, ...parseJson<Record<string, string | null>>((await one<any>("SELECT layout_json FROM rooms WHERE student_id=?", [id]))?.layout_json, {}) }; }
+async function roomFor(id: string) {
+  const saved = parseJson<Record<string, string | null>>((await one<any>("SELECT layout_json FROM rooms WHERE student_id=?", [id]))?.layout_json, {});
+  if (!saved.kitchen) return { ...DEFAULT_ROOM }; // a layout from the first room: start again in the new home
+  return Object.fromEntries(Object.entries({ ...DEFAULT_ROOM, ...saved }).filter(([slot, code]) => !code || roomSlot(item(code) ?? ({} as any)) === slot));
+}
 /** Free room items added after a student adopted their pet (new furniture sets) are given to them the next time they look. */
 async function grantFreeDefaults(id: string) {
   if (!await one("SELECT 1 FROM pets WHERE student_id=?", [id])) return;
@@ -365,12 +368,13 @@ student.put("/room", h(async (req) => {
   const next: Record<string, string | null> = {};
   for (const [slot, code] of Object.entries(b.layout)) {
     if (!(ROOM_SLOTS as readonly string[]).includes(slot)) throw badRequest(`Unknown room spot: ${slot}`);
-    if (!code) { if (slot !== "wallpaper" && slot !== "flooring") next[slot] = null; continue; }
+    if (!code) { if (slot !== "kitchen") next[slot] = null; continue; }
     const it = item(code);
     if (!it || roomSlot(it) !== slot) throw badRequest(`${it?.name ?? code} doesn't fit there.`);
     if (!await one("SELECT 1 FROM inventory WHERE student_id=? AND item_code=? AND qty>0", [id, code])) throw badRequest(`You don't own ${it.name} yet.`);
     next[slot] = code;
   }
+  next.kitchen ??= DEFAULT_ROOM.kitchen;
   await run("INSERT INTO rooms (student_id, layout_json, updated_at) VALUES (?,?,?) ON CONFLICT(student_id) DO UPDATE SET layout_json=excluded.layout_json, updated_at=excluded.updated_at", [id, JSON.stringify(next), nowIso()]);
   return { room: await roomFor(id) };
 }));

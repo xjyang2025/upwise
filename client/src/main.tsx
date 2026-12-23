@@ -12,7 +12,7 @@ import { api } from "./lib/api";
 import { registerServiceWorker } from "./lib/install";
 import { Shell } from "./components/Shell";
 import { Spinner, ToastProvider } from "./components/ui";
-import { Landscape } from "./components/Grove";
+import { Cover } from "./components/Scenery";
 import { TourProvider } from "./components/Tour";
 import { ApiError } from "./lib/api";
 import { useT } from "./lib/i18n";
@@ -189,7 +189,7 @@ function App() {
 }
 const NotFound = () => { const t = useT(); return (
   <div className="card mx-auto mt-6 max-w-xl overflow-hidden text-center">
-    <div className="relative h-44"><Landscape className="absolute inset-0 h-full w-full" /></div>
+    <Cover className="!rounded-none !border-0 flex h-40 items-end justify-center"><img src="/art/pet/cat_siamese.webp" alt="" className="mb-2 h-28" /></Cover>
     <div className="p-8"><h1 className="h1">{t("Page not found")}</h1><p className="mt-2 text-muted">{t("That link doesn't go anywhere. Try the menu.")}</p><a href="/" className="btn btn-primary mt-5">{t("Go home")}</a></div>
   </div>
 ); };

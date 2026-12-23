@@ -7,7 +7,7 @@ import { useAuth } from "../../lib/auth";
 import { dateLocale, isoLocalInput } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
-import { addDays, Agenda, CozyCorner, DAY, lessonItem, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, ymd, type CalItem } from "../../components/CalendarKit";
+import { addDays, Agenda, calItems, CozyCorner, DAY, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, ymd } from "../../components/CalendarKit";
 import { Toolbar } from "../admin/Timetable";
 
 type View = "day" | "week" | "month";
@@ -24,15 +24,7 @@ export default function Calendar() {
   }, [view, cursor]);
   const q = useQuery({ queryKey: ["calendar", ymd(range[0]), ymd(range[1])], queryFn: () => api.get(`/calendar${qs({ from: range[0].toISOString(), to: range[1].toISOString() })}`) });
   const staff = user?.role !== "student";
-  const items: CalItem[] = useMemo(() => {
-    const d: any = q.data; if (!d) return [];
-    const out: CalItem[] = [];
-    for (const l of d.lessons ?? []) out.push(lessonItem(l));
-    for (const a of d.deadlines ?? []) out.push({ key: a.id, at: new Date(a.due_at), title: a.title, colour: a.colour, kind: "deadline", to: staff ? `/teach/assignments/${a.id}` : `/homework/${a.id}`, done: a.submitted });
-    for (const e of d.events ?? []) out.push({ key: e.id, at: new Date(e.starts_at), end: e.ends_at ? new Date(e.ends_at) : undefined, title: e.title, sub: e.class_name ?? t(e.type ?? "Event"), colour: "warn", kind: "event" });
-    for (const s of d.study ?? []) if (s.scheduled_at) out.push({ key: s.id, at: new Date(s.scheduled_at), end: new Date(new Date(s.scheduled_at).getTime() + (s.duration_min ?? 30) * 60000), title: s.title, sub: t("Study plan"), colour: "primary", kind: "study", to: "/planner", done: s.status === "done" });
-    return out.sort((a, b) => a.at.getTime() - b.at.getTime());
-  }, [q.data, staff, t]);
+  const items = useMemo(() => calItems(q.data, staff, t), [q.data, staff, t]);
   const pick = (v: View) => { setView(v); setSelected(null); };
   const move = (n: number) => { setSelected(null); setCursor((c) => view === "month" ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (view === "day" ? 1 : 7))); };
   const title = view === "month" ? cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })

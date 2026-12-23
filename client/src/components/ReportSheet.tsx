@@ -23,12 +23,12 @@ export function ReportSheet({ r, lang, sheetRef }: { r: { title: string; period_
   const list = (items: string[], icon: string, tone: string) => <ul className="mt-2 space-y-2">{items.filter((x) => x.trim()).map((x, i) => <li key={i} className="flex gap-2.5"><span className={`mt-0.5 ${tone}`}><Icon name={icon} size={15} /></span><span className="min-w-0 break-words">{x}</span></li>)}</ul>;
   return (
     <div ref={sheetRef} lang={lang === "zh" ? "zh-Hans" : "en"} className="sheet day-paper overflow-hidden rounded-2xl border border-line">
-      <div data-block className="bg-grove px-6 py-7 text-grove-ink sm:px-9">
-        <div className="flex items-start justify-between gap-4"><Logo size={28} light /><span className="text-right text-sm text-grove-muted">{d.centre}</span></div>
-        <p className="mt-7 text-sm font-semibold text-grove-muted">{r.title}</p>
+      <div data-block className="bg-primary-soft px-6 py-7 sm:px-9">
+        <div className="flex items-start justify-between gap-4"><Logo size={28} /><span className="text-right text-sm text-muted">{d.centre}</span></div>
+        <p className="mt-7 text-sm font-semibold text-primary-ink">{r.title}</p>
         <p className="font-display text-[2rem] font-extrabold leading-tight">{r.student_name}</p>
-        <p className="mt-1 text-grove-ink/90">{reportDay(r.period_from, lang)} – {reportDay(r.period_to, lang)}</p>
-        <p className="mt-3 text-sm text-grove-muted">{[d.student.year_level, ...d.classes.map((k: any) => k.course).filter((x: string, i: number, a: string[]) => a.indexOf(x) === i)].filter(Boolean).join(" · ")} · {t("Tutor")}: {r.author_name}</p>
+        <p className="mt-1 ">{reportDay(r.period_from, lang)} – {reportDay(r.period_to, lang)}</p>
+        <p className="mt-3 text-sm text-muted">{[d.student.year_level, ...d.classes.map((k: any) => k.course).filter((x: string, i: number, a: string[]) => a.indexOf(x) === i)].filter(Boolean).join(" · ")} · {t("Tutor")}: {r.author_name}</p>
       </div>
       <div className="space-y-7 px-6 py-7 sm:px-9">
         {figures.length > 0 && <dl data-block className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">{figures.map((f) => <div key={f.k} className="border-t-2 border-primary pt-2.5"><dt className="text-sm text-muted">{t(f.k)}</dt><dd className="num text-[1.75rem] leading-tight">{f.v}</dd><dd className="text-[0.8125rem] leading-snug text-muted">{f.n}</dd></div>)}</dl>}

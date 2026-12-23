@@ -1,5 +1,5 @@
 // App shell: role-aware navigation (sidebar on desktop, bottom bar on phones and tablets), search, notifications and
-// quick stats. Students get the forest-green "grove" sidebar with a landscape; staff get a light, denser one.
+// quick stats. Everyone gets the same light sidebar; a student's also shows the way to the next level.
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
@@ -9,7 +9,7 @@ import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { relTime } from "../lib/format";
 import { Avatar, Coin, Icon, Logo } from "./ui";
-import { Landscape, Spot } from "./Grove";
+import { Spot } from "./Scenery";
 import { CommandPalette, SearchButton } from "./Search";
 import { useT } from "../lib/i18n";
 import { srv } from "../lib/server-text";
@@ -126,9 +126,9 @@ function LevelCard() {
   if (!s) return null;
   const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
   return (
-    <Link to="/journey" className="block rounded-2xl bg-grove/80 px-3.5 py-3 text-grove-ink backdrop-blur-sm transition-colors hover:bg-grove">
-      <div className="flex items-baseline justify-between gap-2"><span className="font-display font-extrabold">{t("Level")} {s.level}</span><span className="num text-xs text-grove-muted">{into} / {span} {t("XP")}</span></div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-label={t("Progress to next level")} aria-valuenow={into} aria-valuemin={0} aria-valuemax={span}><span className="block h-full rounded-full bg-butter transition-[width] duration-700" style={{ width: `${Math.min(100, (into / span) * 100)}%` }} /></div>
+    <Link to="/journey" className="block rounded-2xl bg-butter-soft px-3.5 py-3 text-ink transition-shadow hover:shadow-soft">
+      <div className="flex items-baseline justify-between gap-2"><span className="font-display font-extrabold">{t("Level")} {s.level}</span><span className="num text-xs text-muted">{into} / {span} {t("XP")}</span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-plum/10" role="progressbar" aria-label={t("Progress to next level")} aria-valuenow={into} aria-valuemin={0} aria-valuemax={span}><span className="block h-full rounded-full bg-butter transition-[width] duration-700" style={{ width: `${Math.min(100, (into / span) * 100)}%` }} /></div>
     </Link>
   );
 }
@@ -225,27 +225,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </nav>
   );
   const home = student ? "/" : user.role === "teacher" ? "/teach" : "/admin";
-  const sideClass = student ? "side side-grove" : "side";
   return (
     <div className="min-h-screen">
       <a href="#main" className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50">{t("Skip to content")}</a>
-      <aside className={`${sideClass} fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-hidden lg:flex`}>
-        <Link to={home} className="flex items-center px-5 pb-4 pt-5"><Logo size={34} light={student} /></Link>
+      <aside className={`side fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-hidden lg:flex`}>
+        <Link to={home} className="flex items-center px-5 pb-4 pt-5"><Logo size={34} /></Link>
         <div className={`no-scrollbar relative z-[1] flex-1 overflow-y-auto px-3 ${student ? "pb-4" : "pb-6"}`} data-tour="nav">{nav}</div>
         {student && (
-          <div className="relative shrink-0">
-            <Landscape className="absolute inset-x-0 bottom-0 h-52 w-full [@media(max-height:820px)]:h-36" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-32 h-20 bg-gradient-to-b from-grove to-transparent [@media(max-height:820px)]:bottom-16" />
-            <div className="relative px-3 pb-3 pt-24 [@media(max-height:820px)]:pt-14"><LevelCard /></div>
-          </div>
+          <div className="shrink-0 px-3 pb-3 pt-2"><LevelCard /></div>
         )}
       </aside>
       {menu && (
         <div className="fade-in fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-plum/45" />
-          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className={`${sideClass} safe-top safe-bottom anim-rise absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col`} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4"><Logo size={32} light={student} /><button className={`btn btn-sm btn-icon btn-ghost ${student ? "!text-grove-ink" : ""}`} onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={18} /></button></div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">{nav}{student && <div className="mt-4 rounded-2xl bg-white/5"><LevelCard /></div>}</div>
+          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className={`side safe-top safe-bottom anim-rise absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4"><Logo size={32} /><button className={`btn btn-sm btn-icon btn-ghost `} onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={18} /></button></div>
+            <div className="flex-1 overflow-y-auto px-3 pb-4">{nav}{student && <div className="mt-4"><LevelCard /></div>}</div>
           </aside>
         </div>
       )}

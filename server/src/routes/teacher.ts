@@ -4,9 +4,9 @@ import { z } from "zod";
 import { h, parse } from "../lib/http.js";
 import { all, one } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
-import { badRequest, forbidden, notFound, nowIso, parseJson, flatMapAsync, mapAsync, zonedTime, dayKey } from "../lib/util.js";
+import { badRequest, forbidden, notFound, nowIso, parseJson, flatMapAsync, mapAsync, zonedTime, dayKey, addDays } from "../lib/util.js";
 import { canViewStudent, recipientsOf, staffClassIds, teachesClass } from "../lib/access.js";
-import { studentTopics, attendanceSummary, classTopics, classStudentTopics, classAttendance, overdueHomework } from "../services/progress.js";
+import { summarise, studentTopics, attendanceSummary, classTopics, classStudentTopics, classAttendance, overdueHomework } from "../services/progress.js";
 import { weighted, statsFor } from "./student.js";
 import { aiJson, aiStatus, AiError } from "../services/ai/index.js";
 import { petView } from "../services/pets.js";
@@ -84,9 +84,17 @@ teacher.get("/teach/dashboard", h(async (req) => {
     JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id IN (${inList(cls)}) AND s.submitted_at IS NOT NULL GROUP BY s.id, u.name, a.title, a.id ORDER BY s.submitted_at DESC LIMIT 8`, cls);
   const [queue, summaries, next] = await Promise.all([workQueue(u), classSummaries(classes.map((k) => k.id)),
     all<any>(`SELECT l.id, l.title, l.starts_at, l.room, k.name class_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id WHERE l.class_id IN (${inList(cls)}) AND l.starts_at >= ? AND l.status!='cancelled' ORDER BY l.starts_at LIMIT 3`, [...cls, new Date(dayStart.getTime() + 864e5).toISOString()])]);
+  // How marks and attendance have moved lately, across all of the tutor's own classes.
+  const [marks, att] = cls.length ? await Promise.all([
+    all<any>(`SELECT s.id, s.released_at, s.score*100.0/s.max_score v FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id JOIN enrolments e ON e.class_id=ac.class_id AND e.student_id=s.student_id
+      WHERE ac.class_id IN (${inList(cls)}) AND s.status='released' AND s.max_score > 0 AND s.released_at >= ? GROUP BY s.id, s.released_at, s.score, s.max_score`, [...cls, new Date(Date.now() - 70 * 864e5).toISOString()]),
+    all<any>(`SELECT a.status, COUNT(*) n FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.class_id IN (${inList(cls)}) AND l.starts_at >= ? GROUP BY a.status`, [...cls, new Date(Date.now() - 30 * 864e5).toISOString()])]) : [[], []];
+  const weeks = new Map<string, number[]>();
+  for (const m of marks) { const day = dayKey(new Date(m.released_at), config.timezone), monday = addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7)); weeks.set(monday, [...(weeks.get(monday) ?? []), Number(m.v)]); }
+  const trend = [...weeks].sort(([a], [b]) => (a < b ? -1 : 1)).map(([week, v]) => ({ week, count: v.length, average: Math.round(v.reduce((a, b) => a + b, 0) / v.length) }));
   // Pinned to the top as soon as it needs a hand: most reasons first.
   radar.sort((a, b) => b.reasons.length - a.reasons.length);
-  return { today, next_lessons: next, classes: classes.map((k) => ({ ...k, ...summaries.get(k.id) })), queue, radar: radar.slice(0, 12), recent_submissions: recentSubs, ai: aiStatus(),
+  return { trend, attendance: summarise(att), today, next_lessons: next, classes: classes.map((k) => ({ ...k, ...summaries.get(k.id) })), queue, radar: radar.slice(0, 12), recent_submissions: recentSubs, ai: aiStatus(),
     totals: { students: new Set(roster.map((r) => r.id)).size, to_mark: queue.filter((x) => x.kind === "review").reduce((n, x) => n + x.count, 0), to_release: queue.filter((x) => x.kind === "release").reduce((n, x) => n + x.count, 0), registers: queue.filter((x) => x.kind === "attendance").length } };
 }));
 teacher.get("/teach/queue", h(async (req) => await workQueue(req.user!)));

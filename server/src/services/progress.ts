@@ -99,7 +99,7 @@ export async function studentTopics(classId: string, studentId: string): Promise
 }
 
 type Attendance = { present: number; absent: number; late: number; excused: number; total: number; rate: number | null };
-function summarise(rows: { status: string; n: number }[]): Attendance {
+export function summarise(rows: { status: string; n: number }[]): Attendance {
   const c: Record<string, number> = { present: 0, absent: 0, late: 0, excused: 0 };
   for (const r of rows) c[r.status] = r.n;
   const total = c.present + c.absent + c.late + c.excused;

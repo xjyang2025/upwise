@@ -1,4 +1,4 @@
-/** Upwise design tokens ("Study Grove"). Colours are RGB CSS variables so night mode and alpha both work. */
+/** Upwise design tokens ("Quiet Desk"). Colours are RGB CSS variables so night mode and alpha both work. */
 const c = (v) => `rgb(var(--${v}) / <alpha-value>)`;
 const tone = (v) => ({ DEFAULT: c(v), soft: c(`${v}-soft`), ink: c(`${v}-ink`) });
 export default {
@@ -16,7 +16,7 @@ export default {
         ink: c("ink"), muted: c("muted"), faint: c("faint"), plum: c("plum"),
         primary: { ...tone("primary"), on: c("on-primary") }, lilac: tone("lilac"), success: tone("success"), warn: tone("warn"), danger: tone("danger"), info: tone("info"),
         pink: tone("pink"), sage: tone("sage"), sky: tone("sky"), peach: tone("peach"), butter: tone("butter"),
-        coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), grove: { DEFAULT: c("grove"), 2: c("grove-2"), ink: c("grove-ink"), muted: c("grove-muted") }, cream: c("cream"), mint: c("sage"),
+        coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), cream: c("cream"), mint: c("sage"),
       },
       fontFamily: {
         display: ['"Nunito Variable"', "Nunito", "ui-rounded", '"PingFang SC"', '"Microsoft YaHei"', "system-ui", "sans-serif"],

@@ -150,6 +150,9 @@ admin.put("/admin/settings", h(async (req) => {
   if (b.rewards) for (const [k, v] of Object.entries(b.rewards)) {
     if (typeof v === "number" ? v < 0 || v > 10000 : typeof v !== "object" || Object.values(v as any).some((x: any) => typeof x !== "number" || x < 0 || x > 10000)) throw badRequest(`Invalid reward value for ${k}.`);
   }
+  const known = new Set(CATALOG.map((i) => i.code)), stored = (await getSettings()).shop.priceOverrides;
+  // Prices saved for items that have since been retired are dropped rather than blocking the page.
+  if (b.shop?.priceOverrides) b.shop.priceOverrides = Object.fromEntries(Object.entries(b.shop.priceOverrides).filter(([c]) => known.has(c) || !(c in stored)));
   if (b.shop?.priceOverrides) for (const code of Object.keys(b.shop.priceOverrides)) if (!CATALOG.some((i) => i.code === code && i.price !== null)) throw badRequest(`Unknown shop item: ${code}`);
   const cur = await getSettings();
   for (const [k, v] of Object.entries(b)) await saveSetting(k as any, Array.isArray(v) ? v : { ...(cur as any)[k], ...(v as any) }, req.user!.id);

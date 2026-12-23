@@ -73,13 +73,13 @@ test.describe("pet room", () => {
     await login(page, USERS.mei);
     const pet = await (await page.request.get("/api/pet")).json();
     expect(pet.room.desk).toBeTruthy(); // new spots are filled from the free set
-    const r = await api(page, "PUT", "/room", { layout: { ...pet.room, seat: null, tabletop: "room_book_stack" } });
+    const r = await api(page, "PUT", "/room", { layout: { ...pet.room, seat: null, tabletop: "oak_mug" } });
     expect(r.status).toBe(200);
     const after = await (await page.request.get("/api/pet")).json();
     expect(after.room.seat).toBeNull();
     // Items you don't own, or that don't fit the spot, are refused.
-    expect((await api(page, "PUT", "/room", { layout: { furniture: "room_fireplace" } })).status).toBe(400);
-    expect((await api(page, "PUT", "/room", { layout: { desk: "room_book_stack" } })).status).toBe(400);
+    expect((await api(page, "PUT", "/room", { layout: { storage: "home_wardrobe" } })).status).toBe(400);
+    expect((await api(page, "PUT", "/room", { layout: { seat: "home_shelf" } })).status).toBe(400);
     await page.goto("/pet");
     await page.getByRole("tab", { name: "Room" }).click();
     await page.getByRole("button", { name: "Seat", exact: true }).click();

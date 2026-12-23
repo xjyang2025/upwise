@@ -4,36 +4,34 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { tr, useT } from "../../lib/i18n";
-import { Field, Icon, Logo, Svg } from "../../components/ui";
+import { Field, Icon, Logo } from "../../components/ui";
 import { LangPicker } from "../../components/LangPicker";
 import { InstallButton } from "../../components/Install";
-import { renderPet } from "../../pixel/pet.js";
-import { Landscape, useScene } from "../../components/Grove";
+import { PetSprite } from "../../components/Pet";
 
-const PETS = [
-  { skin: "cat_tabby", hat: "hat_beret" },
-  { skin: "dog_shiba", outfit: "outfit_scarf" },
-  { skin: "rabbit_lilac", accessory: "acc_flower" },
-];
+const PETS = ["cat_calico", "dog_corgi", "cat_grey", "dog_golden"];
 
 const usePublic = () => useQuery({ queryKey: ["public"], queryFn: () => api.get("/auth/public"), staleTime: 300_000 });
 
 function AuthLayout({ children }: { children: React.ReactNode }) {
   const t = useT();
-  const pub = usePublic(); const { dark } = useScene();
+  const pub = usePublic();
   const perks: [string, string][] = [["note", "Homework, essays and quizzes in one place"], ["puzzle", "Practice games that remember your mistakes"], ["paw", "A study pet that grows as you learn"]];
   return (
     <div className="safe-top flex min-h-screen flex-col bg-canvas lg:h-screen lg:flex-row">
-      <div className={`relative h-36 shrink-0 overflow-hidden sm:h-44 lg:order-2 lg:h-auto lg:flex-1 lg:p-3 ${dark ? "scene-dark" : ""}`}>
+      <div className={`relative h-36 shrink-0 overflow-hidden sm:h-44 lg:order-2 lg:h-auto lg:flex-1 lg:p-3`}>
         <div className="absolute inset-0 overflow-hidden lg:inset-3 lg:rounded-[1.75rem]">
-          <Landscape className="absolute inset-0 h-full w-full" focus="center" clear />
-          <div className="absolute bottom-[5%] left-[8%] hidden items-end gap-2 lg:flex" aria-hidden="true">
-            {PETS.map((p, i) => <Svg key={i} html={renderPet(p, { size: 84, action: i === 0 ? "wave" : "idle" })} />)}
+          <div className="cover h-full !rounded-none !border-0 lg:!rounded-[1.75rem]" aria-hidden="true">
+            <div className="absolute inset-x-0 bottom-3 flex items-end justify-center gap-3 lg:gap-6">
+              <img src="/art/home/tower.webp" alt="" className="h-28 w-auto max-sm:hidden lg:h-44" />
+              {PETS.map((p) => <span key={p} className="w-[4.5rem] lg:w-24"><PetSprite look={{ breed: p }} size={96} /></span>)}
+              <img src="/art/plant/fig.webp" alt="" className="h-28 w-auto max-sm:hidden lg:h-40" />
+            </div>
           </div>
         </div>
         <div className="relative hidden p-10 xl:p-14 lg:block">
-          <p className="scene-type max-w-[34rem] font-display text-[2.75rem] font-extrabold leading-[1.06] tracking-tight xl:text-[3.25rem]">{t("A calmer place to learn, and to teach.")}</p>
-          <ul className="scene-type mt-6 space-y-2.5">
+          <p className="max-w-[34rem] font-display text-[2.75rem] font-extrabold leading-[1.06] tracking-tight xl:text-[3.25rem]">{t("A calmer place to learn, and to teach.")}</p>
+          <ul className="mt-6 space-y-2.5">
             {perks.map(([ic, l]) => <li key={l} className="flex items-center gap-3 text-base font-semibold"><Icon name={ic} size={18} />{t(l)}</li>)}
           </ul>
         </div>

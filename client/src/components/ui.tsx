@@ -1,13 +1,11 @@
-// Shared UI primitives of the "Study Grove" design system (tokens and classes: src/index.css).
+// Shared UI primitives of the "Quiet Desk" design system (tokens and classes: src/index.css).
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { DUO, ICON } from "../lib/icons";
-import { Spot } from "./Grove";
-import { pxCoin } from "../pixel/kit.js";
+import { Spot } from "./Scenery";
+import { pxCoin } from "../pixel/coin.js";
 import { logoMarkSvg } from "../brand/logo.js";
-import { propSvg } from "../pixel/scenes.js";
-import { renderPet } from "../pixel/pet.js";
 import { api, ApiError } from "../lib/api";
 import { FileLink, viewerKind } from "./FileViewer";
 import { tr, useT } from "../lib/i18n";
@@ -76,18 +74,10 @@ export function useNightMode() {
   return night;
 }
 
-const VIGNETTES: [string, string, string][] = [["cat_calico", "sleep", "cushion"], ["dog_beagle", "idle", "basket"], ["rabbit_snow", "idle", "books"], ["cat_grey", "idle", "books"], ["rabbit_cinnamon", "sleep", "cushion"], ["dog_shiba", "sleep", "basket"]];
+const VIGNETTES = ["wave/ginger", "wave/patch", "wave/snow", "wave/grey"];
 function hash(tp: string) { return [...tp].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); }
-/** A little resting pet: for student success states. */
-export function Vignette({ seed = "", size = 84, pick }: { seed?: string; size?: number; pick?: number }) {
-  const [skin, action, prop] = VIGNETTES[(pick ?? hash(seed)) % VIGNETTES.length];
-  return (
-    <span className="relative inline-block" style={{ width: size, height: size * 0.95 }} aria-hidden="true">
-      <Svg html={propSvg(prop)} className="absolute inset-x-0 bottom-0 block" />
-      <Svg html={renderPet({ skin }, { action, size: Math.round(size * 0.78), animate: true })} className="absolute left-1/2 -translate-x-1/2 block" style={{ bottom: size * 0.12 }} />
-    </span>
-  );
-}
+/** A waving cat: for student success states. */
+export const Vignette = ({ seed = "", size = 84, pick }: { seed?: string; size?: number; pick?: number }) => <img src={`/art/${VIGNETTES[(pick ?? hash(seed)) % VIGNETTES.length]}.webp`} alt="" className="wave-in inline-block" style={{ width: size * 1.35 }} />;
 
 const Dots = ({ className = "bg-primary" }: { className?: string }) => (
   <span className="inline-flex shrink-0 gap-1" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className={`block h-1.5 w-1.5 rounded-full ${className}`} style={{ animation: `dotpulse 1.1s ease-in-out ${i * 0.14}s infinite` }} />)}</span>
@@ -153,13 +143,18 @@ export function PageHeader({ title, sub, actions, back, icon, tone = "primary", 
     </div>
   );
 }
-export function Section({ title, action, children, className = "", icon, tone = "primary", sub }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; icon?: string; tone?: string; sub?: React.ReactNode }) {
+/** The colour of a panel's heading band: one of the soft planner colours, or neutral. */
+const BANDS = ["sage", "sky", "butter", "peach", "pink", "lilac", "primary", "success", "warn", "danger", "info"];
+const band = (tone?: string): React.CSSProperties | undefined => { const n = tone?.replace("-soft", ""); return n && BANDS.includes(n) ? { ["--band" as any]: `var(--${n}-soft)`, ["--band-ink" as any]: `var(--${n}-ink)` } : undefined; };
+
+export function Section({ title, action, children, className = "", icon, tone, sub }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; icon?: string; tone?: string; sub?: React.ReactNode }) {
   const tn = useTn();
   return (
-    <section className={`panel ${className}`} style={{ ["--tab" as any]: `rgb(var(--${tone}))` }}>
+    <section className={`panel ${className}`} style={band(tone)}>
       {(title || action) && (
         <header className="panel-head">
-          <div className="min-w-0 flex-1">{title && <h2 className="h2 min-w-0">{tn(title)}</h2>}{sub && <p className="mt-0.5 text-sm text-muted">{tn(sub)}</p>}</div>
+          {icon && <Icon name={icon} size={16} />}
+          <div className="min-w-0 flex-1">{title && <h2 className="h2 min-w-0">{tn(title)}</h2>}{sub && <p className="mt-0.5 text-sm opacity-85">{tn(sub)}</p>}</div>
           {action}
         </header>
       )}
@@ -311,12 +306,15 @@ export function Confirm({ open, title, children, confirmLabel = "Confirm", dange
   );
 }
 
-export const Stat = ({ label, value, icon, tone = "primary", sub }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode }) => { const tn = useTn(); return (
-  <div className="card flex items-center gap-3 p-3.5 sm:p-4">
+/** One headline number: label, figure, a line of context, and a soft tile that says what kind of number it is. */
+export const Stat = ({ label, value, icon, tone = "primary", sub, to }: { label: string; value: React.ReactNode; icon?: string; tone?: string; sub?: React.ReactNode; to?: string }) => { const tn = useTn();
+  const body = <>
+    <div className="min-w-0 flex-1"><div className="text-sm leading-tight text-muted">{tn(label)}</div><div className="num mt-1 text-[1.625rem] leading-none text-ink">{tn(value)}</div>{sub && <div className="mt-1.5 truncate text-[0.8125rem] leading-tight text-muted">{tn(sub)}</div>}</div>
     {icon && <IconTile name={icon} tone={tone} size={44} className="max-sm:!h-9 max-sm:!w-9" />}
-    <div className="min-w-0"><div className="num text-2xl leading-tight text-ink">{tn(value)}</div><div className="text-sm leading-tight text-muted">{tn(label)}</div>{sub && <div className="mt-0.5 truncate text-xs text-muted">{tn(sub)}</div>}</div>
-  </div>
-); };
+  </>;
+  const cls = "card flex items-center gap-3 p-3.5 sm:px-4";
+  return to ? <Link to={to} className={`${cls} lift`}>{body}</Link> : <div className={cls}>{body}</div>;
+};
 
 export function FileDrop({ accept, onFile, label = "Choose a file or drop it here", hint, disabled }: { accept: string; onFile: (f: File) => void; label?: string; hint?: string; disabled?: boolean }) { const t = useT();
   const [over, setOver] = useState(false);
@@ -338,10 +336,10 @@ export function FileDrop({ accept, onFile, label = "Choose a file or drop it her
  *  Panels are as tall as their content; `fill` lets the body scroll inside a fixed-height page (messages). */
 export function Window({ title, icon, actions, children, className = "", bodyClass = "p-4", bar, fill, tour }: { title: React.ReactNode; icon?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; bodyClass?: string; bar?: string; fill?: boolean; tour?: string }) {
   const tn = useTn();
-  const tone = (bar ?? "sage-soft").replace("-soft", "");
   return (
-    <section className={`panel ${className}`} style={{ ["--tab" as any]: `rgb(var(--${tone}))` }} data-tour={tour}>
+    <section className={`panel ${className}`} style={band(bar)} data-tour={tour}>
       <header className="panel-head">
+        {icon && <Icon name={icon} size={16} />}
         <h2 className="h2 min-w-[7rem] flex-1 truncate">{tn(title)}</h2>
         {actions}
       </header>
