@@ -102,8 +102,8 @@ export function RoomStage({ layout, items, night = false, pet, place = "floor", 
     return [{ slot, k, name: items.get(layout[slot]!)?.name ?? slot, left: Math.max(0, x - w / 2), top: y - h, w, h, z: sp.z }];
   });
   const bed = art("bed"), at = place === "bowl" ? { x: 131, y: 98, z: 6 } : place === "bed" && bed ? (IN_BED.includes(bed) ? { x: 118, y: 76, z: 3 } : ON_BED.includes(bed) ? { x: 118, y: 79, z: 5 } : { x: 118, y: 92, z: 5 }) : { x: 119, y: 107, z: 6 };
-  const box = useRef<HTMLDivElement>(null), focus = edit && selected ? SPOT[selected]?.x ?? at.x : at.x;
-  useEffect(() => { const el = box.current; if (el && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: (focus / W) * el.scrollWidth - el.clientWidth / 2, behavior: "smooth" }); }, [focus]);
+  const box = useRef<HTMLDivElement>(null), seen = useRef(false), focus = edit && selected ? SPOT[selected]?.x ?? at.x : at.x;
+  useEffect(() => { const el = box.current; if (el && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: (focus / W) * el.scrollWidth - el.clientWidth / 2, behavior: seen.current ? "smooth" : "auto" }); seen.current = true; }, [focus]);
   return (
     <div ref={box} className={`home-stage ${fit ? "is-fit" : ""} ${night ? "is-night" : ""} ${className}`} role={edit ? "group" : "img"} aria-label={label}>
       <div className="home-room">

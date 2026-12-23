@@ -19,7 +19,7 @@ export default function TryIt() { const t = useT(); const toast = useToast(); co
   const [busy, setBusy] = useState<string | null>(null); const [ask, setAsk] = useState(false);
   const enter = async (role: SampleRole) => { setBusy(role); try { await openSample(role); } catch (e) { toast.err(e); setBusy(null); } };
   const reset = async () => { setBusy("reset"); try { qc.setQueryData(["sample"], await api.post("/sample/reset")); toast.ok("The sample is new again."); } catch (e) { toast.err(e); } finally { setBusy(null); setAsk(false); } };
-  return <div className="max-w-5xl space-y-5">
+  return <div className="space-y-5">
     <PageHeader title="Try as tutor or student" sub="See what your tutors and students see, with made-up people. Nothing you do there reaches a real person." />
     <div className="grid gap-4 md:grid-cols-2">{WHO.map((w) => <section key={w.role} className="panel flex flex-col p-5">
       <div className="flex items-center gap-3"><span className={`grid h-12 w-12 place-items-center rounded-2xl ${w.tone}`}><Icon name={w.icon} size={24} /></span><div><h2 className="font-display text-xl font-semibold">{t(w.title)}</h2><p className="text-muted">{w.name}</p></div></div>

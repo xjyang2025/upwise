@@ -75,7 +75,7 @@ export function CommandPalette({ open, onClose, pages, role }: { open: boolean; 
                 </li>
               </React.Fragment>);
           })}
-          {!hits.length && !waiting && <li className="flex flex-col items-center px-4 py-8 text-center"><Spot name="search" size={120} /><p className="mt-1 font-display font-extrabold">{t("Nothing matches “{q}”", { q: text })}</p><p className="text-sm text-muted">{t("Try a shorter word, or part of a title or name.")}</p></li>}
+          {!hits.length && !waiting && <li className="flex flex-col items-center px-4 py-8 text-center"><Spot name="search" px={3} /><p className="mt-1 font-display font-extrabold">{t("Nothing matches “{q}”", { q: text })}</p><p className="text-sm text-muted">{t("Try a shorter word, or part of a title or name.")}</p></li>}
         </ul>
       </div>
     </div>, document.body);

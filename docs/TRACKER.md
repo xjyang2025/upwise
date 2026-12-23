@@ -62,6 +62,8 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
   - Forced password change for temporary passwords (verified).
   - Courses and topics, classes and enrolment, timetable, fees, reports.
   - Settings for rewards, missions, shop, pets and marking safety, with validation (verified).
+  - Delete an account or a course for good. The page lists what would go (work, marks, files, payments) and offers disabling or archiving instead; the name must be typed. A tutor's classes and materials pass to someone else first.
+  - Delete payment records made by mistake, several at a time, from Fees › By student › Payments received. Balances return and the log keeps a copy.
   - Audit log and system status.
 - **AI assistant** for teachers. It uses only that teacher's own class data, and its output is drafts.
 - **Responsive design:** works at phone width (verified on 15 pages), keyboard-operable controls, skip link, reduced-motion support.

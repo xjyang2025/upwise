@@ -215,7 +215,7 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "a-users", role: "admin", path: "/admin/users", match: /^\/admin\/users$/, title: "People", summary: "Add and manage accounts.", icon: "users", steps: [
     { target: "page-header", title: "Everyone at your centre", body: "Students, teachers and admins. Search, filter by role, or archive people who have left." },
-    { target: "users-add", title: "Add a person", body: "Create an account or send an invite link. New people set their own password." },
+    { target: "users-add", title: "Add a person", body: "Create an account or send an invite link. New people set their own password.", tip: "Edit someone to disable or delete their account. Deleting can't be undone." },
   ] },
   { id: "a-courses", role: "admin", path: "/admin/courses", match: /^\/admin\/courses$/, title: "Courses & classes", summary: "Set up courses, classes and enrolments.", icon: "school", steps: [
     { target: "page-header", title: "Courses & classes", body: "A course is the subject; a class is a group of students with a teacher and schedule." },
@@ -225,7 +225,7 @@ export const TOURS: TourDef[] = [
     { target: "page-header", title: "Centre timetable", body: "Every lesson across the centre. Clashes for rooms and teachers are flagged." },
   ] },
   { id: "a-fees", role: "admin", path: "/admin/fees", match: /^\/admin\/fees$/, title: "Fees", summary: "Track invoices and payments.", icon: "coin", steps: [
-    { target: "page-header", title: "Fees", body: "Record fees and payments and see who still owes." },
+    { target: "page-header", title: "Fees", body: "Record fees and payments and see who still owes.", tip: "Recorded something by mistake? Under By student, open Payments received, select the payments and delete them." },
   ] },
   { id: "a-feedback", role: "admin", path: "/admin/feedback", match: /^\/admin\/feedback$/, title: "Feedback", summary: "What students and tutors have told you.", icon: "idea", steps: [
     { target: "page-header", title: "Feedback", body: "Read each one, look at its picture and mark it as sorted. The sender sees that you have." },

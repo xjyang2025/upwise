@@ -1,4 +1,5 @@
 import "@fontsource-variable/nunito";
+import { watchTables } from "./lib/tables";
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
@@ -110,6 +111,7 @@ function LangBridge({ children }: { children: React.ReactNode }) {
   return <LangProvider serverLang={user?.prefs?.lang ?? initial} onPersist={persist}>{children}</LangProvider>;
 }
 registerServiceWorker();
+watchTables();
 
 function HomeRedirect() {
   const { user } = useAuth();

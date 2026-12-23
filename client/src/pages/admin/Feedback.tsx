@@ -14,7 +14,7 @@ export default function AdminFeedback() { const t = useT(); const toast = useToa
   const [view, setView] = useState<"open" | "done">("open"); const [id, setId] = useState<string | null>(null);
   const mark = async (f: any, status: string) => { try { await api.patch(`/admin/feedback/${f.id}`, { status }); await qc.invalidateQueries({ queryKey: ["admin-feedback"] }); } catch (e) { toast.err(e); } };
   const open = (f: any) => { setId(f.id); if (f.status === "new") void mark(f, "read"); };
-  return <div className="max-w-5xl"><PageHeader title="Feedback" sub="From your students and tutors. Only administrators can see it." />
+  return <div><PageHeader title="Feedback" sub="From your students and tutors. Only administrators can see it." />
     <Query q={q}>{(d: any) => { const done = d.rows.filter((f: any) => f.status === "done"), rows = view === "done" ? done : d.rows.filter((f: any) => f.status !== "done"), f = d.rows.find((x: any) => x.id === id);
       return !d.rows.length ? <Empty title="No feedback yet" icon="chat">{t("Students and tutors can write to you from Send feedback in their menu.")}</Empty> : <section className="panel">
         <div className="p-4"><Tabs tabs={[["open", t("To look at ({n})", { n: d.rows.length - done.length })], ["done", t("Sorted ({n})", { n: done.length })]]} value={view} onChange={setView} /></div>

@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
-import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
+import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Window } from "../../components/ui";
 import { FileLink } from "../../components/FileViewer";
+import { praise, Sticker } from "../../components/Scenery";
 import { useT } from "../../lib/i18n";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
@@ -26,7 +27,7 @@ export function HomeworkList() { const t = useT();
   const [tab, setTab] = useState<"todo" | "done" | "all">("todo");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="note" tone="peach" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
+      <PageHeader icon="note" tone="peach" sticker="clipboard" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
       <Query q={q}>{(list: any[]) => {
         const todo = list.filter((a) => !isDone(a)), done = list.filter(isDone);
         const overdue = todo.filter((a) => new Date(a.due_at) < new Date()).length;
@@ -167,7 +168,7 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) { con
   return (
     <Section>
       <div className="flex flex-wrap items-start gap-4">
-        <Vignette seed="handed-in" pick={0} size={76} />
+        <Sticker name="plane" px={3} tilt={-4} />
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl font-semibold">{t("Handed in {when}", { when: relTime(s.submitted_at) })}{s.is_late && <span className="ml-2"><Chip tone="warn">{t("Late")}</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${t(s.submit_reason)}. ` : ""}{t("Your teacher checks every mark before you see it, so results appear once they release them.")}</p>
@@ -196,6 +197,7 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}><span className="num text-3xl">{p}%</span></div>
         <div><div className="num text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
+        <Sticker name={praise(p)} px={3} tilt={5} className="ml-auto mr-2 max-sm:hidden" />
       </div>
       {s.feedback && <div className="mb-4 card-flat p-3.5"><div className="eyebrow mb-1">{t("Teacher's feedback")}</div><p className="whitespace-pre-wrap">{s.feedback}</p></div>}
       {s.rubric_scores && a.rubric && (

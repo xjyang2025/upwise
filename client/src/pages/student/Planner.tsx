@@ -26,7 +26,7 @@ export default function Planner() { const t = useT();
   const doneN = (q.data ?? []).filter((x: any) => x.status === "done").length;
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="flag" tone="butter" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> {t("Add a task")}</button>} />
+      <PageHeader icon="flag" tone="butter" sticker="planner" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> {t("Add a task")}</button>} />
       <div className="row row-stretch g-4">
         <div className="col-lg-6 col-xl-7"><Window tour="planner-list" title="Your plan" icon="flag" bar="butter-soft" fill bodyClass="p-3 sm:p-4"
           actions={q.data?.length ? <span className="flex items-center gap-2 font-sans text-xs text-muted"><span className="w-20"><ProgressBar value={doneN} max={q.data.length} tone="success" label="Tasks done" /></span>{t("{n}/{total} done", { n: doneN, total: q.data.length })}</span> : null}>

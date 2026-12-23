@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { DUO, ICON } from "../lib/icons";
-import { Spot } from "./Scenery";
+import { Spot, Sticker, type StickerName } from "./Scenery";
 import { pxCoin } from "../pixel/coin.js";
 import { logoMarkSvg } from "../brand/logo.js";
 import { api, ApiError } from "../lib/api";
@@ -111,8 +111,8 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
 export function Empty({ title, children, icon, action, compact }: { title: string; children?: React.ReactNode; icon?: string; action?: React.ReactNode; compact?: boolean }) {
   const tn = useTn();
   return (
-    <div className={`flex flex-col items-center gap-1.5 text-center ${compact ? "px-4 py-5" : "card px-6 py-10"}`}>
-      <Spot icon={icon} size={compact ? 104 : 168} className="mb-1" />
+    <div className={`flex flex-col items-center gap-1.5 text-center ${compact ? "px-4 py-5" : "empty-box px-6 py-10"}`}>
+      <span className="mb-2"><Spot icon={icon} px={compact ? 3 : 4} /></span>
       <p className={`font-display font-extrabold text-ink ${compact ? "text-base" : "text-xl"}`}>{tn(title)}</p>
       {children && <div className="max-w-md text-sm text-muted">{tn(children)}</div>}
       {action && <div className="mt-3">{action}</div>}
@@ -127,11 +127,12 @@ export function Query<T>({ q, children, label }: { q: { data?: T; isLoading: boo
   return <>{children(q.data)}</>;
 }
 
-export function PageHeader({ title, sub, actions, back, icon, tone = "primary", eyebrow }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string; icon?: string; tone?: string; eyebrow?: React.ReactNode }) {
+export function PageHeader({ title, sub, actions, back, icon, tone = "primary", eyebrow, sticker }: { sticker?: StickerName; title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; back?: string; icon?: string; tone?: string; eyebrow?: React.ReactNode }) {
   const tn = useTn();
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-tour="page-header">
       <div className="flex min-w-0 items-center gap-4">
+        {sticker && <Sticker name={sticker} px={2} tilt={-4} className="max-sm:hidden" />}
         <div className="min-w-0">
           {back && <Link to={back} className="link mb-1 inline-flex items-center gap-1 text-sm"><Icon name="back" size={14} /> {tn("Back")}</Link>}
           {eyebrow && !back && <div className="eyebrow mb-0.5">{tn(eyebrow)}</div>}
@@ -196,10 +197,11 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
-    window.addEventListener("keydown", k);
+    // Heard on the way down, because keys typed inside the dialog don't travel back up. Only the top dialog answers.
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && [...document.querySelectorAll("[role=dialog]")].pop() === ref.current) { e.preventDefault(); closeRef.current(); } };
+    window.addEventListener("keydown", k, true);
     const timer = setTimeout(() => { if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>("input,textarea,select,button:not([data-close])")?.focus(); }, 30);
-    return () => { clearTimeout(timer); window.removeEventListener("keydown", k); prev?.focus?.(); };
+    return () => { clearTimeout(timer); window.removeEventListener("keydown", k, true); prev?.focus?.(); };
   }, [open]);
   if (!open) return null;
   // Rendered at the end of <body> so no parent (e.g. a clipped calendar card) can cut it off.
@@ -224,7 +226,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: [T, React.ReactNode][]; value: T; onChange: (t: T) => void }) {
   const tn = useTn();
   return (
-    <div role="tablist" className="no-scrollbar inline-flex max-w-full shrink-0 flex-nowrap gap-1 overflow-x-auto rounded-2xl bg-plum/[.07] p-1">
+    <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-plum/[.07] p-1">
       {tabs.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
           className={`min-h-[2.25rem] whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition ${value === k ? "bg-surface text-primary-ink shadow-soft" : "text-muted hover:text-ink"}`}>{tn(l)}</button>

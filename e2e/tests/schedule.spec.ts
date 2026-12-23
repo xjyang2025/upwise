@@ -46,11 +46,11 @@ test.describe("class scheduling", () => {
     expect(lessons.map((l) => new Date(l.starts_at).getDate())).toEqual([0, 2, 7, 9].map((n) => new Date(start.getTime() + n * 864e5).getDate()));
     expect(lessons.every((l) => l.room === "Studio 5" && l.link_url === "https://meet.example.test/abc")).toBeTruthy();
 
-    // Month view shows the class with its time range and marks empty days.
+    // Month view shows the class with its time range, and leaves empty days plain.
     await page.goto("/admin/timetable");
     await page.getByRole("button", { name: "Next month" }).click();
     await expect(page.getByRole("gridcell").getByRole("button", { name: /Sched Test/ })).toHaveCount(4);
-    await expect(page.getByText("No class").first()).toBeVisible();
+    await expect(page.getByText("No class", { exact: true })).toHaveCount(0);
     await noErrors(page);
 
     // Changing the repeat to "never" keeps the first lesson and removes the untouched later ones.

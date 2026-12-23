@@ -1,4 +1,5 @@
 // Centre overview for administrators.
+import { auditText } from "../../lib/audit-text";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -20,8 +21,8 @@ export default function AdminHome() { const t = useT();
             <Link to="/admin/users" className="btn btn-primary"><Icon name="plus" size={14} />{t("Add people")}</Link>
             <Link to="/admin/courses" className="btn btn-soft"><Icon name="school" size={14} />{t("Courses")}</Link>
             <Link to="/admin/timetable" className="btn btn-soft"><Icon name="calendar" size={14} />{t("Timetable")}</Link>
-            <Link to="/admin/try" className="btn btn-soft"><Icon name="eye" size={14} />{t("Try as tutor or student")}</Link>
             <Link to="/announcements" className="btn btn-soft"><Icon name="pin" size={14} />{t("Announce")}</Link>
+            <Link to="/admin/try" className="btn btn-soft max-sm:col-span-2"><Icon name="eye" size={14} />{t("Try as tutor or student")}</Link>
           </div>} />
         </div>
         <Cols cols={{ xs: 2, md: 4 }} g={2} className="shrink-0" tour="a-stats">
@@ -31,7 +32,7 @@ export default function AdminHome() { const t = useT();
           <Stat label="Attendance (30 days)" value={o.attendance_rate !== null ? `${o.attendance_rate}%` : "—"} icon="check" tone="success" />
           <Stat label="Lessons this week" value={o.lessons_week} sub="Monday to Sunday" icon="calendar" tone="info" />
           <Stat label="Hand-ins this week" value={o.submissions_week} sub="Monday to Sunday" icon="inbox" />
-          <Stat label="Awaiting teacher review" value={o.awaiting_review} icon="pencil" tone="warn" />
+          <Stat label="Awaiting teacher review" value={o.awaiting_review} sub={t("pieces of work")} icon="pencil" tone="warn" />
           <Stat label="Registers not taken" value={o.unrecorded_attendance} sub="last 14 days" icon="alert" tone={o.unrecorded_attendance ? "danger" : "success"} />
         </Cols>
         <div className="row row-stretch g-4">
@@ -41,10 +42,10 @@ export default function AdminHome() { const t = useT();
               <li className="flex items-center justify-between"><span>{t("Email (SMTP)")}</span>{o.email ? <Chip tone="success">{t("Configured")}</Chip> : <Chip tone="muted">{t("Not configured — emails are logged only")}</Chip>}</li>
               <li className="flex items-center justify-between"><span>{t("Background jobs")}</span>{failed ? <Link to="/admin/audit" title={t("See the error under System status")}><Chip tone="danger">{t("{n} failed this week", { n: failed })}</Chip></Link> : <Chip tone="success">{t("Healthy")}</Chip>}</li>
             </ul>
-            {!o.ai.configured && <p className="mt-3 text-xs text-muted">{o.ai.reason} {t("Handwriting reading, AI-suggested essay marks and the teaching assistant need a key; see README › AI features.")}</p>}
+            {!o.ai.configured && <p className="mt-3 text-xs text-muted">{t(o.ai.reason)} {t("Handwriting reading, AI-suggested essay marks and the teaching assistant need a key; see README › AI features.")}</p>}
           </Window></div>
           <div className="col-lg-7"><Window title="Recent activity" icon="clock" bar="sky-soft" fill bodyClass="px-4 py-2" actions={<Link to="/admin/audit" className="btn-quiet !py-0.5 text-xs">{t("Audit log")}</Link>}>
-            <ul className="divide-y divide-edge/60 text-sm">{o.recent_audit.map((a: any, i: number) => <li key={i} className="flex justify-between gap-2 py-1.5"><span><b>{a.actor ?? t("System")}</b> {a.action.replace(/[._]/g, " ")}</span><span className="text-muted">{relTime(a.created_at)}</span></li>)}</ul>
+            <ul className="divide-y divide-edge/60 text-sm">{!o.recent_audit.length && <li className="py-1.5 text-muted">{t("Nothing yet.")}</li>}{o.recent_audit.map((a: any, i: number) => <li key={i} className="flex justify-between gap-2 py-1.5"><span><b>{a.actor ?? t("System")}</b> {auditText(a.action)}</span><span className="text-muted">{relTime(a.created_at)}</span></li>)}</ul>
           </Window></div>
 
         </div>

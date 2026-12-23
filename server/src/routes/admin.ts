@@ -12,6 +12,7 @@ import { getSettings, saveSetting, DEFAULT_SETTINGS } from "../lib/settings.js";
 import { aiStatus } from "../services/ai/index.js";
 import { emailConfigured } from "../services/notify.js";
 import { ensureStats } from "../services/rewards.js";
+import { courseDeletion, deleteCourse, deleteUser, userDeletion } from "../services/deletion.js";
 import { CATALOG } from "../services/catalog.js";
 import { attendanceSummary } from "../services/progress.js";
 import { MONTH_RE, monthlyStatements, paymentBoard, thisMonth } from "../services/fees.js";
@@ -42,7 +43,7 @@ admin.get("/admin/overview", h(async () => {
     // Failures older than a week have usually been dealt with (the file re-uploaded); the system status page still lists them.
     jobs: await all<any>("SELECT status, COUNT(*) n FROM jobs WHERE status <> 'failed' OR updated_at >= ? GROUP BY status", [new Date(Date.now() - 7 * 86_400_000).toISOString()]),
     ai: aiStatus(), email: emailConfigured(),
-    recent_audit: await all<any>("SELECT a.action, a.entity_type, a.created_at, u.name actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 10"),
+    recent_audit: await all<any>("SELECT a.action, a.entity_type, a.created_at, u.name actor FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.action<>'auth.login' ORDER BY a.created_at DESC LIMIT 10"),
   };
 }));
 
@@ -136,6 +137,42 @@ admin.post("/admin/users/:id/reset-password", h(async (req) => {
 }));
 
 // ───────────────────────── settings
+// Deleting for good. The page first shows what would go; the name typed there must match before anything does.
+const same = (typed: string, name: string) => typed.trim().replace(/\s+/g, " ").toLowerCase() === name.trim().replace(/\s+/g, " ").toLowerCase();
+const userToDelete = async (req: any) => {
+  const u = await one<any>("SELECT id, name, email, role, status FROM users WHERE id=?", [req.params.id]);
+  if (!u) throw notFound();
+  if (u.id === req.user!.id) throw badRequest("You can't delete your own account."); // so an administrator always remains
+  return u;
+};
+admin.get("/admin/users/:id/deletion", h(async (req) => { const u = await userToDelete(req); return { name: u.name, role: u.role, currency: (await getSettings()).centre.currency, ...await userDeletion(u.id) }; }));
+admin.post("/admin/users/:id/delete", h(async (req) => {
+  const b = parse(z.object({ confirm: z.string(), to: z.string().optional() }), req.body);
+  const u = await userToDelete(req);
+  if (!same(b.confirm, u.name)) throw badRequest("Type the name exactly as shown to delete it.");
+  const heir = b.to ?? req.user!.id;
+  if (heir === u.id || !await one("SELECT 1 FROM users WHERE id=? AND role IN ('teacher','admin') AND status='active'", [heir])) throw badRequest("Choose an active tutor or administrator to take over.");
+  const { lose } = await userDeletion(u.id);
+  await tx(async () => {
+    // Two administrators can't delete each other at the same moment: whoever comes second is gone already.
+    await all("SELECT id FROM users WHERE role='admin' ORDER BY id FOR UPDATE");
+    if (!await one("SELECT 1 FROM users WHERE id=? AND role='admin' AND status='active'", [req.user!.id])) throw conflict("Your account has changed. Please sign in again.");
+    await deleteUser(u.id, heir);
+    await audit(req, "user.delete", "user", u.id, { name: u.name, role: u.role, submissions: lose.submissions, payments: lose.payments, payments_cents: lose.payments_cents, taken_over_by: heir });
+  });
+  return { ok: true };
+}));
+const courseToDelete = async (req: any) => { const c = await one<any>("SELECT id, name, code FROM courses WHERE id=?", [req.params.id]); if (!c) throw notFound("Course not found."); return c; };
+admin.get("/admin/courses/:id/deletion", h(async (req) => { const c = await courseToDelete(req); return { name: c.name, currency: (await getSettings()).centre.currency, ...await courseDeletion(c.id) }; }));
+admin.post("/admin/courses/:id/delete", h(async (req) => {
+  const b = parse(z.object({ confirm: z.string() }), req.body);
+  const c = await courseToDelete(req);
+  if (!same(b.confirm, c.name)) throw badRequest("Type the name exactly as shown to delete it.");
+  const { lose } = await courseDeletion(c.id);
+  await tx(async () => { await deleteCourse(c.id); await audit(req, "course.delete", "course", c.id, { name: c.name, code: c.code, ...lose }); });
+  return { ok: true };
+}));
+
 admin.get("/admin/settings", h(async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS, catalog: CATALOG.map((i) => ({ code: i.code, name: i.name, category: i.category, price: i.price, level: i.level })), ai: aiStatus(), email: emailConfigured() })));
 const SettingsBody = z.object({
   centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.union([z.literal(""), z.string().trim().min(4).max(20)]), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean(), tutorsManage: z.boolean() }).partial().optional(),
@@ -208,6 +245,17 @@ admin.delete("/admin/fees/payments/:id", h(async (req) => {
   await run("DELETE FROM fee_payments WHERE id=?", [p.id]);
   await audit(req, "fee.delete", "fee_payment", p.id, p);
   return { ok: true };
+}));
+/** Several payments recorded by mistake, at once. The number and total the administrator agreed to must still be true. */
+admin.post("/admin/fees/payments/delete", h(async (req) => {
+  const b = parse(z.object({ ids: z.array(z.string()).min(1).max(500), total_cents: z.number().int() }), req.body);
+  const ids = [...new Set(b.ids)];
+  await tx(async () => {
+    const rows = await all<any>(`SELECT * FROM fee_payments WHERE id IN (${ids.map(() => "?").join(",")}) FOR UPDATE`, ids);
+    if (rows.length !== ids.length || rows.reduce((s, r) => s + Number(r.amount_cents), 0) !== b.total_cents) throw conflict("These payments have changed since you opened the page. Look again before you delete them.");
+    for (const p of rows) { await run("DELETE FROM fee_payments WHERE id=?", [p.id]); await audit(req, "fee.delete", "fee_payment", p.id, p); }
+  });
+  return { deleted: ids.length };
 }));
 admin.delete("/admin/fees/adjustments/:id", h(async (req) => {
   const a = await one<any>("SELECT * FROM fee_adjustments WHERE id=?", [req.params.id]); if (!a) throw notFound();

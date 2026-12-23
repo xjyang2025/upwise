@@ -7,8 +7,8 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, job recovery) | `npm test` (with `DATABASE_URL` set) | **112 / 112 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **57 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, job recovery) | `npm test` (with `DATABASE_URL` set) | **117 / 117 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **61 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -117,6 +117,7 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 **Admin (Grace)**
 
 - Overview, timetable, reports, fees, audit and courses load without errors.
+- Deleting: an account or a course goes only after its name is typed (the server checks it too), with its work, files and payments; other people's work stays; a tutor's classes pass to the person chosen; nobody can delete themselves; payments picked by mistake are removed together only if the total still matches, and balances return.
 - Monthly fees: "Mark paid" settles a student's bill for the month, and a discount added afterwards shows as credit.
 - Creating a student:
   - A temporary password is shown, and the new student can sign in with it.

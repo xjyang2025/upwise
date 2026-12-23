@@ -15,6 +15,12 @@ sheet and that its licence allows use in a public web app. This repository is pu
 
 Sheets that carry an artist's name or show a known character were left out.
 
+## Stickers
+
+`client/public/art/sticker/` holds 20 stickers drawn for Upwise: pixel art in the pets' colours with a white die-cut edge. None of them is copied from a supplied image.
+Use them with `Sticker` in `client/src/components/Scenery.tsx`. They belong on empty pages, results and the headings of student pages; tutor and administrator work pages stay plain.
+`praise()` picks the one shown beside a mark. A low mark gets a growing plant, never a sad face.
+
 ## The room
 
 - One flat, front-on room for every pet: 192 by 112 room pixels, saved at 8 times that size. Nothing is isometric.
