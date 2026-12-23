@@ -19,7 +19,7 @@ export default function Feedback() { const t = useT(); const toast = useToast();
   const send = async () => { setBusy(true);
     const f = new FormData(); f.set("kind", kind); f.set("message", message); const page = sessionStorage.getItem("upwise.lastpage"); if (page) f.set("page", page); if (file) f.set("image", file);
     try { await api.upload("/feedback", f); setSent(true); setMessage(""); setFile(null); qc.invalidateQueries({ queryKey: ["my-feedback"] }); } catch (e) { toast.err(e); } finally { setBusy(false); } };
-  return <div className="max-w-5xl">
+  return <div>
     <PageHeader title="Send feedback" sub={user?.role === "student" ? "Only the administrator can read this. Your tutor can't see it." : "Only the administrator can read this."} />
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <section className="panel p-5" aria-live="polite">{sent ? <div className="flex flex-col items-center gap-2 py-8 text-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-success-soft text-success-ink"><Icon name="check" size={28} /></span><h2 className="font-display text-xl font-semibold">{t("Thank you, we've got it")}</h2><p className="max-w-sm text-muted">{t("The administrator has been told. You can follow it on this page.")}</p><button className="btn btn-soft mt-3" onClick={() => setSent(false)}>{t("Send another")}</button></div>

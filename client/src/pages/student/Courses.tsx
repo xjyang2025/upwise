@@ -29,7 +29,7 @@ export function Courses() { const t = useT();
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
   return (
     <div>
-      <PageHeader icon="book" tone="sage" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
+      <PageHeader icon="book" tone="sage" sticker="book" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
       <Query q={q}>{(cs: any[]) => cs.length === 0 ? <Empty title="You're not in any classes yet" action={<Link to="/settings" className="btn btn-primary">{t("Join with a class code")}</Link>} /> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-tour="course-list">{cs.map((c) => <CourseCard key={c.id} c={c} />)}</div>)}</Query>
     </div>
@@ -57,7 +57,7 @@ export function CourseDetail() { const t = useT();
                   <div className="flex flex-wrap items-center gap-2"><b>{tp.title}</b><Chip tone={tone}>{t(label)}</Chip>{tp.student?.mastery !== null && tp.student?.mastery !== undefined && <span className="text-xs text-muted">{t("Mastery {n}%", { n: tp.student.mastery })}</span>}</div>
                   <p className="text-xs text-muted">{t("{n}/{total} lessons taught", { n: tp.taught, total: tp.lessons })}</p>
                   {tp.student?.reasons?.length > 0 && <ul className="mt-1 list-disc pl-5 text-sm text-warn-ink">{tp.student.reasons.map((r: string) => <li key={r}>{srv(r)}</li>)}</ul>}
-                  {topicMats.length > 0 && <div className="mt-1 flex flex-wrap gap-1.5">{topicMats.map((m: any) => <Link key={m.id} to={`/materials/${m.id}`} className="chip bg-sky-soft text-sky-ink hover:bg-primary-soft"><Icon name="file" size={12} /> {m.title}</Link>)}</div>}
+                  {topicMats.length > 0 && <div className="mt-1 flex flex-wrap gap-1.5">{topicMats.map((m: any) => <Link key={m.id} to={`/materials/${m.id}`} className="chip max-w-full bg-sky-soft text-sky-ink hover:bg-primary-soft"><Icon name="file" size={12} /> <span className="truncate">{m.title}</span></Link>)}</div>}
                 </li>
               );
             })}</ol>

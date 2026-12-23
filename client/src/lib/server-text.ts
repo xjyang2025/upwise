@@ -17,10 +17,12 @@ const P: [RegExp, string][] = [
   [/^Work on: (?<title>.+)$/, "Work on: {title}"], [/^Review (?<n>\d+) mistake cards$/, "Review {n} mistake cards"], [/^Review: (?<title>.+)$/, "Review: {title}"], [/^Revise for (?<title>.+)$/, "Revise for {title}"], [/^(?<n>\d+) card is due for review$/, "{n} card is due for review"], [/^(?<n>\d+) cards are due for review$/, "{n} cards are due for review"], [/^Exam on (?<when>.+)$/, "Exam on {when}"], [/^Due (?<when>.+)$/, "Due {when}"],
 ];
 /** "Every 2 weeks on Mon, Thu at 16:30 · until 24 Feb 2027" */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const zhDay = (s: string) => s.replace(/^(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})$/, (all, d, m, y) => MON.includes(m) ? `${y}年${MON.indexOf(m) + 1}月${d}日` : all);
 const REPEAT = /^Every (?:(\d+) )?(day|week|month)s?(?: on (?:day (\d+)|([A-Z][A-Za-z, &]+?)))?(?: at (\d\d:\d\d))?(?: · until (.+))?$/;
 const repeatZh = (m: RegExpExecArray) => { const [, n, unit, day, days, at, until] = m;
   const base = `每${n && n !== "1" ? `${n} ` : ""}${unit === "day" ? "天" : unit === "week" ? "周" : n ? "个月" : "月"}`;
-  return `${base}${day ? ` ${day} 日` : ""}${days ? ` ${days.split(/, | & | and /).map((d) => tr(d)).join("、")}` : ""}${at ? ` ${at}` : ""}${until ? ` · 至 ${until}` : ""}`; };
+  return `${base}${day ? ` ${day} 日` : ""}${days ? ` ${days.split(/, | & | and /).map((d) => tr(d)).join("、")}` : ""}${at ? ` ${at}` : ""}${until ? ` · 至 ${zhDay(until)}` : ""}`; };
 export function srv(s: string | null | undefined): string {
   if (!s) return "";
   const whole = tr(s);

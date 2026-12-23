@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { relTime } from "../../lib/format";
 import { Chip, Confirm, Field, FileDrop, Icon, Modal, PageHeader, Query, Tabs, useToast, Window } from "../../components/ui";
+import { DeleteForever } from "../../components/DeleteForever";
 import { useT } from "../../lib/i18n";
 
 export default function Users() { const t = useT();
@@ -22,14 +23,14 @@ export default function Users() { const t = useT();
       </div>
       <Query q={q}>{(rows: any[]) => (
         <div><table className="tbl">
-          <thead><tr><th>{t("Name")}</th><th>{t("Email")}</th><th>{role === "student" ? t("Classes") : role === "teacher" ? t("Teaching") : ""}</th>{role === "student" && <th>{t("Guardian")}</th>}<th>{t("Last sign-in")}</th><th>{t("Status")}</th><th /></tr></thead>
+          <thead><tr><th>{t("Name")}</th><th>{t("Email")}</th><th>{role === "student" ? t("Classes") : role === "teacher" ? t("Teaching") : ""}</th>{role === "student" && <th className="sm:max-lg:hidden">{t("Guardian")}</th>}<th className="sm:max-lg:hidden">{t("Last sign-in")}</th><th>{t("Status")}</th><th /></tr></thead>
           <tbody>{rows.map((u) => (
             <tr key={u.id}>
               <td className="font-semibold">{u.name}{u.must_change_password ? <Chip tone="info" className="ml-2">{t("temp password")}</Chip> : null}</td>
               <td className="text-sm">{u.email}</td>
-              <td className="text-sm">{u.classes ?? u.teaching ?? "—"}</td>
-              {role === "student" && <td className="text-sm">{u.guardian_name ?? "—"}</td>}
-              <td className="text-sm text-muted">{u.last_login ? relTime(u.last_login) : t("Never")}</td>
+              <td className="text-sm sm:min-w-[11rem]">{u.classes ?? u.teaching ?? "—"}</td>
+              {role === "student" && <td className="text-sm sm:max-lg:hidden">{u.guardian_name ?? "—"}</td>}
+              <td className="text-sm text-muted sm:max-lg:hidden">{u.last_login ? relTime(u.last_login) : t("Never")}</td>
               <td><Chip tone={u.status === "active" ? "success" : "muted"}>{t(u.status)}</Chip></td>
               <td><button className="btn btn-ghost btn-sm" onClick={() => setEdit(u)}>{t("Edit")}</button></td>
             </tr>))}
@@ -46,7 +47,7 @@ function UserModal({ u, onClose }: { u: any; onClose: () => void }) { const t = 
   const isNew = !u.id; const me = useAuth().user;
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api.get("/classes") });
   const [f, setF] = useState<any>({ name: u.name ?? "", email: u.email ?? "", role: u.role ?? "student", year_level: u.year_level ?? "", guardian_name: u.guardian_name ?? "", guardian_email: u.guardian_email ?? "", guardian_phone: u.guardian_phone ?? "", class_ids: [] as string[] });
-  const [temp, setTemp] = useState<string | null>(null); const [confirm, setConfirm] = useState<null | "disable" | "reset">(null);
+  const [temp, setTemp] = useState<string | null>(null); const [confirm, setConfirm] = useState<null | "disable" | "reset" | "delete">(null);
   const toast = useToast(); const qc = useQueryClient();
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const done = () => qc.invalidateQueries({ queryKey: ["admin-users"] });
@@ -65,9 +66,11 @@ function UserModal({ u, onClose }: { u: any; onClose: () => void }) { const t = 
       <p className="text-sm">{t("Share this with {name} privately. They'll be asked to choose a new one when they sign in. It won't be shown again.", { name: f.name })}</p>
       <div className="mt-3 flex items-center gap-2"><code className="pxc bg-sunken px-3 py-2 font-mono text-lg tracking-wide">{temp}</code><button className="btn btn-soft btn-sm" onClick={() => { navigator.clipboard.writeText(temp); toast.ok("Copied."); }}>{t("Copy")}</button></div>
     </Modal>);
+  if (confirm === "delete") return <DeleteForever kind="users" id={u.id} onClose={() => setConfirm(null)} onDone={onClose}
+    instead={u.status === "active" ? { label: "Disable instead", text: "Disabling stops them signing in and keeps everything. You can enable the account again at any time.", run: status } : undefined} />;
   return (
-    <Modal open onClose={onClose} title={isNew ? "Add person" : `Edit ${u.name}`} footer={<>
-      {!isNew && u.id !== me?.id && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setConfirm("disable")}>{u.status === "active" ? t("Disable") : t("Enable")}</button>}
+    <Modal open onClose={onClose} title={isNew ? "Add person" : t("Edit {name}", { name: u.name })} footer={<>
+      {!isNew && u.id !== me?.id && <span className="mr-auto flex flex-wrap gap-2"><button className="btn btn-ghost text-danger" onClick={() => setConfirm("delete")}><Icon name="trash" size={14} />{t("Delete")}</button><button className="btn btn-ghost" onClick={() => setConfirm("disable")}>{u.status === "active" ? t("Disable") : t("Enable")}</button></span>}
       {!isNew && <button className="btn btn-ghost" onClick={() => setConfirm("reset")}>{t("Reset password")}</button>}
       <button className="btn btn-primary" disabled={!f.name || !f.email} onClick={save}>{isNew ? t("Create") : t("Save")}</button></>}>
       <div className="space-y-3">

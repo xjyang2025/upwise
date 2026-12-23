@@ -15,7 +15,7 @@ export default function Insights() { const t = useT();
   if (classes.data && !classes.data.length) return <><PageHeader title="Insights" /><Empty title="No classes yet" icon="chart">{t("Once you have a class with marked work, its progress shows here.")}</Empty></>;
   return (
     <div className="space-y-5">
-      <PageHeader title="Insights" sub="From released marks, registers and practice." actions={<select className="input w-auto min-w-[14rem]" aria-label={t("Class")} value={id ?? ""} onChange={(e) => setSp({ class: e.target.value }, { replace: true })}>{(classes.data ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>} />
+      <PageHeader title="Insights" sub="From released marks, registers and practice." actions={<select className="input w-auto min-w-[14rem] max-w-full truncate" aria-label={t("Class")} value={id ?? ""} onChange={(e) => setSp({ class: e.target.value }, { replace: true })}>{(classes.data ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>} />
       <Query q={q}>{(d) => {
         const marked = d.assignments.filter((a: any) => a.average !== null), weak = [...d.topics].filter((x: any) => x.mastery !== null && x.mastery < 70).sort((a: any, b: any) => a.mastery - b.mastery);
         const falling = d.students.filter((s: any) => s.change !== null && s.change <= -8);

@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { api, qs } from "../lib/api";
 import { useT } from "../lib/i18n";
 import { Icon, IconTile, PxDots } from "./ui";
-import { Spot } from "./Scenery";
 
 type Hit = { type: string; id: string; title: string; sub?: string | null; link: string; icon?: string };
 const KIND: Record<string, [string, string, string]> = {
@@ -75,7 +74,7 @@ export function CommandPalette({ open, onClose, pages, role }: { open: boolean; 
                 </li>
               </React.Fragment>);
           })}
-          {!hits.length && !waiting && <li className="flex flex-col items-center px-4 py-8 text-center"><Spot name="search" size={120} /><p className="mt-1 font-display font-extrabold">{t("Nothing matches “{q}”", { q: text })}</p><p className="text-sm text-muted">{t("Try a shorter word, or part of a title or name.")}</p></li>}
+          {!hits.length && !waiting && <li className="flex flex-col items-center px-4 py-8 text-center"><p className="mt-1 font-display font-extrabold">{t("Nothing matches “{q}”", { q: text })}</p><p className="text-sm text-muted">{t("Try a shorter word, or part of a title or name.")}</p></li>}
         </ul>
       </div>
     </div>, document.body);

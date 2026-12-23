@@ -11,7 +11,7 @@ export default function Materials() { const t = useT();
   const [search, setSearch] = useState("");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="file" tone="sky" title="Materials" sub="Notes, worksheets and resources from your lessons." actions={<SearchBox value={search} onChange={setSearch} label="Search materials" />} />
+      <PageHeader icon="file" tone="sky" sticker="papers" title="Materials" sub="Notes, worksheets and resources from your lessons." actions={<SearchBox value={search} onChange={setSearch} label="Search materials" />} />
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !search || `${m.title} ${m.topic_title ?? ""} ${m.course_name}`.toLowerCase().includes(search.toLowerCase()));
         const groups = Array.from(new Set(rows.map((m) => m.course_name)));
@@ -23,7 +23,7 @@ export default function Materials() { const t = useT();
             <Cols cols={{ xs: 1, md: 2, xxl: 3 }} g={2}>{rows.filter((m) => m.course_name === g).map((m) => (
               <Link key={m.id} to={`/materials/${m.id}`} className="card lift flex h-full items-center gap-3 p-3">
                 <IconTile name={/png|jpe?g|webp/.test(m.ext ?? "") ? "image" : /pptx?/.test(m.ext ?? "") ? "screen" : "file"} tone="sky" size={40} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{m.title}</span><span className="text-xs text-muted">{m.topic_title ?? t("General")} · {fmtDate(m.created_at)}{m.ext ? ` · ${m.ext.toUpperCase()}` : ""}</span></span>
+                <span className="min-w-0 flex-1 basis-40"><span className="line-clamp-2 font-semibold leading-snug [overflow-wrap:anywhere]">{m.title}</span><span className="text-xs text-muted">{m.topic_title ?? t("General")} · {fmtDate(m.created_at)}{m.ext ? ` · ${m.ext.toUpperCase()}` : ""}</span></span>
                 {!m.viewed && <Chip tone="pink">{t("New")}</Chip>}{m.activities > 0 && <Chip tone="success">{t(m.activities > 1 ? "{n} games" : "{n} game", { n: m.activities })}</Chip>}
               </Link>))}</Cols>
           </section>))}</Window>;

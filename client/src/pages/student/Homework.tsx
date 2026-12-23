@@ -3,8 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dueLabel, fmtDateTime, pct, relTime } from "../../lib/format";
-import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Vignette, Window } from "../../components/ui";
+import { AttachedMaterials, Chip, Cols, RichText, Confirm, Empty, FileDrop, Icon, IconTile, Notice, PageHeader, ProgressBar, Query, Section, Tabs, TILE, useToast, Window } from "../../components/ui";
 import { FileLink } from "../../components/FileViewer";
+import { PaperLabel, praise, Sticker } from "../../components/Scenery";
 import { useT } from "../../lib/i18n";
 
 const KIND_ICON: Record<string, string> = { questions: "note", essay: "pencil", file: "upload", offline: "file", activity: "puzzle" };
@@ -26,7 +27,7 @@ export function HomeworkList() { const t = useT();
   const [tab, setTab] = useState<"todo" | "done" | "all">("todo");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="note" tone="peach" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
+      <PageHeader icon="note" tone="peach" sticker="pen" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
       <Query q={q}>{(list: any[]) => {
         const todo = list.filter((a) => !isDone(a)), done = list.filter(isDone);
         const overdue = todo.filter((a) => new Date(a.due_at) < new Date()).length;
@@ -167,7 +168,7 @@ function Pending({ a, s, preview }: { a: any; s: any; preview?: boolean }) { con
   return (
     <Section>
       <div className="flex flex-wrap items-start gap-4">
-        <Vignette seed="handed-in" pick={0} size={76} />
+        <Sticker name="coffee" size={92} tilt={-4} />
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl font-semibold">{t("Handed in {when}", { when: relTime(s.submitted_at) })}{s.is_late && <span className="ml-2"><Chip tone="warn">{t("Late")}</Chip></span>}</h3>
           <p className="text-sm text-muted">{s.auto_submitted ? `${t(s.submit_reason)}. ` : ""}{t("Your teacher checks every mark before you see it, so results appear once they release them.")}</p>
@@ -196,8 +197,9 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}><span className="num text-3xl">{p}%</span></div>
         <div><div className="num text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
+        <Sticker name={praise(p)} size={96} tilt={5} className="ml-auto mr-2 max-sm:hidden" />
       </div>
-      {s.feedback && <div className="mb-4 card-flat p-3.5"><div className="eyebrow mb-1">{t("Teacher's feedback")}</div><p className="whitespace-pre-wrap">{s.feedback}</p></div>}
+      {s.feedback && <div className="mb-4 card-flat p-3.5"><PaperLabel className="mb-2">{t("Teacher's feedback")}</PaperLabel><p className="whitespace-pre-wrap">{s.feedback}</p></div>}
       {s.rubric_scores && a.rubric && (
         <table className="tbl mb-4"><thead><tr><th>{t("Criterion")}</th><th className="text-right">{t("Score")}</th></tr></thead><tbody>
           {a.rubric.criteria.map((c: any) => <tr key={c.id}><td><b>{c.label}</b><div className="text-xs text-muted">{c.description}</div></td><td className="text-right font-semibold">{s.rubric_scores[c.id] ?? "—"} / {c.max}</td></tr>)}
@@ -379,7 +381,7 @@ function EssayStart({ a, kept }: { a: any; kept?: any }) { const t = useT();
       {mode === "online" ? (
         <div>
           {a.writing ? <p className="mb-2 font-semibold text-lilac-ink">{t("You've already started — your work is saved.")} {a.writing.remaining_ms !== null ? t("The timer kept running on the server.") : ""}</p>
-            : e.time_limit_min ? <p className="mb-2 text-sm"><b>{t("The timer starts when you press Start")}</b> {e.grace_min ? t("and keeps running even if you close the page. When it ends, your work is handed in automatically after a {n}-minute grace period.", { n: e.grace_min }) : t("and keeps running even if you close the page. When it ends, your work is handed in automatically.")}</p> : null}
+            : e.time_limit_min ? <p className="mb-2 flex items-center gap-3 text-sm"><Sticker name="hourglass" size={64} /><span><b>{t("The timer starts when you press Start")}</b> {e.grace_min ? t("and keeps running even if you close the page. When it ends, your work is handed in automatically after a {n}-minute grace period.", { n: e.grace_min }) : t("and keeps running even if you close the page. When it ends, your work is handed in automatically.")}</span></p> : null}
           <Link to={`/write/${a.id}`} className="btn btn-primary"><Icon name="edit" size={14} /> {a.writing ? t("Continue writing") : t("Start writing")}</Link>
         </div>
       ) : <UploadForm a={a} kept={kept} accept=".pdf,.doc,.docx,.txt" inline hint="Word or PDF, up to the size limit." />}

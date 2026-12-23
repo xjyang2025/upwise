@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { dateLocale, fmtDate, money } from "../../lib/format";
 import { tr, useT } from "../../lib/i18n";
 import { Avatar, Chip, Confirm, Empty, Field, Icon, Modal, PageHeader, Query, SearchBox, Section, Stat, Tabs, useToast } from "../../components/ui";
@@ -28,7 +29,7 @@ export default function Payments() {
 }
 
 /** The tutor's own students, or everyone when an administrator opens it from Fees. */
-export function PaymentsBoard() { const t = useT();
+export function PaymentsBoard() { const t = useT(); const role = useAuth().user?.role;
   const [sp, setSp] = useSearchParams();
   const [month, setMonth] = useState(today().slice(0, 7)); const [view, setView] = useState<"students" | "received">("students"); const [only, setOnly] = useState<"all" | "owing">("all"); const [s, setS] = useState("");
   const [rec, setRec] = useState<any>(sp.get("new") === "1" ? {} : null); const [plan, setPlan] = useState<any>(null); const [open, setOpen] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function PaymentsBoard() { const t = useT();
         <h2 className="min-w-0 text-center sm:min-w-[9.5rem] font-display text-lg font-semibold">{monthName(month)}</h2>
         <button className="btn btn-soft btn-sm btn-icon" onClick={() => setMonth(shift(month, 1))} aria-label={t("Next month")}><Icon name="arrow" size={14} /></button>
         {month !== d.this_month && <button className="btn btn-ghost btn-sm" onClick={() => setMonth(d.this_month)}>{t("This month")}</button>}
-        <button className="btn btn-primary ml-auto max-sm:!px-3" disabled={!all.length} onClick={() => setRec({})}><Icon name="plus" size={15} />{t("Record payment")}</button>
+        <button className="btn btn-primary ml-auto max-sm:w-full" disabled={!all.length} onClick={() => setRec({})}><Icon name="plus" size={15} />{t("Record payment")}</button>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 [&_.icon-tile]:hidden sm:[&_.icon-tile]:grid">
         <Stat label="Received" value={money(d.received_cents, cur)} sub={monthName(month)} icon="coin" tone="sage" />
@@ -56,7 +57,7 @@ export function PaymentsBoard() { const t = useT();
           <Tabs tabs={[["students", "Students"], ["received", "Payments received"]]} value={view} onChange={setView} />
           {view === "students" && <div className="flex flex-wrap items-center gap-2"><Tabs tabs={[["all", "All"], ["owing", t("To pay ({n})", { n: owing.length })]]} value={only} onChange={setOnly} /><SearchBox value={s} onChange={setS} label="Find a student" placeholder="Find a student…" /></div>}
         </div>
-        {view === "received" ? <Received month={month} cur={cur} me={d.me} /> : !all.length ? <Empty title="No students to bill yet" icon="coin" action={<Link className="btn btn-primary" to="/teach/students?new=1">{t("Add student")}</Link>}>{t("Add a student and choose how they pay. Their payments appear here.")}</Empty>
+        {view === "received" ? <Received month={month} cur={cur} me={d.me} admin={role === "admin"} /> : !all.length ? <Empty title="No students to bill yet" icon="coin" action={<Link className="btn btn-primary" to="/teach/students?new=1">{t("Add student")}</Link>}>{t("Add a student and choose how they pay. Their payments appear here.")}</Empty>
           : !rows.length ? <Empty compact title={only === "owing" ? "Everyone has paid" : "No one matches"} icon={only === "owing" ? "check" : "search"} /> : <>
           <div className="hidden overflow-x-auto md:block"><table className="tbl"><thead><tr><th className="!pl-5">{t("Student")}</th><th>{t("How they pay")}</th><th>{t("Charged for")}</th><th className="text-right">{t("Paid")}</th><th>{t("Status")}</th><th className="!pr-5"><span className="sr-only">{t("Actions")}</span></th></tr></thead><tbody>
             {rows.map((r) => <tr key={keyOf(r)}>
@@ -182,12 +183,32 @@ function Account({ r, month, cur, me, onClose, onPay, onPlan }: { r: any; month:
 }
 
 /** Money as it came in. */
-function Received({ month, cur, me }: { month: string; cur: string; me: string }) {
-  const q = useQuery({ queryKey: ["pay-history", month], queryFn: () => api.get<any[]>(`/pay/history?month=${month}`) });
-  return <Query q={q}>{(l: any[]) => !l.length ? <Empty compact title="No payments this month" icon="coin" /> : <History l={l} cur={cur} me={me} />}</Query>;
+function Received({ month, cur, me, admin }: { month: string; cur: string; me: string; admin?: boolean }) {
+  const [every, setEvery] = useState(false);
+  const q = useQuery({ queryKey: ["pay-history", every ? "all" : month], queryFn: () => api.get<any[]>(`/pay/history${every ? "" : `?month=${month}`}`) });
+  return <>{admin && <div className="flex justify-end px-5 pb-1"><Tabs tabs={[["month", monthName(month)], ["all", "All months"]]} value={every ? "all" : "month"} onChange={(v) => setEvery(v === "all")} /></div>}<Query q={q}>{(l: any[]) => !l.length ? <Empty compact title={every ? "No payments yet" : "No payments this month"} icon="coin" /> : admin ? <Clearable key={every ? "all" : month} l={l} cur={cur} me={me} /> : <History l={l} cur={cur} me={me} />}</Query></>;
 }
-function History({ l, cur, me }: { l: any[]; cur: string; me: string }) { const t = useT();
-  return <ul className="rows px-5 pb-4">{l.map((p) => <li key={p.id} className="flex items-baseline justify-between gap-3 !py-3"><span className="min-w-0"><b className="block font-semibold">{p.student_name}</b><span className="text-sm text-muted">{[fmtDate(p.paid_on), t(METHODS[p.method]), p.month ? t("for {month}", { month: monthName(p.month) }) : "", p.class_name, p.note, p.recorded_by !== me ? t("recorded by {name}", { name: p.recorded_by_name }) : ""].filter(Boolean).join(" · ")}</span></span><b className="num">{money(p.amount_cents, cur)}</b></li>)}</ul>; }
+/** For administrators: pick payments recorded by mistake, see the total and whose they are, then delete them together. */
+function Clearable({ l, cur, me }: { l: any[]; cur: string; me: string }) { const t = useT();
+  const [on, setOn] = useState<Set<string>>(new Set()); const [ask, setAsk] = useState(false); const [busy, setBusy] = useState(false); const toast = useToast(); const qc = useQueryClient();
+  const picked = l.filter((p) => on.has(p.id)), total = picked.reduce((a, p) => a + p.amount_cents, 0);
+  const whose = [...picked.reduce((m, p) => m.set(p.student_id, { name: p.student_name, n: (m.get(p.student_id)?.n ?? 0) + 1, c: (m.get(p.student_id)?.c ?? 0) + p.amount_cents }), new Map<string, any>()).values()];
+  const flip = (id: string) => setOn((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
+  const go = async () => { setBusy(true); try { const r = await api.post<any>("/admin/fees/payments/delete", { ids: picked.map((p) => p.id), total_cents: total }); toast.ok(t("{n} payments deleted.", { n: r.deleted })); setOn(new Set()); setAsk(false); } catch (e) { toast.err(e); setAsk(false); } finally { setBusy(false); qc.invalidateQueries(); } };
+  return <>
+    <div className="mx-5 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-edge py-2">
+      <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" className="h-4 w-4" checked={picked.length === l.length} onChange={(e) => setOn(new Set(e.target.checked ? l.map((p) => p.id) : []))} />{t("Select all")}</label>
+      {picked.length ? <span className="flex flex-wrap items-center gap-3 text-sm"><span>{t("{n} selected", { n: picked.length })} · <b className="num">{money(total, cur)}</b></span><button className="btn btn-danger btn-sm" onClick={() => setAsk(true)}><Icon name="trash" size={13} />{t("Delete selected")}</button></span> : <span className="text-sm text-muted">{t("Recorded by mistake? Select payments to delete them.")}</span>}
+    </div>
+    <History l={l} cur={cur} me={me} pick={{ on, flip }} />
+    <Confirm open={ask} danger busy={busy} title={t("Delete {n} payment records?", { n: picked.length })} confirmLabel="Delete for good" onClose={() => setAsk(false)} onConfirm={go}>
+      <p>{t("The students' balances go back to what they were before these were recorded. This can't be undone.")}</p>
+      <ul className="rows mt-3 max-h-60 overflow-auto rounded-xl bg-sunken px-4">{whose.map((w) => <li key={w.name} className="flex justify-between gap-3 !py-2 text-sm"><span className="min-w-0">{w.name} <span className="text-muted">× {w.n}</span></span><b className="num">{money(w.c, cur)}</b></li>)}</ul>
+      <p className="mt-3 flex justify-between px-4 font-semibold"><span>{t("Total")}</span><span className="num">{money(total, cur)}</span></p>
+    </Confirm></>;
+}
+function History({ l, cur, me, pick }: { l: any[]; cur: string; me: string; pick?: { on: Set<string>; flip: (id: string) => void } }) { const t = useT();
+  return <ul className="rows px-5 pb-4">{l.map((p) => <li key={p.id} className="flex items-baseline gap-3 !py-3">{pick && <input type="checkbox" className="h-4 w-4 shrink-0 self-center" checked={pick.on.has(p.id)} onChange={() => pick.flip(p.id)} aria-label={`${p.student_name}, ${money(p.amount_cents, cur)}, ${fmtDate(p.paid_on)}`} />}<span className="min-w-0 flex-1"><b className="block font-semibold">{p.student_name}</b><span className="text-sm text-muted">{[fmtDate(p.paid_on), t(METHODS[p.method]), p.month ? t("for {month}", { month: monthName(p.month) }) : "", p.class_name, p.note, p.recorded_by !== me ? t("recorded by {name}", { name: p.recorded_by_name }) : ""].filter(Boolean).join(" · ")}</span></span><b className="num">{money(p.amount_cents, cur)}</b></li>)}</ul>; }
 
 /** On a student's own page: how they pay and what is left, with a button to record a payment. */
 export function StudentPayments({ id }: { id: string }) { const t = useT(); const month = today().slice(0, 7); const [rec, setRec] = useState<any>(null);

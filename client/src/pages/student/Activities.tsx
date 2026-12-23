@@ -13,7 +13,7 @@ export default function Activities() { const t = useT();
   const [course, setCourse] = useState("");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="puzzle" tone="lilac" title="Practice" sub="Games and quizzes your teachers made from your lesson materials." />
+      <PageHeader icon="puzzle" tone="lilac" sticker="bulb" title="Practice" sub="Games and quizzes your teachers made from your lesson materials." />
       <Query q={q}>{(list: any[]) => {
         const courses = Array.from(new Map(list.map((a) => [a.course_id, a.course_name])).entries());
         const rows = list.filter((a) => !course || a.course_id === course);

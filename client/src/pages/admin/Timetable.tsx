@@ -60,7 +60,7 @@ function Body({ d, view, cursor, start, selected, onSelect }: { d: any; view: Vi
   return (
     <div className="cal-fill !grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)]">
       <div className="cal-fill min-w-0">
-        {view === "month" ? <MonthGrid cursor={cursor} items={items} selected={selected} onSelect={onSelect} emptyLabel="No class" />
+        {view === "month" ? <MonthGrid cursor={cursor} items={items} selected={selected} onSelect={onSelect} />
           : <WeekColumns days={Array.from({ length: 7 }, (_, i) => addDays(start, i))} items={items} />}
       </div>
       <aside className="cal-aside space-y-4">

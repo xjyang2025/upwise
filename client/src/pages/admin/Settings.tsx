@@ -49,7 +49,7 @@ function SettingsForm({ d }: { d: any }) { const t = useT();
       </Section>}
       {tab === "rewards" && <>
         <Section title="Rewards" icon="coin" tone="butter" action={<span className="text-xs text-muted">{t("Rewards are given once per piece of work.")}</span>}>
-          <table className="tbl"><thead><tr><th>{t("For")}</th><th className="w-28">{t("XP")}</th><th className="w-28">{t("Coins")}</th><th className="w-28">{t("Threshold %")}</th></tr></thead><tbody>
+          <table className="tbl tbl-wide"><thead><tr><th>{t("For")}</th><th className="w-28">{t("XP")}</th><th className="w-28">{t("Coins")}</th><th className="w-28">{t("Threshold %")}</th></tr></thead><tbody>
             {Object.keys(REWARD_LABEL).map((k) => <tr key={k}><td>{t(REWARD_LABEL[k])}</td>
               <td><input className="input h-8" type="number" min={0} value={s.rewards[k].xp} onChange={(e) => upd("rewards", { [k]: { ...s.rewards[k], xp: num(e.target.value) } })} aria-label={`${REWARD_LABEL[k]} XP`} /></td>
               <td><input className="input h-8" type="number" min={0} value={s.rewards[k].coins} onChange={(e) => upd("rewards", { [k]: { ...s.rewards[k], coins: num(e.target.value) } })} aria-label={`${REWARD_LABEL[k]} coins`} /></td>
@@ -61,7 +61,7 @@ function SettingsForm({ d }: { d: any }) { const t = useT();
           </div>
         </Section>
         <Section title="Daily missions" icon="flag" tone="pink">
-          <table className="tbl"><thead><tr><th>{t("Mission")}</th><th>{t("Type")}</th><th className="w-20">{t("Target")}</th><th className="w-20">{t("XP")}</th><th className="w-20">{t("Coins")}</th><th /></tr></thead><tbody>
+          <table className="tbl tbl-wide"><thead><tr><th>{t("Mission")}</th><th>{t("Type")}</th><th className="w-20">{t("Target")}</th><th className="w-20">{t("XP")}</th><th className="w-20">{t("Coins")}</th><th /></tr></thead><tbody>
             {s.missions.map((m: any, i: number) => {
               const set = (p: any) => setS({ ...s, missions: s.missions.map((x: any, j: number) => (j === i ? { ...x, ...p } : x)) });
               return <tr key={i}><td><input className="input h-8" value={m.label} onChange={(e) => set({ label: e.target.value })} aria-label={t("Label")} /></td>
@@ -81,7 +81,7 @@ function SettingsForm({ d }: { d: any }) { const t = useT();
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.pets.allowBreedSwitch} onChange={(e) => upd("pets", { allowBreedSwitch: e.target.checked })} /> {t("Students can change their pet's look (a cat stays a cat, a dog stays a dog)")}</label>
         </Section>
         <Section title="Shop items" icon="bag" tone="butter">
-          <table className="tbl"><thead><tr><th>{t("Item")}</th><th>{t("Category")}</th><th>{t("Level")}</th><th className="w-28">{t("Price")}</th><th>{t("On sale")}</th></tr></thead><tbody>
+          <table className="tbl tbl-wide"><thead><tr><th>{t("Item")}</th><th>{t("Category")}</th><th>{t("Level")}</th><th className="w-28">{t("Price")}</th><th>{t("On sale")}</th></tr></thead><tbody>
             {d.catalog.filter((i: any) => i.price !== null).map((i: any) => {
               const off = s.shop.disabled.includes(i.code); const price = s.shop.priceOverrides[i.code] ?? i.price;
               return <tr key={i.code}><td>{t(i.name)}</td><td className="text-sm capitalize">{t(i.category)}</td><td>{i.level}</td>

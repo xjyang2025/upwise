@@ -15,6 +15,15 @@ sheet and that its licence allows use in a public web app. This repository is pu
 
 Sheets that carry an artist's name or show a known character were left out.
 
+## Stickers
+
+`client/public/art/sticker/` holds pictures cut from the image sheets the project owner supplied: study icons, a ribbon badge, an hourglass and a speech bubble, potted plants, a smiling face and a blank paper label. The waving cats come from `wave/`. The background was removed and a white edge added; nothing was redrawn.
+**Who made these sheets, and whether they may be used in a public app, is not known.** Check before opening the app to students.
+
+Left out: anything signed, watermarked or credited to an artist, film, game and brand characters, and photo cut-outs.
+Use them with `Sticker` in `client/src/components/Scenery.tsx`. They belong on empty pages, results and the headings of student pages; tutor and administrator work pages stay plain.
+`praise()` picks the one shown beside a mark. A low mark gets a plant, never a sad face. Text goes on `PaperLabel` as real text, so it can be translated.
+
 ## The room
 
 - One flat, front-on room for every pet: 192 by 112 room pixels, saved at 8 times that size. Nothing is isometric.

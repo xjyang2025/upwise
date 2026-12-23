@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { Chip, Coin, Cols, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
+import { Sticker } from "../../components/Scenery";
 import { Art, EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim, type PetPlace } from "../../components/Pet";
 import { fmtDate } from "../../lib/format";
 import { useT } from "../../lib/i18n";
@@ -134,7 +135,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
             {([["Health", p.health, p.health < 60 ? "danger" : "success", "pulse"], ["Food", p.hunger, p.hunger <= 25 ? "warn" : "peach", "bone"], ["Happiness", p.happiness, "pink", "heart"], ["Energy", p.energy, "sky", "bolt"]] as [string, number, string, string][]).filter(([l]) => !(l === "Health" && p.gentle)).map(([l, v, tone, ic]) => (
               <div key={l} className="grid grid-cols-[1.5rem_5.5rem_1fr_2.25rem] items-center gap-2"><span className="text-muted"><Icon name={ic} size={16} /></span><span className="text-sm font-semibold">{t(l)}</span><ProgressBar value={v} tone={tone} label={`${t(l)} ${v}%`} /><span className="num text-right text-sm">{v}</span></div>))}
           </section>
-          <section className="card p-5"><div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-peach-soft text-streak"><Icon name="flame" size={22} /></span><div className="min-w-0 flex-1"><p className="font-display text-lg font-extrabold leading-tight">{t(p.streak === 1 ? "Fed 1 day in a row" : "Fed {n} days in a row", { n: p.streak })}</p>
+          <section className="card p-5"><div className="flex items-center gap-3"><Sticker name={p.streak >= 14 ? "bluebells" : p.streak >= 7 ? "daisies" : p.streak >= 3 ? "cactus" : "catpot"} size={64} /><div className="min-w-0 flex-1"><p className="font-display text-lg font-extrabold leading-tight">{t(p.streak === 1 ? "Fed 1 day in a row" : "Fed {n} days in a row", { n: p.streak })}</p>
             {p.next_reward && <p className="text-sm text-muted">{t(p.next_reward.at - p.streak === 1 ? "1 more day for {coins} coins and {food} meals" : "{n} more days for {coins} coins and {food} meals", { n: p.next_reward.at - p.streak, coins: p.next_reward.coins, food: p.next_reward.food })}</p>}</div></div>
             <div className="mt-3 flex gap-1" aria-hidden="true">{Array.from({ length: Math.min(14, p.next_reward?.at ?? 14) }, (_, k, of = Math.min(14, p.next_reward?.at ?? 14)) => <i key={k} className={`h-2 flex-1 rounded-full ${k < Math.round((p.streak / (p.next_reward?.at ?? 14)) * of) ? "bg-streak" : "bg-plum/10"}`} />)}</div>
             <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted"><span>{p.rest_days > 0 ? t(Number(p.rest_days) === 1 ? "1 rest day saved for a day you miss" : "{n} rest days saved for days you miss", { n: p.rest_days }) : t("7 days in a row earn a rest day")}</span>{!p.paused && <button className="link" onClick={() => setAsk(true)}>{t("Going away?")}</button>}</p></section>

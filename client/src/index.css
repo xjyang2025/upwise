@@ -79,6 +79,7 @@ img, svg { max-width: 100%; }
 
   /* Panel: a white card opened by a tinted heading band. `--band` picks the planner colour. */
   .panel { @apply frame bg-surface relative flex min-w-0 flex-col; --band: var(--sunken); --band-ink: var(--ink); }
+  .empty-box { @apply frame bg-surface; } .panel .empty-box, .card .empty-box { background: none; border: 0; box-shadow: none; }
   .panel-head { @apply flex flex-wrap items-center gap-x-2.5 gap-y-1.5; margin: .5rem .5rem 0; padding: .4rem .5rem .4rem .8rem; min-height: 2.75rem; border-radius: .75rem; background: rgb(var(--band)); color: rgb(var(--band-ink)); }
   .panel-head .h2 { color: inherit; font-size: 1.0625rem; }
   .panel-head .btn-quiet { color: inherit; } .panel-head .btn-quiet:hover { background: rgb(var(--surface) / .7); }
@@ -201,6 +202,7 @@ img, svg { max-width: 100%; }
 .side { --nav-ink: rgb(var(--muted)); --nav-strong: rgb(var(--ink)); --nav-hover: rgb(var(--plum) / .06); --nav-on: rgb(var(--primary-soft)); --nav-on-ink: rgb(var(--primary-ink)); background: rgb(var(--surface)); border-right: 1px solid rgb(var(--line)); }
 .night .side { --nav-hover: rgb(255 255 255 / .06); }
 .nav-item { @apply relative flex items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-semibold; min-height: 2.5rem; color: var(--nav-ink, rgb(var(--muted))); transition: background-color .15s, color .15s; }
+@media (min-width: 1024px) and (max-height: 860px) { .side .nav-item { min-height: 2.05rem; } .side .nav-group { margin-top: .5rem; padding-bottom: .1rem; } }
 .nav-item:hover { color: var(--nav-strong, rgb(var(--ink))); background: var(--nav-hover, rgb(var(--sunken))); }
 .nav-item .nav-ico { @apply grid shrink-0 place-items-center; width: 1.25rem; transition: transform .25s var(--ease); }
 .nav-item:hover .nav-ico { transform: scale(1.12) rotate(-5deg); }
@@ -393,7 +395,21 @@ img, svg { max-width: 100%; }
 .care-paused .care-pet { filter: opacity(.85); }
 
 /* Wide tables scroll sideways on a phone instead of squeezing every column to one word per line */
-@media (max-width: 640px) { .overflow-x-auto > .tbl { min-width: 44rem; } }
+/* On a phone each row of a table becomes a small card: the first cell is its heading, and the others carry their
+   column's name (lib/tables.ts writes it on the cell). Grids that only make sense as a grid keep .tbl-wide and scroll. */
+@media (max-width: 640px) {
+  .overflow-x-auto > .tbl-wide { min-width: 40rem; }
+  .tbl:not(.tbl-wide):not(.hidden), .tbl:not(.tbl-wide):not(.hidden) > tbody { display: block; min-width: 0; }
+  .tbl:not(.tbl-wide) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl:not(.tbl-wide) > tbody > tr { display: block; padding: .75rem .875rem; border-bottom: 1px solid rgb(var(--line)); }
+  .tbl:not(.tbl-wide) > tbody > tr:last-child { border-bottom: 0; }
+  .tbl:not(.tbl-wide) > tbody > tr > td { display: flex; max-width: none; align-items: center; justify-content: flex-end; gap: .25rem 1rem; padding: .2rem 0; border: 0; background: none !important; text-align: right; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .tbl:not(.tbl-wide) > tbody > tr > td[data-label]::before { content: attr(data-label); flex: none; margin-right: auto; font-size: .8125rem; font-weight: 400; color: rgb(var(--muted)); }
+  .tbl:not(.tbl-wide) > tbody > tr > td:first-child { display: block; padding-top: 0; font-size: 1rem; text-align: left; }
+  .tbl:not(.tbl-wide) > tbody > tr > td:first-child::before { content: none; }
+  .tbl:not(.tbl-wide) > tbody > tr > td[colspan] { display: block; text-align: center; }
+  .tbl:not(.tbl-wide) > tbody > tr > td:empty { display: none; }
+}
 :where(textarea.input) { min-height: 5.25rem; }
 textarea.input { field-sizing: content; max-height: 60vh; }
 

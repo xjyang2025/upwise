@@ -1,4 +1,5 @@
 // Courses (with topics and grading weights) and their classes (teacher, schedule, fees, lessons, enrolment).
+import { DeleteForever } from "../../components/DeleteForever";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,20 +28,20 @@ export default function AdminCourses() { const t = useT();
       <PageHeader icon="book" tone="sage" title="Courses & classes" actions={<button className="btn btn-primary" onClick={() => setCourse({})}><Icon name="plus" size={14} /> {t("New course")}</button>} />
       <Query q={q}>{(cs: any[]) => !cs.length ? <Empty title="No courses yet" action={<button className="btn btn-primary" onClick={() => setCourse({})}>{t("Create the first course")}</button>} /> : (
         <div className="space-y-4">{cs.map((c) => (
-          <Section key={c.id} icon={c.icon === "calc" ? "calculator" : c.icon ?? "book"} tone={TILE[c.colour]} title={<span className="flex items-center gap-2">{c.name} <span className="text-sm font-semibold opacity-80">{c.code}</span></span>}
+          <Section key={c.id} icon={c.icon === "calc" ? "calculator" : c.icon ?? "book"} tone={TILE[c.colour]} title={<span className="flex items-center gap-2">{c.name} <span className="whitespace-nowrap text-sm font-semibold opacity-80">{c.code}</span></span>}
             action={<div className="flex gap-1"><button className="btn btn-ghost btn-sm" onClick={() => setTopics(c)}>{t("Topics ({n})", { n: c.topics.length })}</button><button className="btn btn-ghost btn-sm" onClick={() => setCourse(c)}>{t("Edit")}</button><button className="btn btn-soft btn-sm" onClick={() => setKlass({ course_id: c.id })}>{t("+ Class")}</button></div>}>
             <p className="mb-2 text-sm text-muted">{c.subject}{c.level ? ` · ${c.level}` : ""} · {t("weights:")} {Object.entries(c.grading).map(([k, v]) => `${t(k)} ${v}%`).join(", ")}</p>
             {!c.classes.length ? <p className="text-sm text-muted">{t("No classes yet.")}</p> : (
-              <div className="-mx-1 overflow-x-auto px-1"><table className="tbl min-w-[46rem]"><thead><tr><th>{t("Class")}</th><th>{t("Teacher")}</th><th>{t("When")}</th><th>{t("Location")}</th><th>{t("Students")}</th><th>{t("Fee")}</th><th>{t("Code")}</th><th /></tr></thead><tbody>
+              <div className="-mx-1 overflow-x-auto px-1"><table className="tbl sm:min-w-[40rem] lg:min-w-[50rem] sm:table-fixed"><thead><tr><th className="w-[19%]">{t("Class")}</th><th className="w-[21%] lg:w-[13%]">{t("Teacher")}</th><th className="w-[19%]">{t("When")}</th><th className="w-[8%] sm:max-lg:hidden">{t("Location")}</th><th className="w-[11%] lg:w-[8%]">{t("Students")}</th><th className="w-[10%]">{t("Fee")}</th><th className="w-[8%] sm:max-lg:hidden">{t("Code")}</th><th /></tr></thead><tbody>
                 {c.classes.map((k: any) => (
                   <tr key={k.id}>
                     <td className="font-semibold"><Link className="link" to={`/teach/classes/${k.id}`}>{k.name}</Link></td>
-                    <td>{k.teacher_name ?? <Chip tone="warn">{t("Unassigned")}</Chip>}</td>
-                    <td className="min-w-[10rem] text-sm">{srv(k.schedule) || "—"}</td>
-                    <td className="text-sm">{k.room ?? "—"}</td>
+                    <td className="[overflow-wrap:anywhere]">{k.teacher_name ?? <Chip tone="warn">{t("Unassigned")}</Chip>}</td>
+                    <td className="text-sm">{srv(k.schedule) || "—"}</td>
+                    <td className="text-sm sm:max-lg:hidden">{k.room ?? "—"}</td>
                     <td>{k.students}</td>
-                    <td className="whitespace-nowrap text-sm">{k.fee_cents ? <>{money(k.fee_cents)} <span className="text-muted">{t(FEE_PER[k.fee_mode] ?? FEE_PER.term)}</span></> : "—"}</td>
-                    <td><code className="text-xs">{k.join_code}</code></td>
+                    <td className="text-sm">{k.fee_cents ? <>{money(k.fee_cents)} <span className="text-muted">{t(FEE_PER[k.fee_mode] ?? FEE_PER.term)}</span></> : "—"}</td>
+                    <td className="sm:max-lg:hidden"><code className="whitespace-nowrap text-xs">{k.join_code}</code></td>
                     <td className="whitespace-nowrap"><button className="btn btn-ghost btn-sm" onClick={() => setEnrol(k)}>{t("Enrol")}</button><button className="btn btn-ghost btn-sm" onClick={() => setKlass(k)}>{t("Edit")}</button></td>
                   </tr>))}
               </tbody></table></div>)}
@@ -57,13 +58,14 @@ export default function AdminCourses() { const t = useT();
 function CourseModal({ c, onClose }: { c: any; onClose: () => void }) { const t = useT();
   const isNew = !c.id;
   const [f, setF] = useState<any>({ code: c.code ?? "", name: c.name ?? "", subject: c.subject ?? "", level: c.level ?? "", description: c.description ?? "", colour: c.colour ?? "primary", grading: c.grading ?? { homework: 40, quiz: 20, exam: 30, essay: 10 } });
-  const [arch, setArch] = useState(false); const toast = useToast(); const qc = useQueryClient();
+  const [arch, setArch] = useState(false); const [del, setDel] = useState(false); const toast = useToast(); const qc = useQueryClient();
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const total = Object.values(f.grading).reduce((a: number, b: any) => a + Number(b), 0);
   const save = async () => { try { if (isNew) await api.post("/courses", f); else { const { code, ...rest } = f; await api.patch(`/courses/${c.id}`, code !== c.code ? f : rest); } qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { toast.err(e); } };
   const archive = async () => { try { await api.patch(`/courses/${c.id}`, { archived: true }); qc.invalidateQueries({ queryKey: ["courses"] }); qc.invalidateQueries({ queryKey: ["archived"] }); onClose(); } catch (e) { toast.err(e); } };
+  if (del) return <DeleteForever kind="courses" id={c.id} onClose={() => setDel(false)} onDone={onClose} instead={{ label: "Archive instead", text: "Archiving hides the course and keeps every class, mark and material. You can restore it at any time.", run: archive }} />;
   return (
-    <Modal open onClose={onClose} title={isNew ? "New course" : `Edit ${c.name}`} footer={<>{!isNew && <button className="btn btn-ghost mr-auto text-danger" onClick={() => setArch(true)}>{t("Archive")}</button>}<button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.code || !f.name || !f.subject || total !== 100} onClick={save}>{t("Save")}</button></>}>
+    <Modal open onClose={onClose} title={isNew ? "New course" : t("Edit {name}", { name: c.name })} footer={<>{!isNew && <span className="mr-auto flex flex-wrap gap-2"><button className="btn btn-ghost text-danger" onClick={() => setDel(true)}><Icon name="trash" size={14} />{t("Delete")}</button><button className="btn btn-ghost" onClick={() => setArch(true)}>{t("Archive")}</button></span>}<button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.code || !f.name || !f.subject || total !== 100} onClick={save}>{t("Save")}</button></>}>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-3"><Field label="Code"><input className="input" value={f.code} onChange={set("code")} /></Field><Field label="Name"><input className="input" value={f.name} onChange={set("name")} /></Field><Field label="Subject"><input className="input" value={f.subject} onChange={set("subject")} /></Field></div>
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Level"><input className="input" value={f.level} onChange={set("level")} /></Field>
@@ -114,7 +116,7 @@ function ClassModal({ k, onClose }: { k: any; onClose: () => void }) { const t =
 /** Archived courses and classes: hidden from menus, timetable and joining, but kept — and restorable. */
 function Archived() { const t = useT();
   const q = useQuery({ queryKey: ["archived"], queryFn: () => api.get<any>("/archived") });
-  const [open, setOpen] = useState(false); const toast = useToast(); const qc = useQueryClient();
+  const [open, setOpen] = useState(false); const [del, setDel] = useState<string | null>(null); const toast = useToast(); const qc = useQueryClient();
   const restore = async (kind: "courses" | "classes", id: string, name: string) => {
     try {
       await api.patch(`/${kind}/${id}`, { archived: false });
@@ -132,7 +134,8 @@ function Archived() { const t = useT();
             <ul className="space-y-1">{d.courses.map((c: any) => (
               <li key={c.id} className="flex items-center gap-2 pxc bg-sunken px-2 py-1.5"><span className={`grid h-7 w-7 place-items-center pxc ${COLOUR_SOFT[c.colour] ?? ""}`}><Icon name={c.icon ?? "book"} size={14} /></span>
                 <span className="flex-1"><b>{c.name}</b> <span className="text-xs text-muted">{c.code} · {t(c.classes === 1 ? "{n} class" : "{n} classes", { n: c.classes })}</span></span>
-                <button className="btn btn-soft btn-sm" onClick={() => restore("courses", c.id, c.name)}><Icon name="replay" size={13} /> {t("Restore")}</button></li>))}</ul></div>}
+                <button className="btn btn-soft btn-sm" onClick={() => restore("courses", c.id, c.name)}><Icon name="replay" size={13} /> {t("Restore")}</button>
+                <button className="btn btn-ghost btn-sm text-danger" aria-label={t("Delete {name}", { name: c.name })} onClick={() => setDel(c.id)}><Icon name="trash" size={13} /> {t("Delete")}</button></li>))}</ul></div>}
           {d.classes.length > 0 && <div><h3 className="mb-1 text-sm font-semibold text-muted">{t("Classes")}</h3>
             <table className="tbl"><thead><tr><th>{t("Class")}</th><th>{t("Course")}</th><th>{t("Teacher")}</th><th>{t("Students")}</th><th>{t("Last lesson")}</th><th /></tr></thead><tbody>
               {d.classes.map((k: any) => (
@@ -142,6 +145,7 @@ function Archived() { const t = useT();
             </tbody></table>
             {d.classes.some((k: any) => k.course_archived) && <p className="mt-1 text-xs text-muted">{t("A class in an archived course shows up again once its course is restored.")}</p>}</div>}
         </div>)}
+      {del && <DeleteForever kind="courses" id={del} onClose={() => setDel(null)} onDone={() => setDel(null)} />}
     </Section>
   );
 }

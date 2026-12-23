@@ -91,7 +91,7 @@ function Notifications() {
         <div className="px-card pop-in absolute right-0 top-12 z-40 w-[min(92vw,24rem)] overflow-hidden !rounded-2xl max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] max-sm:w-auto">
           <div className="flex items-center gap-2 px-4 pb-2 pt-3.5"><h2 className="h2 flex-1">{t("Notifications")}</h2>{unread > 0 && <button className="btn-quiet !py-1 text-xs" onClick={readAll}>{t("Mark all read")}</button>}</div>
           <ul className="max-h-[60vh] overflow-y-auto pb-2">
-            {(q.data?.items ?? []).length === 0 && <li className="flex flex-col items-center p-6 text-center"><Spot name="mail" size={110} /><p className="mt-1 font-display font-extrabold">{t("All caught up")}</p></li>}
+            {(q.data?.items ?? []).length === 0 && <li className="flex flex-col items-center p-6 text-center"><Spot name="sleepy" size={84} /><p className="mt-1 font-display font-extrabold">{t("All caught up")}</p></li>}
             {(q.data?.items ?? []).map((n: any) => (
               <li key={n.id}>
                 <button onClick={() => go(n)} className={`w-full text-left flex gap-2.5 px-4 py-2.5 transition-colors hover:bg-sunken`}>

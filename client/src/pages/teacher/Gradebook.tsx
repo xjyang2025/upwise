@@ -17,7 +17,7 @@ export default function Gradebook() { const t = useT();
     <div className="flex flex-col gap-4">
       <PageHeader icon="chart" tone="sage" title="Gradebook" sub="Overall marks are weighted by category and use released marks only."
         actions={<>
-          <select className="input h-9 w-auto" aria-label={t("Class")} value={id ?? ""} onChange={(e) => nav(`/teach/gradebook/${e.target.value}`)}>{(classes.data ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
+          <select className="input h-9 w-auto max-w-full truncate" aria-label={t("Class")} value={id ?? ""} onChange={(e) => nav(`/teach/gradebook/${e.target.value}`)}>{(classes.data ?? []).map((k: any) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
           {id && <a className="btn btn-soft btn-sm" href={`/api/teach/gradebook/${id}/export.csv`} download><Icon name="download" size={14} /> {t("CSV")}</a>}
         </>} />
       {classes.data && !classes.data.length ? <Empty title="No classes yet">{t("You'll see a gradebook once you have a class.")}</Empty> : id && <Query q={q}>{(g: any) => {
@@ -38,7 +38,7 @@ export default function Gradebook() { const t = useT();
           </Window></div>
           <div className="col-lg-8 col-xl-9"><Window title={t("{name} · marks", { name: g.class.name })} icon="note" bar="sage-soft" fill bodyClass="p-0 !overflow-auto">
           {!g.columns.length ? <div className="p-4"><Empty title="No published work yet">{t("Published assignments for {name} will appear as columns.", { name: g.class.name })}</Empty></div> : (
-              <table className="tbl min-w-max">
+              <table className="tbl tbl-wide min-w-max">
                 <thead><tr><th className="sticky left-0 z-10 bg-surface">{t("Student")}</th><th>{t("Overall")}</th><th>{t("Attend.")}</th>
                   {g.columns.map((c: any) => <th key={c.id} className="max-w-[8.75rem]"><Link to={`/teach/assignments/${c.id}`} className="link block truncate" title={c.title}>{c.title}</Link><span className="text-xs font-normal capitalize text-muted">{c.category} · {fmtDate(c.due_at)}</span></th>)}</tr></thead>
                 <tbody>{g.rows.map((r: any) => (

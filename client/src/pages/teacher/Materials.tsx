@@ -22,7 +22,7 @@ export default function TMaterials() { const t = useT();
     <div className="flex flex-col gap-4">
       <PageHeader icon="file" tone="sky" title="Materials" sub="Upload notes, slides and worksheets. Each one can be turned into practice activities." actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> {t("Upload")}</button>} />
       <Window title="Material library" icon="file" bar="sky-soft" fill  bodyClass="p-0">
-      <div className="flex flex-wrap gap-1.5 border-b border-edge/60 p-3"><button className={`btn btn-sm ${!course ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse("")}>{t("All courses")}</button>{(courses.data ?? []).map((c: any) => <button key={c.id} className={`btn btn-sm ${course === c.id ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse(c.id)}>{c.name}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5 border-b border-edge/60 p-3"><button className={`btn btn-sm ${!course ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse("")}>{t("All courses")}</button>{(courses.data ?? []).map((c: any) => <button key={c.id} className={`btn btn-sm ${course === c.id ? "btn-primary" : "btn-soft"}`} onClick={() => setCourse(c.id)}><span className="max-w-[17rem] truncate">{c.name}</span></button>)}</div>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !course || m.course_id === course);
         return rows.length === 0 ? <Empty title="No materials yet" icon="file" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>{t("Upload your first")}</button>} /> : (
