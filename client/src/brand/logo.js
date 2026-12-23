@@ -1,67 +1,19 @@
-// Upwise logo: three pastel pixel sparkles (from the artwork supplied by the centre).
-// Drawn as SVG pixels so it stays crisp at every size; also used to render the app icons.
+// Upwise logo: the U is an owl. Its two arms are the ear tufts and it looks out over the curve.
+// Plain shapes with no thin lines, so it still reads at 16 px. Also used to render the app icons (scripts/icons.mjs).
 
-const ART = [
-  "..................o........",
-  ".................opo.......",
-  ".................owo.......",
-  ".................owo.......",
-  "................opcco......",
-  "................owcpoo.....",
-  "..............oowwppcoo....",
-  "...........ooommwwwppccooo.",
-  "..........ocwpmmppwpcccwwpo",
-  "....o......ooopppppcccpooo.",
-  "...opo........oopmmccooo...",
-  "...oco..........ommco......",
-  ".oowccoo........occpo......",
-  "owpppmmwo.....o..oco.......",
-  ".oocmmoo.....opo.omo.......",
-  "...omo.......owo.owo.......",
-  "...oco.......owo..o........",
-  "....o.......opcco..........",
-  "............owcpoo.........",
-  "..........oowwppcoo........",
-  ".......ooommwwwppccooo.....",
-  ".......ocommwwwppcccco.....",
-  ".......ooopppppcccpooo.....",
-  ".......oooppppmcccpooo.....",
-  "..........oopmmccooo.......",
-  "............ommco..........",
-  "............occpo..........",
-  ".............oco...........",
-  ".............omo...........",
-  ".............owo...........",
-  "..............o............",
-];
-const COL = { o: "#9293e5", c: "#b3f6ff", p: "#f6dcff", m: "#cffeda", w: "#ffffff" };
-const AW = ART[0].length, AH = ART.length, S = Math.max(AW, AH);
+const owl = (body, face) =>
+  `<path d="M12 15q20 9 40 0v20a20 20 0 0 1-40 0Z" fill="${face}"/>` +
+  `<path d="M6 4.500c5 .8 10 3.300 13.500 7.500V34.500a12.500 12.500 0 0 0 25 0V12C48 7.800 53 5.300 58 4.500v30a26 26 0 0 1-52 0Z" fill="${body}"/>` +
+  `<g class="owl-eyes"><circle cx="23.600" cy="26" r="9" fill="#edc36f"/><circle cx="40.400" cy="26" r="9" fill="#edc36f"/><circle cx="25.200" cy="26" r="4.700" fill="#26364a"/><circle cx="38.800" cy="26" r="4.700" fill="#26364a"/><circle cx="26.800" cy="24.300" r="1.500" fill="#fff"/><circle cx="40.400" cy="24.300" r="1.500" fill="#fff"/></g>` +
+  `<path d="M27.800 33.500h8.400L32 40.500Z" fill="#dd8f72"/>`;
 
-/** <rect>s for the artwork, merged into horizontal runs, centred in an S×S box. */
-function pixels(ox = (S - AW) / 2, oy = (S - AH) / 2) {
-  let out = "";
-  ART.forEach((row, y) => {
-    for (let x = 0; x < row.length; ) {
-      const ch = row[x];
-      if (ch === ".") { x++; continue; }
-      let n = 1; while (row[x + n] === ch) n++;
-      out += `<rect x="${x + ox}" y="${y + oy}" width="${n}" height="1" fill="${COL[ch]}"/>`;
-      x += n;
-    }
-  });
-  return out;
-}
-
-/** Mark for the interface. */
+/** Mark for the interface. The blue follows the theme (`--logo`), so it stays clear at night. */
 export function logoMarkSvg(size = 36, label = true) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}" width="${size}" height="${size}" shape-rendering="crispEdges" ${label ? 'role="img" aria-label="Upwise"' : 'aria-hidden="true"'}>${pixels()}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 2 56 60" width="${size}" height="${size}" ${label ? 'role="img" aria-label="Upwise"' : 'aria-hidden="true"'}>${owl("var(--logo, #4d6c8c)", "#fbf6ec")}</svg>`;
 }
 
-/** App icon on a soft lavender tile. `maskable` fills the whole square (the platform crops it). */
+/** App icon: the owl in cream on a slate blue tile. `maskable` fills the whole square (the platform crops it). */
 export function appIconSvg(px, maskable = false) {
-  const pad = maskable ? 0.3 : 0.16, box = S / (1 - 2 * pad), o = (box - S) / 2;
-  const bg = maskable
-    ? `<rect width="${box}" height="${box}" fill="#f4f1ff"/>`
-    : `<rect x="${box * 0.04}" y="${box * 0.04}" width="${box * 0.92}" height="${box * 0.92}" rx="${box * 0.22}" fill="#f4f1ff" stroke="#e3defb" stroke-width="${box * 0.012}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}" width="${px}" height="${px}"><g>${bg}</g><g shape-rendering="crispEdges">${pixels(o + (S - AW) / 2, o + (S - AH) / 2)}</g></svg>`;
+  const k = maskable ? 0.66 : 0.78, o = (64 - 64 * k) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}"><rect width="64" height="64" ${maskable ? "" : 'rx="15"'} fill="#4d6c8c"/><g transform="translate(${o} ${o - 0.4}) scale(${k})">${owl("#fffaf0", "#3f5b78")}</g></svg>`;
 }

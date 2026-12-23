@@ -23,6 +23,9 @@ export const config = {
   // The site's public address, used in links sent by email (password resets).
   // Render sets RENDER_EXTERNAL_URL itself.
   publicUrl: (env("PUBLIC_URL") || env("RENDER_EXTERNAL_URL") || "").replace(/\/+$/, ""),
+  // Sample centre only: shows one-click demo sign-in. Has no effect unless the database itself is a seeded sample
+  // centre (settings: centre.demo), so it can never open a door into a real centre.
+  demoMode: env("DEMO_MODE") === "1" || env("DEMO_MODE") === "true",
   ai: {
     provider: env("AI_PROVIDER", "none") as "anthropic" | "openai" | "none",
     anthropicKey: env("ANTHROPIC_API_KEY"),

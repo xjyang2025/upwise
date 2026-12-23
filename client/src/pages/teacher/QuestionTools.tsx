@@ -152,7 +152,7 @@ export function ImportQuestionsModal({ open, onClose, x, current, onImport }: { 
             <p className="font-semibold">{items.length ? t(items.length === 1 ? "{n} question ready to add." : "{n} questions ready to add.", { n: items.length }) : t("No questions could be read.")}{res.errors.length ? ` ${t(res.errors.length === 1 ? "{n} needs fixing." : "{n} need fixing.", { n: res.errors.length })}` : ""}</p>
             {tooMany && <p className="pxc bg-warn-soft p-2 text-sm font-semibold">{t("An activity holds up to {max} questions and this one has {n}, so only {room} more fit. Remove some, or split them into two activities.", { max: MAX_ITEMS, n: current, room: Math.max(0, room) })}</p>}
             {res.errors.length > 0 && <div className="pxc bg-danger-soft p-2 text-sm"><p className="font-semibold">{t("Not added. Fix these and check again:")}</p><ul className="mt-1 list-disc pl-5">{res.errors.map((e: any, i: number) => <li key={i}>{e.at ? <b>{e.at}</b> : null} {e.message}</li>)}</ul></div>}
-            {items.length > 0 && <ol className="max-h-64 space-y-1 overflow-auto pxc border-2 border-edge p-2 text-sm">{items.map((it, i) => (
+            {items.length > 0 && <ol className="max-h-64 space-y-1 overflow-auto pxc border border-edge p-2 text-sm">{items.map((it, i) => (
               <li key={it.id} className="flex flex-wrap items-baseline gap-2"><span className="w-6 text-muted">{i + 1}.</span>{it.kind && <Chip>{t(KIND_LABEL[it.kind] ?? it.kind)}</Chip>}<span className="min-w-0 flex-1 truncate">{summary(x.type, it)}</span>{answerOf(it) && <span className="text-xs text-success">✓ {answerOf(it)}</span>}</li>))}</ol>}
           </div>
         )}

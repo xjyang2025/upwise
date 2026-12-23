@@ -92,7 +92,7 @@ content.get("/materials", h(async (req) => {
   else courses = [...new Set(await mapAsync((await studentClassIds(u.id)), async (k) => (await one<any>("SELECT course_id FROM classes WHERE id=?", [k]))!.course_id))];
   if (q.course_id) courses = courses.filter((c) => c === q.course_id);
   if (!courses.length) return [];
-  const rows = await all<any>(`SELECT m.id, m.course_id, m.topic_id, m.lesson_id, m.title, m.description, m.kind, m.file_id, m.visible, m.created_at, m.analysis_status, m.analysis_error,
+  const rows = await all<any>(`SELECT m.id, m.course_id, m.topic_id, m.lesson_id, m.title, m.description, m.kind, m.file_id, m.link_url, m.visible, m.created_at, m.analysis_status, m.analysis_error,
     c.name course_name, c.colour, t.title topic_title, l.title lesson_title, f.original_name, f.ext, f.size, u.name uploaded_by_name,
     (SELECT COUNT(*) FROM activities a WHERE a.material_id=m.id) activities
     FROM materials m JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id LEFT JOIN lessons l ON l.id=m.lesson_id LEFT JOIN files f ON f.id=m.file_id JOIN users u ON u.id=m.uploaded_by
@@ -107,17 +107,19 @@ const MaterialMeta = z.object({
   course_id: z.string(), topic_id: z.string().nullable().optional(), lesson_id: z.string().nullable().optional(), title: z.string().trim().min(1).max(160),
   description: z.string().max(2000).nullable().optional(), kind: z.enum(["notes", "slides", "worksheet", "reading", "vocabulary", "diagram", "guide", "other"]).default("notes"),
   visible: z.coerce.boolean().optional(), body_text: z.string().max(200_000).nullable().optional(),
+  link_url: z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://").nullable().optional(),
 });
 content.post("/materials", staff, upload.single("file"), h(async (req) => {
   const raw = { ...req.body, visible: req.body.visible === undefined ? undefined : req.body.visible === "true" || req.body.visible === true };
   const b = parse(MaterialMeta, raw);
   if (!await teachesCourse(req.user!, b.course_id)) throw forbidden("You can only add materials to courses you teach.");
-  if (!req.file && !b.body_text?.trim()) throw badRequest("Attach a file or paste the material text.");
+  if (!req.file && !b.body_text?.trim() && !b.link_url) throw badRequest("Attach a file, add a link or paste the material text.");
   if (b.topic_id && !await one("SELECT 1 FROM topics WHERE id=? AND course_id=?", [b.topic_id, b.course_id])) throw badRequest("That topic belongs to another course.");
   const f = req.file ? await storeFile(req.file.buffer, req.file.originalname, req.user!.id, "material", ["pdf", "docx", "doc", "pptx", "png", "jpg", "webp", "txt"]) : null;
   const id = uid("m_");
-  await insert("materials", { id, ...b, visible: b.visible ?? true, file_id: f?.id ?? null, uploaded_by: req.user!.id, created_at: nowIso(), analysis_status: "queued" });
-  await enqueue("material.analyse", { materialId: id }, { dedupeKey: `mat:${id}` });
+  const readable = !!f || !!b.body_text?.trim(); // a web link on its own has no text of ours to read
+  await insert("materials", { id, ...b, visible: b.visible ?? true, file_id: f?.id ?? null, uploaded_by: req.user!.id, created_at: nowIso(), analysis_status: readable ? "queued" : "none" });
+  if (readable) await enqueue("material.analyse", { materialId: id }, { dedupeKey: `mat:${id}` });
   if (b.visible !== false) await notifyMaterial(id);
   await audit(req, "material.create", "material", id, { title: b.title, file: f?.original_name });
   return { id };
@@ -126,6 +128,7 @@ content.patch("/materials/:id", staff, h(async (req) => {
   const m = await one<any>("SELECT * FROM materials WHERE id=?", [req.params.id]);
   if (!m || !await teachesCourse(req.user!, m.course_id)) throw notFound();
   const b = parse(MaterialMeta.partial().omit({ course_id: true }), req.body);
+  if (b.topic_id && !await one("SELECT 1 FROM topics WHERE id=? AND course_id=?", [b.topic_id, m.course_id])) throw badRequest("That topic belongs to another course.");
   await update("materials", m.id, b);
   if (b.visible && !m.visible) await notifyMaterial(m.id);
   if (b.body_text !== undefined) { await run("UPDATE materials SET analysis_status='queued' WHERE id=?", [m.id]); await enqueue("material.analyse", { materialId: m.id }, { dedupeKey: `mat:${m.id}`, force: true }); }

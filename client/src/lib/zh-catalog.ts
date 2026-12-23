@@ -29,7 +29,7 @@ export const ZH_CATALOG: Record<string, string> = {
   // ── rarity and seasons
   "common": "普通", "rare": "稀有", "epic": "史诗", "legendary": "传说", "autumn": "秋季", "festival": "节日", "spring": "春季", "winter": "冬季",
   // ── species, moods and personalities
-  "Cat": "猫", "Dog": "狗", "Rabbit": "兔子",
+  "Cat": "猫", "Dog": "狗",
   "sleeping": "在睡觉", "tired": "累了", "hungry": "饿了", "lonely": "有点孤单", "cheerful": "很开心", "content": "很满足",
   "calm": "沉稳", "curious": "好奇", "playful": "爱玩", "brave": "勇敢",
   "Always happy to see you": "见到你总是很开心", "Loves new things to learn": "喜欢学新东西", "Patient and gentle": "耐心又温柔", "Full of energy": "精力充沛", "Never gives up": "从不放弃",

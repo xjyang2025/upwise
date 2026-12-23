@@ -13,14 +13,14 @@ test.describe("guided tours", () => {
     const tour = page.getByRole("dialog", { name: "Welcome to your desk" });
     await expect(tour).toBeVisible();
     await tour.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("dialog", { name: "Today's lessons" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Your month" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("dialog", { name: "Welcome to your desk" })).toBeVisible();
     // Step to the end.
     for (let i = 0; i < 20; i++) {
       const finish = page.getByRole("button", { name: "Finish" });
       if (await finish.isVisible()) { await finish.click(); break; }
-      await page.getByRole("button", { name: "Next" }).click();
+      await page.getByRole("button", { name: "Next", exact: true }).click();
     }
     await expect(page.locator(".tour-pop")).toHaveCount(0);
     // Saved on the account: the tour doesn't come back.
@@ -72,19 +72,19 @@ test.describe("pet room", () => {
   test("furniture can be placed, and a cleared spot stays empty", async ({ page }) => {
     await login(page, USERS.mei);
     const pet = await (await page.request.get("/api/pet")).json();
-    expect(pet.room.desk).toBeTruthy(); // new spots are filled from the free set
-    const r = await api(page, "PUT", "/room", { layout: { ...pet.room, seat: null, tabletop: "room_book_stack" } });
+    expect(pet.room.bed).toBeTruthy(); // a new home comes furnished
+    const r = await api(page, "PUT", "/room", { layout: { ...pet.room, side: null, corner: "flat_toy_basket" } });
     expect(r.status).toBe(200);
     const after = await (await page.request.get("/api/pet")).json();
-    expect(after.room.seat).toBeNull();
+    expect(after.room.side).toBeNull();
     // Items you don't own, or that don't fit the spot, are refused.
-    expect((await api(page, "PUT", "/room", { layout: { furniture: "room_fireplace" } })).status).toBe(400);
-    expect((await api(page, "PUT", "/room", { layout: { desk: "room_book_stack" } })).status).toBe(400);
+    expect((await api(page, "PUT", "/room", { layout: { storage: "flat_wardrobe" } })).status).toBe(400);
+    expect((await api(page, "PUT", "/room", { layout: { side: "flat_bookcase" } })).status).toBe(400);
     await page.goto("/pet");
     await page.getByRole("tab", { name: "Room" }).click();
-    await page.getByRole("button", { name: "Seat", exact: true }).click();
-    await page.getByRole("button", { name: "Desk chair", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Desk chair: change seat" })).toBeVisible();
+    await page.getByRole("button", { name: "By the window", exact: true }).click();
+    await page.getByRole("button", { name: "Sage armchair", exact: true }).first().click();
+    await expect(page.locator(".home-piece", { has: page.locator("img") }).and(page.getByRole("button", { name: "Sage armchair", exact: true }))).toBeVisible();
     await noErrors(page);
   });
 });

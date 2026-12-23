@@ -9,14 +9,17 @@ import { badRequest, conflict, dowOf, forbidden, notFound, nowIso, uid, zonedTim
 import { canViewCourse, isStaff, staffClassIds, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { config } from "../lib/config.js";
+import { setClassFee, thisMonth } from "../services/fees.js";
 import { classTopics, studentTopics, classStudentTopics, classAttendance, overdueHomework } from "../services/progress.js";
 import { notify } from "../services/notify.js";
+import { grant } from "../services/rewards.js";
+import { getSettings } from "../lib/settings.js";
 import { RepeatRule, describe as describeRepeat, expand } from "../lib/recurrence.js";
 
 export const academics = Router();
 const staff = requireRole("teacher", "admin");
 const admin = requireRole("admin");
-const joinCode = (prefix: string) => `${prefix.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "UP"}-${crypto.randomInt(1000, 9999)}`;
+export const joinCode = (prefix: string) => `${prefix.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase() || "UP"}-${crypto.randomInt(1000, 9999)}`;
 
 // ───────────────────────── courses
 academics.get("/courses", h(async (req) => {
@@ -155,7 +158,7 @@ const ClassBody = z.object({
   repeat: RepeatRule.nullable().optional(), alert_min: z.number().int().min(0).max(10080).nullable().optional(),
   day_of_week: z.number().int().min(0).max(6).nullable().optional(), start_time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), duration_min: z.number().int().min(15).max(480).optional(),
   term_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), term_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), fee_cents: z.number().int().min(0).optional(),
-  fee_mode: z.enum(["lesson", "month", "term"]).optional(), // how fee_cents is charged: per lesson attended, per month or per term
+  fee_mode: z.enum(["lesson", "month", "term", "custom"]).optional(), // how fee_cents is charged: per lesson attended, per month, per term, or the tutor's own arrangement
   generate_lessons: z.boolean().optional(),
 });
 academics.post("/classes", admin, h(async (req) => {
@@ -176,10 +179,13 @@ academics.patch("/classes/:id", staff, h(async (req) => {
   if (!k) throw notFound();
   if (!await teachesClass(req.user!, k.id)) throw forbidden();
   const b = parse(ClassBody.partial().extend({ archived: z.boolean().optional() }), req.body);
-  if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || b.fee_cents !== undefined || b.fee_mode !== undefined || b.archived !== undefined)) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
-  const { generate_lessons, repeat, ...rest } = b;
+  if (req.user!.role !== "admin" && (b.teacher_id !== undefined || b.course_id || ((b.fee_cents !== undefined || b.fee_mode !== undefined || b.archived !== undefined) && !(await getSettings()).centre.tutorsManage))) throw forbidden("Only administrators can change teacher, course, fees or archive classes.");
+  const { generate_lessons, repeat, fee_cents, fee_mode, ...rest } = b;
   const before = { room: k.room, link_url: k.link_url };
   await update("classes", k.id, { ...rest, ...(repeat !== undefined ? repeatCols(repeat, b.term_start ?? k.term_start) : {}) });
+  // A new fee counts from this month; months already billed keep the old one.
+  const fee = { fee_mode: fee_mode ?? k.fee_mode, fee_cents: fee_cents ?? Number(k.fee_cents), note: k.fee_note };
+  if (fee.fee_mode !== k.fee_mode || fee.fee_cents !== Number(k.fee_cents)) await setClassFee(k.id, thisMonth(), fee, req.user!.id);
   // Upcoming lessons that still use the class's old location/link follow the new one; lessons edited one by one keep theirs.
   const now = nowIso();
   if (b.room !== undefined && b.room !== before.room) await run("UPDATE lessons SET room=? WHERE class_id=? AND status='scheduled' AND starts_at>? AND COALESCE(room,'')=COALESCE(?,'')", [b.room, k.id, now, before.room]);
@@ -270,7 +276,7 @@ async function generateLessons(classId: string, replace = false): Promise<string
 }
 
 /** "Wed 27 Jan, 16:00" in the centre's time zone, for notifications. */
-const lessonWhen = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: config.timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+export const lessonWhen = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: config.timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 export async function findConflicts(teacherId: string | null, room: string | null, start: string, end: string, excludeLesson: string | null, classId?: string): Promise<string[]> {
   const rows = await all<any>(`SELECT l.id, l.title, l.starts_at, l.room, k.name class_name, k.teacher_id, u.name teacher_name FROM lessons l JOIN classes k ON k.id=l.class_id LEFT JOIN users u ON u.id = k.teacher_id
@@ -341,10 +347,14 @@ academics.get("/lessons/:id", h(async (req) => {
   const u = req.user!;
   const materials = await all<any>("SELECT id, title, kind, created_at FROM materials WHERE lesson_id=? AND (visible=1 OR ?)", [l.id, isStaff(u) ? 1 : 0]);
   const assignments = await all<any>(`SELECT a.id, a.title, a.kind, a.due_at, a.status FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id AND ac.class_id=? WHERE a.lesson_id=? ${isStaff(u) ? "" : "AND a.status='published'"}`, [l.class_id, l.id]);
-  if (u.role === "student") return { ...l, materials, assignments, my_attendance: await one("SELECT status, note FROM attendance WHERE lesson_id=? AND student_id=?", [l.id, u.id]) ?? null };
-  const roster = await all<any>(`SELECT u.id, u.name, a.status, a.note FROM enrolments e JOIN users u ON u.id=e.student_id LEFT JOIN attendance a ON a.lesson_id=? AND a.student_id=u.id
-    WHERE e.class_id=? AND (e.status='active' OR a.status IS NOT NULL) AND e.start_date <= substr(?,1,10) ORDER BY u.name`, [l.id, l.class_id, l.starts_at]);
-  return { ...l, materials, assignments, roster, can_manage: await teachesClass(u, l.class_id) };
+  if (u.role === "student") { const { notes, ...open } = l; return { ...open, materials, assignments,
+    my_feedback: await one("SELECT effort, went_well, next_step FROM lesson_feedback WHERE lesson_id=? AND student_id=?", [l.id, u.id]) ?? null,
+    request: await one<any>("SELECT id, status, reason, reply, options_json FROM reschedule_requests WHERE lesson_id=? AND student_id=? AND status!='withdrawn' ORDER BY created_at DESC LIMIT 1", [l.id, u.id]).then((r) => (r ? { ...r, options: JSON.parse(r.options_json) } : null)),
+    my_attendance: await one("SELECT status, note FROM attendance WHERE lesson_id=? AND student_id=?", [l.id, u.id]) ?? null }; }
+  const roster = await all<any>(`SELECT u.id, u.name, a.status, a.note, f.effort, f.went_well, f.next_step, f.private_note FROM enrolments e JOIN users u ON u.id=e.student_id LEFT JOIN attendance a ON a.lesson_id=? AND a.student_id=u.id LEFT JOIN lesson_feedback f ON f.lesson_id=? AND f.student_id=u.id
+    WHERE e.class_id=? AND (e.status='active' OR a.status IS NOT NULL) AND e.start_date <= substr(?,1,10) ORDER BY u.name`, [l.id, l.id, l.class_id, l.starts_at]);
+  const requests = (await all<any>("SELECT r.id, r.student_id, u.name, r.reason, r.options_json, r.created_at FROM reschedule_requests r JOIN users u ON u.id=r.student_id WHERE r.lesson_id=? AND r.status='open' ORDER BY r.created_at", [l.id])).map((r) => ({ ...r, options: JSON.parse(r.options_json) }));
+  return { ...l, materials, assignments, roster, requests, can_manage: await teachesClass(u, l.class_id) };
 }));
 
 const LessonBody = z.object({
@@ -363,6 +373,12 @@ academics.post("/classes/:id/lessons", staff, h(async (req) => {
   await audit(req, "lesson.create", "lesson", id, { conflicts: cs });
   return { id, conflicts: cs };
 }));
+/** Everyone affected hears about a new time: enrolled students, and the class's tutor when someone else moved it. */
+export async function tellLessonMoved(l: { lesson_id?: string; id: string; class_id: string; title: string; starts_at: string; teacher_id: string | null }, to: string, by: string) {
+  const title = `Lesson moved: ${l.title}`, body = `${lessonWhen(l.starts_at)} → ${lessonWhen(to)}`;
+  for (const r of await all<any>("SELECT student_id id FROM enrolments WHERE class_id=? AND status='active'", [l.class_id])) await notify(r.id, "lesson", title, body, "/calendar");
+  if (l.teacher_id && l.teacher_id !== by) await notify(l.teacher_id, "lesson", title, body, `/teach/lessons/${l.lesson_id ?? l.id}`);
+}
 academics.patch("/lessons/:id", staff, h(async (req) => {
   const l = await one<any>("SELECT l.*, k.teacher_id FROM lessons l JOIN classes k ON k.id=l.class_id WHERE l.id=?", [req.params.id]);
   if (!l || !await teachesClass(req.user!, l.class_id)) throw forbidden();
@@ -410,6 +426,9 @@ academics.put("/lessons/:id/attendance", staff, h(async (req) => {
     }
     await run("UPDATE lessons SET attendance_recorded_at=?, status=CASE WHEN status='scheduled' AND ends_at <= ? THEN 'completed' ELSE status END WHERE id=?", [nowIso(), nowIso(), l.id]);
   });
+  // Turning up counts: a small reward and food for the pet, once per lesson. Absence never costs anything.
+  const R = (await getSettings()).rewards.lessonAttended;
+  for (const r of b.records) if (r.status === "present" || r.status === "late") await grant(r.student_id, `lesson:${l.id}`, R.xp, R.coins, `Lesson: ${l.title}`, 3);
   await audit(req, "attendance.record", "lesson", l.id, { count: b.records.length });
   return { ok: true };
 }));

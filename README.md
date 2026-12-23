@@ -1,10 +1,10 @@
 # Upwise
 
-Upwise is a learning platform for tuition centres. It has three roles:
+Upwise is a learning platform for private tutors, teaching one-to-one or in groups. It has three roles:
 
-- **Students** do homework and timed essays, practise with games made from their lessons, and look after a pixel pet.
-- **Teachers** set and mark work. The marking engine suggests marks and is careful about what it is unsure of.
-- **Administrators** run the centre: people, classes, timetable, fees, reports and settings.
+- **Students** do homework and timed essays, practise with games made from their lessons, and look after a pet that depends on them.
+- **Tutors** add students, book lessons at any time, record attendance and feedback, set and mark work, and send parents progress reports. The marking engine suggests marks and is careful about what it is unsure of.
+- **Administrators** run the centre: people, classes, timetable, fees, reports and settings. They can also open Upwise as a sample tutor or sample student, and read the feedback people send.
 
 Anyone can run their own copy. A new installation starts empty, with no built-in accounts or passwords. See [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the original assessment and [`docs/TRACKER.md`](docs/TRACKER.md) for what was preserved, improved and added.
 
@@ -48,11 +48,19 @@ npm start
 
 Open http://localhost:4000 and sign in. Then, as the administrator:
 
-1. **Settings:** set the centre name and a **teacher sign-up code**. Teachers can't sign up until you set one.
+1. **Settings:** set the centre name and a **teacher sign-up code**. Teachers can't sign up until you set one, and the welcome page then tells tutors to ask you for an account.
 2. **Courses & classes:** create classes. Each class gets its own join code for students.
 3. **People:** add teachers and students, or let them sign up with the codes.
 
 To put Upwise online, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It covers **Render** (recommended: `render.yaml`, `Dockerfile` and a keep-awake workflow are included) and your own server, each with a free Neon database, so your data is kept across every deploy.
+
+### Look around with sample data
+
+```bash
+npm run demo
+```
+
+This builds the app and opens a full working copy at http://localhost:4000 with made-up tutors and students. It needs no database (it carries one inside) and ignores `DATABASE_URL`, so it can't touch real data. On the sign-in page, choose **Enter as a tutor** or **Enter as a student**. Everything works and can be changed; it starts fresh each time. To put a demo online, use [`render.demo.yaml`](render.demo.yaml), which makes its own service and database.
 
 ### Sample data (local development only)
 
@@ -90,7 +98,7 @@ Vite serves the client on http://localhost:5173 and forwards `/api` to the serve
 
 ## Language, first-run welcome and installing
 
-- **Language.** English and 简体中文. Pick it on the sign-in page, in the first welcome step, or in Settings. Once you are signed in, the choice is saved to your account (`prefs.lang`); before that it is remembered on the device only. Translations cover the navigation, sign-in and sign-up, the welcome steps, Settings, page titles, statuses, empty states and dialogs. Some longer page text is still English: untranslated strings fall back to English, never to a key.
+- **Language.** English and 简体中文. Pick it on the sign-in page, in the first welcome step, or in Settings. Once you are signed in, the choice is saved to your account (`prefs.lang`); before that it is remembered on the device only. Every screen is translated, including messages from the server. What people write (homework, notes, reports) stays in the language they wrote it in. Untranslated strings fall back to English, never to a key.
 - **Welcome steps.** A new student or teacher sees `/welcome` once, on first sign-in:
   - Students: language, year, join a class (optional, uses the real join code), a short tour, then adopt a pet.
   - Teachers: language, subjects (saved to the teacher profile), a tour, and first steps.
@@ -153,7 +161,7 @@ Student file uploads (photos of handwritten homework) are read with the built-in
 
 ```
 client/   React 18 + Vite + Tailwind web app (TanStack Query, React Router, TipTap)
-  src/pixel/        procedural pixel art: pet renderer (cat, dog, rabbit), room, icons
+  public/art/       pictures of the pets, their home and shop items (see docs/PET_ART.md)
   src/pages/        student/, teacher/, admin/, common/
 server/   Node 22 + Express 5 + TypeScript (run with tsx), PostgreSQL via node-postgres
   src/app.ts        the Express app; src/index.ts runs it as a server
@@ -198,14 +206,23 @@ docs/     product plan, tracker, testing report, deployment
 - [`docs/TRACKER.md`](docs/TRACKER.md): preserved, improved, new, completed, configuration required and outstanding
 - [`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md): prototype inspection and plan
 
-## Artwork
+## Tutoring
 
-All pixel art is drawn in code and was written for this project. It lives in `client/src/pixel/`:
+- **Students and classes.** A tutor adds a student, one-to-one or into a group, and gets sign-in details to pass on. An administrator can switch this off in Settings.
+- **Flexible lessons.** A class can repeat weekly, or have each lesson booked on its own, several at a time, with clash warnings. Students can ask to move a lesson and suggest times; the tutor accepts, offers another or keeps the time.
+- **After a lesson.** Attendance, what was covered, effort, what went well and the next step, plus notes only the tutor sees.
+- **Progress reports.** Choose a student and any dates. Attendance, homework, results, topics and lesson feedback are gathered and a first wording is drafted in English or Chinese. Edit it, download a PDF, print it, email it, or share a private link that expires and can be switched off.
 
-- `pet.js`: the pets (cat, dog and rabbit only), with breeds, outfits and animations.
-- `kit.js`: the room, shop items and shop scene.
-- `client/src/brand/logo.js`: the sticker logo, also used to render the app icons.
-- `icons.js`: a 12×12 two-tone icon set used across the app. The interface uses no emoji.
-- `scenes.js`: a dusk valley with stepped hills, a cosy night room, and garden, classroom, library and study banners (day and night), plus the props the pets rest on in empty states.
+## The study pet
 
-The look ("Starlit Study") takes the general direction of cosy pixel-art games and calm "healing" apps. Pages are lavender mist with soft white cards, framed by a dusk-indigo night-sky sidebar. Buttons are chunky and outlined, the active state is pink, and headlines are set as word pills. It also has a CSS wooden signboard, sticky notes, a glowing mascot orb, a staircase page wipe for students (off with reduced motion) and night mode. All of it is original; no game logos, characters or artwork are used. Fonts are self-hosted from npm, with no Google Fonts requests: **Pixelify Sans** for headings and **Lexend** for body text, both under the SIL Open Font License. **No third-party sprite assets are included or redistributed.** If you license a sprite pack such as ToffeeCraft, add it under its own licence and keep its licence file next to the assets.
+- A pet needs about one meal a day. Homework, lessons and practice earn food; if it runs out there is one free bowl a day.
+- Missed meals add up slowly: hungry after about two days, poorly after about four, in the clinic after about six. Its colours fade and it moves less, and students get gentle warnings.
+- It never dies or leaves, and coins, items and levels are never lost. Three good days (a meal and a little learning) bring it home.
+- Feeding streaks pay coins and meals. Rest days cover a missed day, students can pause their pet for up to 10 days a month, and tutors can pause it for illness or travel.
+- Administrators can choose **Gentle** care, where pets get hungry but never fall ill. The rules are in `server/src/services/pets.ts`.
+
+## Look and artwork
+
+The look ("Quiet Desk") is an organised planner: white cards on cream, a light sidebar, the week and month near the top, and five muted colours (sage, dusty blue, sand, peach, rosewood) that stand for courses and kinds of work. Tokens and classes are in `client/src/index.css`; shared parts in `client/src/components/ui.tsx`, `CalendarKit.tsx`, `Charts.tsx` and `Scenery.tsx`.
+
+Visitors see a welcome page at `/`; anyone signed in goes straight to their own home. Pets and part of the furniture are pictures supplied by the project owner, and the rest was drawn to match, in `client/public/art/`. **Check the rights before opening the app to students:** see [`docs/PET_ART.md`](docs/PET_ART.md).

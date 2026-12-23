@@ -2,17 +2,19 @@
 import path from "node:path";
 import http from "node:http";
 import { config } from "./lib/config.js";
-import { migrate, closeDb, databaseUrl } from "./lib/db.js";
+import { migrate, closeDb, databaseUrl, inSample } from "./lib/db.js";
+import { sampleInUse } from "./lib/auth.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
 import { sendDueReminders, sendLessonReminders, sendOpeningNotices } from "./services/reminders.js";
+import { sendPetWarnings } from "./services/pets.js";
 import { createApp } from "./app.js";
 
 export { createApp };
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join("src", "index.ts"));
-if (isMain) {
+if (isMain || process.env.UPWISE_BOOT === "demo") {
   // A failed background task is logged; it must never take the whole site down.
   process.on("unhandledRejection", (e) => console.error("[unhandled]", e));
   if (!databaseUrl) { console.error("DATABASE_URL is not set. Upwise stores everything in PostgreSQL: set DATABASE_URL to your database's connection string (see docs/DEPLOYMENT.md)."); process.exit(1); }
@@ -42,10 +44,12 @@ if (isMain) {
   ready = true;
   if (problem) console.log("[startup] database reachable again; Upwise is ready");
 
-  const sweep = setInterval(async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
+  const rounds = async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
     try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); }
+    try { await sendPetWarnings(); } catch (e) { console.error("[pet warnings]", e); }
     try { await sendOpeningNotices(); } catch (e) { console.error("[opening notices]", e); }
-    try { await sendDueReminders(); } catch (e) { console.error("[due reminders]", e); } }, 15_000);
+    try { await sendDueReminders(); } catch (e) { console.error("[due reminders]", e); } };
+  const sweep = setInterval(async () => { await rounds(); if (sampleInUse()) await inSample(rounds); }, 15_000);
   const stop = () => { clearInterval(sweep); stopJobs(); server.close(() => { void closeDb().finally(() => process.exit(0)); }); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
 }

@@ -16,7 +16,7 @@ export function Missions() { const t = useT();
       <li key={m.code} className={`rounded-2xl p-2.5 ${m.done && !m.claimed ? "bg-sage-soft" : "bg-sunken"}`}>
         <div className="flex items-start justify-between gap-2 text-sm">
           <span className={`flex items-start gap-2 font-medium ${m.claimed ? "line-through text-muted" : ""}`}>
-            <span className={`mt-0.5 grid h-[1.125rem] w-[1.125rem] shrink-0 place-items-center rounded-md ${m.done ? "bg-success text-white" : "bg-surface"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{m.done && <Icon name="check" size={10} />}</span>
+            <span className={`mt-0.5 grid h-[1.125rem] w-[1.125rem] shrink-0 place-items-center rounded-md ${m.done ? "bg-success text-primary-on" : "bg-surface"}`} style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>{m.done && <Icon name="check" size={10} />}</span>
             {t(m.label)}
           </span>
           <Chip tone="butter">+{m.xp} {t("XP")}</Chip>

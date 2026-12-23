@@ -1,0 +1,31 @@
+# A separate sample copy of Upwise to explore: made-up people, its own database, nothing shared with a live site.
+# Render: New > Blueprint, pick this repository and branch, and set "Blueprint Path" to render.demo.yaml.
+# The sign-in page then offers "Enter as a tutor" and "Enter as a student", with no password.
+# Free plan: the service sleeps when idle (the first visit takes about a minute) and Render deletes a free database
+# after 30 days. Delete the service and the database whenever you are done.
+services:
+  - type: web
+    name: upwise-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    numInstances: 1
+    dockerCommand: node --import tsx src/demo.ts
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CENTRE_TIMEZONE
+        value: Asia/Singapore
+      - key: AI_PROVIDER
+        value: none
+      - key: DEMO_DATABASE_URL
+        fromDatabase:
+          name: upwise-demo-db
+          property: connectionString
+databases:
+  - name: upwise-demo-db
+    plan: free
+    region: singapore

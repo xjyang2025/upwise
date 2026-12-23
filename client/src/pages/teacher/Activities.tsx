@@ -19,9 +19,9 @@ export function TeacherActivities() { const t = useT();
   const q = useQuery({ queryKey: ["t-activities"], queryFn: () => api.get("/activities"), refetchInterval: (qq) => ((qq.state.data as any[])?.some((x) => x.status === "generating") ? 3000 : false) });
   const [gen, setGen] = useState(!!sp.get("material") || !!sp.get("new"));
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> {t("New activity")}</button>} />
-      <Window title="Activity library" icon="puzzle" bar="lilac-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
+      <Window title="Activity library" icon="puzzle" bar="lilac-soft" fill  bodyClass="p-3 sm:p-4"
         actions={<div className="font-sans"><Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} /></div>}>
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((x) => status === "all" || x.status === status || (status === "draft" && x.status === "generating"));
@@ -317,7 +317,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           {!locked && <button className="btn btn-soft btn-sm" onClick={startLevels}>{t("Group into levels")}</button>}
         </div> : <>
           <ul className="space-y-2">{sections.map((sec, j) => (
-            <li key={sec.id} className="flex flex-wrap items-center gap-2 pxc border-2 border-edge p-2">
+            <li key={sec.id} className="flex flex-wrap items-center gap-2 pxc border border-edge p-2">
               <span className="grid h-6 min-w-[1.5rem] place-items-center bg-peach-soft text-xs font-semibold">{j + 1}</span>
               <input className="input h-8 w-auto flex-1 font-semibold" disabled={locked} aria-label={t("Level {n} name", { n: j + 1 })} value={sec.title} onChange={(e) => setSections(sections.map((s, m) => (m === j ? { ...s, title: e.target.value } : s)))} />
               <select className="input h-8 w-auto" disabled={locked} aria-label={t("Level {n} difficulty", { n: j + 1 })} value={sec.difficulty ?? ""} onChange={(e) => setSections(sections.map((s, m) => (m === j ? { ...s, difficulty: e.target.value || null } : s)))}><option value="">{t("No difficulty")}</option>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select>
@@ -341,7 +341,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         </>}
       </Section>}
       {["short", "fill", "practice"].includes(x.type) && <label className="flex items-start gap-2 px-1 text-sm"><input type="checkbox" className="mt-0.5" disabled={locked} checked={exactSpelling} onChange={(e) => setExact(e.target.checked)} /><span><b>{t("Spelling must be exact")}</b><span className="block text-xs text-muted">{t(exactSpelling ? "A typed answer with a spelling slip is marked wrong, and the student is told to check the spelling." : "Small spelling slips are accepted, and the student sees “Correct, but check the spelling: …”. Tick this for vocabulary and spelling quizzes.")}</span></span></label>}
-      <Section title={t("Questions ({n})", { n: items.length })} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? t("Collapse all") : t("Expand all")}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>{t("Regenerate from material")}</button>}</div>}>
+      <Section icon="puzzle" tone="lilac" title={t("Questions ({n})", { n: items.length })} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? t("Collapse all") : t("Expand all")}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>{t("Regenerate from material")}</button>}</div>}>
         <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? t("Type your questions below, then save.") : t(locked ? "Check each item against its source. Edit anything that isn't quite right." : "Check each item against its source. Edit anything that isn't quite right, or remove it.")}{!locked && items.length > 1 && ` ${t("Drag ⠿ or use the arrows to reorder.")}`}</p>
         {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">{t(x.type === "practice" ? "No questions yet. Use the buttons below to add one." : "No questions yet. Use the button below to add one.")}{canImport(x.type) && ` ${t("Or use Import questions to paste or upload a whole list.")}`}</p>}
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -403,7 +403,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         {!locked && addKind && (FIELDS[addKind] || addKind === "categorise") && <button className="btn btn-soft btn-sm mt-3" onClick={() => add(addKind)}>{t("+ Add item")}</button>}
         {!locked && x.type === "practice" && <div className="mt-3 flex flex-wrap gap-2">{PRACTICE_KINDS.map(([k, l]) => <button key={k} className="btn btn-soft btn-sm" onClick={() => add(k)}>+ {t(l)}</button>)}</div>}
       </Section>
-      <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border-2 border-edge bg-surface p-2 shadow-lg">
+      <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border border-edge bg-surface p-2 shadow-lg">
         {items.length > 3 && <nav aria-label={t("Jump to question")} className="flex w-full gap-1 overflow-x-auto pb-1">
           {items.map((it, i) => <button key={it.id} type="button" onClick={() => jump(i)} title={problems[i].length ? problems[i].map((p) => t(p)).join(" ") : itemSummary(kindOf(it), it)} aria-label={t(problems[i].length ? "Go to question {n} (needs fixing)" : "Go to question {n}", { n: i + 1 })}
             className={`h-7 min-w-[1.75rem] shrink-0 px-1 text-xs font-semibold pxc border-2 ${problems[i].length ? "border-danger bg-danger-soft text-danger-ink" : "border-edge hover:bg-sunken"}`}>{i + 1}</button>)}
@@ -478,7 +478,7 @@ function PublishPanel({ x, onDone }: { x: any; onDone: () => void }) { const t =
         <ul className="space-y-2">{x.available_classes.map((k: any) => {
           const on = sel[k.id] !== undefined; const live = current[k.id] !== undefined;
           return (
-            <li key={k.id} className="flex flex-wrap items-center gap-3 pxc border-2 border-edge p-2">
+            <li key={k.id} className="flex flex-wrap items-center gap-3 pxc border border-edge p-2">
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={on} onChange={(e) => setSel({ ...sel, [k.id]: e.target.checked ? "" : undefined })} />{k.name}</label>
               {live && <Chip tone="success">{t("Live")}</Chip>}
               {on && <label className="flex items-center gap-1 text-sm">{t("Due (optional)")} <input className="input h-8 w-auto" type="datetime-local" value={sel[k.id] ?? ""} onChange={(e) => setSel({ ...sel, [k.id]: e.target.value })} /></label>}

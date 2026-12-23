@@ -1,15 +1,17 @@
 # Upwise: delivery tracker
 
-Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Verified" means the item is covered by an automated test or by the route crawl.
+Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Verified" means the item is covered by an automated test or by the route crawl.
 
 ## Preserved from the prototype
 
 | Item | Where |
 |---|---|
-| Visual identity, **redesigned** as "Starlit Study": lavender-mist pages, a dusk-indigo night-sky sidebar, pink active states, chunky outlined pixel buttons, word-pill headlines, a wooden signboard, sticky notes and a mascot orb, with pastel tones and darker ink shades; Pixelify Sans headings with Lexend body text (self-hosted, OFL); notched pixel frames; original 12×12 icon set (no emoji); garden, classroom, library and study scenes; night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/pixel/` |
-| **Sign-in page**: clean centred card with the sticker logo, language switch and the three pets | `pages/common/Auth.tsx` |
-| Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
-| Forgiving pet needs: needs never drop below a floor, and the pet never gets ill or leaves | `server/src/services/pets.ts` |
+| Visual identity, **redesigned** as "Quiet Desk": white cards on cream, a light sidebar, tinted heading bands, the week and month near the top, stat tiles and charts, five muted planner colours, night mode throughout | `client/src/index.css`, `tailwind.config.js`, `client/src/components/Grove.tsx` |
+| **Welcome page** for visitors at `/`: a day with Upwise told as you scroll, what tutors, students and parents can do, pets to try, and the way to sign in or sign up. English and Chinese | `pages/common/Landing.tsx` |
+| **New logo**: an owl whose body is a U, with matching app icons | `brand/logo.js`, `scripts/icons.mjs` |
+| **Sign-in page**: clean centred card with the logo, language switch, the pets and their home | `pages/common/Auth.tsx` |
+| 10 pets (5 cats, 5 dogs) that share one flat pixel room and one furniture collection | `client/public/art/`, `docs/PET_ART.md` |
+| Pet care, now with real stakes: hunger, health, a clinic and a three-day recovery, streak rewards, rest days and breaks. A pet never dies or leaves. | `server/src/services/pets.ts` |
 | Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |
 | Class join codes and the teacher centre code | `routes/auth.ts`, `routes/academics.ts` |
 | Catch-up detection after a missed lesson, now the "Catch-up radar" | `services/progress.ts` |
@@ -25,12 +27,14 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | One hard-coded quiz | **11 activity types** generated from the teacher's materials, with source tracking (verified), always drafts, teacher edit and publish (verified), analytics |
 | Month calendar | Day, week and month views; events; lesson moves with clash detection; an admin timetable with teacher and room clashes |
 | A course also served as the class | Separate **Course** (syllabus and topics) and **Class** (teacher, schedule, roster, fees) |
-| 5 animals plus novelty skins | **Exactly cat, dog and rabbit**, with breeds, colours, outfits, hats, accessories and personalities. **17 animation states.** Species is locked; breed can be switched if the admin allows it. |
+| 5 animals plus novelty skins | **5 cats and 5 dogs**, with a cap, collars, badges, and one pixel room with 16 spots to decorate. Earlier looks are retired: their coins are refunded once and a new look is free |
 | Dashboards with static KPIs | A **teacher work queue** sorted by urgency; student "due soon", missions and radar |
 | In-memory state that reset on reload | PostgreSQL with migrations and a DB-backed job queue. Survives restarts and redeploys. |
 
 ## New
 
+- **Private tutoring:** students managed by the tutor, one-to-one classes, lessons booked one at a time, requests to move a lesson, lesson feedback and notes, insights, and progress reports for any dates in English or Chinese (PDF, print, email, private link).
+- **Demo copy:** `npm run demo`, or `render.demo.yaml` for a hosted one.
 - **Scheduling like a calendar app:** classes repeat daily, on chosen weekdays, every N weeks, monthly or not at all, ending on a date, after N classes or never. A location replaces "room", and each class or lesson can carry a meeting link. Teachers and students get an alert before class (30 minutes by default, adjustable or off). The admin timetable has week and month views.
 
 - **Security:** real authentication with bcrypt and server-side sessions. Role and resource access checks on every route (verified). CSRF header, rate-limited sign-in, audit log.
@@ -61,6 +65,9 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
   - Audit log and system status.
 - **AI assistant** for teachers. It uses only that teacher's own class data, and its output is drafts.
 - **Responsive design:** works at phone width (verified on 15 pages), keyboard-operable controls, skip link, reduced-motion support.
+- **Payments the tutor's way:** per lesson, month, term or their own arrangement, for a class or one student. Tutors record payments, extra charges and discounts, and correct their own entries; administrators see all of it under Fees (`services/fees.ts`, `routes/payments.ts`).
+- **Sample accounts for administrators:** one sample tutor and one sample student, opened from Admin › Try as tutor or student. They live in a separate `<schema>_sample` schema, made on first use, so nothing in them reaches real records, and they send no email (`services/sample.ts`, `lib/db.ts`).
+- **Feedback:** students and tutors write to the administrators, with a picture if they like. Only administrators can read the words or open the picture (`routes/feedback.ts`).
 - **First-admin CLI** for real installs (`npm run create-admin`).
 
 ## Completed deliverables
@@ -70,7 +77,7 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 | Application: server and client | `server/`, `client/` |
 | Database schema and migrations | `server/src/db/migrations/` |
 | Authentication and access control | `server/src/lib/auth.ts`, `server/src/lib/access.ts` |
-| Pixel sprites (original, written in code) | `client/src/pixel/` |
+| Pet and home pictures (supplied by the owner, rights to be confirmed) | `client/public/art/`, `docs/PET_ART.md` |
 | `.env.example` | `server/.env.example` |
 | Setup instructions and README | `README.md` |
 | Sample data for development | `npm run seed`: password and codes are generated per run and printed in the terminal; nothing is stored in the repository |
@@ -99,9 +106,9 @@ These are known gaps. None of them is presented as working in the app.
 - **Live AI and SMTP calls are untested.** No keys were available in the build environment. See TESTING.md › "Not covered".
 - **Guardian accounts.** Guardians are contacts that receive email; there is no guardian login portal.
 - **Interface translations are partial.** English and 简体中文 are available. The shell, sign-in, welcome steps, Settings, page titles, statuses and empty states are translated; some longer in-page text is still English. French is not done.
-- **Payments.** Fees are recorded manually; there is no card or PayNow processing. Each class is charged per lesson attended, per month or per term. Monthly bills are worked out from the attendance registers.
+- **Online payment.** Payments are recorded by hand; there is no card or PayNow processing.
 - **Live updates.** The app polls (messages every 30 s, processing jobs every 2–4 s) rather than using websockets.
 - **Scale.** One server process with PostgreSQL is right for one centre. Background jobs and timers run inside that process, so run one instance.
 - **Real handwriting.** Built-in OCR reads clean writing; messy handwriting depends on teacher review. AI vision is used for answer keys but not yet for student uploads.
 - **Not automated in E2E:** an accessibility audit (axe or a screen reader), playing every activity type in the browser, essay expiry, and offline essay mode. These are implemented but only partly tested.
-- **Licensed sprite packs.** ToffeeCraft-style art was used as inspiration only; no third-party assets are bundled. A centre that licenses a pack can add it with its licence.
+- **Rights to the pet and home pictures are not confirmed.** They came from sheets supplied by the owner; see `docs/PET_ART.md`. Check them before opening the app to students.

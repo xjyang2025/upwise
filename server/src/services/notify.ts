@@ -1,28 +1,24 @@
 import nodemailer from "nodemailer";
-import { all, insert, one, run } from "../lib/db.js";
+import { all, insert, isSample, one, run } from "../lib/db.js";
 import { config } from "../lib/config.js";
 import { nowIso, uid } from "../lib/util.js";
 
 /** In-app notification. dedupeKey prevents duplicates (e.g. one reminder per assignment per day). */
 export async function notify(userId: string, type: string, title: string, body?: string | null, link?: string | null, dedupeKey?: string) {
-  try {
-    await insert("notifications", { id: uid("n_"), user_id: userId, type, title, body: body ?? null, link: link ?? null, dedupe_key: dedupeKey ?? null, created_at: nowIso() });
-    return true;
-  } catch (e: any) {
-    if (String(e?.message).includes("UNIQUE")) return false;
-    throw e;
-  }
+  return (await run("INSERT INTO notifications (id, user_id, type, title, body, link, dedupe_key, created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+    [uid("n_"), userId, type, title, body ?? null, link ?? null, dedupeKey ?? null, nowIso()])).changes === 1;
 }
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
-export const emailConfigured = () => !!config.smtp.host;
+/** The sample centre's people are made up, so nothing is ever emailed from it. */
+export const emailConfigured = () => !!config.smtp.host && !isSample();
 /** Guardian/parent email. Recorded in outbound_emails; sent only if SMTP is configured — never pretends. */
 /** `storedBody` replaces the body in the outgoing-email log (e.g. to keep reset links out of it). */
 export async function sendEmail(to: string, subject: string, body: string, related: string, createdBy: string | null, storedBody?: string) {
   const logBody = storedBody ?? body;
   const id = uid("em_");
   if (!emailConfigured()) {
-    await insert("outbound_emails", { id, to_email: to, subject, body: logBody, status: "not_configured", error: "SMTP is not configured on this server.", related, created_by: createdBy, created_at: nowIso() });
+    await insert("outbound_emails", { id, to_email: to, subject, body: logBody, status: "not_configured", error: isSample() ? "The sample never sends email." : "SMTP is not configured on this server.", related, created_by: createdBy, created_at: nowIso() });
     return { id, status: "not_configured" as const };
   }
   await insert("outbound_emails", { id, to_email: to, subject, body: logBody, status: "queued", related, created_by: createdBy, created_at: nowIso() });

@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "./lib/config.js";
-import { loadUser, requireAuth, csrfGuard } from "./lib/auth.js";
+import { loadUser, requireAuth, csrfGuard, sampleMode } from "./lib/auth.js";
 import { errorHandler } from "./lib/http.js";
 import { auth } from "./routes/auth.js";
 import { academics } from "./routes/academics.js";
@@ -15,7 +15,12 @@ import { activities } from "./routes/activities.js";
 import { student } from "./routes/student.js";
 import { teacher } from "./routes/teacher.js";
 import { comms } from "./routes/comms.js";
+import { shared, tutoring } from "./routes/tutoring.js";
+import { search } from "./routes/search.js";
 import { admin } from "./routes/admin.js";
+import { feedback } from "./routes/feedback.js";
+import { sample } from "./routes/sample.js";
+import { payments } from "./routes/payments.js";
 import "./services/marking/service.js";
 
 export function createApp() {
@@ -29,7 +34,7 @@ export function createApp() {
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
   app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
-  app.use("/api", loadUser, csrfGuard);
+  app.use("/api", loadUser, sampleMode, csrfGuard);
   // Every tab and window shares one sign-in. If this window still shows someone else (another window signed in
   // as a different person, or signed out), say so instead of answering as if it were that other person.
   app.use("/api", (req, res, next) => {
@@ -38,11 +43,13 @@ export function createApp() {
       return res.status(409).json({ error: "You've signed in as someone else in another window. Switching to their pages…", code: "session_changed" });
     next();
   });
+  app.use("/api/sample", requireAuth, sample);
   app.use("/api/auth", auth);
+  app.use("/api", shared); // reports opened from a parent's link: no account needed
   // Accounts created with a temporary password must choose their own before changing anything else.
   app.use("/api", (req, res, next) => (req.user?.must_change_password && !["GET", "HEAD"].includes(req.method)
     ? res.status(403).json({ error: "Please choose a new password first (Settings).", code: "must_change_password" }) : next()));
-  app.use("/api", requireAuth, academics, content, assignments, activities, comms);
+  app.use("/api", requireAuth, academics, content, assignments, activities, comms, search, tutoring, payments, feedback);
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "student" ? student(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role !== "student" ? teacher(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "admin" ? admin(req, res, next) : next()));

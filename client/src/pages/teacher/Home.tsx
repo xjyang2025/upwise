@@ -1,69 +1,95 @@
-import React from "react";
+// The tutor's desk: what needs doing, the next lessons, and how each class is getting on.
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { fmtTime, relTime } from "../../lib/format";
-import { Chip, COLOUR_BG, Empty, Icon, IconTile, PageHeader, Query, StatusChip, Tabs, Window } from "../../components/ui";
+import { dateLocale, fmtDate, fmtTime, relTime } from "../../lib/format";
+import { Avatar, Chip, COLOUR_BG, COLOUR_SOFT, Empty, Icon, IconTile, ProgressBar, Query, Stat, StatusChip, TILE, Window } from "../../components/ui";
+import { Donut, TrendChart } from "../../components/Charts";
+import { MiniMonth, WeekBoard } from "../../components/CalendarKit";
 import { Hint } from "../../components/Tour";
 import { useT } from "../../lib/i18n";
+import { srv } from "../../lib/server-text";
 
-const QUEUE_ICON: Record<string, string> = { review: "eye", release: "rocket", missing: "bell", answer_key: "note", activity: "puzzle", attendance: "users", writing: "edit", draft: "alert" };
+const QUEUE: Record<string, [string, string]> = { review: ["eye", "peach"], release: ["send", "sage"], missing: ["bell", "pink"], answer_key: ["answer", "butter"], activity: ["gamepad", "lilac"], attendance: ["users", "sky"], live_writing: ["edit", "lilac"], draft: ["alert", "butter"], reschedule: ["move", "butter"] };
+
+function LessonRow({ l, showDay }: { l: any; showDay?: boolean }) { const t = useT();
+  const past = l.ends_at && new Date(l.ends_at) < new Date(), now = !past && new Date(l.starts_at) <= new Date();
+  return <Link to={`/teach/lessons/${l.id}`} className="row-item !px-1.5">
+    <span className="w-14 shrink-0"><span className="num block text-lg leading-tight">{fmtTime(l.starts_at)}</span>{showDay && <span className="block text-[0.8125rem] text-muted">{fmtDate(l.starts_at, { weekday: "short", day: "numeric" })}</span>}</span>
+    <i className={`h-10 w-1 shrink-0 rounded-full ${COLOUR_BG[l.colour] ?? "bg-primary"}`} aria-hidden="true" />
+    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{l.class_name}</span><span className="block truncate text-sm text-muted">{[l.title, l.room].filter(Boolean).join(" · ")}</span></span>
+    {now ? <Chip tone="success">{t("Now")}</Chip> : past && (l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>)}
+  </Link>;
+}
+
+/** One class: who is in it and the three numbers that say how it is going. */
+function ClassCard({ k }: { k: any }) { const t = useT(); const tone = TILE[k.colour] ?? "primary";
+  return <Link to={`/teach/classes/${k.id}`} className="card lift flex flex-col overflow-hidden">
+    <span className={`course-cover block px-4 pb-2.5 pt-3 ${COLOUR_SOFT[tone]} text-${tone}-ink`}><b className="relative z-[1] block truncate font-display font-extrabold leading-tight">{k.name}</b><span className="relative z-[1] block truncate text-[0.8125rem]">{t(k.students === 1 ? "1 student" : "{n} students", { n: k.students })}</span></span>
+    <span className="block space-y-2 px-4 py-3">{([["Average", k.average], ["Attendance", k.attendance], ["Handed in", k.handed_in]] as [string, number | null][]).map(([l, v]) => <span key={l} className="block"><span className="mb-0.5 flex justify-between text-[0.8125rem]"><span className="text-muted">{t(l)}</span><b className={`num ${v !== null && v < 65 ? "text-danger-ink" : ""}`}>{v === null ? "–" : `${v}%`}</b></span><ProgressBar value={v ?? 0} tone={tone} label={l} /></span>)}</span>
+  </Link>;
+}
 
 export default function TeachHome() { const t = useT();
   const { user } = useAuth();
-  const [pulse, setPulse] = React.useState<"handins" | "radar">("handins");
   const q = useQuery({ queryKey: ["teach-dashboard"], queryFn: () => api.get("/teach/dashboard"), refetchInterval: 60_000 });
+  const h = new Date().getHours(), hi = h < 12 ? "Good morning, {name}" : h < 18 ? "Good afternoon, {name}" : "Good evening, {name}";
   return (
-    <Query q={q}>{(d: any) => (
-      <div className="fit flex flex-col gap-4">
-        <div className="shrink-0">
-          <PageHeader title={`Hello, ${user?.name.split(" ")[0]}`} eyebrow="Teacher desk" icon="school" tone="lilac" sub={`${d.today.length ? `${d.today.length} lesson${d.today.length > 1 ? "s" : ""} today` : "No lessons today"} · ${d.queue.length ? `${d.queue.length} thing${d.queue.length > 1 ? "s" : ""} waiting for you` : "nothing waiting for you"}`}
-            actions={<div className="flex flex-wrap gap-2" data-tour="t-quick">
-              <Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} /> {t("Set work")}</Link>
-              <Link to="/teach/activities" className="btn btn-soft"><Icon name="puzzle" size={14} /> {t("Practice game")}</Link>
-              <Link to="/teach/materials" className="btn btn-soft"><Icon name="upload" size={14} /> {t("Upload material")}</Link>
-            </div>} />
-          {!d.ai.configured && <Hint id="teach-ai-off" title="AI features are off" icon="sparkle" tone="sky">{`Marking, answer-key reading and activity generation all work with the built-in engines; an AI key adds reading of messy handwriting, open-ended marking suggestions and the teaching assistant. ${d.ai.reason ?? ""}`}</Hint>}
+    <Query q={q}>{(d: any) => {
+      const queue = d.queue.reduce((a: number, w: any) => a + (w.count > 1 && w.kind !== "missing" ? w.count : 1), 0);
+      return (
+      <div className="flex flex-col gap-5">
+        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4" data-tour="page-header">
+          <div><p className="text-muted">{new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })}</p><h1 className="h1">{t(hi, { name: user?.name.split(" ")[0] ?? "" })}</h1>
+            <p className="mt-1 text-[0.9375rem] text-muted">{d.today.length ? t(d.today.length === 1 ? "1 lesson today" : "{n} lessons today", { n: d.today.length }) : t("No lessons today")} · {queue ? t(queue === 1 ? "1 thing waiting for you" : "{n} things waiting for you", { n: queue }) : t("nothing waiting for you")}</p></div>
+          <div className="flex flex-wrap gap-2" data-tour="t-quick">
+            <Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} />{t("Set work")}</Link>
+            <Link to="/teach/reports?new=1" className="btn btn-soft"><Icon name="file" size={14} />{t("Progress report")}</Link>
+            <Link to="/teach/students?new=1" className="btn btn-soft"><Icon name="adduser" size={14} />{t("Add student")}</Link>
+          </div>
+        </header>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <Stat label="Students" value={d.totals.students} icon="users" tone="sky" to="/teach/students" sub={t(d.classes.length === 1 ? "in 1 class" : "in {n} classes", { n: d.classes.length })} />
+          <Stat label="To mark" value={d.totals.to_mark} icon="eye" tone="peach" to="/teach/assignments" sub={d.totals.to_mark ? "Waiting for your decision" : "All marked"} />
+          <Stat label="To send back" value={d.totals.to_release} icon="send" tone="sage" to="/teach/assignments" sub={d.totals.to_release ? "Marked, not sent yet" : "All sent"} />
+          <Stat label="Registers to take" value={d.totals.registers} icon="clipboard" tone="butter" to="/calendar" sub={d.totals.registers ? "Lessons already taught" : "Up to date"} />
         </div>
-        <div className="row row-fill-xl row-stretch g-4">
-          <div className="col-md-6 col-xl-5"><Window tour="t-marking" title="Your work queue" icon="inbox" bar="pink-soft" fill bodyClass="p-3" actions={<span className="font-sans text-[0.6875rem] text-muted">{t("Most urgent first")}</span>}>
-            {d.queue.length === 0 ? <Empty compact title="All clear" icon="check">{t("Nothing needs you right now.")}</Empty> : (
-              <ul className="space-y-2">{d.queue.map((w: any, i: number) => (
-                <li key={i}><Link to={w.link} className="row-item group">
-                  <IconTile name={(QUEUE_ICON[w.kind] ?? "flag") as any} tone={w.priority >= 3 ? "pink" : w.priority === 2 ? "peach" : "sky"} size={40} />
-                  <span className="min-w-0 flex-1"><span className="block font-semibold">{w.title}</span><span className="block text-xs text-muted">{w.detail}</span></span>
-                  {w.count > 1 && <span className="chip bg-primary text-white num">{w.count}</span>}<span className="text-faint transition-transform group-hover:translate-x-0.5"><Icon name="arrow" size={14} /></span>
-                </Link></li>))}</ul>)}
-          </Window></div>
-          <div className="col-md-6 col-xl-4"><div className="flex min-h-0 flex-col gap-4">
-            <Window tour="t-today" title="Today's lessons" icon="clock" bar="sky-soft" fill className="xl:min-h-0 xl:flex-[3_1_0]" bodyClass="p-3" actions={<Link to="/calendar" className="btn-quiet !py-0.5 text-xs">{t("Calendar")}</Link>}>
-              {d.today.length === 0 ? <Empty compact title="No lessons today" icon="calendar" /> : <ul className="space-y-2">{d.today.map((l: any) => (
-                <li key={l.id}><Link to={`/teach/lessons/${l.id}`} className="row-item"><span className={`grid w-12 shrink-0 place-items-center rounded-xl py-1 num text-[0.9375rem] text-white ${COLOUR_BG[l.colour] ?? "bg-primary"}`}>{fmtTime(l.starts_at)}</span><span className="min-w-0 flex-1"><b className="block truncate">{l.title}</b><span className="text-xs text-muted">{l.class_name}{l.room ? ` · ${l.room}` : ""}</span></span>{l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>}</Link></li>))}</ul>}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          <div className="space-y-5">
+            <WeekBoard staff />
+            <Window tour="t-marking" title="Your work queue" icon="clipboard" bar="peach-soft" bodyClass="px-2.5 pb-3" actions={d.queue.length > 1 && <span className="px-2 text-sm">{t("Most urgent first")}</span>}>
+              {d.queue.length === 0 ? <Empty compact title="All clear" icon="check">{t("Nothing needs you right now.")}</Empty> : (
+                <ul className="rows max-h-[22rem] overflow-y-auto">{d.queue.map((w: any, i: number) => { const [ic, tone] = QUEUE[w.kind] ?? ["flag", "sky"]; return (
+                  <li key={i}><Link to={w.link} className="row-item group"><IconTile name={ic} tone={tone} size={38} />
+                    <span className="min-w-0 flex-1"><span className="block font-semibold leading-snug">{srv(w.title)}</span><span className="block text-sm text-muted">{srv(w.detail)}</span></span>
+                    <span className="text-faint transition-transform group-hover:translate-x-0.5"><Icon name="arrow" size={15} /></span></Link></li>); })}</ul>)}
             </Window>
-            <Window title="Your classes" icon="users" bar="sage-soft" fill className="xl:min-h-0 xl:flex-[2_1_0]" bodyClass="p-3">
-              <ul className="space-y-2">{d.classes.map((k: any) => <li key={k.id}><Link to={`/teach/classes/${k.id}`} className="row-item !py-2"><i className={`h-3 w-3 rounded-full ${COLOUR_BG[k.colour] ?? "bg-primary"}`} /><span className="flex-1 font-semibold">{k.name}</span><span className="text-xs text-muted">{t("{n} students", { n: k.students })}</span></Link></li>)}</ul>
+            <Window title="Your classes" icon="school" bar="lilac-soft" bodyClass={`grid gap-3 px-3 pb-3 sm:grid-cols-2 ${d.classes.length > 2 && d.classes.length !== 4 ? "xl:grid-cols-3" : ""}`} actions={<Link to="/teach/classes" className="btn-quiet">{t("All classes")}</Link>}>
+              {!d.classes.length ? <div className="col-span-full"><Empty compact title="No classes yet" icon="users" action={<Link className="btn btn-primary btn-sm" to="/teach/students?new=1">{t("Add a student")}</Link>} /></div> : d.classes.map((k: any) => <ClassCard key={k.id} k={k} />)}
             </Window>
-          </div></div>
-          <div className="col-xl-3"><Window title="Class pulse" icon="heart" bar="lilac-soft" fill bodyClass="p-3 flex flex-col gap-3">
-            <Tabs tabs={[["handins", "Hand-ins"], ["radar", `Catch-up${d.radar.length ? ` (${d.radar.length})` : ""}`]]} value={pulse} onChange={setPulse} />
-            {pulse === "handins" && (d.recent_submissions.length === 0 ? <Empty compact icon="inbox" title="No recent hand-ins" /> : (
-              <ul className="space-y-2">{d.recent_submissions.map((s: any) => (
-                <li key={s.id}><Link to={`/teach/submissions/${s.id}`} className="row-item !items-start !py-2">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pink-soft font-pixel text-xs text-pink-ink">{s.name.split(" ").map((x: string) => x[0]).slice(0, 2).join("")}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{s.name}</span><span className="block truncate text-xs text-muted">{s.title}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-1 text-[0.6875rem] text-faint">{relTime(s.submitted_at)}<StatusChip s={s.status} />{s.is_late ? <Chip tone="warn">{t("Late")}</Chip> : null}{s.auto_submitted ? <Chip tone="info">{t("Auto")}</Chip> : null}</span></span>
-                </Link></li>))}</ul>))}
-            {pulse === "radar" && <>
-              <p className="text-xs text-muted">{t("Students who missed lessons or are behind on a topic, from attendance and released marks.")}</p>
-              {d.radar.length === 0 ? <p className="text-sm text-muted">{t("No one is flagged right now.")}</p> : (
-                <ul className="space-y-2">{d.radar.map((r: any) => (
-                  <li key={r.student_id + r.class_id}><Link to={`/teach/students/${r.student_id}`} className="lift block rounded-2xl border-2 border-peach/70 bg-peach-soft p-2.5"><b>{r.name}</b> <span className="text-xs text-muted">· {r.class_name}</span><ul className="mt-1 list-disc pl-5 text-xs">{r.reasons.map((x: string) => <li key={x}>{x}</li>)}</ul></Link></li>))}</ul>)}
-            </>}
-          </Window></div>
+            <Window title="Average mark by week" icon="trend" bar="sage-soft" bodyClass="px-4 pb-3" actions={<Link to="/teach/insights" className="btn-quiet">{t("Insights")}</Link>}>
+              {d.trend.length < 2 ? <p className="text-muted">{t("The line starts once you've sent marks back in two different weeks.")}</p> : <TrendChart height={190} label={t("Average mark by week")} points={d.trend.map((w: any) => ({ label: t("Week of {date}", { date: fmtDate(w.week, { day: "numeric", month: "short" }) }), note: fmtDate(w.week, { day: "numeric", month: "short" }), value: w.average, detail: t(w.count === 1 ? "1 piece sent back" : "{n} pieces sent back", { n: w.count }) }))} />}
+            </Window>
+          </div>
+          <div className="space-y-5">
+            <MiniMonth staff tour="t-today">
+              <p className="px-1 text-sm font-semibold text-muted">{t("Today's lessons")}</p>
+              {d.today.length === 0 ? <p className="px-1 py-1 text-sm text-muted">{t("No lessons today")}</p> : <ul className="rows">{d.today.map((l: any) => <li key={l.id}><LessonRow l={l} /></li>)}</ul>}
+              {d.next_lessons.length > 0 && <><p className="mt-2 px-1 text-sm font-semibold text-muted">{t("Coming up")}</p><ul className="rows">{d.next_lessons.slice(0, 3).map((l: any) => <li key={l.id}><LessonRow l={l} showDay /></li>)}</ul></>}
+            </MiniMonth>
+            <Window title="Attendance, last 30 days" icon="users" bar="butter-soft" bodyClass="px-4 pb-4">
+              {d.attendance.total === 0 ? <p className="text-muted">{t("No registers taken yet.")}</p> : <Donut label={t("Attendance, last 30 days")} centre={`${d.attendance.rate}%`} note="attended" parts={[{ label: "Present", value: d.attendance.present, tone: "sage" }, { label: "Late", value: d.attendance.late, tone: "butter" }, { label: "Absent", value: d.attendance.absent, tone: "danger" }, { label: "Excused", value: d.attendance.excused, tone: "edge-strong" }]} />}
+            </Window>
+            <Window title="Worth a check-in" icon="heart" bar="pink-soft" bodyClass="px-2.5 pb-3">
+              {!d.radar.length ? <p className="px-3 pb-1 text-muted">{t("No one is flagged right now.")}</p> : <ul className="rows">{d.radar.slice(0, 4).map((r: any) => <li key={r.student_id + r.class_id}><Link to={`/teach/students/${r.student_id}`} className="row-item"><Avatar name={r.name} size={38} /><span className="min-w-0 flex-1"><span className="block font-semibold">{r.name}</span><span className="line-clamp-2 text-sm text-muted">{r.reasons.map(srv).join(" · ")}</span></span><Icon name="arrow" size={15} className="text-faint" /></Link></li>)}</ul>}
+            </Window>
+            <Window title="Just handed in" icon="inbox" bar="sky-soft" bodyClass="px-2.5 pb-3">
+              {!d.recent_submissions.length ? <p className="px-3 pb-1 text-muted">{t("No recent hand-ins")}</p> : <ul className="rows">{d.recent_submissions.slice(0, 4).map((s: any) => <li key={s.id}><Link to={`/teach/submissions/${s.id}`} className="row-item"><Avatar name={s.name} size={38} /><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.name}</span><span className="block truncate text-sm text-muted">{s.title}</span></span><span className="flex shrink-0 flex-col items-end gap-1"><StatusChip s={s.status} /><span className="text-[0.8125rem] text-muted">{relTime(s.submitted_at)}{s.is_late ? ` · ${t("Late")}` : ""}</span></span></Link></li>)}</ul>}
+            </Window>
+          </div>
         </div>
-
-      </div>
-    )}</Query>
+        {!d.ai.configured && <Hint id="teach-ai-off" title="AI features are off" icon="sparkle" tone="sky">{t("Marking, answer keys and activities all work without it. An AI key adds reading of messy handwriting, suggested marks for open answers and the teaching assistant.")}</Hint>}
+      </div>); }}</Query>
   );
 }

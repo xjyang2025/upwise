@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { h, parse } from "../lib/http.js";
 import { all, one, insert, run, tx } from "../lib/db.js";
-import { COOKIE, createSession, destroySession, hashPassword, passwordProblems, requireAuth, verifyPassword } from "../lib/auth.js";
+import { closeSample, COOKIE, createSession, destroySession, hashPassword, passwordProblems, requireAuth, verifyPassword } from "../lib/auth.js";
 import { badRequest, HttpError, nowIso, sha256, uid } from "../lib/util.js";
 import { audit } from "../lib/audit.js";
 import { getSettings } from "../lib/settings.js";
@@ -30,13 +30,25 @@ export async function publicUser(id: string) {
   return out;
 }
 
+// A sample account has no sign-in of its own: signing out goes back to the administrator, and its password can't be changed.
+auth.use((req, _res, next) => (req.sample && req.method === "POST" && req.path !== "/logout" ? next(new HttpError(403, "That isn't available in a sample account.", "sample")) : next()));
+
+/** The sample centre's two front doors, or null on every real centre. */
+const DEMO = { teacher: "rachel.tan@upwise.demo", student: "mei.chen@upwise.demo" } as const;
+async function demoAccounts() {
+  if (!config.demoMode || !((await getSettings()).centre as any).demo) return null;
+  const rows = await all<any>("SELECT email, name, role FROM users WHERE email IN (?,?) AND status='active'", [DEMO.teacher, DEMO.student]);
+  return rows.length ? { teacher: rows.find((r) => r.role === "teacher")?.name ?? null, student: rows.find((r) => r.role === "student")?.name ?? null } : null;
+}
+
 auth.get("/public", h(async () => {
   const s = await getSettings();
   const n = async (sql: string, p: unknown[] = []) => (await one<{ n: number }>(sql, p))!.n;
   const now = nowIso(), weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   // Real centre numbers for the sign-in page (counts only, no personal data).
   return {
-    centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup },
+    demo: await demoAccounts(),
+    centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup && s.centre.centreCode.length >= 4 },
     insights: {
       lessonsThisWeek: await n("SELECT COUNT(*) n FROM lessons WHERE status != 'cancelled' AND starts_at >= ? AND starts_at <= ?", [weekAgo, now]),
       submissionsThisWeek: await n("SELECT COUNT(*) n FROM submissions WHERE submitted_at >= ?", [weekAgo]),
@@ -59,10 +71,20 @@ auth.post("/login", limiter, h(async (req, res) => {
   return { user: await publicUser(u.id) };
 }));
 
-auth.post("/logout", h(async (req, res) => { await destroySession(req, res); return { ok: true }; }));
+// One-click sign-in to the sample centre (see config.demoMode).
+auth.post("/demo", limiter, h(async (req, res) => {
+  const { role } = parse(z.object({ role: z.enum(["teacher", "student"]) }), req.body);
+  if (!await demoAccounts()) throw new HttpError(404, "Demo sign-in isn't available here.", "not_found");
+  const u = await one<any>("SELECT * FROM users WHERE email=? AND status='active'", [DEMO[role]]);
+  if (!u) throw new HttpError(404, "Demo sign-in isn't available here.", "not_found");
+  await createSession(res, req, u.id);
+  return { user: await publicUser(u.id) };
+}));
+
+auth.post("/logout", h(async (req, res) => { if (req.sample) closeSample(res); else { await destroySession(req, res); closeSample(res); } return { ok: true }; }));
 
 // Signed out is a normal answer here ({ user: null }), not an error: the app asks this on every first visit.
-auth.get("/me", h(async (req) => ({ user: req.user ? await publicUser(req.user.id) : null })));
+auth.get("/me", h(async (req) => ({ user: req.user ? { ...await publicUser(req.user.id), ...(req.sample ? { sample: true } : {}) } : null })));
 
 auth.post("/register", limiter, h(async (req, res) => {
   const b = parse(z.object({

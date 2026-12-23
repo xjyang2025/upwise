@@ -6,6 +6,7 @@
   "scripts": {
     "setup": "npm --prefix server install && npm --prefix client install && npm --prefix e2e install",
     "seed": "npm --prefix server run seed",
+    "demo": "npm --prefix client run build && npm --prefix server run demo",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",

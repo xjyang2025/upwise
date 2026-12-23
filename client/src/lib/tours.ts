@@ -17,11 +17,12 @@ const shellStaff: Step[] = [
 
 export const TOURS: TourDef[] = [
   // ───────── student
-  { id: "s-home", role: "student", path: "/", match: /^\/$/, title: "Welcome to your study room", summary: "Your dashboard: homework that's due, your next classes, new marks and notices.", icon: "home", steps: [
+  { id: "s-home", role: "student", path: "/", match: /^\/$/, title: "Welcome to your study room", summary: "Homework that's due, your week, new marks and your pet.", icon: "home", steps: [
     { title: "Hi! This is your home base", body: "Each day starts here. It shows only what matters today: homework that's due and your next classes." },
-    { target: "home-hero", title: "Today at a glance", body: "How much homework is left, when your next class is, and a button to jump back into work." },
+    { target: "home-hero", title: "Today at a glance", body: "What to start with today, and how your pet is doing." },
+    { target: "home-week", title: "The week so far", body: "Lessons and deadlines, day by day. Tap a day in the small month to see what's on it." },
     { target: "home-due", title: "Due soon", body: "Homework with the nearest deadlines. Red means overdue, so start with those." },
-    { target: "home-classes", title: "Upcoming classes", body: "Your next lessons with the time and room. Tap the link button to join an online class." },
+    { target: "home-classes", title: "Your month", body: "Dots mark lessons and deadlines. Pick a day to see it. Your next lessons are listed below, with a button to join online ones." },
     ...shellStudent,
   ] },
   { id: "s-homework", role: "student", path: "/homework", match: /^\/homework$/, title: "Homework", summary: "See everything you've been set and hand work in.", icon: "note", steps: [
@@ -78,19 +79,19 @@ export const TOURS: TourDef[] = [
     { target: "journey-missions", title: "Today's missions", body: "Small goals for today. Finish them, then claim your coins and XP here.", tip: "Missions refresh every day." },
   ] },
   { id: "s-pet", role: "student", path: "/pet", match: /^\/pet$/, title: "Your pet's room", summary: "Care for your pet, dress them up and decorate.", icon: "paw", steps: [
-    { target: "pet-stage", title: "Meet your pet", body: "This is your pet's room. Your pet is happier when you study, and you can tap them for a cuddle." },
-    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: outfits, hats and accessories. Room: arrange furniture and change the wallpaper." },
-    { target: "pet-panel", title: "Use your items", body: "Everything you own is here. Tap an item to use it, wear it or place it in the room." },
+    { target: "pet-stage", title: "Meet your pet", body: "Feed it once a day. The label and the message under the room always tell you how it feels and what to do next." },
+    { title: "Food comes from learning", body: "Homework, lessons and practice earn food. Feed your pet several days in a row to win coins and extra meals.", tip: "Going away? Give your pet a break so your streak is safe." },
+    { target: "pet-tabs", title: "Care, wardrobe and room", body: "Care: feed and play. Wardrobe: looks, a cap, collars and badges. Room: choose the wall, floor and furniture." },
     { target: "pet-shop-link", title: "Get more items", body: "Spend the coins you earn from studying in the shop." },
   ] },
   { id: "s-shop", role: "student", path: "/pet/shop", match: /^\/pet\/shop$/, title: "Pet shop", summary: "Spend coins on food, outfits and furniture.", icon: "bag", steps: [
     { target: "shop-wallet", title: "Your coins", body: "Coins come from homework, practice and daily missions." },
-    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, outfits and hats for the wardrobe, and furniture, wallpaper and floors for the room." },
+    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, looks, collars and badges for the wardrobe, and furniture for the room." },
     { target: "shop-grid", title: "Buy something", body: "Tap Buy on an item. It goes straight into your pet's room or wardrobe." },
   ] },
   { id: "s-calendar", role: "student", path: "/calendar", match: /^\/calendar$/, title: "Calendar", summary: "Your lessons and deadlines.", icon: "calendar", steps: [
     { target: "cal-views", title: "Month, week or day", body: "Switch views and step through dates with the arrows." },
-    { target: "cal-grid", title: "Lessons and deadlines", body: "Your classes and due dates appear here. Tap a lesson for its time, place and join link." },
+    { target: "cal-grid", title: "Lessons and deadlines", body: "Your classes and due dates appear here. Tap a lesson for its time and join link, or to ask your tutor to move it." },
   ] },
   { id: "s-messages", role: "student", path: "/messages", match: /^\/messages/, title: "Messages", summary: "Talk with your teachers.", icon: "mail", steps: [
     { target: "msg-threads", title: "Conversations", body: "Your conversations with teachers. Unread ones are highlighted." },
@@ -99,6 +100,9 @@ export const TOURS: TourDef[] = [
   { id: "s-announcements", role: "student", path: "/announcements", match: /^\/announcements$/, title: "Announcements", summary: "News from your teachers and centre.", icon: "pin", steps: [
     { target: "page-header", title: "Noticeboard", body: "Important news from your teachers and the centre: changes, events and reminders." },
   ] },
+  { id: "s-feedback", role: "student", path: "/feedback", match: /^\/feedback$/, title: "Send feedback", summary: "Tell the administrator, with a picture.", icon: "idea", steps: [
+    { target: "page-header", title: "Send feedback", body: "Say what's wrong or what would help, and add a picture if you like. Only the administrator can read it." },
+  ] },
   { id: "s-settings", role: "student", path: "/settings", match: /^\/settings$/, title: "Settings", summary: "Your account, password and display.", icon: "gear", steps: [
     { target: "page-header", title: "Make Upwise yours", body: "Change your password, language, night mode, larger text and reduced motion here." },
   ] },
@@ -106,13 +110,13 @@ export const TOURS: TourDef[] = [
   // ───────── teacher
   { id: "t-home", role: "teacher", also: ["admin"], path: "/teach", match: /^\/teach$/, title: "Your teaching day", summary: "Today's lessons and what needs marking.", icon: "home", steps: [
     { title: "Welcome to your desk", body: "This page shows what matters today: your lessons, work waiting to be marked and quick ways to create things." },
-    { target: "t-today", title: "Today's lessons", body: "Your timetable for today. Open a lesson to take attendance, add notes and share materials." },
+    { target: "t-today", title: "Your month", body: "Dots mark lessons and deadlines. Pick a day to see it, or look below for what you teach next." },
     { target: "t-marking", title: "Waiting for you", body: "Submissions that need marking or reviewing. Start with the oldest.", tip: "AI suggestions are drafts. Nothing reaches students until you release it." },
-    { target: "t-quick", title: "Create quickly", body: "Set homework, build a practice game or upload materials in a couple of clicks." },
+    { target: "t-quick", title: "Common jobs", body: "Write a progress report, add a student or set homework. The Create button at the top has the rest." },
     ...shellStaff,
   ] },
   { id: "t-classes", role: "teacher", also: ["admin"], path: "/teach/classes", match: /^\/teach\/classes$/, title: "Classes", summary: "Your classes and students.", icon: "users", steps: [
-    { target: "page-header", title: "Your classes", body: "Every class you teach, with its students and schedule." },
+    { target: "page-header", title: "Your classes", body: "Groups and one-to-one students. Give a class a weekly time, or book each lesson when it suits you both." },
     { target: "cls-list", title: "Open a class", body: "Inside you'll find the roster, lessons, homework and each student's progress." },
   ] },
   { id: "t-class", role: "teacher", also: ["admin"], path: "/teach/classes", match: /^\/teach\/classes\/[^/]+$/, title: "Inside a class", summary: "Roster, lessons and homework for one class.", icon: "users", steps: [
@@ -161,11 +165,28 @@ export const TOURS: TourDef[] = [
     { target: "page-header", title: "Your teaching assistant", body: "Ask for lesson plans, question ideas, explanations or feedback wording." },
     { title: "Always your call", body: "Check what it suggests before using it. Nothing is sent to students automatically." },
   ] },
-  { id: "t-lesson", role: "teacher", also: ["admin"], path: "/teach/classes", match: /^\/teach\/lessons\/[^/]+$/, title: "A lesson", summary: "Attendance, notes and materials.", icon: "school", steps: [
-    { target: "page-header", title: "Lesson page", body: "Take attendance, write lesson notes and attach materials for this lesson." },
+  { id: "t-lesson", role: "teacher", also: ["admin"], path: "/teach/classes", match: /^\/teach\/lessons\/[^/]+$/, title: "A lesson", summary: "Attendance, feedback and notes.", icon: "school", steps: [
+    { target: "page-header", title: "Lesson page", body: "Everything about one lesson. You can move or cancel it from here." },
+    { title: "Attendance and feedback", body: "Mark who came, then add what went well and what to do next for each student. Students see that; private notes stay with you." },
+    { title: "It all feeds the report", body: "What you write here is gathered into the student's progress report later." },
   ] },
-  { id: "t-student", role: "teacher", also: ["admin"], path: "/teach/classes", match: /^\/teach\/students\/[^/]+$/, title: "Student profile", summary: "One student's progress.", icon: "users", steps: [
-    { target: "page-header", title: "Student profile", body: "Grades, submissions and attendance for this student across your classes." },
+  { id: "t-students", role: "teacher", also: ["admin"], path: "/teach/students", match: /^\/teach\/students$/, title: "Students", summary: "Everyone you teach.", icon: "users", steps: [
+    { target: "page-header", title: "Your students", body: "Everyone you teach, one-to-one or in a group, with attendance, homework and their next lesson." },
+    { target: "stu-list", title: "Open a student", body: "See their progress, book lessons, message them or write a report." },
+  ] },
+  { id: "t-student", role: "teacher", also: ["admin"], path: "/teach/students", match: /^\/teach\/students\/[^/]+$/, title: "Student profile", summary: "One student's progress.", icon: "users", steps: [
+    { target: "page-header", title: "Student profile", body: "Marks, lessons, work and reports for this student. Book lessons or start a progress report from here." },
+  ] },
+  { id: "t-insights", role: "teacher", also: ["admin"], path: "/teach/insights", match: /^\/teach\/insights$/, title: "Insights", summary: "How a class is doing.", icon: "trend", steps: [
+    { target: "page-header", title: "Insights", body: "Pick a class to see how marks and attendance are moving, which topics are hard and who needs a hand." },
+  ] },
+  { id: "t-reports", role: "teacher", also: ["admin"], path: "/teach/reports", match: /^\/teach\/reports$/, title: "Progress reports", summary: "Reports for parents.", icon: "file", steps: [
+    { target: "page-header", title: "Progress reports", body: "Choose a student and any dates. Upwise gathers attendance, homework, results and your feedback into a report." },
+    { title: "Check it, then send it", body: "Edit the wording, then download a PDF, share a private link or email it to a parent. Reports can be in English or Chinese." },
+  ] },
+  { id: "t-report", role: "teacher", also: ["admin"], path: "/teach/reports", match: /^\/teach\/reports\/[^/]+$/, title: "Editing a report", summary: "Review, download and share.", icon: "file", steps: [
+    { target: "page-header", title: "Your draft", body: "The wording was drafted from this student's records. Change anything; it saves as you type." },
+    { title: "Download or share", body: "Download a PDF, or share a link that you can switch off at any time." },
   ] },
   { id: "t-calendar", role: "teacher", path: "/calendar", match: /^\/calendar$/, title: "Calendar", summary: "Your teaching schedule.", icon: "calendar", steps: [
     { target: "cal-views", title: "Views and dates", body: "Switch between month, week and day, and step through dates." },
@@ -177,6 +198,9 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "t-announcements", role: "teacher", path: "/announcements", match: /^\/announcements$/, title: "Announcements", summary: "Post news to your classes.", icon: "pin", steps: [
     { target: "page-header", title: "Announcements", body: "Post news to one class or all of them. Students are notified straight away." },
+  ] },
+  { id: "t-feedback", role: "teacher", path: "/feedback", match: /^\/feedback$/, title: "Send feedback", summary: "Tell the administrator, with a picture.", icon: "idea", steps: [
+    { target: "page-header", title: "Send feedback", body: "Say what's wrong or what would help, and add a picture if you like. Only the administrator can read it." },
   ] },
   { id: "t-settings", role: "teacher", path: "/settings", match: /^\/settings$/, title: "Settings", summary: "Account and display preferences.", icon: "gear", steps: [
     { target: "page-header", title: "Settings", body: "Change your password, language and display preferences." },
@@ -202,6 +226,12 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "a-fees", role: "admin", path: "/admin/fees", match: /^\/admin\/fees$/, title: "Fees", summary: "Track invoices and payments.", icon: "coin", steps: [
     { target: "page-header", title: "Fees", body: "Record fees and payments and see who still owes." },
+  ] },
+  { id: "a-feedback", role: "admin", path: "/admin/feedback", match: /^\/admin\/feedback$/, title: "Feedback", summary: "What students and tutors have told you.", icon: "idea", steps: [
+    { target: "page-header", title: "Feedback", body: "Read each one, look at its picture and mark it as sorted. The sender sees that you have." },
+  ] },
+  { id: "a-try", role: "admin", path: "/admin/try", match: /^\/admin\/try$/, title: "Try as tutor or student", summary: "See Upwise as your tutors and students do.", icon: "eye", steps: [
+    { target: "page-header", title: "Try as tutor or student", body: "Open the sample tutor or the sample student. A bar at the top brings you back here." },
   ] },
   { id: "a-reports", role: "admin", path: "/admin/reports", match: /^\/admin\/reports$/, title: "Reports", summary: "Attendance, grades and engagement.", icon: "chart", steps: [
     { target: "page-header", title: "Reports", body: "See attendance, grades and engagement across the centre, and export them." },

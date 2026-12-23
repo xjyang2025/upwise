@@ -1,12 +1,13 @@
 // Calendar for everyone: lessons, deadlines, events and (for students) the study plan, on cozy planner paper.
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLocale, isoLocalInput } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { Field, Icon, Modal, PageHeader, Query, Tabs, useToast } from "../../components/ui";
-import { addDays, Agenda, CozyCorner, DAY, lessonItem, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, ymd, type CalItem } from "../../components/CalendarKit";
+import { addDays, Agenda, calItems, CozyCorner, DAY, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, ymd } from "../../components/CalendarKit";
 import { Toolbar } from "../admin/Timetable";
 
 type View = "day" | "week" | "month";
@@ -23,21 +24,13 @@ export default function Calendar() {
   }, [view, cursor]);
   const q = useQuery({ queryKey: ["calendar", ymd(range[0]), ymd(range[1])], queryFn: () => api.get(`/calendar${qs({ from: range[0].toISOString(), to: range[1].toISOString() })}`) });
   const staff = user?.role !== "student";
-  const items: CalItem[] = useMemo(() => {
-    const d: any = q.data; if (!d) return [];
-    const out: CalItem[] = [];
-    for (const l of d.lessons ?? []) out.push(lessonItem(l));
-    for (const a of d.deadlines ?? []) out.push({ key: a.id, at: new Date(a.due_at), title: a.title, colour: a.colour, kind: "deadline", to: staff ? `/teach/assignments/${a.id}` : `/homework/${a.id}`, done: a.submitted });
-    for (const e of d.events ?? []) out.push({ key: e.id, at: new Date(e.starts_at), end: e.ends_at ? new Date(e.ends_at) : undefined, title: e.title, sub: e.class_name ?? t(e.type ?? "Event"), colour: "warn", kind: "event" });
-    for (const s of d.study ?? []) if (s.scheduled_at) out.push({ key: s.id, at: new Date(s.scheduled_at), end: new Date(new Date(s.scheduled_at).getTime() + (s.duration_min ?? 30) * 60000), title: s.title, sub: t("Study plan"), colour: "primary", kind: "study", to: "/planner", done: s.status === "done" });
-    return out.sort((a, b) => a.at.getTime() - b.at.getTime());
-  }, [q.data, staff, t]);
+  const items = useMemo(() => calItems(q.data, staff, t), [q.data, staff, t]);
   const pick = (v: View) => { setView(v); setSelected(null); };
   const move = (n: number) => { setSelected(null); setCursor((c) => view === "month" ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (view === "day" ? 1 : 7))); };
   const title = view === "month" ? cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })
     : view === "week" ? `${range[0].toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${new Date(range[1].getTime() - DAY).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`
     : cursor.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
-  const [adding, setAdding] = useState(false);
+  const [sp, setSp] = useSearchParams(); const [adding, setAdding] = useState(staff && sp.get("new") === "1");
   const now = new Date();
   const agenda = selected ? items.filter((e) => sameDay(e.at, selected)) : items.filter((e) => e.at >= now || (e.end && e.end > now)).slice(0, 6);
   return (
@@ -66,7 +59,7 @@ export default function Calendar() {
             <CozyCorner caption="Learn it. Level up." />
           </aside>
         </div>)}</Query></div>
-      {staff && <AddEvent open={adding} onClose={() => setAdding(false)} />}
+      {staff && <AddEvent open={adding} onClose={() => { setAdding(false); if (sp.has("new")) setSp({}, { replace: true }); }} />}
     </div>
   );
 }
@@ -83,7 +76,7 @@ function AddEvent({ open, onClose }: { open: boolean; onClose: () => void }) { c
     } catch (e) { toast.err(e); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.title} onClick={save}>{t("Add")}</button></>}>
+    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.title.trim() || (user?.role !== "admin" && !f.class_id)} onClick={save}>{t("Add")}</button></>}>
       <div className="space-y-3">
         <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">

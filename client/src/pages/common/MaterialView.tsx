@@ -19,10 +19,10 @@ export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; 
         {p.kind === "html" && <div className="prose-essay" dangerouslySetInnerHTML={{ __html: p.html }} />}
         {p.kind === "text" && <pre className="whitespace-pre-wrap font-sans text-[0.9375rem] leading-relaxed">{p.text || t("This file has no readable text.")}</pre>}
         {p.kind === "pdf" && <>
-          <iframe title={p.name} src={p.url} className={`hidden h-[75vh] w-full pxc border-2 border-edge bg-white ${TOUCH ? "" : "md:block"}`} />
+          <iframe title={p.name} src={p.url} className={`hidden h-[75vh] w-full pxc border border-edge bg-white ${TOUCH ? "" : "md:block"}`} />
           <div className={`rounded-2xl bg-sunken p-4 text-sm ${TOUCH ? "" : "md:hidden"}`}><FileLink fileId={fileId} name={p.name} kind="pdf" className="btn btn-primary"><Icon name="file" size={14} /> {t("Open the PDF")}</FileLink></div>
         </>}
-        {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] max-w-full pxc border-2 border-edge" />}
+        {p.kind === "image" && <img src={p.url} alt={p.name} className="max-h-[75vh] max-w-full pxc border border-edge" />}
         <div className="mt-3 flex flex-wrap gap-2">
           {(p.kind === "pdf" || p.kind === "image") && <FileLink fileId={fileId} name={p.name} kind={p.kind} className={`btn btn-soft btn-sm ${p.kind === "pdf" ? `hidden ${TOUCH ? "" : "md:inline-flex"}` : ""}`}><Icon name="eye" size={14} /> {t("Full screen")}</FileLink>}
           <a className="btn btn-soft btn-sm" href={downloadUrl(fileId)} download={p.name}><Icon name="file" size={14} /> {t("Download {name}", { name: p.name })}</a>
@@ -31,6 +31,8 @@ export function FilePreview({ fileId, fallbackText }: { fileId?: string | null; 
     )}</Query>
   );
 }
+
+const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 export default function MaterialView() { const t = useT();
   const { id } = useParams();
@@ -42,12 +44,12 @@ export default function MaterialView() { const t = useT();
       <div>
         <PageHeader icon="book" tone="sky" back={staff ? "/teach/materials" : "/materials"} title={m.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{m.course_name}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<span>{t("Added {when}", { when: fmtDate(m.created_at) })}</span>{staff && !m.visible && <Chip tone="warn">{t("Hidden from students")}</Chip>}</span>} />
         <div className="row g-4 items-start">
-          <div className="col-lg-8 col-xl-9"><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}<FilePreview fileId={m.file_id} fallbackText={m.body_text} /></Section></div>
+          <div className="col-lg-8 col-xl-9"><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}{m.link_url && <a className="btn btn-primary mb-4 max-w-full" href={m.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={15} /><span className="truncate">{t("Open {site}", { site: site(m.link_url) })}</span></a>}{(m.file_id || m.body_text || !m.link_url) && <FilePreview fileId={m.file_id} fallbackText={m.body_text} />}</Section></div>
           <div className="col-lg-4 col-xl-3"><div className="space-y-4">
             <Section title="Practise this" icon="puzzle" tone="lilac">
               {m.activities?.length ? (
                 <ul className="space-y-2">{m.activities.map((a: any) => (
-                  <li key={a.id}><Link className="flex items-center justify-between gap-2 pxc border-2 border-edge p-2 hover:bg-sunken" to={staff ? `/teach/activities/${a.id}` : `/play/${a.id}`}>
+                  <li key={a.id}><Link className="flex items-center justify-between gap-2 pxc border border-edge p-2 hover:bg-sunken" to={staff ? `/teach/activities/${a.id}` : `/play/${a.id}`}>
                     <span className="font-semibold text-sm">{a.title}</span>{staff ? <Chip tone={a.status === "published" ? "success" : "warn"}>{t(a.status)}</Chip> : <Icon name="play" size={14} />}
                   </Link></li>))}</ul>
               ) : <p className="text-sm text-muted">{staff ? t("No activities made from this material yet.") : t("No practice activities for this material yet.")}</p>}

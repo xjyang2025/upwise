@@ -28,8 +28,8 @@ function MarkingView({ s }: { s: any }) { const t = useT();
   const prev = s.navigation[idx - 1], next = s.navigation[idx + 1];
   const nextToMark = s.navigation.slice(idx + 1).concat(s.navigation.slice(0, idx)).find((n: any) => ["needs_review", "submitted"].includes(n.status));
   const [ret, setRet] = useState(false); const [mail, setMail] = useState(false);
-  const release = async () => { try { await api.post(`/submissions/${s.id}/release`); toast.ok(`Released to ${s.student.name}.`); refresh(); if (nextToMark) nav(`/teach/submissions/${nextToMark.id}`); } catch (e) { toast.err(e); } };
-  const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); toast.ok(`Kept ${r.accepted} sure auto-mark${r.accepted === 1 ? "" : "s"}.`); refresh(); } catch (e) { toast.err(e); } };
+  const release = async () => { try { await api.post(`/submissions/${s.id}/release`); toast.ok(t("Released to {name}.", { name: s.student.name })); refresh(); if (nextToMark) nav(`/teach/submissions/${nextToMark.id}`); } catch (e) { toast.err(e); } };
+  const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); toast.ok(t("Kept {n} sure auto-marks.", { n: r.accepted })); refresh(); } catch (e) { toast.err(e); } };
   const isQuestions = s.results.length > 0;
   // Essays: the essay on the left, the score and comments beside it, so marking needs no scrolling past the essay.
   const essayMode = !!s.text_html && !s.file;
@@ -50,7 +50,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
         {essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
         <div className={`space-y-4 ${essayMode ? "lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto lg:pr-1" : ""}`}>
           {isQuestions && (
-            <Section title={`Answers · ${s.totals?.s ?? 0}/${s.totals?.m ?? s.max_score}`} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
+            <Section icon="check" tone="sky" title={t("Answers · {a}/{b}", { a: s.totals?.s ?? 0, b: s.totals?.m ?? s.max_score })} action={pending > 0 && <button className="btn btn-soft btn-sm" onClick={acceptAll} title={t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}>{t("Accept the sure auto-marks")}</button>}>
               {pending > 0 ? <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t(pending > 1 ? "{n} answers need your decision before release." : "{n} answer needs your decision before release.", { n: pending })}</p> : <p className="mb-3 pxc bg-success-soft p-2 text-sm font-semibold">{t("All answers have a mark.")}</p>}
               <ul className="space-y-3">{s.results.map((r: any) => <AnswerRow key={r.id} r={r} released={released} withReason={withReason} onSaved={refresh} />)}</ul>
             </Section>
@@ -172,7 +172,7 @@ function EssayPanel({ s, onQuote, active, onPick }: { s: any; onQuote: (q: strin
   return (
     <Section title="Essay" icon="pencil" tone="peach" action={<span className="text-xs font-semibold text-muted tabular-nums">{t("{n} words", { n: s.word_count })}{e.min_words && s.word_count < e.min_words ? ` ${t("(below {n} minimum)", { n: e.min_words })}` : ""}{s.time_taken_sec ? ` · ${t("{time} writing", { time: fmtDuration(s.time_taken_sec) })}` : ""}</span>}>
       <p className="mb-2 text-xs text-muted">{t("Select text to leave a comment on it. Commented text is highlighted; click a highlight to find its comment.")}</p>
-      <div ref={ref} onMouseUp={onUp} onClick={onClick} className="prose-essay pxc border-2 border-edge p-4" />
+      <div ref={ref} onMouseUp={onUp} onClick={onClick} className="prose-essay pxc border border-edge p-4" />
     </Section>
   );
 }
@@ -214,7 +214,7 @@ function GradePanel({ s, released, withReason, onSaved }: { s: any; released: bo
     catch (e) { toast.err(e); }
   });
   return (
-    <Section title={`Mark · ${s.rubric ? `${total}/${s.rubric.reduce((a: number, c: any) => a + c.max, 0)}` : `out of ${s.max_score}`}`}>
+    <Section icon="badge" tone="butter" title={s.rubric ? t("Mark · {a}/{b}", { a: total, b: s.rubric.reduce((a: number, c: any) => a + c.max, 0) }) : t("Mark · out of {n}", { n: s.max_score })}>
       {ai && <div className="mb-3 pxc border-2 border-lilac bg-lilac-soft p-3 text-sm"><b>{t("AI suggestion")}</b> <span className="text-xs text-muted">{t("({provider} — suggestions only; you decide)", { provider: ai.provider })}</span>{ai.strengths?.length > 0 && <p className="mt-1"><b>{t("Strengths:")}</b> {ai.strengths.join("; ")}</p>}{ai.next_steps?.length > 0 && <p><b>{t("Next steps:")}</b> {ai.next_steps.join("; ")}</p>}</div>}
       {s.rubric ? (
         <table className="tbl"><thead><tr><th>{t("Criterion")}</th><th className="w-28">{t("Score")}</th></tr></thead><tbody>
@@ -222,7 +222,7 @@ function GradePanel({ s, released, withReason, onSaved }: { s: any; released: bo
             <tr key={c.id}><td><b>{c.label}</b> <span className="text-xs text-muted">/ {c.max}</span><div className="text-xs text-muted">{c.description}</div>{sug && <div className="mt-1 text-xs text-lilac">AI: {sug.score} — {sug.reasoning} <button className="link" onClick={() => setScores({ ...scores, [c.id]: Math.min(c.max, sug.score) })}>{t("Use")}</button></div>}</td>
               <td><input className="input" type="number" min={0} max={c.max} step={0.5} value={scores[c.id] ?? ""} onChange={(e) => setScores({ ...scores, [c.id]: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} aria-label={c.label} /></td></tr>); })}
         </tbody></table>
-      ) : <Field label={`Score (out of ${s.max_score})`}><input className="input w-32" type="number" min={0} max={s.max_score} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} /></Field>}
+      ) : <Field label={t("Score (out of {n})", { n: s.max_score })}><input className="input w-32" type="number" min={0} max={s.max_score} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} /></Field>}
       <button className="btn btn-primary mt-3" disabled={s.rubric ? s.rubric.some((c: any) => scores[c.id] === undefined || scores[c.id] > c.max) : score === "" || Number(score) > s.max_score} onClick={save}>{released ? t("Update mark") : t("Save mark")}</button>
     </Section>
   );
@@ -253,5 +253,5 @@ function ReturnModal({ open, onClose, id, onDone }: { open: boolean; onClose: ()
 function GuardianModal({ open, onClose, s }: { open: boolean; onClose: () => void; s: any }) { const t = useT();
   const [m, setM] = useState(""); const toast = useToast();
   const go = async () => { try { const r = await api.post(`/submissions/${s.id}/email-guardian`, { message: m }); toast.ok(r.status === "sent" ? "Email sent." : "Logged. Email isn't configured, so it wasn't sent — see Admin › System."); onClose(); } catch (e) { toast.err(e); } };
-  return <Modal open={open} onClose={onClose} title={`Email ${s.student.name}'s guardian`} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 5} onClick={go}>{t("Send")}</button></>}><Field label="Message"><textarea className="input min-h-[8.75rem]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
+  return <Modal open={open} onClose={onClose} title={t("Email {name}'s guardian", { name: s.student.name })} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={m.trim().length < 5} onClick={go}>{t("Send")}</button></>}><Field label="Message"><textarea className="input min-h-[8.75rem]" value={m} onChange={(e) => setM(e.target.value)} /></Field></Modal>;
 }

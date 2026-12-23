@@ -6,7 +6,13 @@ import { ZH_CATALOG } from "./zh-catalog";
 import { ZH_COMMON } from "./zh-common";
 import { ZH_STUDENT } from "./zh-student";
 import { ZH_TEACHER } from "./zh-teacher";
+import { ZH_ERRORS } from "./zh-errors";
 import { ZH_TOURS } from "./zh-tours";
+import { ZH_HOME } from "./zh-home";
+import { ZH_PAYMENTS } from "./zh-payments";
+import { ZH_SAMPLE } from "./zh-sample";
+import { ZH_LANDING } from "./zh-landing";
+import { ZH_TUTORING } from "./zh-tutoring";
 
 const BASE: Record<string, string> = {
   // ── navigation and shell
@@ -49,7 +55,7 @@ const BASE: Record<string, string> = {
   "Walls": "墙纸", "Floors": "地板", "Seasonal": "季节限定", "Collectibles": "收藏品", "Power-ups": "道具",
   "Display & accessibility": "显示与无障碍", "Join a class": "加入班级", "Change password": "修改密码",
   "Darker colours for evening study.": "适合晚间学习的深色界面。", "Reduce motion": "减少动画", "Turns off animations, including the pet's.": "关闭动画，包括宠物动画。",
-  "Larger text": "更大文字", "Makes all text a little bigger.": "让所有文字稍微大一些。", "Current": "当前密码", "New": "新密码", "Confirm": "确认密码",
+  "Larger text": "更大文字", "Makes all text a little bigger.": "让所有文字稍微大一些。", "Current": "当前密码", "New": "新", "Confirm": "确认密码",
   "Update password": "更新密码", "Class code, e.g. ABC-1234": "班级代码，例如 ABC-1234",
   "Please choose a new password — your account was set up with a temporary one.": "请设置新密码——你的账号目前使用的是临时密码。",
   "The new passwords don't match.": "两次输入的新密码不一致。", "Password changed. Other devices were signed out.": "密码已修改，其他设备已退出登录。",
@@ -124,7 +130,7 @@ const BASE: Record<string, string> = {
 
   "Maths": "数学", "English": "英语", "Physics": "物理", "Chemistry": "化学", "Biology": "生物", "History": "历史", "Geography": "地理",
   "Computing": "计算机", "Languages": "外语", "Art": "美术",
-  "cat": "小猫", "dog": "小狗", "rabbit": "小兔",
+  "cat": "小猫", "dog": "小狗",
   "Level": "等级", "That didn't load": "加载失败",
   "Forgot password?": "忘记密码？", "Forgot your password?": "忘记密码了？", "Check your email": "请查收邮件",
   "If {email} has an Upwise account, we've sent a link to reset the password. It works once and expires in 1 hour.": "如果 {email} 有 Upwise 账号，我们已发送重置密码的链接。链接只能使用一次，1 小时后失效。",
@@ -217,4 +223,4 @@ const BASE: Record<string, string> = {
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
 
-export const ZH: Record<string, string> = { ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE };
+export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_LANDING, ...ZH_HOME, ...ZH_PAYMENTS, ...ZH_SAMPLE };

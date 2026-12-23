@@ -105,7 +105,7 @@ export function ScheduleFields({ s, onChange }: { s: Sched; onChange: (s: Sched)
           </Field>)}
       </div>
       {s.preset === "custom" && (
-        <div className="pxc border-2 border-edge bg-sunken/60 p-3 space-y-2">
+        <div className="pxc border border-edge bg-sunken/60 p-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <span>{t("Every")}</span>
             <input aria-label={t("Repeat every")} className="input h-9 w-20" type="number" min={1} max={52} value={s.interval} onChange={(e) => set("interval", e.target.value)} />
@@ -117,7 +117,7 @@ export function ScheduleFields({ s, onChange }: { s: Sched; onChange: (s: Sched)
             <div role="group" aria-label={t("On these days")} className="flex flex-wrap gap-1">
               {WEEKDAYS.map((d, i) => { const on = (s.days.length ? s.days : s.start_date ? [dowOf(s.start_date)] : []).includes(i); return (
                 <button key={d} type="button" aria-pressed={on} onClick={() => { const cur = s.days.length ? s.days : s.start_date ? [dowOf(s.start_date)] : []; const next = on ? cur.filter((x) => x !== i) : [...cur, i]; set("days", next.sort()); }}
-                  className={`pxc min-h-[2.125rem] min-w-[2.875rem] border-2 px-2 text-xs font-semibold ${on ? "border-primary bg-primary text-white" : "border-edge bg-surface hover:bg-sunken"}`}>{t(d)}</button>); })}
+                  className={`pxc min-h-[2.125rem] min-w-[2.875rem] border-2 px-2 text-xs font-semibold ${on ? "border-primary bg-primary text-primary-on" : "border-edge bg-surface hover:bg-sunken"}`}>{t(d)}</button>); })}
             </div>)}
           {s.unit === "monthly" && <p className="text-xs text-muted">{t("On the same date each month (months without that date are skipped).")}</p>}
         </div>)}

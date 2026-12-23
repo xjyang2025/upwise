@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { dateLocale } from "../../lib/format";
+import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
 import { Icon, PageHeader, Query, Tabs } from "../../components/ui";
 import { addDays, Agenda, CozyCorner, lessonItem, MonthGrid, monthRange, sameDay, startOfDay, startOfWeek, WeekColumns, type CalItem } from "../../components/CalendarKit";
@@ -39,7 +40,7 @@ export function Toolbar({ title, onPrev, onNext, onToday, prevLabel, nextLabel, 
         <button className="btn btn-soft btn-sm !px-2.5" onClick={onPrev} aria-label={prevLabel}><Icon name="back" size={14} /></button>
         <button className="btn btn-soft btn-sm !px-2.5" onClick={onNext} aria-label={nextLabel}><Icon name="arrow" size={14} /></button>
       </div>
-      <h2 className="font-pixel text-2xl leading-none text-ink sm:text-3xl" aria-live="polite">{title}</h2>
+      <h2 className="font-display font-extrabold text-2xl leading-none text-ink sm:text-3xl" aria-live="polite">{title}</h2>
       <button className="btn btn-ghost btn-sm" onClick={onToday}>{todayLabel}</button>
       <div className="ml-auto">{tabs}</div>
     </div>
@@ -66,7 +67,7 @@ function Body({ d, view, cursor, start, selected, onSelect }: { d: any; view: Vi
         {reasons.length > 0 && (
           <div className="card bg-danger-soft p-3 text-sm" role="status">
             <p className="flex items-center gap-1.5 font-semibold text-danger-ink"><Icon name="alert" size={14} />{reasons.length} {t(reasons.length > 1 ? "clashes" : "clash")}</p>
-            <ul className="mt-1 list-disc pl-5">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5">{reasons.map((r) => <li key={r}>{srv(r)}</li>)}</ul>
           </div>)}
         <Agenda title={selected ? selected.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" }) : "Coming up"} items={agenda}
           empty={selected ? "No class on this day." : "Nothing else in this view."}

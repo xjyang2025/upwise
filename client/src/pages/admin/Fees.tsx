@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { dateLocale, fmtDate, money } from "../../lib/format";
 import { Chip, Cols, Empty, Field, Icon, Modal, PageHeader, Query, Stat, Tabs, useToast } from "../../components/ui";
 import { tr, useT } from "../../lib/i18n";
+import { PaymentsBoard } from "../teacher/Payments";
 
 const METHODS = ["transfer", "paynow", "cash", "card", "other"];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -16,12 +17,12 @@ const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateStrin
 const toCents = (v: string) => Math.round(Number(v) * 100);
 
 export default function Fees() {
-  const [tab, setTab] = useState<"monthly" | "term">("monthly");
+  const [tab, setTab] = useState<"monthly" | "term" | "students">("monthly");
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="coin" tone="butter" title="Fees" sub="Monthly bills are worked out from the registers. Upwise records payments; it doesn't take card payments."
-        actions={<Tabs tabs={[["monthly", "Monthly"], ["term", "Term fees"]]} value={tab} onChange={setTab} />} />
-      {tab === "monthly" ? <Monthly /> : <TermFees />}
+        actions={<Tabs tabs={[["monthly", "Monthly"], ["term", "Term fees"], ["students", "By student"]]} value={tab} onChange={setTab} />} />
+      {tab === "monthly" ? <Monthly /> : tab === "term" ? <TermFees /> : <PaymentsBoard />}
     </div>
   );
 }
@@ -69,7 +70,7 @@ function Monthly() { const t = useT();
           <Stat label="Outstanding" value={money(owing.reduce((a, s) => a + s.outstanding_cents, 0), cur)} sub={t(owing.length === 1 ? "{n} student" : "{n} students", { n: owing.length })} icon="alert" tone="warn" />
         </Cols>
         {unmarked > 0 && <p className="flex shrink-0 items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2 text-sm text-warn-ink"><Icon name="alert" size={14} />{t(unmarked === 1 ? "1 register hasn't been taken this month, so a bill may be missing a lesson." : "{n} registers haven't been taken this month, so some bills may be missing lessons.", { n: unmarked })}</p>}
-        <div className="card fit-body overflow-auto">
+        <div className="card overflow-auto">
           {!all.length ? <Empty icon="coin" title="No bills this month">{t("Bills appear here once students attend classes that charge per lesson or per month. Set how a class is charged under Courses & classes › Edit.")}</Empty> : (<>
             {/* Phones: one card per student. */}
             <ul className="divide-y divide-edge/60 sm:hidden">
@@ -146,12 +147,12 @@ function Statement({ s, month, cur, defaultMethod, onClose }: { s: any; month: s
         {s.unmarked > 0 && <p className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-ink">{t(s.unmarked === 1 ? "1 lesson this month has no register yet. Once it's taken, the bill updates by itself." : "{n} lessons this month have no register yet. Once they're taken, the bill updates by itself.", { n: s.unmarked })}</p>}
 
         <div>
-          <h3 className="mb-1.5 font-display font-semibold">{t("Payments")}</h3>
+          <h3 className="mb-1.5 font-display font-extrabold">{t("Payments")}</h3>
           {!s.payments.length ? <p className="text-sm text-muted">{t("No payments recorded.")}</p> : <ul className="divide-y divide-edge/60 text-sm">{s.payments.map((p: any) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><span>{fmtDate(p.paid_on)} · {t(p.method)}{p.note ? ` · ${p.note}` : ""}</span>
               <span className="flex items-center gap-2 font-semibold">{money(p.amount_cents, cur)}<button className="btn-quiet text-xs font-normal text-danger" onClick={() => act(() => api.del(`/admin/fees/payments/${p.id}`), "Payment removed.")}>{t("Remove")}</button></span></li>))}</ul>}
           <div className="mt-2 grid gap-2 rounded-2xl bg-sunken/60 p-3 sm:grid-cols-[1fr_1fr_1fr_1.4fr_auto] sm:items-end">
-            <Field label={`Amount (${cur})`}><input className="input" type="number" min={0} step="0.01" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>
+            <Field label={t("Amount ({cur})", { cur })}><input className="input" type="number" min={0} step="0.01" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>
             <Field label="Method"><select className="input" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{METHODS.map((m) => <option key={m} value={m}>{t(m)}</option>)}</select></Field>
             <Field label="Paid on"><input className="input" type="date" value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></Field>
             <Field label="Note"><input className="input" value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} /></Field>
@@ -160,10 +161,10 @@ function Statement({ s, month, cur, defaultMethod, onClose }: { s: any; month: s
         </div>
 
         <div>
-          <h3 className="mb-1.5 font-display font-semibold">{t("Discount or extra charge")}</h3>
+          <h3 className="mb-1.5 font-display font-extrabold">{t("Discount or extra charge")}</h3>
           <div className="grid gap-2 rounded-2xl bg-sunken/60 p-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
             <Field label="Type"><select className="input" value={adj.kind} onChange={(e) => setAdj({ ...adj, kind: e.target.value })}><option value="discount">{t("Discount")}</option><option value="extra">{t("Extra charge")}</option></select></Field>
-            <Field label={`Amount (${cur})`}><input className="input" type="number" min={0} step="0.01" value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} /></Field>
+            <Field label={t("Amount ({cur})", { cur })}><input className="input" type="number" min={0} step="0.01" value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} /></Field>
             <Field label="What it's for"><input className="input" placeholder={t("e.g. Sibling discount, workbook")} value={adj.note} onChange={(e) => setAdj({ ...adj, note: e.target.value })} /></Field>
             <button className="btn btn-soft" disabled={!(Number(adj.amount) > 0) || !adj.note.trim()} onClick={addAdj}>{t("Add")}</button>
           </div>
@@ -181,7 +182,7 @@ function TermFees() { const t = useT();
     <Query q={q}>{(d: any) => {
       const cur = d.currency; const owing = d.rows.filter((r: any) => r.outstanding_cents > 0);
       const rows = filter === "owing" ? owing : d.rows;
-      if (!d.rows.length) return <div className="card fit-body"><Empty icon="coin" title="No term fees">{t("Classes charged once per term appear here. Most classes are billed monthly instead.")}</Empty></div>;
+      if (!d.rows.length) return <div className="card"><Empty icon="coin" title="No term fees">{t("Classes charged once per term appear here. Most classes are billed monthly instead.")}</Empty></div>;
       return (<>
         <Cols cols={{ xs: 1, sm: 3 }} g={2} className="shrink-0">
           <Stat label="Billed" value={money(d.rows.reduce((a: number, r: any) => a + r.fee_cents, 0), cur)} icon="coin" />
@@ -189,7 +190,7 @@ function TermFees() { const t = useT();
           <Stat label="Outstanding" value={money(owing.reduce((a: number, r: any) => a + r.outstanding_cents, 0), cur)} sub={t(owing.length === 1 ? "{n} enrolment" : "{n} enrolments", { n: owing.length })} icon="alert" tone="warn" />
         </Cols>
         <div className="shrink-0"><Tabs tabs={[["owing", "Owing"], ["all", "All"]]} value={filter} onChange={setFilter} /></div>
-        <div className="card fit-body overflow-auto"><table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Class")}</th><th>{t("Fee")}</th><th>{t("Paid")}</th><th>{t("Outstanding")}</th><th /></tr></thead><tbody>
+        <div className="card overflow-auto"><table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Class")}</th><th>{t("Fee")}</th><th>{t("Paid")}</th><th>{t("Outstanding")}</th><th /></tr></thead><tbody>
           {rows.map((r: any) => (
             <tr key={r.class_id + r.student_id}>
               <td className="font-semibold"><button className="link" onClick={() => setHist(r)}>{r.student_name}</button></td><td>{r.class_name}</td><td>{money(r.fee_cents, cur)}</td><td>{money(r.paid_cents, cur)}</td>
@@ -210,9 +211,9 @@ function RecordModal({ r, cur, onClose }: { r: any; cur: string; onClose: () => 
   const toast = useToast(); const qc = useQueryClient();
   const go = async () => { try { await api.post("/admin/fees", { class_id: r.class_id, student_id: r.student_id, amount_cents: toCents(f.amount), method: f.method, paid_on: f.paid_on, note: f.note || null }); toast.ok("Payment recorded."); qc.invalidateQueries({ queryKey: ["fees"] }); onClose(); } catch (e) { toast.err(e); } };
   return (
-    <Modal open onClose={onClose} title={`Payment · ${r.student_name}`} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!(Number(f.amount) > 0)} onClick={go}>{t("Record")}</button></>}>
+    <Modal open onClose={onClose} title={t("Payment · {name}", { name: r.student_name })} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!(Number(f.amount) > 0)} onClick={go}>{t("Record")}</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={`Amount (${cur})`}><input className="input" type="number" min={0} step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+        <Field label={t("Amount ({cur})", { cur })}><input className="input" type="number" min={0} step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Method"><select className="input" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>{METHODS.map((m) => <option key={m} value={m}>{t(m)}</option>)}</select></Field>
         <Field label="Paid on"><input className="input" type="date" value={f.paid_on} onChange={(e) => setF({ ...f, paid_on: e.target.value })} /></Field>
         <Field label="Note"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
@@ -223,5 +224,5 @@ function RecordModal({ r, cur, onClose }: { r: any; cur: string; onClose: () => 
 }
 function HistoryModal({ r, cur, onClose }: { r: any; cur: string; onClose: () => void }) { const t = useT();
   const q = useQuery({ queryKey: ["fees", r.student_id], queryFn: () => api.get(`/admin/fees/${r.student_id}`) });
-  return <Modal open onClose={onClose} title={`Payments · ${r.student_name}`}><Query q={q}>{(ps: any[]) => !ps.length ? <p className="text-muted">{t("No payments recorded.")}</p> : <table className="tbl"><thead><tr><th>{t("Date")}</th><th>{t("For")}</th><th>{t("Amount")}</th><th>{t("Method")}</th><th>{t("By")}</th></tr></thead><tbody>{ps.map((p) => <tr key={p.id}><td>{fmtDate(p.paid_on)}</td><td>{p.class_name ?? (p.month ? monthLabel(p.month) : "—")}</td><td>{money(p.amount_cents, cur)}</td><td>{t(p.method)}</td><td className="text-sm">{p.recorded_by_name}</td></tr>)}</tbody></table>}</Query></Modal>;
+  return <Modal open onClose={onClose} title={t("Payments · {name}", { name: r.student_name })}><Query q={q}>{(ps: any[]) => !ps.length ? <p className="text-muted">{t("No payments recorded.")}</p> : <table className="tbl"><thead><tr><th>{t("Date")}</th><th>{t("For")}</th><th>{t("Amount")}</th><th>{t("Method")}</th><th>{t("By")}</th></tr></thead><tbody>{ps.map((p) => <tr key={p.id}><td>{fmtDate(p.paid_on)}</td><td>{p.class_name ?? (p.month ? monthLabel(p.month) : "—")}</td><td>{money(p.amount_cents, cur)}</td><td>{t(p.method)}</td><td className="text-sm">{p.recorded_by_name}</td></tr>)}</tbody></table>}</Query></Modal>;
 }

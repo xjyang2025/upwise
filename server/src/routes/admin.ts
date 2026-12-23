@@ -14,7 +14,7 @@ import { emailConfigured } from "../services/notify.js";
 import { ensureStats } from "../services/rewards.js";
 import { CATALOG } from "../services/catalog.js";
 import { attendanceSummary } from "../services/progress.js";
-import { MONTH_RE, monthlyStatements } from "../services/fees.js";
+import { MONTH_RE, monthlyStatements, paymentBoard, thisMonth } from "../services/fees.js";
 
 export const admin = Router();
 admin.use(requireRole("admin"));
@@ -138,10 +138,10 @@ admin.post("/admin/users/:id/reset-password", h(async (req) => {
 // ───────────────────────── settings
 admin.get("/admin/settings", h(async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS, catalog: CATALOG.map((i) => ({ code: i.code, name: i.name, category: i.category, price: i.price, level: i.level })), ai: aiStatus(), email: emailConfigured() })));
 const SettingsBody = z.object({
-  centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.union([z.literal(""), z.string().trim().min(4).max(20)]), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean() }).partial().optional(),
+  centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.union([z.literal(""), z.string().trim().min(4).max(20)]), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean(), tutorsManage: z.boolean() }).partial().optional(),
   rewards: z.record(z.string(), z.any()).optional(),
   missions: z.array(z.object({ code: z.enum(["activity", "homework", "review", "care", "planner"]), label: z.string().max(80), target: z.number().int().min(1).max(50), xp: z.number().int().min(0).max(500), coins: z.number().int().min(0).max(500) })).max(6).optional(),
-  pets: z.object({ allowBreedSwitch: z.boolean(), lockSpecies: z.boolean() }).partial().optional(),
+  pets: z.object({ allowBreedSwitch: z.boolean(), lockSpecies: z.boolean(), care: z.enum(["full", "gentle"]) }).partial().optional(),
   shop: z.object({ disabled: z.array(z.string()), priceOverrides: z.record(z.string(), z.number().int().min(0).max(100000)) }).partial().optional(),
   marking: z.object({ autoReleaseWhenNoReview: z.boolean(), fuzzySpelling: z.boolean(), defaultConfidenceThreshold: z.number().min(0.6).max(1) }).partial().optional(),
 });
@@ -150,6 +150,9 @@ admin.put("/admin/settings", h(async (req) => {
   if (b.rewards) for (const [k, v] of Object.entries(b.rewards)) {
     if (typeof v === "number" ? v < 0 || v > 10000 : typeof v !== "object" || Object.values(v as any).some((x: any) => typeof x !== "number" || x < 0 || x > 10000)) throw badRequest(`Invalid reward value for ${k}.`);
   }
+  const known = new Set(CATALOG.map((i) => i.code)), stored = (await getSettings()).shop.priceOverrides;
+  // Prices saved for items that have since been retired are dropped rather than blocking the page.
+  if (b.shop?.priceOverrides) b.shop.priceOverrides = Object.fromEntries(Object.entries(b.shop.priceOverrides).filter(([c]) => known.has(c) || !(c in stored)));
   if (b.shop?.priceOverrides) for (const code of Object.keys(b.shop.priceOverrides)) if (!CATALOG.some((i) => i.code === code && i.price !== null)) throw badRequest(`Unknown shop item: ${code}`);
   const cur = await getSettings();
   for (const [k, v] of Object.entries(b)) await saveSetting(k as any, Array.isArray(v) ? v : { ...(cur as any)[k], ...(v as any) }, req.user!.id);
@@ -160,10 +163,8 @@ admin.put("/admin/settings", h(async (req) => {
 // ───────────────────────── fees
 // Term fees: one fee per enrolment in a class billed by term.
 admin.get("/admin/fees", h(async () => {
-  const rows = await all<any>(`SELECT k.id class_id, k.name class_name, k.fee_cents, u.id student_id, u.name student_name, e.start_date,
-    (SELECT COALESCE(SUM(amount_cents),0) FROM fee_payments f WHERE f.class_id=k.id AND f.student_id=u.id AND f.month IS NULL) paid_cents
-    FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN users u ON u.id=e.student_id WHERE e.status='active' AND k.fee_mode='term' AND k.fee_cents > 0 ORDER BY k.name, u.name`);
-  return { rows: rows.map((r) => ({ ...r, outstanding_cents: Math.max(0, r.fee_cents - r.paid_cents) })), currency: (await getSettings()).centre.currency };
+  const rows = (await paymentBoard(thisMonth(), null)).filter((r) => r.mode === "term" && r.active && r.total_cents > 0).sort((a, b) => a.class_name.localeCompare(b.class_name) || a.student_name.localeCompare(b.student_name));
+  return { rows: rows.map((r) => ({ class_id: r.class_id, class_name: r.class_name, student_id: r.student_id, student_name: r.student_name, fee_cents: r.total_cents, paid_cents: r.paid_cents, outstanding_cents: r.outstanding_cents })), currency: (await getSettings()).centre.currency };
 }));
 const PayFields = { amount_cents: z.number().int().min(1), method: z.enum(["cash", "card", "transfer", "paynow", "other"]), paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().max(200).nullable().optional() };
 admin.post("/admin/fees", h(async (req) => {

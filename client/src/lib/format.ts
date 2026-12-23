@@ -14,7 +14,8 @@ export function relTime(d?: string | null) {
   const s = m < 60 ? tr("{n} min", { n: m }) : h < 24 ? tr("{n} h", { n: h }) : tr(day > 1 ? "{n} days" : "{n} day", { n: day });
   return past ? tr("{time} ago", { time: s }) : tr("in {time}", { time: s });
 }
-export const dueLabel = (d: string) => { const ms = new Date(d).getTime() - Date.now(); if (ms < 0) return `${tr("Overdue")} · ${fmtDate(d)}`; if (ms < 864e5) return tr("Due {when}", { when: relTime(d) }); return tr("Due {when}", { when: fmtDate(d, { weekday: "short", day: "numeric", month: "short" }) }); };
+/** `mine` is the student's own unfinished work; for anyone else a past date is just when it was due. */
+export const dueLabel = (d: string, mine = true) => { const ms = new Date(d).getTime() - Date.now(); if (ms < 0) return mine ? `${tr("Overdue")} · ${fmtDate(d)}` : tr("Was due {when}", { when: fmtDate(d) }); if (ms < 864e5) return tr("Due {when}", { when: relTime(d) }); return tr("Due {when}", { when: fmtDate(d, { weekday: "short", day: "numeric", month: "short" }) }); };
 export const pct = (s?: number | null, m?: number | null) => (s === null || s === undefined || !m ? null : Math.round((s / m) * 100));
 export const money = (cents: number, cur = "SGD") => new Intl.NumberFormat("en-SG", { style: "currency", currency: cur }).format(cents / 100);
 export const fmtDuration = (sec?: number | null) => { if (sec === null || sec === undefined) return "—"; const m = Math.floor(sec / 60), s = sec % 60; return m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{m}m {s}s", { m, s: String(s).padStart(2, "0") }); };
