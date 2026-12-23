@@ -17,7 +17,7 @@ export default function Journey() { const t = useT();
       const s = j.stats; const lvl = Math.round(((s.xp - s.level_xp) / Math.max(1, s.next_level_xp - s.level_xp)) * 100);
       return (
         <div className="flex flex-col gap-4">
-          <PageHeader icon="map" tone="sage" sticker="trophy" title="Learning journey" sub="Your path through each course, your achievements, and everything you've earned." />
+          <PageHeader icon="map" tone="sage" sticker="badge" title="Learning journey" sub="Your path through each course, your achievements, and everything you've earned." />
           <Cols cols={{ xs: 2, sm: 4 }} className="shrink-0">
             <Stat label="Level" value={s.level} icon="star" tone="butter" sub={<span className="block w-24 pt-1"><ProgressBar value={lvl} tone="butter" label="Progress to next level" /></span>} />
             <Stat label="Total XP" value={s.xp} icon="bolt" tone="lilac" />
@@ -26,7 +26,7 @@ export default function Journey() { const t = useT();
           </Cols>
           <div className="row row-stretch g-4">
           <div className="col-lg-7"><Window tour="journey-map" title="Course paths" icon="map" bar="sage-soft" fill bodyClass="p-3 space-y-3">
-          {j.courses.length === 0 && <div className="flex flex-col items-center gap-3 py-8 text-center"><Sticker name="sprout" px={4} /><p className="text-sm text-muted">{t("Join a course to see your path through it.")}</p></div>}
+          {j.courses.length === 0 && <div className="flex flex-col items-center gap-3 py-8 text-center"><Sticker name="monstera" size={140} /><p className="text-sm text-muted">{t("Join a course to see your path through it.")}</p></div>}
           {j.courses.map((k: any) => (
             <div key={k.id} className="rounded-2xl bg-sunken/70 p-3">
               <h3 className="mb-2 flex items-center gap-2 font-display font-extrabold"><span className={`icon-tile !h-7 !w-7 bg-${TILE[k.colour] ?? "sage"}-soft text-${TILE[k.colour] ?? "sage"}-ink`}><Icon name="map" size={14} /></span>{k.course_name}</h3>

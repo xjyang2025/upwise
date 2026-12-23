@@ -29,7 +29,7 @@ export function Courses() { const t = useT();
   const q = useQuery({ queryKey: ["courses"], queryFn: () => api.get("/courses") });
   return (
     <div>
-      <PageHeader icon="book" tone="sage" sticker="books" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
+      <PageHeader icon="book" tone="sage" sticker="book" title="My courses" sub="Your classes, where you are in each one, and what's coming next." />
       <Query q={q}>{(cs: any[]) => cs.length === 0 ? <Empty title="You're not in any classes yet" action={<Link to="/settings" className="btn btn-primary">{t("Join with a class code")}</Link>} /> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-tour="course-list">{cs.map((c) => <CourseCard key={c.id} c={c} />)}</div>)}</Query>
     </div>

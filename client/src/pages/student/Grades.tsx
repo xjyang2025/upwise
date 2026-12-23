@@ -13,7 +13,7 @@ export default function Grades() { const t = useT();
   return (
     <Query q={q}>{(g: any) => (
       <div className="flex flex-col gap-4">
-        <PageHeader icon="chart" tone="pink" sticker="sprout" title="Grades & attendance" sub="Only marks your teacher has released appear here." />
+        <PageHeader icon="chart" tone="pink" sticker="hundred" title="Grades & attendance" sub="Only marks your teacher has released appear here." />
         <Cols cols={{ xs: 1, sm: 3 }} className="shrink-0">
           <Stat label="Attendance" value={g.attendance.total ? `${g.attendance.rate}%` : "—"} icon="calendar" tone="sky" sub={t("{p} present · {l} late · {a} absent", { p: g.attendance.present, l: g.attendance.late, a: g.attendance.absent })} />
           <Stat label="Marked pieces" value={g.submissions.length} icon="check" tone="sage" />

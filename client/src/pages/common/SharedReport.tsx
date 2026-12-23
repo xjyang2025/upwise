@@ -22,7 +22,7 @@ export default function SharedReport() {
       <header className="mx-auto flex max-w-[50rem] flex-wrap items-center gap-2 py-4"><span className="flex-1"><Logo size={30} /></span><LangPicker />
         {q.data && <><button className="btn btn-soft btn-sm" onClick={printSheet}><Icon name="print" size={14} />{t("Print")}</button><button className="btn btn-primary btn-sm" disabled={busy} onClick={save}><Icon name="download" size={14} />{t(busy ? "Preparing…" : "Download PDF")}</button></>}</header>
       <main>{q.isLoading ? <div className="mx-auto max-w-[50rem]"><Spinner /></div> : q.data ? <ReportSheet r={q.data} lang={lang} sheetRef={ref} />
-        : <div className="card mx-auto mt-10 flex max-w-lg flex-col items-center px-6 py-10 text-center"><Spot name="mail" /><h1 className="h2 mt-3 text-xl">{t("This report isn't available")}</h1><p className="mt-1 text-muted">{t("The link may have ended. Ask the tutor for a new one.")}</p></div>}</main>
+        : <div className="card mx-auto mt-10 flex max-w-lg flex-col items-center px-6 py-10 text-center"><Spot name="papers" /><h1 className="h2 mt-3 text-xl">{t("This report isn't available")}</h1><p className="mt-1 text-muted">{t("The link may have ended. Ask the tutor for a new one.")}</p></div>}</main>
     </div>
   );
 }

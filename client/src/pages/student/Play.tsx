@@ -390,7 +390,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
       <div className="px-card relative overflow-hidden text-center">
         <Cover className="!rounded-none !border-0 h-24"><span /></Cover>
         <div className="px-6 pb-7">
-        <div className="relative -mt-14 mb-2 flex justify-center"><Sticker name={praise(s.type === "flashcards" ? null : p)} px={3} tilt={-4} className="pop-in" /></div>
+        <div className="relative -mt-14 mb-2 flex justify-center"><Sticker name={praise(s.type === "flashcards" ? null : p)} size={100} tilt={-4} className="pop-in" /></div>
         <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}

@@ -11,7 +11,7 @@ export default function Materials() { const t = useT();
   const [search, setSearch] = useState("");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="file" tone="sky" sticker="owl" title="Materials" sub="Notes, worksheets and resources from your lessons." actions={<SearchBox value={search} onChange={setSearch} label="Search materials" />} />
+      <PageHeader icon="file" tone="sky" sticker="papers" title="Materials" sub="Notes, worksheets and resources from your lessons." actions={<SearchBox value={search} onChange={setSearch} label="Search materials" />} />
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !search || `${m.title} ${m.topic_title ?? ""} ${m.course_name}`.toLowerCase().includes(search.toLowerCase()));
         const groups = Array.from(new Set(rows.map((m) => m.course_name)));

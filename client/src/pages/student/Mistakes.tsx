@@ -12,7 +12,7 @@ export default function Mistakes() { const t = useT();
   const [adding, setAdding] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="target" tone="pink" sticker="pencil" title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
+      <PageHeader icon="target" tone="pink" sticker="checklist" title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
         actions={<><button className="btn btn-soft" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {t("Add my own")}</button><button className="btn btn-primary" onClick={() => setReview(true)}><Icon name="replay" size={14} /> {t("Review now")}</button></>} />
       <Window tour="mist-list" title={filter === "due" ? "Due for review" : filter === "mastered" ? "Mastered" : "All mistakes"} icon="target" bar="pink-soft" fill  bodyClass="p-3 sm:p-4"
         actions={<div className="font-sans"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>}>

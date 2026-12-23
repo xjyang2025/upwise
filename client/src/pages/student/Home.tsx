@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLocale, dueLabel, fmtDate, fmtTime, pct, relTime } from "../../lib/format";
 import { Chip, COLOUR_BG, Empty, Icon, IconTile, Query, Stat, TILE, Window } from "../../components/ui";
-import { Cover } from "../../components/Scenery";
+import { Cover, PaperLabel } from "../../components/Scenery";
 import { CourseCard } from "./Courses";
 import { MOOD_ANIM, PetSprite } from "../../components/Pet";
 import { Missions } from "../../components/Missions";
@@ -26,7 +26,7 @@ export default function StudentHome() { const t = useT();
           <Cover tour="home-hero" things={["plant_monstera", "armchair_sage", "plant_cactus"]} className={pet ? "[&_.cover-things]:lg:!right-[14.5rem]" : ""}>
             <div className="flex min-h-[10rem] items-end justify-between gap-3 pb-2 pl-5 pr-3 pt-5 sm:pl-7 sm:pr-7">
               <div className="min-w-0 flex-1 self-center pb-5 md:max-w-[26rem] lg:max-w-[30rem]" data-tour="page-header">
-                <p className="text-sm font-semibold text-muted">{new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })}</p>
+                <PaperLabel>{new Date().toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })}</PaperLabel>
                 <h1 className="h1 mt-0.5">{t(hi, { name: user?.name.split(" ")[0] ?? "" })}</h1>
                 <div className="mt-3.5 flex flex-wrap gap-2">{first ? <Link to={`/homework/${first.id}`} className="btn btn-primary max-w-full"><Icon name="play" size={14} /><span className="truncate">{first.title}</span></Link> : <Link to="/activities" className="btn btn-primary"><Icon name="gamepad" size={15} />{t("Practise for five minutes")}</Link>}</div>
               </div>

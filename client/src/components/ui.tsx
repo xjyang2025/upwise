@@ -112,7 +112,7 @@ export function Empty({ title, children, icon, action, compact }: { title: strin
   const tn = useTn();
   return (
     <div className={`flex flex-col items-center gap-1.5 text-center ${compact ? "px-4 py-5" : "empty-box px-6 py-10"}`}>
-      <span className="mb-2"><Spot icon={icon} px={compact ? 3 : 4} /></span>
+      <Spot icon={icon} size={compact ? 88 : 124} />
       <p className={`font-display font-extrabold text-ink ${compact ? "text-base" : "text-xl"}`}>{tn(title)}</p>
       {children && <div className="max-w-md text-sm text-muted">{tn(children)}</div>}
       {action && <div className="mt-3">{action}</div>}
@@ -132,7 +132,7 @@ export function PageHeader({ title, sub, actions, back, icon, tone = "primary", 
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-tour="page-header">
       <div className="flex min-w-0 items-center gap-4">
-        {sticker && <Sticker name={sticker} px={2} tilt={-4} className="max-sm:hidden" />}
+        {sticker && <Sticker name={sticker} size={64} tilt={-4} className="max-sm:hidden" />}
         <div className="min-w-0">
           {back && <Link to={back} className="link mb-1 inline-flex items-center gap-1 text-sm"><Icon name="back" size={14} /> {tn("Back")}</Link>}
           {eyebrow && !back && <div className="eyebrow mb-0.5">{tn(eyebrow)}</div>}

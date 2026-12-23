@@ -17,9 +17,12 @@ Sheets that carry an artist's name or show a known character were left out.
 
 ## Stickers
 
-`client/public/art/sticker/` holds 20 stickers drawn for Upwise: pixel art in the pets' colours with a white die-cut edge. None of them is copied from a supplied image.
+`client/public/art/sticker/` holds pictures cut from the image sheets the project owner supplied: study icons, a ribbon badge, an hourglass and a speech bubble, potted plants, a smiling face and a blank paper label. The waving cats come from `wave/`. The background was removed and a white edge added; nothing was redrawn.
+**Who made these sheets, and whether they may be used in a public app, is not known.** Check before opening the app to students.
+
+Left out: anything signed, watermarked or credited to an artist, film, game and brand characters, and photo cut-outs.
 Use them with `Sticker` in `client/src/components/Scenery.tsx`. They belong on empty pages, results and the headings of student pages; tutor and administrator work pages stay plain.
-`praise()` picks the one shown beside a mark. A low mark gets a growing plant, never a sad face.
+`praise()` picks the one shown beside a mark. A low mark gets a plant, never a sad face. Text goes on `PaperLabel` as real text, so it can be translated.
 
 ## The room
 
