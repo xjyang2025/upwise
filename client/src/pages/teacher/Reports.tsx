@@ -107,7 +107,7 @@ function Editor({ r }: { r: any }) { const t = useT();
         actions={<><button className="btn btn-ghost btn-icon" aria-label={t("Delete report")} title={t("Delete report")} onClick={() => setDel(true)}><Icon name="trash" size={16} /></button><button className="btn btn-soft" onClick={printSheet}><Icon name="print" size={15} />{t("Print")}</button><button className="btn btn-soft" disabled={busy} onClick={pdf}><Icon name="download" size={15} />{t(busy ? "Preparing…" : "Download PDF")}</button><button className="btn btn-primary" onClick={() => setShare(true)}><Icon name="share" size={15} />{t("Send to parents")}</button></>} />
       <div className="xl:hidden"><Tabs tabs={[["edit", "Edit"], ["preview", "Preview"]]} value={view} onChange={setView} /></div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)]">
-        <div className={`panel space-y-5 p-5 ${view === "preview" ? "max-xl:hidden" : ""}`}>
+        <div className={`panel space-y-4 p-5 xl:side-pane ${view === "preview" ? "max-xl:hidden" : ""}`}>
           <Field label="Title"><input className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
           <Field label="Summary"><textarea className="input" rows={4} value={c.summary} onChange={(e) => set({ summary: e.target.value })} /></Field>
           <Lines label="Strengths" value={c.strengths} onChange={(strengths) => set({ strengths })} />

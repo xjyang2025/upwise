@@ -1,5 +1,6 @@
 // Chinese for deleting accounts, courses and payments, the plain-words activity log, and small layout labels.
 export const ZH_OFFICE: Record<string, string> = {
+  "Show more": "显示更多",
   "Delete this account for good?": "永久删除这个账号？", "Delete this course for good?": "永久删除这门课程？", "Delete for good": "永久删除", "Deleting…": "正在删除…", "Delete {name}": "删除{name}", "{name} deleted.": "已删除{name}。",
   "This can't be undone. Everything listed here disappears from Upwise, for everyone.": "此操作无法撤销。以下内容将从 Upwise 中彻底消失，所有人都无法再看到。",
   "What is deleted with {name}": "随{name}一起删除的内容", "What is kept for the students": "为学生保留的内容", "Nothing. There is no work, mark or payment here.": "没有内容。这里没有作业、分数或付款。",

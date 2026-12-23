@@ -108,7 +108,7 @@ export function AnswerKeyReview() { const t = useT();
           {locked && <div className="card bg-sunken p-3 text-sm">{t("This key is used by published homework, so its answers are locked. You can still rename it. Duplicate it to change the answers.")}</div>}
           {k.status !== "confirmed" && k.used_by.some((a: any) => a.status === "draft") && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("Draft homework uses this key ({list}). Confirm the key before you publish it.", { list: k.used_by.filter((a: any) => a.status === "draft").map((a: any) => a.title).join(", ") })}</div>}
           <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
-            {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><OriginalView file={k.file} /></Section>}
+            {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-20 lg:self-start"><OriginalView file={k.file} /></Section>}
             <Section icon="answer" tone="butter" title={t("Answers ({n} · {m} marks)", { n: k.items.length, m: k.items.reduce((a: number, i: any) => a + i.marks, 0) })} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> {t("Add question")}</button>}>
               {k.items.length === 0 ? <Empty title="No answers yet" /> : (
                 <ul className="space-y-2">{k.items.map((it: any, ix: number) => (<React.Fragment key={it.id}>

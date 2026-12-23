@@ -8,7 +8,7 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, job recovery) | `npm test` (with `DATABASE_URL` set) | **117 / 117 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **61 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **62 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -207,6 +207,7 @@ Result: student 19, teacher 21, admin 10, all clean.
 | Admin E2E | A new student with a temporary password looped between Settings and Adopt | The gates are now checked in order |
 | Phone check | Long titles and wide tables pushed three pages wider than the screen | Grid children can now shrink. Section content scrolls horizontally when needed. |
 | User report | After creating a student and trying their sign-in, the admin window showed "That didn't load / Not found." One sign-in is shared by every window of a browser, so signing in as the student replaced the admin everywhere. | Other open windows now notice the change and switch to the signed-in person's own pages (student or teacher). The server refuses requests from a window still showing someone else. New E2E tests cover a teacher and a student. Tip: to stay signed in as admin while trying another account, use a private/incognito window. |
+| User report | Empty spaces beside longer columns and too much scrolling | Cards now pack into the shortest column (`components/Flow.tsx`), side panes stay in view (`.side-pane`), and the pet room is sized by the window height. A new E2E test checks a 1264 x 664 laptop. |
 
 ## Not covered by automated tests
 

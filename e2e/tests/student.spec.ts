@@ -117,4 +117,20 @@ test.describe("student", () => {
     const r = await api(page, "POST", "/pet/care", { action: "play" });
     expect([200, 400]).toContain(r.status); // 400 only when the pet is already happy enough today
   });
+
+  test("on a small laptop the pet, its meal and the care buttons fit one screen, and home leaves no holes", async ({ page }) => {
+    await page.setViewportSize({ width: 1264, height: 664 });
+    await page.goto("/pet");
+    for (const name of ["Pat", "Play", "Bedtime"]) await expect(page.getByRole("group", { name: "Care" }).getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    await page.goto("/");
+    await expect(page.locator(".flow > *").first()).toBeVisible();
+    // Every column of cards ends within a card's height of the longest one, and no card sits on another.
+    await expect.poll(() => page.evaluate(() => {
+      const box = document.querySelector(".flow")!.getBoundingClientRect(), cards = [...document.querySelectorAll(".flow > *")].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
+      const clash = cards.some((a, i) => cards.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      const ends = [0.15, 0.5, 0.85].map((x) => Math.max(...cards.filter((r) => r.left <= box.left + box.width * x && r.right >= box.left + box.width * x).map((r) => r.bottom)));
+      return !clash && Math.max(...ends) - Math.min(...ends) < 330;
+    })).toBe(true);
+    await noErrors(page);
+  });
 });

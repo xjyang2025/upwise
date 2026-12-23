@@ -23,14 +23,12 @@ export default function LessonDetail() { const t = useT();
         {l.status === "cancelled" && <div className="card flex flex-wrap items-center gap-2 bg-danger-soft p-3 font-semibold"><span className="flex-1">{t("Cancelled")}{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</span>{l.can_manage && <RestoreButton id={l.id} />}</div>}
         {l.series_at && new Date(l.series_at).toDateString() !== new Date(l.starts_at).toDateString() && <div className="card bg-info-soft p-3 text-sm">{t("Moved from {when}. Other lessons are unchanged.", { when: fmtDateTime(l.series_at) })}</div>}
         {l.status === "scheduled" && l.requests?.map((r: any) => <MoveRequest key={r.id} r={r} />)}
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="space-y-5">{l.status !== "cancelled" && <Attendance key={l.id} l={l} />}</div>
-          <div className="space-y-5">
+        {(() => { const about = <>
             <Section icon="note" tone="butter" title="Plan">{l.objectives ? <p className="whitespace-pre-wrap text-sm">{l.objectives}</p> : <p className="text-sm text-muted">{t("No objectives written.")}</p>}{l.topic_objectives && <p className="mt-2 text-xs text-muted">{t("Topic objectives:")} {l.topic_objectives}</p>}</Section>
             <Section icon="folder" tone="sky" title="Materials" action={<Link className="link text-sm" to="/teach/materials">{t("Upload")}</Link>}>{l.materials.length ? <ul className="space-y-1 ">{l.materials.map((m: any) => <li key={m.id}><Link className="link" to={`/materials/${m.id}`}>{m.title}</Link></li>)}</ul> : <p className="text-sm text-muted">{t("None linked to this lesson.")}</p>}</Section>
             <Section icon="clipboard" tone="peach" title="Work set in this lesson" action={l.can_manage && cls.data && <Link className="btn btn-primary btn-sm" to={`/teach/assignments/new?course=${cls.data.course_id}&class=${l.class_id}&lesson=${l.id}${l.topic_id ? `&topic=${l.topic_id}` : ""}`}><Icon name="plus" size={12} /> {t("Set work")}</Link>}>{l.assignments.length ? <ul className="space-y-1 text-sm">{l.assignments.map((a: any) => <li key={a.id}><Link className="link" to={`/teach/assignments/${a.id}`}>{a.title}</Link></li>)}</ul> : <p className="text-sm text-muted">{t("None.")}</p>}</Section>
-          </div>
-        </div>
+          </>;
+          return l.status === "cancelled" ? <div className="grid items-start gap-5 lg:grid-cols-3">{about}</div> : <Attendance key={l.id} l={l} about={about} />; })()}
         {edit && cls.data && <LessonModal open onClose={() => setEdit(false)} k={cls.data} lesson={l} />}
         <CancelModal open={cancel} onClose={() => setCancel(false)} id={l.id} />
       </div>
@@ -51,7 +49,7 @@ function CancelModal({ open, onClose, id }: { open: boolean; onClose: () => void
 }
 
 /** Register and write-up together: who came, how it went, and what's next. */
-function Attendance({ l }: { l: any }) { const t = useT();
+function Attendance({ l, about }: { l: any; about: React.ReactNode }) { const t = useT();
   type Rec = { status: string; note: string; effort: number | null; went_well: string; next_step: string; private_note: string };
   const [rec, setRec] = useState<Record<string, Rec>>({}); const [recap, setRecap] = useState(l.recap ?? ""); const [notes, setNotes] = useState(l.notes ?? "");
   const [open, setOpen] = useState<string | null>(l.roster.length === 1 ? l.roster[0].id : null); const [dirty, setDirty] = useState(false);
@@ -73,8 +71,11 @@ function Attendance({ l }: { l: any }) { const t = useT();
   };
   const unmarked = Object.values(rec).filter((v) => !v.status).length;
   const TONE: Record<string, string> = { present: "bg-success text-primary-on", late: "bg-warn text-primary-on", absent: "bg-danger text-primary-on", excused: "bg-info text-primary-on" };
+  // A long register gets everything else beside it; a short one gets the notes beside it and the rest in a row below.
+  const long = l.roster.length > 3;
   return (
     <>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
     <Section icon="clipboard" tone="sage" title="Register" action={<span className="flex items-center gap-2">{unmarked > 0 && l.roster.length > 1 && <button className="btn-quiet" onClick={rest}>{t("Mark the rest present")}</button>}{l.attendance_recorded_at ? <Chip tone="success">{t("Saved")}</Chip> : <Chip tone={future ? "muted" : "warn"}>{t("Not taken")}</Chip>}</span>}>
       {future && <p className="mb-2 text-sm text-muted">{t("This lesson hasn't started yet. You can still prepare the register.")}</p>}
       {!l.roster.length && <p className="text-muted">{t("No students in this class yet.")}</p>}
@@ -92,7 +93,9 @@ function Attendance({ l }: { l: any }) { const t = useT();
             <Field label="Private note" hint="Only you see this. It's never in reports."><input className="input" maxLength={1000} value={r.private_note} onChange={(e) => set(s.id, { private_note: e.target.value })} /></Field></div>}
         </li>); })}</ul>
     </Section>
-    <Section icon="pencil" tone="lilac" title="Lesson notes"><div className="grid gap-4 sm:grid-cols-2"><Field label="What we covered" hint="Students see this, and it can go in reports."><textarea className="input" rows={4} maxLength={3000} value={recap} onChange={(e) => { setDirty(true); setRecap(e.target.value); }} /></Field><Field label="Private notes" hint="Only you see this."><textarea className="input" rows={4} maxLength={5000} value={notes} onChange={(e) => { setDirty(true); setNotes(e.target.value); }} /></Field></div></Section>
+    <div className="space-y-5"><Section icon="pencil" tone="lilac" title="Lesson notes"><div className="grid gap-3 sm:max-lg:grid-cols-2"><Field label="What we covered" hint="Students see this, and it can go in reports."><textarea className="input" rows={3} maxLength={3000} value={recap} onChange={(e) => { setDirty(true); setRecap(e.target.value); }} /></Field><Field label="Private notes" hint="Only you see this."><textarea className="input" rows={3} maxLength={5000} value={notes} onChange={(e) => { setDirty(true); setNotes(e.target.value); }} /></Field></div></Section>{long && about}</div>
+    </div>
+    {!long && <div className="grid gap-5 md:grid-cols-3">{about}</div>}
     <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur lg:bottom-4"><span className="text-sm text-muted" aria-live="polite">{dirty ? t("Unsaved changes") : unmarked ? t(unmarked === 1 ? "1 student not marked yet" : "{n} not marked yet", { n: unmarked }) : t("Everyone marked")}</span><button className="btn btn-primary" disabled={busy || (!dirty && !!l.attendance_recorded_at)} onClick={save}>{t("Save lesson")}</button></div>
     </>
   );

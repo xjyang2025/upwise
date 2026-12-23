@@ -93,7 +93,7 @@ function Monthly() { const t = useT();
               </th></tr></thead>
               <tbody>{rows.map((s) => (
                 <tr key={s.student_id}>
-                  <td><button className="link text-left font-semibold" onClick={() => setOpen(s.student_id)}>{s.student_name}</button>
+                  <td className="whitespace-nowrap"><button className="link text-left font-semibold" onClick={() => setOpen(s.student_id)}>{s.student_name}</button>
                     {s.unmarked > 0 && <div className="text-xs text-warn-ink">{t(s.unmarked === 1 ? "1 register not taken" : "{n} registers not taken", { n: s.unmarked })}</div>}</td>
                   <td className="hidden text-sm text-muted lg:table-cell">{s.lines.map((l: any) => l.mode === "lesson" ? `${l.class_name} ${l.quantity} × ${money(l.rate_cents, cur)}` : `${l.class_name} ${t("monthly")}`).join(" · ") || "—"}
                     {s.adjustments.length > 0 && <span> · {t(s.adjustments.length === 1 ? "1 adjustment" : "{n} adjustments", { n: s.adjustments.length })}</span>}</td>

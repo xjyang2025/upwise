@@ -198,7 +198,7 @@ function LoadingBar() { const t = useT();
 /** Always in view while an administrator is trying a sample account, so nobody mistakes it for the real thing. */
 function SampleBar({ name, role }: { name: string; role: string }) { const t = useT(); const toast = useToast(); const [busy, setBusy] = useState(false);
   const go = async (r: "teacher" | "student" | null) => { setBusy(true); try { await openSample(r); } catch (e) { toast.err(e); setBusy(false); } };
-  return <div role="status" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-plum px-3 py-2.5 text-surface sm:px-6 xl:px-8"><span className="flex min-w-0 flex-1 basis-60 items-center gap-2"><Icon name="eye" size={17} /><span><b>{t(role === "student" ? "Sample student: {name}" : "Sample tutor: {name}", { name })}</b> <span className="max-sm:hidden">{t("Nothing here reaches a real person.")}</span></span></span>
+  return <div role="status" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 bg-plum px-3 py-1.5 text-surface sm:px-6 xl:px-8"><span className="flex min-w-0 flex-1 basis-60 items-center gap-2"><Icon name="eye" size={17} /><span><b>{t(role === "student" ? "Sample student: {name}" : "Sample tutor: {name}", { name })}</b> <span className="max-sm:hidden">{t("Nothing here reaches a real person.")}</span></span></span>
     <span className="flex gap-2"><button className="btn btn-sm border-transparent bg-surface/15 text-surface hover:bg-surface/25" disabled={busy} onClick={() => go(role === "student" ? "teacher" : "student")}>{t(role === "student" ? "See the tutor" : "See the student")}</button><button className="btn btn-soft btn-sm" disabled={busy} onClick={() => go(null)}>{t("Back to administrator")}</button></span></div>;
 }
 
@@ -253,7 +253,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </aside>
         </div>
       )}
-      <div className="lg:pl-60">
+      <div className="lg:pl-60" style={user.sample ? ({ "--bar": "3rem" } as React.CSSProperties) : undefined}>
         <header className="safe-top sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1.5 bg-canvas/90 px-3 backdrop-blur-md sm:gap-2 sm:px-6 xl:px-8">
           <Link to={home} className="lg:hidden"><Logo size={32} withText={false} /></Link>
           <SearchButton onOpen={() => setPalette(true)} />
@@ -266,7 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
         <LoadingBar />
         {user.sample && <SampleBar name={user.name} role={user.role} />}
-        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[90rem] px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-10 xl:px-8">{children}</main>
+        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[90rem] px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-6 xl:px-8">{children}</main>
       </div>
       <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"}`}>
         {mobile.map((it) => (

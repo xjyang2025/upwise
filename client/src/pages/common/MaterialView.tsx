@@ -40,12 +40,12 @@ export default function MaterialView() { const t = useT();
   const staff = user?.role !== "student";
   const q = useQuery({ queryKey: ["material", id], queryFn: () => api.get(`/materials/${id}`) });
   return (
-    <Query q={q}>{(m: any) => (
+    <Query q={q}>{(m: any) => { const aside = staff || m.activities?.length > 0; return (
       <div>
         <PageHeader icon="book" tone="sky" back={staff ? "/teach/materials" : "/materials"} title={m.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{m.course_name}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<span>{t("Added {when}", { when: fmtDate(m.created_at) })}</span>{staff && !m.visible && <Chip tone="warn">{t("Hidden from students")}</Chip>}</span>} />
         <div className="row g-4 items-start">
-          <div className="col-lg-8 col-xl-9"><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}{m.link_url && <a className="btn btn-primary mb-4 max-w-full" href={m.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={15} /><span className="truncate">{t("Open {site}", { site: site(m.link_url) })}</span></a>}{(m.file_id || m.body_text || !m.link_url) && <FilePreview fileId={m.file_id} fallbackText={m.body_text} />}</Section></div>
-          <div className="col-lg-4 col-xl-3"><div className="space-y-4">
+          <div className={aside ? "col-lg-8 col-xl-9" : "col-12"}><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}{m.link_url && <a className="btn btn-primary mb-4 max-w-full" href={m.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={15} /><span className="truncate">{t("Open {site}", { site: site(m.link_url) })}</span></a>}{(m.file_id || m.body_text || !m.link_url) && <FilePreview fileId={m.file_id} fallbackText={m.body_text} />}</Section></div>
+          {aside && <div className="col-lg-4 col-xl-3 side-pane"><div className="space-y-4">
             <Section title="Practise this" icon="puzzle" tone="lilac">
               {m.activities?.length ? (
                 <ul className="space-y-2">{m.activities.map((a: any) => (
@@ -69,9 +69,9 @@ export default function MaterialView() { const t = useT();
               </Section>
             )}
             {staff && <Section title="Who has opened it" icon="eye" tone="sage">{m.views?.length ? <ul className="text-sm space-y-1">{m.views.map((v: any) => <li key={v.name} className="flex justify-between"><span>{v.name}</span><span className="text-muted">{v.count}× · {relTime(v.last_at)}</span></li>)}</ul> : <p className="text-sm text-muted">{t("No students have opened this yet.")}</p>}</Section>}
-          </div></div>
+          </div></div>}
         </div>
       </div>
-    )}</Query>
+    ); }}</Query>
   );
 }
