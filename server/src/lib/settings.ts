@@ -3,12 +3,14 @@ import { nowIso } from "./util.js";
 
 export const DEFAULT_SETTINGS = {
   // No teacher sign-up code until an administrator sets one, so a new site is never open to teacher sign-ups by default.
-  centre: { name: "Upwise", tagline: "Learn it. Level up.", currency: "SGD", centreCode: "", allowStudentSignup: true, allowTeacherSignup: true },
+  centre: { name: "Upwise", tagline: "Learn it. Level up.", currency: "SGD", centreCode: "", allowStudentSignup: true, allowTeacherSignup: true,
+    tutorsManage: true }, // tutors add their own students and classes
   rewards: {
     homeworkSubmit: { xp: 30, coins: 15 },
     homeworkOnTime: { xp: 10, coins: 5 },
     homeworkGreat: { xp: 20, coins: 10, threshold: 80 },
     essaySubmit: { xp: 40, coins: 20 },
+    lessonAttended: { xp: 20, coins: 10 },
     activityComplete: { xp: 15, coins: 8 },
     activityPerfect: { xp: 10, coins: 5 },
     mistakeMastered: { xp: 5, coins: 2 },
@@ -22,7 +24,8 @@ export const DEFAULT_SETTINGS = {
     { code: "review", label: "Review 3 cards in your mistake notebook", target: 3, xp: 10, coins: 8 },
     { code: "care", label: "Feed and play with your pet", target: 1, xp: 5, coins: 5 },
   ],
-  pets: { allowBreedSwitch: true, lockSpecies: true },
+  // care: "full" pets can fall ill when neglected; "gentle" pets get hungry but stay healthy.
+  pets: { allowBreedSwitch: true, lockSpecies: true, care: "full" as "full" | "gentle" },
   shop: { disabled: [] as string[], priceOverrides: {} as Record<string, number> },
   marking: { autoReleaseWhenNoReview: false, fuzzySpelling: true, defaultConfidenceThreshold: 0.8 },
 };

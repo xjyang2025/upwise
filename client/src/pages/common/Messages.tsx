@@ -16,19 +16,19 @@ export default function Messages() { const t = useT();
   const [compose, setCompose] = useState(!!presetTo);
   const initials = (n: string) => n.split(/[ ,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="mail" tone="sky" title="Messages" sub="Private conversations with your teachers, students and the centre." actions={<button data-tour="msg-compose" className="btn btn-primary" onClick={() => setCompose(true)}><Icon name="plus" size={14} /> {t("New message")}</button>} />
-      <div className="row row-fill row-stretch g-4">
+      <div className="row row-stretch g-4">
         <div className={`col-md-5 col-lg-4 col-xl-3 ${id ? "max-md:!hidden" : ""}`}>
           <Window title="Inbox" icon="inbox" bar="sky-soft" fill bodyClass="p-2" tour="msg-threads"
-            actions={<span className="font-sans text-[0.6875rem] text-muted">{(() => { const n = (threads.data ?? []).filter((x: any) => x.unread > 0).length; return n ? t("{n} unread", { n }) : t("No unread"); })()}</span>}>
+            actions={<span className="font-sans text-xs text-muted">{(() => { const n = (threads.data ?? []).filter((x: any) => x.unread > 0).length; return n ? t("{n} unread", { n }) : t("No unread"); })()}</span>}>
             <Query q={threads}>{(ts: any[]) => ts.length === 0 ? <Empty compact title="No conversations yet" icon="mail">{t("Start one with")} <b>{t("New message")}</b>.</Empty> : (
               <ul className="space-y-1.5">
                 {ts.map((tp) => (
                   <li key={tp.id}><Link to={`/messages/${tp.id}`} aria-current={tp.id === id ? "page" : undefined} className={`flex items-start gap-2.5 rounded-2xl p-2.5 transition ${tp.id === id ? "bg-primary-soft ring-2 ring-primary/40" : "hover:bg-sunken"}`}>
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-soft font-pixel text-xs text-sky-ink" aria-hidden="true">{initials(tp.others || tp.subject)}</span>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-soft font-display font-extrabold text-xs text-sky-ink" aria-hidden="true">{initials(tp.others || tp.subject)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${tp.unread > 0 ? "font-bold" : "font-semibold"}`}>{tp.subject}</span>{tp.unread > 0 && <span className="chip bg-primary text-white num" aria-label={`${tp.unread} unread`}>{tp.unread}</span>}</span>
+                      <span className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${tp.unread > 0 ? "font-bold" : "font-semibold"}`}>{tp.subject}</span>{tp.unread > 0 && <span className="chip bg-primary text-primary-on num" aria-label={t("{n} unread", { n: tp.unread })}>{tp.unread}</span>}</span>
                       <span className="block truncate text-xs text-muted">{tp.others}</span>
                       <span className="block truncate text-xs text-faint">{tp.last_body} · {relTime(tp.updated_at)}</span>
                     </span>
@@ -65,8 +65,8 @@ function Thread({ id, me }: { id: string; me: string }) { const t = useT();
             const mine = m.sender_id === me;
             return (
               <div key={m.id} className={`flex ${mine ? "justify-end" : ""}`}>
-                <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-md bg-primary-soft" : "rounded-bl-md bg-surface"}`} style={{ border: "1.5px solid rgb(var(--plum) / .35)" }}>
-                  <div className="text-[0.6875rem] font-semibold text-muted">{mine ? t("You") : m.sender} · {fmtDateTime(m.created_at)}</div>
+                <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-md bg-primary-soft" : "rounded-bl-md bg-surface"}`} style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>
+                  <div className="text-xs font-semibold text-muted">{mine ? t("You") : m.sender} · {fmtDateTime(m.created_at)}</div>
                   <div className="whitespace-pre-wrap">{m.body}</div>
                 </div>
               </div>);

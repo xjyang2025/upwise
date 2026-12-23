@@ -6,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useT } from "../../lib/i18n";
-import { Icon, IconTile, Logo, Orb, Scene, Svg } from "../../components/ui";
+import { Icon, IconTile, Logo, Orb, Svg } from "../../components/ui";
+import { Landscape, useScene } from "../../components/Grove";
 import { logoMarkSvg } from "../../brand/logo.js";
 import { LangCards, LangPicker } from "../../components/LangPicker";
 import { InstallCard } from "../../components/Install";
@@ -73,7 +74,7 @@ export default function Onboarding() {
   const tour: [string, string, string, string][] = isStudent ? [
     ["Homework, marked carefully", "Clear answers are marked straight away. Anything uncertain goes to your teacher — never guessed.", "check", "sage"],
     ["Practice from your lessons", "Games and quizzes made from your teacher's materials, plus a mistake notebook that brings tricky questions back.", "puzzle", "lilac"],
-    ["A pet that grows with you", "Learning earns coins for food, toys and outfits. Your pet never gets sick — it's just happy to see you.", "paw", "pink"],
+    ["A pet that grows with you", "Learning earns coins for food, toys and outfits. Feed it every day and it thrives; miss a few and it needs some care.", "paw", "pink"],
   ] : [
     ["Your work queue", "Everything that needs you, most urgent first: answers to check, results to release, registers to take.", "inbox", "sky"],
     ["Marking you stay in charge of", "The engine marks clear answers and shows its reasons. Uncertain ones wait for you, and nothing is released until you say so.", "shield", "sage"],
@@ -81,33 +82,34 @@ export default function Onboarding() {
   ];
   const greeting = step === "lang" ? t("Hi {name}! Let's get you set up — it takes about a minute.", { name: first })
     : step === "tour" ? t("How Upwise works") : step === "start" ? t("You're all set") : t("You've got this.");
+  const { dark } = useScene();
   const last = i === steps.length - 1;
 
   return (
-    <div className="hero-dusk safe-top relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[9.375rem] opacity-90"><Scene kind="hills" className="h-full w-full" /></div>
+    <div className={`safe-top relative min-h-screen overflow-hidden ${dark ? "scene-dark" : ""}`}>
+      <Landscape className="fixed inset-0 h-full w-full" focus="center" />
       <div className="relative mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-6 sm:py-10">
         <header className="flex items-center justify-between gap-3">
-          <Logo size={32} dark light />
-          <LangPicker onDark />
+          <Logo size={32} light={dark} />
+          <LangPicker />
         </header>
 
         <div className="mt-6 flex items-end gap-3 sm:gap-5">
           <Orb size={104} className="shrink-0"><Svg html={logoMarkSvg(64, false)} className="inline-flex animate-[sticker_2.4s_ease-in-out_infinite]" /></Orb>
-          <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[0.9375rem] text-ink" style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum))" }} aria-live="polite">
+          <div key={step} className="anim-pop relative mb-4 flex-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[0.9375rem] text-ink" style={{ boxShadow: "var(--shadow-card)" }} aria-live="polite">
             {greeting}
           </div>
         </div>
 
         <main className="px-card anim-rise mt-5 p-5 text-ink sm:p-7" key={`m-${step}`}>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("Step {n} of {total}", { n: i + 1, total: steps.length })}</p>
+            <p className="text-sm font-semibold text-muted">{t("Step {n} of {total}", { n: i + 1, total: steps.length })}</p>
             <div className="flex gap-1.5" aria-hidden="true">
-              {steps.map((s, k) => <i key={s} className={`block h-2.5 ${k === i ? "w-7 bg-pink" : k < i ? "w-2.5 bg-primary" : "w-2.5 bg-sunken"}`} style={{ border: "2px solid rgb(var(--plum))" }} />)}
+              {steps.map((s, k) => <i key={s} className={`block h-2.5 rounded-full transition-all ${k === i ? "w-7 bg-primary" : k < i ? "w-2.5 bg-primary/50" : "w-2.5 bg-edge"}`} />)}
             </div>
           </div>
 
-          <h1 ref={heading} tabIndex={-1} className="mt-3 font-display text-3xl font-semibold leading-tight outline-none sm:text-4xl">
+          <h1 ref={heading} tabIndex={-1} className="mt-3 h1 outline-none">
             {step === "lang" ? t("Choose your language") : step === "about" ? t("Which year are you in?") : step === "join" ? t("Join your class")
               : step === "tour" ? t("How Upwise works") : step === "subjects" ? t("What do you teach?") : t("A few good first steps:")}
           </h1>
@@ -120,7 +122,7 @@ export default function Onboarding() {
               <div role="radiogroup" aria-label={t("Year / grade")} className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {YEARS.map((y) => (
                   <button key={y} type="button" role="radio" aria-checked={year === y} onClick={() => setYear(y)}
-                    className={`card lift px-3 py-3 text-center font-semibold ${year === y ? "!bg-pink-soft is-sel" : ""}`}>{t(y)}</button>
+                    className={`card lift px-3 py-3 text-center font-semibold ${year === y ? "!bg-primary-soft is-sel" : ""}`}>{t(y)}</button>
                 ))}
               </div>
             </>
@@ -181,7 +183,7 @@ export default function Onboarding() {
           )}
 
           {isStudent && last && (
-            <div className="mt-5 flex items-center gap-3 bg-pink-soft p-3 pxc2" style={{ border: "2px solid rgb(var(--plum) / .5)" }}>
+            <div className="mt-5 flex items-center gap-3 bg-pink-soft p-3 pxc2" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>
               <div className="flex -space-x-3" aria-hidden="true">
                 <Svg html={renderPet({ skin: "cat_tabby" }, { size: 44, action: "wave" })} />
                 <Svg html={renderPet({ skin: "dog_shiba" }, { size: 44, action: "idle" })} />

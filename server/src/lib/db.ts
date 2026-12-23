@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { fileURLToPath } from "node:url";
+import { EmbeddedPool } from "./embedded.js";
 import "./config.js"; // loads server/.env before DATABASE_URL is read
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,7 @@ let _pool: pg.Pool | null = null;
 export function pool(): pg.Pool {
   if (_pool) return _pool;
   if (!databaseUrl) throw new Error("DATABASE_URL is not set. Upwise stores everything in PostgreSQL: set DATABASE_URL to your database's connection string (see docs/DEPLOYMENT.md).");
+  if (databaseUrl.startsWith("pglite:")) return (_pool = new EmbeddedPool(databaseUrl) as unknown as pg.Pool);
   _pool = new pg.Pool({ connectionString: cleanUrl(databaseUrl), ssl: sslFor(databaseUrl), max: Number(process.env.DATABASE_POOL_MAX || 8), options: dbSchema ? `-c search_path=${dbSchema}` : undefined, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 15_000 });
   _pool.on("error", (e) => console.error("[db] idle client error:", e.message));
   return _pool;

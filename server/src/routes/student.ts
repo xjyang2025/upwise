@@ -2,13 +2,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import { h, parse, zDate } from "../lib/http.js";
+import { config } from "../lib/config.js";
 import { all, insert, one, run, tx, lock } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
 import { badRequest, conflict, notFound, nowIso, parseJson, uid, addDays, mapAsync, flatMapAsync } from "../lib/util.js";
 import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";
-import { applyNeeds, addBond, petView, petEvent } from "../services/pets.js";
+import { applyNeeds, addBond, drinkWater, freeBowl, pausePet, petFed, petView, petEvent, resumePet, RULES } from "../services/pets.js";
 import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
 import { studentTopics, attendanceSummary } from "../services/progress.js";
 import { audit } from "../lib/audit.js";
@@ -136,15 +137,15 @@ student.get("/planner/suggestions", h(async (req) => {
   const existing = new Set((await all<any>("SELECT assignment_id FROM planner_tasks WHERE student_id=? AND assignment_id IS NOT NULL", [id])).map((r) => r.assignment_id));
   for (const a of (await dueWork(id)).slice(0, 5)) if (!existing.has(a.id)) {
     const dueDay = a.due_at.slice(0, 10);
-    out.push({ key: `hw:${a.id}`, title: `Work on: ${a.title}`, kind: "homework", assignment_id: a.id, due_date: dueDay, duration_min: a.kind === "essay" ? 60 : 30, why: `Due ${new Date(a.due_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` });
+    out.push({ key: `hw:${a.id}`, title: `Work on: ${a.title}`, kind: "homework", assignment_id: a.id, due_date: dueDay, duration_min: a.kind === "essay" ? 60 : 30, why: `Due ${new Date(a.due_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: config.timezone })}` });
   }
   for (const k of await studentClassIds(id)) for (const t of (await studentTopics(k, id)).filter((t) => t.student?.state === "catchup" || t.student?.state === "practise").slice(0, 2))
     out.push({ key: `topic:${t.id}`, title: `Review: ${t.title}`, kind: "revision", course_id: (await one<any>("SELECT course_id FROM classes WHERE id=?", [k]))!.course_id, duration_min: 25, why: t.student!.reasons[0] ?? "Needs more practice" });
   const due = (await one<{ n: number }>("SELECT COUNT(*) n FROM mistakes WHERE student_id=? AND mastered=0 AND due_at <= ?", [id, nowIso()]))!.n;
-  if (due) out.push({ key: "mistakes", title: `Review ${Math.min(due, 10)} mistake cards`, kind: "revision", duration_min: 10, why: `${due} card${due > 1 ? "s are" : " is"} due for review` });
+  if (due) out.push({ key: "mistakes", title: due === 1 ? "Review 1 mistake card" : `Review ${Math.min(due, 10)} mistake cards`, kind: "revision", duration_min: 10, why: `${due} card${due > 1 ? "s are" : " is"} due for review` });
   const cls = await studentClassIds(id);
   for (const e of cls.length ? await all<any>(`SELECT * FROM events WHERE type='exam' AND class_id IN (${cls.map(() => "?").join(",")}) AND starts_at > ? AND starts_at < ? ORDER BY starts_at`, [...cls, nowIso(), new Date(Date.now() + 21 * 864e5).toISOString()]) : [])
-    out.push({ key: `exam:${e.id}`, title: `Revise for ${e.title}`, kind: "revision", due_date: e.starts_at.slice(0, 10), duration_min: 45, why: `Exam on ${new Date(e.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` });
+    out.push({ key: `exam:${e.id}`, title: `Revise for ${e.title}`, kind: "revision", due_date: e.starts_at.slice(0, 10), duration_min: 45, why: `Exam on ${new Date(e.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: config.timezone })}` });
   return out;
 }));
 
@@ -244,7 +245,7 @@ student.patch("/pet", h(async (req) => {
 const CARE: Record<string, { delta: any; bond: number; event: string; cooldownMin: number }> = {
   pet: { delta: { happiness: 6 }, bond: 2, event: "petted", cooldownMin: 0 },
   play: { delta: { happiness: 12, energy: -10 }, bond: 4, event: "playing", cooldownMin: 0 },
-  water: { delta: { hunger: 6, energy: 3 }, bond: 1, event: "drinking", cooldownMin: 0 },
+  water: { delta: { hunger: 4, energy: 6 }, bond: 1, event: "drinking", cooldownMin: 0 },
   sleep: { delta: {}, bond: 0, event: "sleeping", cooldownMin: 0 },
   wake: { delta: {}, bond: 0, event: "waking", cooldownMin: 0 },
   dance: { delta: { happiness: 8, energy: -6 }, bond: 2, event: "dancing", cooldownMin: 0 },
@@ -253,10 +254,13 @@ student.post("/pet/care", h(async (req) => {
   const id = req.user!.id;
   const p = await petView(id);
   if (!p) throw notFound("Adopt a pet first.");
-  const b = parse(z.object({ action: z.enum(["pet", "play", "water", "sleep", "wake", "dance", "feed", "toy"]), item_code: z.string().optional() }), req.body);
-  let event = b.action as string, bondGain = 0;
+  const b = parse(z.object({ action: z.enum(["pet", "play", "water", "sleep", "wake", "dance", "feed", "toy", "bowl"]), item_code: z.string().optional() }), req.body);
+  let event = b.action as string, bondGain = 0, fed: Awaited<ReturnType<typeof petFed>> | null = null;
+  if (p.paused) throw badRequest(`${p.name} is on a break. End the break to visit.`);
+  if (p.stage === "critical" && ["play", "dance", "toy"].includes(b.action)) throw badRequest(`${p.name} needs rest right now. A meal and some gentle pats will help most.`);
   if (p.asleep && !["wake", "pet"].includes(b.action)) throw badRequest(`${p.name} is asleep. Wake them up first.`);
-  if (b.action === "feed" || b.action === "toy") {
+  if (b.action === "bowl") { await freeBowl(id); fed = await petFed(id); event = "eating"; bondGain = 1; }
+  else if (b.action === "feed" || b.action === "toy") {
     const it = item(b.item_code ?? "");
     if (!it || it.category !== (b.action === "feed" ? "food" : "toy")) throw badRequest(b.action === "feed" ? "Choose some food." : "Choose a toy.");
     const inv = await one<any>("SELECT qty FROM inventory WHERE student_id=? AND item_code=?", [id, it.code]);
@@ -264,6 +268,7 @@ student.post("/pet/care", h(async (req) => {
     if (b.action === "feed") {
       if (p.hunger >= 95) throw badRequest(`${p.name} is full!`);
       await tx(async () => { await run("UPDATE inventory SET qty=qty-1 WHERE student_id=? AND item_code=? AND qty>=1", [id, it.code]); await applyNeeds(id, { hunger: it.effect.hunger ?? 20, happiness: it.effect.happiness ?? 0, energy: it.effect.energy ?? 0 }); });
+      fed = await petFed(id);
       event = "eating"; bondGain = 3;
     } else {
       if (p.energy < 15) throw badRequest(`${p.name} is too tired to play. Let them rest.`);
@@ -272,15 +277,23 @@ student.post("/pet/care", h(async (req) => {
     }
   } else {
     const c = CARE[b.action];
+    if (b.action === "water") await drinkWater(id);
     if (b.action === "play" && p.energy < 15) throw badRequest(`${p.name} is too tired to play. Let them rest.`);
     await applyNeeds(id, c.delta, b.action === "sleep" ? { asleep: 1 } : b.action === "wake" ? { asleep: 0 } : {});
     event = c.event; bondGain = c.bond;
   }
   const bond = bondGain ? await addBond(id, bondGain) : 0;
-  await petEvent(id, event);
+  if (!fed?.home) await petEvent(id, event);
   await bump(id, "care");
-  return { pet: await petView(id), bond_gained: bond, event };
+  if (fed?.streak === 7) await checkAchievements(id);
+  return { pet: await petView(id), bond_gained: bond, event: fed?.home ? "celebrate" : event, streak: fed?.streak ?? 0, reward: fed?.reward ?? null, home: fed?.home ?? false };
 }));
+student.post("/pet/pause", h(async (req) => {
+  const b = parse(z.object({ days: z.number().int().min(1).max(RULES.pausePerMonth) }), req.body);
+  await pausePet(req.user!.id, b.days, "student");
+  return { pet: await petView(req.user!.id) };
+}));
+student.post("/pet/resume", h(async (req) => { await resumePet(req.user!.id); return { pet: await petView(req.user!.id) }; }));
 
 // ───────────────────────── shop, inventory, wardrobe, room
 async function inventoryFor(id: string) { return await all<any>("SELECT item_code, qty, acquired_at FROM inventory WHERE student_id=? AND qty > 0", [id]); }

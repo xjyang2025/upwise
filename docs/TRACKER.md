@@ -1,15 +1,15 @@
 # Upwise: delivery tracker
 
-Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Verified" means the item is covered by an automated test or by the route crawl.
+Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Verified" means the item is covered by an automated test or by the route crawl.
 
 ## Preserved from the prototype
 
 | Item | Where |
 |---|---|
-| Visual identity, **redesigned** as "Starlit Study": lavender-mist pages, a dusk-indigo night-sky sidebar, pink active states, chunky outlined pixel buttons, word-pill headlines, a wooden signboard, sticky notes and a mascot orb, with pastel tones and darker ink shades; Pixelify Sans headings with Lexend body text (self-hosted, OFL); notched pixel frames; original 12×12 icon set (no emoji); garden, classroom, library and study scenes; night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/pixel/` |
+| Visual identity, **redesigned** as "Study Grove": warm paper, forest green and soft pastels, a painted landscape that follows the time of day, smooth icons and type, pixel art only for the pet, room and shop, night mode throughout. Every page for every role uses it. | `client/src/index.css`, `tailwind.config.js`, `client/src/components/Grove.tsx` |
 | **Sign-in page**: clean centred card with the sticker logo, language switch and the three pets | `pages/common/Auth.tsx` |
 | Procedural pixel pet, room and icon renderers, rewritten and extended | `client/src/pixel/` |
-| Forgiving pet needs: needs never drop below a floor, and the pet never gets ill or leaves | `server/src/services/pets.ts` |
+| Pet care, now with real stakes: hunger, health, a clinic and a three-day recovery, streak rewards, rest days and breaks. A pet never dies or leaves. | `server/src/services/pets.ts` |
 | Missions, XP and levels, coins, streaks with streak shields, bond levels | `services/rewards.ts`, `routes/student.ts` |
 | Class join codes and the teacher centre code | `routes/auth.ts`, `routes/academics.ts` |
 | Catch-up detection after a missed lesson, now the "Catch-up radar" | `services/progress.ts` |
@@ -31,6 +31,8 @@ Status as of 4 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Veri
 
 ## New
 
+- **Private tutoring:** students managed by the tutor, one-to-one classes, lessons booked one at a time, requests to move a lesson, lesson feedback and notes, insights, and progress reports for any dates in English or Chinese (PDF, print, email, private link).
+- **Demo copy:** `npm run demo`, or `render.demo.yaml` for a hosted one.
 - **Scheduling like a calendar app:** classes repeat daily, on chosen weekdays, every N weeks, monthly or not at all, ending on a date, after N classes or never. A location replaces "room", and each class or lesson can carry a meeting link. Teachers and students get an alert before class (30 minutes by default, adjustable or off). The admin timetable has week and month views.
 
 - **Security:** real authentication with bcrypt and server-side sessions. Role and resource access checks on every route (verified). CSRF header, rate-limited sign-in, audit log.

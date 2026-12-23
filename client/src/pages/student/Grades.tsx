@@ -12,14 +12,14 @@ export default function Grades() { const t = useT();
   const att = useQuery({ queryKey: ["my-attendance"], queryFn: () => api.get("/me/attendance") });
   return (
     <Query q={q}>{(g: any) => (
-      <div className="fit flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <PageHeader icon="chart" tone="pink" title="Grades & attendance" sub="Only marks your teacher has released appear here." />
         <Cols cols={{ xs: 1, sm: 3 }} className="shrink-0">
-          <Stat label="Attendance" value={g.attendance.total ? `${g.attendance.rate}%` : "—"} icon="calendar" tone="sky" sub={`${g.attendance.present} present · ${g.attendance.late} late · ${g.attendance.absent} absent`} />
+          <Stat label="Attendance" value={g.attendance.total ? `${g.attendance.rate}%` : "—"} icon="calendar" tone="sky" sub={t("{p} present · {l} late · {a} absent", { p: g.attendance.present, l: g.attendance.late, a: g.attendance.absent })} />
           <Stat label="Marked pieces" value={g.submissions.length} icon="check" tone="sage" />
           <Stat label="Courses with grades" value={g.courses.filter((c: any) => c.overall !== null).length} icon="chart" tone="lilac" />
         </Cols>
-        <Window tour="grades-list" title={tab === "courses" ? "Course grades" : tab === "work" ? "Marked work" : "Attendance record"} icon={tab === "attendance" ? "calendar" : "chart"} bar="pink-soft" fill className="fit-body"
+        <Window tour="grades-list" title={tab === "courses" ? "Course grades" : tab === "work" ? "Marked work" : "Attendance record"} icon={tab === "attendance" ? "calendar" : "chart"} bar="pink-soft" fill 
           bodyClass="p-3 sm:p-4" actions={<div className="font-sans"><Tabs tabs={[["courses", "Courses"], ["work", "Marked work"], ["attendance", "Attendance"]]} value={tab} onChange={setTab} /></div>}>
           {tab === "courses" && (g.courses.length === 0 ? <Empty title="No released grades yet" icon="chart">{t("When your teacher releases a mark, it appears here with your feedback.")}</Empty> : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{g.courses.map((c: any) => (

@@ -1,8 +1,5 @@
-import "@fontsource/pixelify-sans/400.css";
-import "@fontsource/pixelify-sans/500.css";
-import "@fontsource/pixelify-sans/600.css";
-import "@fontsource-variable/lexend";
-import "@fontsource-variable/fredoka";
+import "@fontsource-variable/nunito";
+import "@fontsource-variable/atkinson-hyperlegible-next";
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -15,6 +12,7 @@ import { api } from "./lib/api";
 import { registerServiceWorker } from "./lib/install";
 import { Shell } from "./components/Shell";
 import { Spinner, ToastProvider } from "./components/ui";
+import { Landscape } from "./components/Grove";
 import { TourProvider } from "./components/Tour";
 import { ApiError } from "./lib/api";
 import { useT } from "./lib/i18n";
@@ -68,6 +66,11 @@ const TActivities = L(() => import("./pages/teacher/Activities"), "TeacherActivi
 const ActivityEditor = L(() => import("./pages/teacher/Activities"), "ActivityEditor");
 const Gradebook = L(() => import("./pages/teacher/Gradebook"));
 const StudentProfile = L(() => import("./pages/teacher/StudentProfile"));
+const Students = L(() => import("./pages/teacher/Students"));
+const Insights = L(() => import("./pages/teacher/Insights"));
+const ProgressReports = L(() => import("./pages/teacher/Reports"), "Reports");
+const ReportEditor = L(() => import("./pages/teacher/Reports"), "ReportEditor");
+const SharedReport = L(() => import("./pages/common/SharedReport"));
 const Assistant = L(() => import("./pages/teacher/Assistant"));
 // admin
 const AdminHome = L(() => import("./pages/admin/Home"));
@@ -120,6 +123,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<Forgot />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/r/:token" element={<SharedReport />} />
         <Route path="/welcome" element={<Gate roles={["student", "teacher"]}><Onboarding /></Gate>} />
         <Route path="/adopt" element={<Gate roles={S}><Adopt /></Gate>} />
         {r("/", <HomeRedirect />)}
@@ -162,6 +166,10 @@ function App() {
         {r("/teach/activities/:id/preview", <Play preview />, T)}
         {r("/teach/gradebook", <Gradebook />, T)}
         {r("/teach/gradebook/:classId", <Gradebook />, T)}
+        {r("/teach/students", <Students />, T)}
+        {r("/teach/insights", <Insights />, T)}
+        {r("/teach/reports", <ProgressReports />, T)}
+        {r("/teach/reports/:id", <ReportEditor />, T)}
         {r("/teach/students/:id", <StudentProfile />, T)}
         {r("/teach/assistant", <Assistant />, T)}
         {r("/admin", <AdminHome />, A)}
@@ -180,9 +188,9 @@ function App() {
   );
 }
 const NotFound = () => { const t = useT(); return (
-  <div className="window mx-auto mt-6 max-w-lg">
-    <div className="window-bar"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span>{t("error_404.exe")}</span></div>
-    <div className="p-8 text-center"><p className="font-pixel text-5xl text-primary">404</p><p className="h1 mt-2">{t("Page not found")}</p><p className="text-muted mt-2">{t("That link doesn't go anywhere. Try the menu.")}</p><a href="/" className="btn btn-primary mt-5">{t("Go home")}</a></div>
+  <div className="card mx-auto mt-6 max-w-xl overflow-hidden text-center">
+    <div className="relative h-44"><Landscape className="absolute inset-0 h-full w-full" /></div>
+    <div className="p-8"><h1 className="h1">{t("Page not found")}</h1><p className="mt-2 text-muted">{t("That link doesn't go anywhere. Try the menu.")}</p><a href="/" className="btn btn-primary mt-5">{t("Go home")}</a></div>
   </div>
 ); };
 

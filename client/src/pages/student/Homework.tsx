@@ -25,7 +25,7 @@ export function HomeworkList() { const t = useT();
   const q = useQuery({ queryKey: ["assignments"], queryFn: () => api.get("/assignments") });
   const [tab, setTab] = useState<"todo" | "done" | "all">("todo");
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="note" tone="peach" title="Homework" sub="Everything your teachers have set, with deadlines from the server clock." />
       <Query q={q}>{(list: any[]) => {
         const todo = list.filter((a) => !isDone(a)), done = list.filter(isDone);
@@ -38,10 +38,10 @@ export function HomeworkList() { const t = useT();
           .slice().sort((a, b) => tab === "done" ? +new Date(b.due_at) - +new Date(a.due_at) : +new Date(a.due_at) - +new Date(b.due_at));
         const next = todo.filter((a) => new Date(a.due_at) >= new Date()).sort((a, b) => +new Date(a.due_at) - +new Date(b.due_at))[0];
         return (
-          <div className="row row-fill row-stretch g-4">
+          <div className="row row-stretch g-4">
             <div className="col-lg-8 col-xl-9">
               <Window tour="hw-list" title={tab === "todo" ? "To do" : tab === "done" ? "Handed in & marked" : "All homework"} icon="note" bar="peach-soft" fill bodyClass="p-3 sm:p-4"
-                actions={<div className="font-sans" data-tour="hw-filters"><Tabs tabs={[["todo", `To do (${todo.length})`], ["done", `Done (${done.length})`], ["all", "All"]]} value={tab} onChange={setTab} /></div>}>
+                actions={<div className="font-sans" data-tour="hw-filters"><Tabs tabs={[["todo", t("To do ({n})", { n: todo.length })], ["done", t("Done ({n})", { n: done.length })], ["all", "All"]]} value={tab} onChange={setTab} /></div>}>
                 {!rows.length ? <Empty title={tab === "todo" ? "Nothing to do — nice!" : "Nothing here yet"} icon="check">{tab === "todo" ? t("New homework from your teachers shows up here.") : t("Work you hand in appears here, with marks once they're released.")}</Empty> : (
                   <Cols cols={{ xs: 1, md: 2, lg: 1, xl: 2, xxl: 3 }}>{rows.map((a) => {
                     const [label, tone] = studentState(a);
@@ -53,7 +53,7 @@ export function HomeworkList() { const t = useT();
                           <p className="text-sm text-muted">{a.course_name}{a.topic_title ? ` · ${a.topic_title}` : ""}</p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium">
                             <Chip>{t(KIND[a.kind] ?? a.kind)}</Chip>
-                            <span className={new Date(a.due_at) < new Date() && !a.latest?.submitted_at ? "text-danger" : "text-muted"}>{dueLabel(a.due_at)}</span>
+                            <span className={new Date(a.due_at) < new Date() && !a.latest?.submitted_at ? "text-danger" : "text-muted"}>{dueLabel(a.due_at, !a.latest?.submitted_at)}</span>
                             {a.latest?.status === "released" && a.latest.score !== null && <span className="ml-auto num text-xl text-primary-ink">{pct(a.latest.score, a.latest.max_score)}%</span>}
                           </div>
                         </div>
@@ -72,8 +72,8 @@ export function HomeworkList() { const t = useT();
                 </Cols>
                 {next ? (
                   <div className="rounded-2xl bg-sunken p-3">
-                    <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t("Up next")}</p>
-                    <p className="mt-1 font-display font-semibold leading-tight">{next.title}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t("Up next")}</p>
+                    <p className="mt-1 font-display font-extrabold leading-tight">{next.title}</p>
                     <p className="text-xs text-muted">{next.course_name} · {dueLabel(next.due_at)}</p>
                     <Link to={`/homework/${next.id}`} className="btn btn-primary btn-sm mt-2"><Icon name="play" size={12} />{t("Start")}</Link>
                   </div>
@@ -115,7 +115,7 @@ function Detail({ a, preview }: { a: any; preview?: boolean }) { const t = useT(
   const [wide, setWide] = useBriefWidth(longRead);
   return (
     <div className="space-y-4">
-      <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{t(KIND[a.kind] ?? a.kind)}</Chip><span>{dueLabel(a.due_at)} · {fmtDateTime(a.due_at)}</span>{a.allow_late ? <span className="text-xs">{t("Late work accepted")}{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">{t("No late work")}</span>}</span>} />
+      <PageHeader back={preview ? `/teach/assignments/${a.id}` : "/homework"} title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{a.course.name}</Chip><Chip>{t(KIND[a.kind] ?? a.kind)}</Chip><span>{t(new Date(a.due_at) < new Date() ? "Was due {when}" : "Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.allow_late ? <span className="text-xs">{t("Late work accepted")}{a.late_penalty_pct ? ` (−${a.late_penalty_pct}%)` : ""}</span> : <span className="text-xs font-semibold text-danger">{t("No late work")}</span>}</span>} />
       <div className="row g-4 items-start">
       <aside className={`${wide ? "col-lg-6" : "col-lg-4"} space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto`} data-tour="hw-brief">
         <Window title="The brief" icon="clipboard" bar="sky-soft" bodyClass="p-4 space-y-3" actions={<button type="button" className="btn-quiet hidden !py-0.5 text-xs lg:inline-flex" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? t("Narrower") : t("Wider")}</button>}>
@@ -194,7 +194,7 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
   return (
     <Section title="Your result" icon="star" tone="butter">
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "3px solid rgb(var(--plum))" }}><span className="num text-3xl">{p}%</span></div>
+        <div className="grid h-24 w-24 place-items-center pxc2 bg-sage-soft" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}><span className="num text-3xl">{p}%</span></div>
         <div><div className="num text-3xl">{s.score} / {s.max_score}</div>{s.penalty_pct ? <div className="text-sm text-danger font-semibold">{t("Includes a {n}% late penalty", { n: s.penalty_pct })}</div> : null}<div className="text-sm text-muted">{t("Released {when}", { when: relTime(s.released_at) })}</div></div>
       </div>
       {s.feedback && <div className="mb-4 card-flat p-3.5"><div className="eyebrow mb-1">{t("Teacher's feedback")}</div><p className="whitespace-pre-wrap">{s.feedback}</p></div>}
@@ -203,7 +203,7 @@ function Results({ a, s }: { a: any; s: any }) { const t = useT();
           {a.rubric.criteria.map((c: any) => <tr key={c.id}><td><b>{c.label}</b><div className="text-xs text-muted">{c.description}</div></td><td className="text-right font-semibold">{s.rubric_scores[c.id] ?? "—"} / {c.max}</td></tr>)}
         </tbody></table>
       )}
-      {s.text_html && <div className="prose-essay mb-4 pxc border-2 border-edge p-4" dangerouslySetInnerHTML={{ __html: s.text_html }} />}
+      {s.text_html && <div className="prose-essay mb-4 pxc border border-edge p-4" dangerouslySetInnerHTML={{ __html: s.text_html }} />}
       {s.comments?.length > 0 && <div className="mb-4 space-y-2">{s.comments.map((c: any) => <div key={c.id} className="pxc border-l-4 border-primary bg-primary-soft p-2 text-sm">{c.quote && <q className="block italic text-muted">{c.quote}</q>}<b>{c.author}:</b> {c.body}</div>)}</div>}
       {s.results?.length > 0 && (
         <ul className="space-y-2">{s.results.map((r: any) => (
@@ -284,7 +284,7 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
   const canUpload = a.submission_modes.includes("upload");
   const renderOne = (qq: any) => (
             <li key={qq.id} data-q={qq.label} className={`card-flat p-3.5 sm:p-4 ${showBlank && blank.includes(qq.label) ? "ring-2 ring-warn" : ""}`}>
-              <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 num text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-white" : "bg-surface text-ink"}`} style={{ border: "2px solid rgb(var(--plum) / .7)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{t(qq.marks === 1 ? "{n} mark" : "{n} marks", { n: qq.marks })}</Chip></div>
+              <div className="mb-2.5 flex justify-between gap-3"><label htmlFor={`q-${qq.id}`} className="flex gap-2.5 font-medium leading-snug"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1 num text-sm pxc ${String(answers[qq.label] ?? "").trim() ? "bg-primary text-primary-on" : "bg-surface text-ink"}`} style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>{qq.label}</span><span className="pt-0.5">{qq.prompt}</span></label><Chip tone="butter">{t(qq.marks === 1 ? "{n} mark" : "{n} marks", { n: qq.marks })}</Chip></div>
               {qq.instructions && <p className="mb-2 text-sm text-muted">{qq.instructions}</p>}
               {qq.image_file_id && <QuestionImage id={qq.image_file_id} label={qq.label} />}
               {qq.qtype === "mcq" && qq.options?.length ? (
@@ -312,7 +312,7 @@ function QuestionForm({ a, draft, preview, kept }: { a: any; draft?: Record<stri
             <button type="button" className="btn btn-soft" disabled={page === 0} onClick={() => goPage(page - 1)}>‹ {t("Previous exercise")}</button>
             {page < pages.length - 1 && <button type="button" className="btn btn-primary" onClick={() => goPage(page + 1)}>{t("Next exercise")} ›</button>}
           </div>}
-          <div className="sticky bottom-[4.5rem] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "2px solid rgb(var(--plum))" }}>
+          <div className="sticky bottom-[4.5rem] lg:bottom-3 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc" style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>
             {showBlank && blank.length > 0 && (
               <div role="alert" className="w-full text-sm">
                 <p className="font-semibold text-warn">{t(blank.length === 1 ? "Answer every question before handing in. {n} is still blank:" : "Answer every question before handing in. {n} are still blank:", { n: blank.length })}</p>
@@ -374,7 +374,7 @@ function EssayStart({ a, kept }: { a: any; kept?: any }) { const t = useT();
         {e.min_words ? <Chip>{t("Min {n} words", { n: e.min_words })}</Chip> : null}{e.max_words ? <Chip>{t("Max {n} words", { n: e.max_words })}</Chip> : null}
         {e.allow_pause ? <Chip tone="info">{t("Pausing allowed")}</Chip> : null}
       </ul>
-      {a.rubric && <details className="mb-4 pxc border-2 border-edge p-3"><summary className="cursor-pointer font-semibold">{t("How it's marked:")} {a.rubric.title}</summary><ul className="mt-2 space-y-1 text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}><b>{c.label}</b> ({c.max}) — {c.description}</li>)}</ul></details>}
+      {a.rubric && <details className="mb-4 pxc border border-edge p-3"><summary className="cursor-pointer font-semibold">{t("How it's marked:")} {a.rubric.title}</summary><ul className="mt-2 space-y-1 text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}><b>{c.label}</b> ({c.max}) — {c.description}</li>)}</ul></details>}
       {formats.length > 1 && <div className="mb-3"><Tabs tabs={[["online", "Write online"], ["upload", "Upload a file"]]} value={mode} onChange={setMode} /></div>}
       {mode === "online" ? (
         <div>
@@ -431,7 +431,7 @@ function GroupBlock({ g, items, answers, set, flag }: { g: any; items: any[]; an
   return (
     <div className={`card-flat p-3.5 sm:p-4 ${flag && done < items.length ? "ring-2 ring-warn" : ""}`}>
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 font-medium"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1.5 num text-sm pxc ${done === items.length ? "bg-primary text-white" : "bg-surface text-ink"}`}>{range}</span>{heading}</div>
+        <div className="flex items-center gap-2.5 font-medium"><span className={`grid h-7 min-w-7 shrink-0 place-items-center px-1.5 num text-sm pxc ${done === items.length ? "bg-primary text-primary-on" : "bg-surface text-ink"}`}>{range}</span>{heading}</div>
         <span className="text-xs text-muted">{done}/{items.length} · {t(marks === 1 ? "{n} mark" : "{n} marks", { n: marks })}</span>
       </div>
       {items[0].instructions && <p className="mb-2 text-sm text-muted">{items[0].instructions}</p>}
@@ -439,7 +439,7 @@ function GroupBlock({ g, items, answers, set, flag }: { g: any; items: any[]; an
       {g.kind === "gapfill" && g.passage ? (
         <p className="text-[0.9375rem] leading-[2.4]">{String(g.passage).split(/(\{\{\d+\}\})/).map((part: string, i: number) => {
           const m = part.match(/^\{\{(\d+)\}\}$/); const q = m ? items[Number(m[1]) - 1] : null;
-          return q ? <span key={i} className="mx-0.5 inline-flex items-baseline gap-1"><sup className="text-[0.625rem] font-semibold text-muted">{q.label}</sup><GroupAnswer g={g} q={q} value={answers[q.label]} set={set} inline /></span> : <React.Fragment key={i}>{part}</React.Fragment>;
+          return q ? <span key={i} className="mx-0.5 inline-flex items-baseline gap-1"><sup className="text-xs font-semibold text-muted">{q.label}</sup><GroupAnswer g={g} q={q} value={answers[q.label]} set={set} inline /></span> : <React.Fragment key={i}>{part}</React.Fragment>;
         })}</p>
       ) : (
         <ol className="space-y-2">{items.map((q) => (
@@ -458,7 +458,7 @@ function GroupBlock({ g, items, answers, set, flag }: { g: any; items: any[]; an
 function QuestionImage({ id, label }: { id: string; label: string }) {
   const t = useT();
   const alt = t("Picture for question {n}", { n: label });
-  return <FileLink fileId={id} name={alt} kind="image" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={alt} className="max-h-72 max-w-full rounded-xl border-2 border-edge bg-white object-contain" loading="lazy" /></FileLink>;
+  return <FileLink fileId={id} name={alt} kind="image" className="mb-2.5 block w-fit"><img src={`/api/files/${id}`} alt={alt} className="max-h-72 max-w-full rounded-xl border border-edge bg-white object-contain" loading="lazy" /></FileLink>;
 }
 
 /** Width of the brief beside the answers, remembered on this device. */
@@ -497,7 +497,7 @@ function ExerciseNav({ pages, page, answers, goPage, next, jump }: { pages: Exer
       </div>
       <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={t("Exercises")}>{pages.map((p, i) => (
         <button key={i} type="button" onClick={() => goPage(i)} aria-current={i === page ? "step" : undefined} aria-label={t(done(p) ? "Exercise {n}, done" : "Exercise {n}", { n: i + 1 })}
-          className={`grid h-8 min-w-8 place-items-center px-1.5 pxc border-2 text-sm font-semibold tabular-nums ${i === page ? "border-primary bg-primary text-white" : done(p) ? "border-success bg-success-soft text-success-ink" : "border-edge bg-surface"}`}>{i + 1}</button>))}</div>
+          className={`grid h-8 min-w-8 place-items-center px-1.5 pxc border-2 text-sm font-semibold tabular-nums ${i === page ? "border-primary bg-primary text-primary-on" : done(p) ? "border-success bg-success-soft text-success-ink" : "border-edge bg-surface"}`}>{i + 1}</button>))}</div>
     </div>
   );
 }

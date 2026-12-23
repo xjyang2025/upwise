@@ -9,7 +9,7 @@ import { useT } from "../../lib/i18n";
 export default function Audit() {
   const [tab, setTab] = useState<"audit" | "system">("audit");
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="shield" tone="muted" title="Audit & system" sub="Who changed what, and how the centre's services are running." actions={<Tabs tabs={[["audit", "Audit log"], ["system", "System status"]]} value={tab} onChange={setTab} />} />
       <div className="fit-body flex flex-col">{tab === "audit" ? <AuditLog /> : <System />}</div>
     </div>

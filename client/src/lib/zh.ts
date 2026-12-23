@@ -6,7 +6,9 @@ import { ZH_CATALOG } from "./zh-catalog";
 import { ZH_COMMON } from "./zh-common";
 import { ZH_STUDENT } from "./zh-student";
 import { ZH_TEACHER } from "./zh-teacher";
+import { ZH_ERRORS } from "./zh-errors";
 import { ZH_TOURS } from "./zh-tours";
+import { ZH_TUTORING } from "./zh-tutoring";
 
 const BASE: Record<string, string> = {
   // ── navigation and shell
@@ -49,7 +51,7 @@ const BASE: Record<string, string> = {
   "Walls": "墙纸", "Floors": "地板", "Seasonal": "季节限定", "Collectibles": "收藏品", "Power-ups": "道具",
   "Display & accessibility": "显示与无障碍", "Join a class": "加入班级", "Change password": "修改密码",
   "Darker colours for evening study.": "适合晚间学习的深色界面。", "Reduce motion": "减少动画", "Turns off animations, including the pet's.": "关闭动画，包括宠物动画。",
-  "Larger text": "更大文字", "Makes all text a little bigger.": "让所有文字稍微大一些。", "Current": "当前密码", "New": "新密码", "Confirm": "确认密码",
+  "Larger text": "更大文字", "Makes all text a little bigger.": "让所有文字稍微大一些。", "Current": "当前密码", "New": "新", "Confirm": "确认密码",
   "Update password": "更新密码", "Class code, e.g. ABC-1234": "班级代码，例如 ABC-1234",
   "Please choose a new password — your account was set up with a temporary one.": "请设置新密码——你的账号目前使用的是临时密码。",
   "The new passwords don't match.": "两次输入的新密码不一致。", "Password changed. Other devices were signed out.": "密码已修改，其他设备已退出登录。",
@@ -217,4 +219,4 @@ const BASE: Record<string, string> = {
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
 
-export const ZH: Record<string, string> = { ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE };
+export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING };

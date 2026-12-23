@@ -138,10 +138,10 @@ admin.post("/admin/users/:id/reset-password", h(async (req) => {
 // ───────────────────────── settings
 admin.get("/admin/settings", h(async () => ({ settings: await getSettings(), defaults: DEFAULT_SETTINGS, catalog: CATALOG.map((i) => ({ code: i.code, name: i.name, category: i.category, price: i.price, level: i.level })), ai: aiStatus(), email: emailConfigured() })));
 const SettingsBody = z.object({
-  centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.union([z.literal(""), z.string().trim().min(4).max(20)]), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean() }).partial().optional(),
+  centre: z.object({ name: z.string().trim().min(1).max(80), tagline: z.string().max(120), currency: z.string().max(5), centreCode: z.union([z.literal(""), z.string().trim().min(4).max(20)]), allowStudentSignup: z.boolean(), allowTeacherSignup: z.boolean(), tutorsManage: z.boolean() }).partial().optional(),
   rewards: z.record(z.string(), z.any()).optional(),
   missions: z.array(z.object({ code: z.enum(["activity", "homework", "review", "care", "planner"]), label: z.string().max(80), target: z.number().int().min(1).max(50), xp: z.number().int().min(0).max(500), coins: z.number().int().min(0).max(500) })).max(6).optional(),
-  pets: z.object({ allowBreedSwitch: z.boolean(), lockSpecies: z.boolean() }).partial().optional(),
+  pets: z.object({ allowBreedSwitch: z.boolean(), lockSpecies: z.boolean(), care: z.enum(["full", "gentle"]) }).partial().optional(),
   shop: z.object({ disabled: z.array(z.string()), priceOverrides: z.record(z.string(), z.number().int().min(0).max(100000)) }).partial().optional(),
   marking: z.object({ autoReleaseWhenNoReview: z.boolean(), fuzzySpelling: z.boolean(), defaultConfidenceThreshold: z.number().min(0.6).max(1) }).partial().optional(),
 });

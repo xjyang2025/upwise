@@ -4,12 +4,15 @@ import { z } from "zod";
 import { h, parse } from "../lib/http.js";
 import { all, one } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
-import { badRequest, forbidden, notFound, nowIso, parseJson, flatMapAsync, mapAsync } from "../lib/util.js";
+import { badRequest, forbidden, notFound, nowIso, parseJson, flatMapAsync, mapAsync, zonedTime, dayKey } from "../lib/util.js";
 import { canViewStudent, recipientsOf, staffClassIds, teachesClass } from "../lib/access.js";
-import { studentTopics, attendanceSummary, classTopics, classStudentTopics, classAttendance } from "../services/progress.js";
+import { studentTopics, attendanceSummary, classTopics, classStudentTopics, classAttendance, overdueHomework } from "../services/progress.js";
 import { weighted, statsFor } from "./student.js";
 import { aiJson, aiStatus, AiError } from "../services/ai/index.js";
+import { petView } from "../services/pets.js";
 import { audit } from "../lib/audit.js";
+import { config } from "../lib/config.js";
+import { lessonWhen } from "./academics.js";
 
 export const teacher = Router();
 teacher.use(requireRole("teacher", "admin"));
@@ -45,17 +48,20 @@ async function workQueue(u: any) {
   for (const x of await all<any>(`SELECT id, title FROM activities WHERE status='draft' AND created_by=? AND generated_by IS NOT NULL AND published_at IS NULL`, [u.id]))
     out.push({ kind: "activity", priority: 4, title: `Review generated activity: ${x.title}`, detail: "Generated content is never published automatically.", link: `/teach/activities/${x.id}` });
   for (const l of await all<any>(`SELECT l.id, l.title, l.starts_at, k.name FROM lessons l JOIN classes k ON k.id=l.class_id WHERE l.class_id IN (${inList(cls)}) AND k.archived=0 AND l.status!='cancelled' AND l.ends_at < ? AND l.starts_at > ? AND l.attendance_recorded_at IS NULL`, [...cls, nowIso(), new Date(Date.now() - 14 * 864e5).toISOString()]))
-    out.push({ kind: "attendance", priority: 2, title: `Take attendance: ${l.name}`, detail: `${l.title} · ${new Date(l.starts_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`, link: `/teach/lessons/${l.id}` });
+    out.push({ kind: "attendance", priority: 2, title: `Take attendance: ${l.name}`, detail: `${l.title} · ${new Date(l.starts_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: config.timezone })}`, link: `/teach/lessons/${l.id}` });
   for (const ws of await all<any>(`SELECT w.id, w.deadline_at, u2.name, a.title, a.id aid FROM writing_sessions w JOIN assignments a ON a.id=w.assignment_id JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN users u2 ON u2.id=w.student_id
     WHERE ac.class_id IN (${inList(cls)}) AND w.status IN ('active','paused') GROUP BY w.id, u2.name, a.title, a.id`, cls))
-    out.push({ kind: "live_writing", priority: 0, title: `${ws.name} is writing: ${ws.title}`, detail: ws.deadline_at ? `Ends ${new Date(ws.deadline_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "Untimed", link: `/teach/assignments/${ws.aid}` });
+    out.push({ kind: "live_writing", priority: 0, title: `${ws.name} is writing: ${ws.title}`, detail: ws.deadline_at ? `Ends ${new Date(ws.deadline_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: config.timezone })}` : "Untimed", link: `/teach/assignments/${ws.aid}` });
+  for (const r of await all<any>(`SELECT r.lesson_id, u.name, l.title, l.starts_at, k.name class_name FROM reschedule_requests r JOIN lessons l ON l.id=r.lesson_id JOIN classes k ON k.id=l.class_id JOIN users u ON u.id=r.student_id
+    WHERE r.status='open' AND l.class_id IN (${inList(cls)}) AND l.starts_at > ? ORDER BY l.starts_at`, [...cls, nowIso()]))
+    out.push({ kind: "reschedule", priority: 0, title: `${r.name} asked to move a lesson`, detail: `${r.class_name} · ${lessonWhen(r.starts_at)}`, link: `/teach/lessons/${r.lesson_id}`, count: 1 });
   return out.sort((a, b) => a.priority - b.priority);
 }
 
 teacher.get("/teach/dashboard", h(async (req) => {
   const u = req.user!;
   const cls = await staffClassIds(u);
-  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const dayStart = zonedTime(dayKey(new Date(), config.timezone), "00:00", config.timezone);
   const today = await all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.room, l.status, l.attendance_recorded_at, k.id class_id, k.name class_name, c.colour, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students
     FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id WHERE l.class_id IN (${inList(cls)}) AND l.starts_at >= ? AND l.starts_at < ? ORDER BY l.starts_at`, [...cls, dayStart.toISOString(), new Date(dayStart.getTime() + 864e5).toISOString()]);
   const classes = await all<any>(`SELECT k.id, k.name, c.name course_name, c.colour, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students FROM classes k JOIN courses c ON c.id=k.course_id WHERE k.id IN (${inList(cls)}) ORDER BY k.name`, cls);
@@ -76,7 +82,12 @@ teacher.get("/teach/dashboard", h(async (req) => {
   }
   const recentSubs = await all<any>(`SELECT s.id, s.submitted_at, s.status, s.is_late, s.auto_submitted, u.name, a.title, a.id aid FROM submissions s JOIN users u ON u.id=s.student_id JOIN assignments a ON a.id=s.assignment_id
     JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id IN (${inList(cls)}) AND s.submitted_at IS NOT NULL GROUP BY s.id, u.name, a.title, a.id ORDER BY s.submitted_at DESC LIMIT 8`, cls);
-  return { today, classes, queue: await workQueue(u), radar: radar.slice(0, 12), recent_submissions: recentSubs, ai: aiStatus() };
+  const [queue, summaries, next] = await Promise.all([workQueue(u), classSummaries(classes.map((k) => k.id)),
+    all<any>(`SELECT l.id, l.title, l.starts_at, l.room, k.name class_name, c.colour FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id WHERE l.class_id IN (${inList(cls)}) AND l.starts_at >= ? AND l.status!='cancelled' ORDER BY l.starts_at LIMIT 3`, [...cls, new Date(dayStart.getTime() + 864e5).toISOString()])]);
+  // Pinned to the top as soon as it needs a hand: most reasons first.
+  radar.sort((a, b) => b.reasons.length - a.reasons.length);
+  return { today, next_lessons: next, classes: classes.map((k) => ({ ...k, ...summaries.get(k.id) })), queue, radar: radar.slice(0, 12), recent_submissions: recentSubs, ai: aiStatus(),
+    totals: { students: new Set(roster.map((r) => r.id)).size, to_mark: queue.filter((x) => x.kind === "review").reduce((n, x) => n + x.count, 0), to_release: queue.filter((x) => x.kind === "release").reduce((n, x) => n + x.count, 0), registers: queue.filter((x) => x.kind === "attendance").length } };
 }));
 teacher.get("/teach/queue", h(async (req) => await workQueue(req.user!)));
 
@@ -132,28 +143,76 @@ teacher.get("/teach/students/:id", h(async (req) => {
   const s = await one<any>("SELECT u.id, u.name, u.email, u.status, u.created_at, p.* FROM users u LEFT JOIN student_profiles p ON p.user_id=u.id WHERE u.id=? AND u.role='student'", [req.params.id]);
   if (!s) throw notFound("Student not found.");
   const myClasses = new Set(await staffClassIds(req.user!));
-  const classes = (await all<any>("SELECT k.id, k.name, c.name course_name FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN courses c ON c.id=k.course_id WHERE e.student_id=? AND e.status='active'", [s.id])).filter((k) => myClasses.has(k.id));
+  const classes = (await all<any>("SELECT k.id, k.name, k.format, k.duration_min, k.room, k.link_url, c.name course_name, c.colour FROM enrolments e JOIN classes k ON k.id=e.class_id JOIN courses c ON c.id=k.course_id WHERE e.student_id=? AND e.status='active'", [s.id])).filter((k) => myClasses.has(k.id));
   const subs = await all<any>(`SELECT s.id, s.status, s.score, s.max_score, s.submitted_at, s.is_late, a.title, a.id aid FROM submissions s JOIN assignments a ON a.id=s.assignment_id JOIN assignment_classes ac ON ac.assignment_id=a.id
     WHERE s.student_id=? AND ac.class_id IN (${inList([...myClasses])}) GROUP BY s.id, a.title, a.id ORDER BY s.submitted_at DESC LIMIT 30`, [s.id, ...myClasses]);
   const { password_hash, ...safe } = s;
   return { ...safe, classes: await mapAsync(classes, async (k) => ({ ...k, topics: await studentTopics(k.id, s.id), attendance: await attendanceSummary(s.id, k.id) })), submissions: subs, stats: await statsFor(s.id),
     mistakes: await one<any>("SELECT COUNT(*) total, SUM(mastered) mastered FROM mistakes WHERE student_id=?", [s.id]),
+    lessons: await all<any>(`SELECT l.id, l.title, l.starts_at, l.ends_at, l.recap, k.name class_name, c.colour, a.status, a.note, f.effort, f.went_well, f.next_step, f.private_note FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id JOIN enrolments e ON e.class_id=k.id AND e.student_id=? AND e.status='active'
+      LEFT JOIN attendance a ON a.lesson_id=l.id AND a.student_id=e.student_id LEFT JOIN lesson_feedback f ON f.lesson_id=l.id AND f.student_id=e.student_id
+      WHERE l.class_id IN (${inList([...myClasses])}) AND l.status!='cancelled' AND l.starts_at > ? AND l.starts_at < ? ORDER BY l.starts_at DESC`, [s.id, ...myClasses, new Date(Date.now() - 90 * 864e5).toISOString(), new Date(Date.now() + 45 * 864e5).toISOString()]),
+    pet: await petView(s.id).then((p) => (p ? { name: p.name, stage: p.stage, paused: p.paused, paused_until: p.paused_until } : null)),
     activity: await all<any>(`SELECT x.title, t.score, t.max_score, t.finished_at FROM activity_attempts t JOIN activities x ON x.id=t.activity_id WHERE t.student_id=? AND t.finished_at IS NOT NULL ORDER BY t.finished_at DESC LIMIT 10`, [s.id]) };
 }));
 
 // ───────────────────────── analytics
+/** Headline numbers for several classes at once: average mark, attendance, and how much due work was handed in. */
+async function classSummaries(ids: string[]) {
+  const out = new Map(ids.map((id) => [id, { average: null as number | null, attendance: null as number | null, handed_in: null as number | null }]));
+  if (!ids.length) return out;
+  const inC = inList(ids);
+  const member = "JOIN enrolments e ON e.class_id=ac.class_id AND e.status='active'";
+  const [avg, att, hand] = await Promise.all([
+    all<any>(`SELECT ac.class_id id, AVG(s.score*100.0/NULLIF(s.max_score,0)) v FROM assignment_classes ac ${member} JOIN submissions s ON s.assignment_id=ac.assignment_id AND s.student_id=e.student_id AND s.status='released' WHERE ac.class_id IN (${inC}) GROUP BY ac.class_id`, ids),
+    all<any>(`SELECT l.class_id id, SUM(CASE WHEN a.status IN ('present','late') THEN 1 ELSE 0 END)*100.0/COUNT(*) v FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.class_id IN (${inC}) GROUP BY l.class_id`, ids),
+    all<any>(`SELECT ac.class_id id, COUNT(DISTINCT CASE WHEN s.submitted_at IS NOT NULL THEN a.id || e.student_id END)*100.0/NULLIF(COUNT(DISTINCT a.id || e.student_id),0) v
+      FROM assignment_classes ac JOIN assignments a ON a.id=ac.assignment_id AND a.status!='draft' AND (a.kind!='offline' OR EXISTS (SELECT 1 FROM submissions z WHERE z.assignment_id=a.id)) AND a.due_at < ? ${member} AND e.start_date <= substr(a.due_at,1,10)
+      LEFT JOIN submissions s ON s.assignment_id=a.id AND s.student_id=e.student_id
+      WHERE ac.class_id IN (${inC}) AND (NOT EXISTS (SELECT 1 FROM assignment_students t WHERE t.assignment_id=a.id) OR EXISTS (SELECT 1 FROM assignment_students t WHERE t.assignment_id=a.id AND t.student_id=e.student_id)) GROUP BY ac.class_id`, [nowIso(), ...ids]),
+  ]);
+  const put = (rows: any[], k: "average" | "attendance" | "handed_in") => { for (const r of rows) if (r.v !== null) out.get(r.id)![k] = Math.round(r.v); };
+  put(avg, "average"); put(att, "attendance"); put(hand, "handed_in");
+  return out;
+}
+
+/** One class in depth: topics, results over time, the spread of students, attendance and hand-ins. */
 teacher.get("/teach/analytics/:classId", h(async (req) => {
-  const k = await one<any>("SELECT * FROM classes WHERE id=?", [req.params.classId]);
+  const k = await one<any>("SELECT k.*, c.name course_name FROM classes k JOIN courses c ON c.id=k.course_id WHERE k.id=?", [req.params.classId]);
   if (!k || !await teachesClass(req.user!, k.id)) throw notFound();
-  const topics = await mapAsync((await classTopics(k.id)), async (t) => {
-      const ss = await mapAsync((await all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [k.id])), async (s) => (await studentTopics(k.id, s.student_id)).find((x) => x.id === t.id)?.student);
-      const m = ss.map((x) => x?.mastery).filter((x): x is number => x !== null && x !== undefined);
-      return { ...t, mastery: m.length ? Math.round(m.reduce((a, b) => a + b, 0) / m.length) : null, catchup: ss.filter((x) => x?.state === "catchup").length };
-    });
-  const trend = await all<any>(`SELECT substr(s.released_at,1,10) AS day, AVG(s.score*100.0/NULLIF(s.max_score,0)) avg FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id WHERE ac.class_id=? AND s.status='released' GROUP BY day ORDER BY day`, [k.id]);
-  const att = await all<any>(`SELECT a.status, COUNT(*) n FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.class_id=? GROUP BY a.status`, [k.id]);
-  const onTime = await one<any>(`SELECT SUM(CASE WHEN s.is_late=0 THEN 1 ELSE 0 END) on_time, COUNT(*) total FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id WHERE ac.class_id=? AND s.submitted_at IS NOT NULL`, [k.id]);
-  return { topics, trend: trend.map((r) => ({ day: r.day, avg: Math.round(r.avg) })), attendance: att, on_time: onTime };
+  const roster = await all<any>("SELECT u.id, u.name, e.start_date FROM enrolments e JOIN users u ON u.id=e.student_id WHERE e.class_id=? AND e.status='active' ORDER BY u.name", [k.id]);
+  const ids = roster.map((s) => s.id), inS = inList(ids);
+  const [base, perStudent, attendance, attRows, work, subs, overdue, played, summary] = await Promise.all([
+    classTopics(k.id), classStudentTopics(k.id, ids), classAttendance(k.id, ids),
+    all<any>(`SELECT l.id, l.title, l.starts_at, a.status FROM attendance a JOIN lessons l ON l.id=a.lesson_id WHERE l.class_id=? ORDER BY l.starts_at`, [k.id]),
+    all<any>(`SELECT DISTINCT a.id, a.title, a.category, a.due_at FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id WHERE ac.class_id=? AND a.status!='draft' ORDER BY a.due_at`, [k.id]),
+    ids.length ? all<any>(`SELECT DISTINCT ON (s.assignment_id, s.student_id) s.assignment_id, s.student_id, s.status, s.score, s.max_score, s.is_late, s.submitted_at FROM submissions s JOIN assignment_classes ac ON ac.assignment_id=s.assignment_id
+      WHERE ac.class_id=? AND s.student_id IN (${inS}) AND s.submitted_at IS NOT NULL ORDER BY s.assignment_id, s.student_id, s.attempt DESC`, [k.id, ...ids]) : Promise.resolve([]),
+    overdueHomework(k.id, ids),
+    ids.length ? all<any>(`SELECT t.student_id, COUNT(*) n FROM activity_attempts t JOIN activities x ON x.id=t.activity_id WHERE t.student_id IN (${inS}) AND x.course_id=? AND t.finished_at >= ? GROUP BY t.student_id`, [...ids, k.course_id, new Date(Date.now() - 14 * 864e5).toISOString()]) : Promise.resolve([]),
+    classSummaries([k.id]),
+  ]);
+  const pct = (s: any) => (s.status === "released" && s.max_score ? (s.score / s.max_score) * 100 : null);
+  const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+  const topics = base.map((t) => {
+    const ss = ids.map((id) => perStudent.get(id)?.find((x) => x.id === t.id)?.student);
+    return { ...t, mastery: mean(ss.map((x) => x?.mastery).filter((x): x is number => x !== null && x !== undefined)), catchup: ss.filter((x) => x?.state === "catchup").length, practise: ss.filter((x) => x?.state === "practise").length };
+  });
+  const assignmentsOut = work.map((a) => {
+    const mine = subs.filter((s) => s.assignment_id === a.id);
+    return { ...a, average: mean(mine.map(pct).filter((x): x is number => x !== null)), handed_in: mine.length, expected: ids.length, late: mine.filter((s) => s.is_late).length };
+  });
+  const order = new Map(work.map((a, i) => [a.id, i]));
+  const students = roster.map((s) => {
+    const scores = subs.filter((x) => x.student_id === s.id).sort((a, b) => order.get(a.assignment_id)! - order.get(b.assignment_id)!).map(pct).filter((x): x is number => x !== null);
+    const recent = scores.slice(-2), before = scores.slice(0, -2);
+    return { id: s.id, name: s.name, average: mean(scores), scores: scores.map(Math.round), change: before.length ? mean(recent)! - mean(before)! : null, attendance: attendance.get(s.id)!.rate, missing: overdue.get(s.id)!.length,
+      practice: played.find((p) => p.student_id === s.id)?.n ?? 0, catchup: (perStudent.get(s.id) ?? []).filter((t) => t.student?.state === "catchup").length };
+  });
+  const lessons = [...new Map(attRows.map((r) => [r.id, r])).values()].map((l) => { const r = attRows.filter((x) => x.id === l.id); return { id: l.id, title: l.title, starts_at: l.starts_at, rate: Math.round((r.filter((x) => x.status === "present" || x.status === "late").length / r.length) * 100) }; });
+  const attTotals = ["present", "late", "excused", "absent"].map((status) => ({ status, n: attRows.filter((r) => r.status === status).length }));
+  return { class: { id: k.id, name: k.name, course_name: k.course_name, course_id: k.course_id }, summary: summary.get(k.id), topics, assignments: assignmentsOut, students, lessons, attendance: attTotals,
+    on_time: { on_time: subs.filter((s) => !s.is_late).length, total: subs.length } };
 }));
 
 // ───────────────────────── AI teaching assistant

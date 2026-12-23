@@ -1,4 +1,5 @@
-// App shell: role-aware navigation (sidebar on desktop, bottom bar on mobile), notifications, quick stats.
+// App shell: role-aware navigation (sidebar on desktop, bottom bar on phones and tablets), search, notifications and
+// quick stats. Students get the forest-green "grove" sidebar with a landscape; staff get a light, denser one.
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
@@ -6,52 +7,59 @@ import { LangPicker } from "./LangPicker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
-import { dateLocale, relTime } from "../lib/format";
-import { Coin, Icon, Logo, ProgressBar, Scene, Vignette } from "./ui";
+import { relTime } from "../lib/format";
+import { Avatar, Coin, Icon, Logo } from "./ui";
+import { Landscape, Spot } from "./Grove";
+import { CommandPalette, SearchButton } from "./Search";
 import { useT } from "../lib/i18n";
+import { srv } from "../lib/server-text";
 import { GuideButton, useTour } from "./Tour";
 
 type Item = { to: string; label: string; icon: string; end?: boolean };
 const NAV: Record<string, { group?: string; items: Item[] }[]> = {
   student: [
-    { items: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/courses", label: "Courses", icon: "book" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
-    { group: "My learning", items: [{ to: "/planner", label: "Planner", icon: "flag" }, { to: "/mistakes", label: "Mistake notebook", icon: "target" }, { to: "/grades", label: "Grades", icon: "chart" }, { to: "/journey", label: "Journey", icon: "map" }, { to: "/materials", label: "Materials", icon: "file" }] },
+    { items: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "pencil" }, { to: "/activities", label: "Practice", icon: "gamepad" }, { to: "/courses", label: "Courses", icon: "book" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
+    { group: "My learning", items: [{ to: "/planner", label: "Planner", icon: "note" }, { to: "/mistakes", label: "Mistake notebook", icon: "notebook" }, { to: "/grades", label: "Grades", icon: "chart" }, { to: "/journey", label: "Journey", icon: "map" }, { to: "/materials", label: "Materials", icon: "folder" }] },
     { group: "Fun", items: [{ to: "/pet", label: "My pet", icon: "paw", end: true }, { to: "/pet/shop", label: "Shop", icon: "bag" }] },
-    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
   ],
   teacher: [
-    { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
-    { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "check" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "lock" }, { to: "/teach/materials", label: "Materials", icon: "file" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
-    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+    { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/classes", label: "Classes", icon: "school" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
+    { group: "Teaching", items: [{ to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/materials", label: "Materials", icon: "folder" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }, { to: "/teach/insights", label: "Insights", icon: "trend" }, { to: "/teach/reports", label: "Progress reports", icon: "file" }, { to: "/teach/assistant", label: "AI assistant", icon: "sparkle" }] },
+    { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
   ],
 };
 NAV.admin = [
   { items: [{ to: "/admin", label: "Centre overview", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "school" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }] },
   { group: "Operations", items: [{ to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
-  { group: "Teaching", items: [{ to: "/teach", label: "Teaching view", icon: "book" }, { to: "/teach/assignments", label: "Homework & marking", icon: "check" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "lock" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }] },
-  { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+  { group: "Teaching", items: [{ to: "/teach", label: "Teaching view", icon: "book" }, { to: "/teach/assignments", label: "Homework & marking", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Answer keys", icon: "answer" }, { to: "/teach/activities", label: "Activities", icon: "puzzle" }] },
+  { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
 ];
 // An administrator who also teaches (often the only teacher): teaching first, the centre's admin pages grouped below.
 NAV.admin_teacher = [
-  { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
+  { items: [{ to: "/teach", label: "Teacher desk", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/classes", label: "Classes", icon: "school" }, { to: "/calendar", label: "Calendar", icon: "calendar" }] },
   { group: "Teaching", items: NAV.teacher[1].items },
-  { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "pin" }, { to: "/messages", label: "Messages", icon: "bell" }] },
+  { group: "Talk", items: [{ to: "/announcements", label: "Announcements", icon: "megaphone" }, { to: "/messages", label: "Messages", icon: "chat" }] },
   { group: "Centre admin", items: [{ to: "/admin", label: "Centre overview", icon: "school", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/courses", label: "Courses & classes", icon: "book" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/admin/reports", label: "Reports", icon: "chart" }, { to: "/admin/fees", label: "Fees", icon: "coin" }, { to: "/admin/settings", label: "Settings", icon: "gear" }, { to: "/admin/audit", label: "Audit & system", icon: "shield" }] },
 ];
 const MOBILE: Record<string, Item[]> = {
-  student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "note" }, { to: "/activities", label: "Practice", icon: "puzzle" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
-  teacher: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Marking", icon: "check" }, { to: "/calendar", label: "Calendar", icon: "calendar" }],
-  admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach/assignments", label: "Marking", icon: "check" }],
+  student: [{ to: "/", label: "Home", icon: "home", end: true }, { to: "/homework", label: "Homework", icon: "pencil" }, { to: "/activities", label: "Practice", icon: "gamepad" }, { to: "/pet", label: "Pet", icon: "paw", end: true }],
+  teacher: [{ to: "/teach", label: "Today", icon: "home", end: true }, { to: "/teach/students", label: "Students", icon: "users" }, { to: "/teach/assignments", label: "Marking", icon: "clipboard" }, { to: "/calendar", label: "Calendar", icon: "calendar" }],
+  admin: [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach/assignments", label: "Marking", icon: "clipboard" }],
 };
 // Administrators on teaching pages get the teaching tabs, with "Centre" first to switch back.
-const ADMIN_TEACHING: Item[] = [{ to: "/admin", label: "Centre", icon: "school", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Assignments", icon: "check" }, { to: "/teach/answer-keys", label: "Keys", icon: "key" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }];
+const ADMIN_TEACHING: Item[] = [{ to: "/admin", label: "Centre", icon: "school", end: true }, { to: "/teach/classes", label: "Classes", icon: "users" }, { to: "/teach/assignments", label: "Assignments", icon: "clipboard" }, { to: "/teach/answer-keys", label: "Keys", icon: "key" }, { to: "/teach/gradebook", label: "Gradebook", icon: "chart" }];
 const ADMIN_MOBILE: Item[] = [{ to: "/admin", label: "Centre", icon: "home", end: true }, { to: "/admin/users", label: "People", icon: "users" }, { to: "/admin/timetable", label: "Timetable", icon: "calendar" }, { to: "/teach", label: "Teaching", icon: "book" }];
 
-function NavItem({ it, onClick }: { it: Item; onClick?: () => void }) {
+/** Every destination a role can open, for the command palette. */
+export const destinations = (key: string): Item[] => [...(NAV[key] ?? []).flatMap((g) => g.items), { to: "/settings", label: "Settings", icon: "gear" }].filter((x, i, l) => l.findIndex((y) => y.to === x.to) === i);
+
+function NavItem({ it, badge, onClick }: { it: Item; badge?: number | string; onClick?: () => void }) {
   const t = useT();
   return (
     <NavLink to={it.to} end={it.end} onClick={onClick} aria-label={t(it.label)} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}>
-      <span className="nav-ico" aria-hidden="true"><Icon name={it.icon} size={16} /></span><span className="truncate">{t(it.label)}</span>
+      <span className="nav-ico" aria-hidden="true"><Icon name={it.icon} size={17} /></span><span className="flex-1 truncate">{t(it.label)}</span>
+      {!!badge && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-xs text-primary-on" aria-hidden="true">{badge}</span>}
     </NavLink>
   );
 }
@@ -75,18 +83,18 @@ function Notifications() {
     <div className="relative" ref={ref} data-tour="notifications">
       <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setOpen(!open)} aria-label={`${t("Notifications")}${unread ? ` (${unread})` : ""}`} aria-expanded={open}>
         <Icon name="bell" size={18} />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 num text-[0.625rem] text-white ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-[1.1rem] min-w-[1.1rem] place-items-center rounded-full bg-danger px-1 text-[0.6875rem] leading-none text-primary-on ring-2 ring-canvas">{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className="window pop-in absolute right-0 top-11 z-40 w-[min(92vw,380px)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
-          <div className="window-bar justify-between"><span className="window-dots" aria-hidden="true"><i /><i /><i /></span><span className="flex-1">{t("Notifications")}</span>{unread > 0 && <button className="link text-xs" onClick={readAll}>{t("Mark all read")}</button>}</div>
-          <ul className="max-h-[60vh] overflow-y-auto">
-            {(q.data?.items ?? []).length === 0 && <li className="p-6 text-center text-sm text-muted"><Vignette seed="caught-up" size={64} /><p className="font-display font-semibold text-ink mt-1">{t("All caught up")}</p></li>}
+        <div className="px-card pop-in absolute right-0 top-12 z-40 w-[min(92vw,24rem)] overflow-hidden !rounded-2xl max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(4.25rem+env(safe-area-inset-top))] max-sm:w-auto">
+          <div className="flex items-center gap-2 px-4 pb-2 pt-3.5"><h2 className="h2 flex-1">{t("Notifications")}</h2>{unread > 0 && <button className="btn-quiet !py-1 text-xs" onClick={readAll}>{t("Mark all read")}</button>}</div>
+          <ul className="max-h-[60vh] overflow-y-auto pb-2">
+            {(q.data?.items ?? []).length === 0 && <li className="flex flex-col items-center p-6 text-center"><Spot name="mail" size={110} /><p className="mt-1 font-display font-extrabold">{t("All caught up")}</p></li>}
             {(q.data?.items ?? []).map((n: any) => (
               <li key={n.id}>
-                <button onClick={() => go(n)} className={`w-full text-left px-3 py-2.5 border-b border-line hover:bg-primary-soft/50 flex gap-2.5 ${n.read_at ? "opacity-70" : ""}`}>
+                <button onClick={() => go(n)} className={`w-full text-left flex gap-2.5 px-4 py-2.5 transition-colors hover:bg-sunken`}>
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-primary"}`} />
-                  <span className="min-w-0"><span className="block text-sm font-semibold">{n.title}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-[0.6875rem] text-faint mt-0.5">{relTime(n.created_at)}</span></span>
+                  <span className="min-w-0"><span className={`block text-sm ${n.read_at ? "text-muted" : "font-bold"}`}>{srv(n.title)}</span>{n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}<span className="block text-xs text-faint mt-0.5">{relTime(n.created_at)}</span></span>
                 </button>
               </li>
             ))}
@@ -105,7 +113,7 @@ function StudentHud() {
   return (
     <div className="flex items-center gap-1.5" data-tour="hud">
       <Link to="/journey" className="hud bg-peach-soft max-[380px]:!hidden" title={t("{n}-day streak", { n: s.streak })} aria-label={t("{n}-day streak", { n: s.streak })}><span className="text-streak"><Icon name="flame" size={16} /></span>{s.streak}</Link>
-      <Link to="/pet/shop" className="hud bg-butter-soft" title={t("{n} coins", { n: s.coins })} aria-label={t("{n} coins", { n: s.coins })}><Coin size={15} />{s.coins}</Link>
+      <Link to="/pet/shop" className="hud bg-butter-soft" title={t("{n} coins", { n: s.coins })} aria-label={t("{n} coins", { n: s.coins })}><Coin size={16} />{s.coins}</Link>
       <Link to="/journey" className="hud bg-lilac-soft max-sm:!hidden" title={t("Level {n}", { n: s.level })} aria-label={t("Level {n}", { n: s.level })}><span className="text-lilac-ink"><Icon name="star" size={15} /></span>Lv {s.level}</Link>
     </div>
   );
@@ -118,9 +126,9 @@ function LevelCard() {
   if (!s) return null;
   const span = Math.max(1, s.next_level_xp - s.level_xp), into = s.xp - s.level_xp;
   return (
-    <Link to="/journey" className="block rounded-2xl bg-butter-soft p-3 transition hover:-translate-y-0.5" style={{ border: "1.5px solid rgb(var(--butter) / .6)" }}>
-      <div className="flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 num text-sm text-ink"><span className="text-butter-ink"><Icon name="star" size={14} /></span>{t("Level")} {s.level}</span><span className="text-muted">{into} / {span} {t("XP")}</span></div>
-      <div className="mt-1.5"><ProgressBar value={into} max={span} tone="butter" label={t("Progress to next level")} /></div>
+    <Link to="/journey" className="block rounded-2xl bg-grove/80 px-3.5 py-3 text-grove-ink backdrop-blur-sm transition-colors hover:bg-grove">
+      <div className="flex items-baseline justify-between gap-2"><span className="font-display font-extrabold">{t("Level")} {s.level}</span><span className="num text-xs text-grove-muted">{into} / {span} {t("XP")}</span></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-label={t("Progress to next level")} aria-valuenow={into} aria-valuemin={0} aria-valuemax={span}><span className="block h-full rounded-full bg-butter transition-[width] duration-700" style={{ width: `${Math.min(100, (into / span) * 100)}%` }} /></div>
     </Link>
   );
 }
@@ -134,15 +142,14 @@ function AccountMenu() {
   const { openHelp } = useTour();
   useOutside(ref, () => setOpen(false));
   if (!user) return null;
-  const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (
     <div className="relative" ref={ref} data-tour="account">
       <button className="btn btn-ghost btn-sm gap-2 px-1.5" onClick={() => setOpen(!open)} aria-label={t("Account")} aria-expanded={open}>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-pink-soft font-pixel text-sm text-pink-ink" style={{ border: "2px solid rgb(var(--plum))" }}>{initials}</span>
-        <span className="hidden md:block text-left leading-tight"><span className="block text-[0.8125rem] font-semibold">{user.name.split(" ")[0]}</span><span className="block text-[0.6875rem] capitalize text-muted">{t(user.role)}</span></span>
+        <Avatar name={user.name} size={34} />
+        <span className="hidden text-left leading-tight xl:block"><span className="block text-sm font-bold">{user.name.split(" ")[0]}</span><span className="block text-xs font-normal capitalize text-muted">{t(user.role)}</span></span>
       </button>
       {open && (
-        <div className="px-card pop-in absolute right-0 top-11 z-40 w-56 p-1.5">
+        <div className="px-card pop-in absolute right-0 top-12 z-40 w-60 !rounded-2xl p-1.5">
           <div className="px-2.5 py-2 text-xs text-muted">{t("Signed in as")}<br /><b className="text-ink text-sm">{user.name}</b></div>
           <div className="px-divider my-1" />
           <div className="px-2.5 py-1.5"><div className="mb-1 text-xs text-muted">{t("Language")}</div><LangPicker /></div>
@@ -156,18 +163,25 @@ function AccountMenu() {
   );
 }
 
-/** Students get a short staircase wipe between pages (off with reduced motion). */
-function StairWipe() {
-  const loc = useLocation();
-  const [key, setKey] = useState(0);
-  const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } setKey((k) => k + 1); }, [loc.pathname]);
-  useEffect(() => { if (!key) return; const t = setTimeout(() => setKey(0), 700); return () => clearTimeout(t); }, [key]);
-  if (!key || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) || document.documentElement.classList.contains("reduce-motion")) return null;
-  return <div key={key} className="stair-wipe" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 35}ms` }} />)}</div>;
+const CREATE: Item[] = [
+  { to: "/teach/assignments/new", label: "New assignment", icon: "clipboard" }, { to: "/teach/reports?new=1", label: "Progress report", icon: "file" }, { to: "/teach/students?new=1", label: "Add student", icon: "adduser" }, { to: "/teach/activities?new=write", label: "New activity", icon: "gamepad" },
+  { to: "/teach/materials?new=1", label: "Upload material", icon: "upload" }, { to: "/announcements?new=1", label: "Post announcement", icon: "megaphone" }, { to: "/calendar?new=1", label: "Add event", icon: "calendar" },
+];
+/** Staff can start any common job from any page. */
+function CreateMenu() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, () => setOpen(false));
+  return (
+    <div className="relative" ref={ref} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+      <button className="btn btn-primary btn-sm" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t("Create")}><Icon name="plus" size={16} /><span className="hidden sm:inline">{t("Create")}</span></button>
+      {open && <div className="px-card pop-in absolute right-0 top-12 z-40 w-60 !rounded-2xl p-1.5">
+        {CREATE.map((c) => <Link key={c.to} to={c.to} className="menu-item" onClick={() => setOpen(false)}><span className="icon-tile !h-8 !w-8 bg-primary-soft text-primary-ink"><Icon name={c.icon} size={15} /></span>{t(c.label)}</Link>)}
+      </div>}
+    </div>
+  );
 }
-
-const GREET = (h: number) => (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
 
 /** A thin bar at the top while anything is still loading (after a short delay, so fast pages don't flicker). */
 function LoadingBar() { const t = useT();
@@ -183,76 +197,83 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
+  const [palette, setPalette] = useState(false);
   const loc = useLocation();
+  const threads = useQuery({ queryKey: ["threads"], queryFn: () => api.get<any[]>("/threads"), refetchInterval: 60_000, enabled: !!user });
+  const petQ = useQuery({ queryKey: ["pet"], queryFn: () => api.get<any>("/pet"), enabled: user?.role === "student" && !!user?.has_pet, staleTime: 300_000 });
+  const petNeeds = !!petQ.data?.pet?.needs_care && !petQ.data.pet.paused;
+  const unread = (threads.data ?? []).filter((x: any) => x.unread > 0).length;
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(true); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
   useEffect(() => setMenu(false), [loc.pathname]);
   if (!user) return null;
   const teachingAdmin = user.role === "admin" && !!(user as any).teaches;
   const groups = NAV[teachingAdmin ? "admin_teacher" : user.role];
   const teachingPage = loc.pathname.startsWith("/teach");
   const mobile = teachingAdmin ? [...MOBILE.teacher.slice(0, 3), { to: "/admin", label: "Centre", icon: "school", end: true }] : user.role === "admin" ? (teachingPage ? ADMIN_TEACHING : ADMIN_MOBILE) : MOBILE[user.role];
+  const student = user.role === "student";
   const night = !!user.prefs?.night;
   const toggleNight = async () => { await api.patch("/auth/prefs", { night: !night }); await (window as any).__refreshMe?.(); };
-  const sidebar = (
-    <nav aria-label={t("Main")} className="flex flex-col gap-3">
+  const navKey = teachingAdmin ? "admin_teacher" : user.role;
+  const nav = (
+    <nav aria-label={t("Main")} className="flex flex-col gap-2">
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-0.5">
           {g.group && <div className="nav-group">{t(g.group)}</div>}
-          {g.items.map((it) => <NavItem key={it.to} it={it} onClick={() => setMenu(false)} />)}
+          {g.items.map((it) => <NavItem key={it.to} it={it} badge={it.to === "/messages" ? unread : it.to === "/pet" && petNeeds ? "!" : undefined} onClick={() => setMenu(false)} />)}
         </div>
       ))}
     </nav>
   );
-  const home = user.role === "student" ? "/" : user.role === "teacher" ? "/teach" : "/admin";
-  const today = new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
+  const home = student ? "/" : user.role === "teacher" ? "/teach" : "/admin";
+  const sideClass = student ? "side side-grove" : "side";
   return (
     <div className="min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">{t("Skip to content")}</a>
-      {user.role === "student" && <StairWipe />}
-      <aside className="fixed inset-y-3 left-3 z-30 hidden w-60 flex-col overflow-hidden rounded-[1.625rem] bg-surface lg:flex" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-card)" }}>
-        <Link to={home} className="flex items-center gap-2 px-5 pt-5 pb-4"><Logo size={34} /></Link>
-        <div className="flex-1 overflow-y-auto px-3 pb-3" data-tour="nav">{sidebar}</div>
-        <div className="shrink-0 px-3 pb-3">
-          {user.role === "student" ? <LevelCard /> : (
-            <div className="overflow-hidden rounded-2xl" style={{ border: "1.5px solid rgb(var(--line))" }}><Scene kind="dusk" night={night} className="h-16 [@media(max-height:760px)]:hidden" /></div>
-          )}
-        </div>
+      <a href="#main" className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50">{t("Skip to content")}</a>
+      <aside className={`${sideClass} fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-hidden lg:flex`}>
+        <Link to={home} className="flex items-center px-5 pb-4 pt-5"><Logo size={34} light={student} /></Link>
+        <div className={`no-scrollbar relative z-[1] flex-1 overflow-y-auto px-3 ${student ? "pb-4" : "pb-6"}`} data-tour="nav">{nav}</div>
+        {student && (
+          <div className="relative shrink-0">
+            <Landscape className="absolute inset-x-0 bottom-0 h-52 w-full [@media(max-height:820px)]:h-36" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-32 h-20 bg-gradient-to-b from-grove to-transparent [@media(max-height:820px)]:bottom-16" />
+            <div className="relative px-3 pb-3 pt-24 [@media(max-height:820px)]:pt-14"><LevelCard /></div>
+          </div>
+        )}
       </aside>
       {menu && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
-          <div className="absolute inset-0 bg-plum/40 backdrop-blur-[2px]" />
-          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className="absolute bottom-[calc(0.5rem+env(safe-area-inset-bottom))] top-[calc(0.5rem+env(safe-area-inset-top))] left-2 flex w-[min(20rem,85vw)] flex-col rounded-[1.5rem] bg-surface anim-rise" style={{ border: "1.5px solid rgb(var(--line))", boxShadow: "var(--shadow-pop)" }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4"><Logo size={30} /><button className="btn btn-soft btn-sm btn-icon" onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={14} /></button></div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">{sidebar}{user.role === "student" && <div className="mt-4"><LevelCard /></div>}</div>
+        <div className="fade-in fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
+          <div className="absolute inset-0 bg-plum/45" />
+          <aside role="dialog" aria-modal="true" aria-label={t("Menu")} className={`${sideClass} safe-top safe-bottom anim-rise absolute inset-y-0 left-0 flex w-[min(19rem,86vw)] flex-col`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4"><Logo size={32} light={student} /><button className={`btn btn-sm btn-icon btn-ghost ${student ? "!text-grove-ink" : ""}`} onClick={() => setMenu(false)} aria-label={t("Close")}><Icon name="close" size={18} /></button></div>
+            <div className="flex-1 overflow-y-auto px-3 pb-4">{nav}{student && <div className="mt-4 rounded-2xl bg-white/5"><LevelCard /></div>}</div>
           </aside>
         </div>
       )}
-      <div className="lg:pl-[16.5rem]">
-        <header className="safe-top sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1.5 bg-canvas/80 px-3 backdrop-blur-md sm:px-6">
-          <Link to={home} className="lg:hidden"><Logo size={30} withText={false} /></Link>
-          <div className="hidden min-w-0 flex-1 sm:block lg:pl-1">
-            <p className="truncate font-display text-[0.9375rem] font-semibold leading-tight text-ink">{t(GREET(new Date().getHours()))}, {user.name.split(" ")[0]}</p>
-            <p className="truncate text-xs text-muted">{today}</p>
-          </div>
-          <div className="flex-1 sm:hidden" />
-          {user.role === "student" && <StudentHud />}
+      <div className="lg:pl-60">
+        <header className="safe-top sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-1.5 bg-canvas/90 px-3 backdrop-blur-md sm:gap-2 sm:px-6 xl:px-8">
+          <Link to={home} className="lg:hidden"><Logo size={32} withText={false} /></Link>
+          <SearchButton onOpen={() => setPalette(true)} />
+          <div className="flex-1" />
+          {student ? <StudentHud /> : <CreateMenu />}
           <GuideButton />
-          <button className="btn btn-ghost btn-sm btn-icon" onClick={toggleNight} aria-label={night ? t("Day mode") : t("Night mode")} title={night ? t("Day mode") : t("Night mode")}><Icon name={night ? "sun" : "moon"} size={18} /></button>
+          <button className="btn btn-ghost btn-sm btn-icon max-sm:!hidden" onClick={toggleNight} aria-label={night ? t("Day mode") : t("Night mode")} title={night ? t("Day mode") : t("Night mode")}><Icon name={night ? "sun" : "moon"} size={18} /></button>
           <Notifications />
           <AccountMenu />
         </header>
         <LoadingBar />
-        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[85rem] px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-8">{children}</main>
+        <main id="main" key={loc.pathname} className="page-in mx-auto max-w-[90rem] px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:pb-10 xl:px-8">{children}</main>
       </div>
-      <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-30 grid ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"} rounded-[1.375rem] bg-surface lg:hidden`} style={{ border: "2px solid rgb(var(--plum))", boxShadow: "0 3px 0 rgb(var(--plum)), var(--shadow-pop)", marginBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label={t("Quick")} data-tour="nav" className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden ${mobile.length > 4 ? "grid-cols-6" : "grid-cols-5"}`}>
         {mobile.map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 pt-2 pb-1.5 ${mobile.length > 4 ? "text-[0.625rem]" : "text-[0.6875rem]"} font-medium ${isActive ? "text-primary-ink font-semibold" : "text-muted"}`}>
-            {({ isActive }) => <><span className={`grid h-7 w-11 place-items-center rounded-xl transition-transform ${isActive ? "bg-primary text-white -translate-y-0.5" : ""}`} style={isActive ? { boxShadow: "0 2px 0 rgb(var(--primary-ink))" } : undefined}><Icon name={it.icon} size={17} /></span><span className="max-w-full truncate">{t(it.label)}</span></>}
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={t(it.label)} className={({ isActive }) => `flex min-h-[3.75rem] min-w-0 flex-col items-center justify-center gap-0.5 text-xs ${isActive ? "font-bold text-primary-ink" : "font-medium text-muted"}`}>
+            {({ isActive }) => <><span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${isActive ? "bg-primary-soft" : ""}`}><Icon name={it.icon} size={18} /></span><span className="max-w-full truncate px-0.5">{t(it.label)}</span></>}
           </NavLink>
         ))}
-        <button onClick={() => setMenu(true)} className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[0.6875rem] font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>
-          <span className="grid h-7 w-10 place-items-center"><Icon name="menu" size={17} /></span>{t("More")}
+        <button onClick={() => setMenu(true)} className="flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted" aria-label={t("More")} aria-expanded={menu}>
+          <span className="relative grid h-7 w-12 place-items-center"><Icon name="menu" size={18} />{!!unread && <i className="absolute right-2 top-0.5 h-2 w-2 rounded-full bg-danger" />}</span>{t("More")}
         </button>
       </nav>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} pages={destinations(navKey)} role={user.role} />
     </div>
   );
 }

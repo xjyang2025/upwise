@@ -57,7 +57,7 @@ export default function Settings() {
       <Section title="Change password" icon="lock" tone="pink">
         <form onSubmit={change} className="grid gap-3 sm:grid-cols-3">
           <Field label="Current"><input className="input" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-          <Field label="New"><input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="New password"><input className="input" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
           <Field label="Confirm"><input className="input" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
           <div className="sm:col-span-3"><button className="btn btn-primary" disabled={busy || !pw.current || !pw.next}>{tr("Update password")}</button></div>
         </form>

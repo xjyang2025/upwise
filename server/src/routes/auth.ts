@@ -30,12 +30,21 @@ export async function publicUser(id: string) {
   return out;
 }
 
+/** The sample centre's two front doors, or null on every real centre. */
+const DEMO = { teacher: "rachel.tan@upwise.demo", student: "mei.chen@upwise.demo" } as const;
+async function demoAccounts() {
+  if (!config.demoMode || !((await getSettings()).centre as any).demo) return null;
+  const rows = await all<any>("SELECT email, name, role FROM users WHERE email IN (?,?) AND status='active'", [DEMO.teacher, DEMO.student]);
+  return rows.length ? { teacher: rows.find((r) => r.role === "teacher")?.name ?? null, student: rows.find((r) => r.role === "student")?.name ?? null } : null;
+}
+
 auth.get("/public", h(async () => {
   const s = await getSettings();
   const n = async (sql: string, p: unknown[] = []) => (await one<{ n: number }>(sql, p))!.n;
   const now = nowIso(), weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   // Real centre numbers for the sign-in page (counts only, no personal data).
   return {
+    demo: await demoAccounts(),
     centre: { name: s.centre.name, tagline: s.centre.tagline, allowStudentSignup: s.centre.allowStudentSignup, allowTeacherSignup: s.centre.allowTeacherSignup },
     insights: {
       lessonsThisWeek: await n("SELECT COUNT(*) n FROM lessons WHERE status != 'cancelled' AND starts_at >= ? AND starts_at <= ?", [weekAgo, now]),
@@ -56,6 +65,16 @@ auth.post("/login", limiter, h(async (req, res) => {
   await createSession(res, req, u.id);
   req.user = u;
   await audit(req, "auth.login", "user", u.id);
+  return { user: await publicUser(u.id) };
+}));
+
+// One-click sign-in to the sample centre (see config.demoMode).
+auth.post("/demo", limiter, h(async (req, res) => {
+  const { role } = parse(z.object({ role: z.enum(["teacher", "student"]) }), req.body);
+  if (!await demoAccounts()) throw new HttpError(404, "Demo sign-in isn't available here.", "not_found");
+  const u = await one<any>("SELECT * FROM users WHERE email=? AND status='active'", [DEMO[role]]);
+  if (!u) throw new HttpError(404, "Demo sign-in isn't available here.", "not_found");
+  await createSession(res, req, u.id);
   return { user: await publicUser(u.id) };
 }));
 

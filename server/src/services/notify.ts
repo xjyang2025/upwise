@@ -5,13 +5,8 @@ import { nowIso, uid } from "../lib/util.js";
 
 /** In-app notification. dedupeKey prevents duplicates (e.g. one reminder per assignment per day). */
 export async function notify(userId: string, type: string, title: string, body?: string | null, link?: string | null, dedupeKey?: string) {
-  try {
-    await insert("notifications", { id: uid("n_"), user_id: userId, type, title, body: body ?? null, link: link ?? null, dedupe_key: dedupeKey ?? null, created_at: nowIso() });
-    return true;
-  } catch (e: any) {
-    if (String(e?.message).includes("UNIQUE")) return false;
-    throw e;
-  }
+  return (await run("INSERT INTO notifications (id, user_id, type, title, body, link, dedupe_key, created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+    [uid("n_"), userId, type, title, body ?? null, link ?? null, dedupeKey ?? null, nowIso()])).changes === 1;
 }
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;

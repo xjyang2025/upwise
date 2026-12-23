@@ -19,6 +19,12 @@ function initial(): Lang {
 
 let current: Lang = initial();
 export const currentLang = () => current;
+/** Translate into a named language, e.g. a report written for a parent in another language than the tutor's screen. */
+export function trIn(lang: Lang, s: string, vars?: Record<string, string | number>): string {
+  let out = DICTS[lang][s] ?? s;
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
+  return out;
+}
 /** Translate outside React (e.g. constants built at render time). Prefer useT() inside components. */
 export function tr(s: string, vars?: Record<string, string | number>): string {
   let out = DICTS[current][s] ?? s;

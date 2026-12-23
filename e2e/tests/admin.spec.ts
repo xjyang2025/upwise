@@ -41,7 +41,7 @@ test.describe("admin", () => {
     const blocked = await p2.request.post("/api/pet/adopt", { headers: { "x-upwise": "1" }, data: { species: "cat", breed: "cat_tabby", name: "Tom" } });
     expect(blocked.status()).toBe(403);
     await p2.getByLabel("Current").fill(code);
-    await p2.getByLabel("New", { exact: true }).fill("NewPassw0rd!");
+    await p2.getByLabel("New password").fill("NewPassw0rd!");
     await p2.getByLabel("Confirm").fill("NewPassw0rd!");
     await p2.getByRole("button", { name: "Update password" }).click();
     await p2.waitForURL(/\/welcome/); // first sign-in: the welcome steps, then a cat, dog or rabbit

@@ -4,7 +4,8 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
-import { Chip, Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, RichText, Scene, Spinner, useToast } from "../../components/ui";
+import { Chip, Confirm, ErrorBox, Icon, IconTile, PageHeader, ProgressBar, RichText, Spinner, useToast } from "../../components/ui";
+import { Landscape } from "../../components/Grove";
 import { useT } from "../../lib/i18n";
 
 type Ans = Record<string, any>;
@@ -199,7 +200,7 @@ function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; 
   const parts = String(it.text).split("___");
   const vals = v ?? Array(it.blanks).fill("");
   return (
-    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb && !fb.level} className="mx-1 inline-block w-36 pxc border-2 border-edge bg-surface px-2 py-0.5 font-semibold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
+    <div className="mb-6"><Q n={n}><span className="leading-9">{parts.map((p, k) => <React.Fragment key={k}>{p}{k < parts.length - 1 && <input aria-label={`Blank ${k + 1}`} disabled={!!fb && !fb.level} className="mx-1 inline-block w-36 pxc border border-edge bg-surface px-2 py-0.5 font-semibold" value={vals[k] ?? ""} onChange={(e) => { const c = [...vals]; c[k] = e.target.value; set(c); }} />}</React.Fragment>)}
         {parts.length === 1 && <input aria-label={t("Answer")} disabled={!!fb && !fb.level} className="input mt-2" value={vals[0] ?? ""} onChange={(e) => set([e.target.value])} />}</span></Q>
       {check && !fb && vals.some((x) => x) && <button className="btn btn-soft btn-sm" onClick={check}>{t("Check")}</button>}
       <Feedback fb={fb} /></div>
@@ -221,10 +222,10 @@ function Flashcards({ items, answers, set, onDone }: { items: any[]; answers: An
   const mark = (v: "known" | "again") => { set(cur.id, v); setFlip(false); };
   return (
     <div className="flex flex-col items-center">
-      <button onClick={() => setFlip(!flip)} className="flashcard relative h-64 w-full max-w-md [perspective:1000px]" aria-label={flip ? "Show front" : "Flip card"}>
+      <button onClick={() => setFlip(!flip)} className="flashcard relative h-64 w-full max-w-md [perspective:1000px]" aria-label={t(flip ? "Show front" : "Flip card")}>
         <div className={`relative h-full w-full transition-transform duration-500 [transform-style:preserve-3d] ${flip ? "[transform:rotateY(180deg)]" : ""}`}>
-          <div className="absolute inset-0 grid place-items-center pxc2 border-2 border-plum bg-lilac-soft p-6 text-2xl font-semibold [backface-visibility:hidden]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">{t("Front")}</span><span className="absolute bottom-3 right-3 text-lilac-ink opacity-60"><Icon name="replay" size={16} /></span>{cur.front}</div>
-          <div className="absolute inset-0 grid place-items-center pxc2 border-2 border-plum bg-surface p-6 text-xl font-medium [backface-visibility:hidden] [transform:rotateY(180deg)]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">{t("Back")}</span>{cur.back}</div>
+          <div className="absolute inset-0 grid place-items-center pxc2 border border-edge bg-lilac-soft p-6 text-2xl font-semibold [backface-visibility:hidden]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">{t("Front")}</span><span className="absolute bottom-3 right-3 text-lilac-ink opacity-60"><Icon name="replay" size={16} /></span>{cur.front}</div>
+          <div className="absolute inset-0 grid place-items-center pxc2 border border-edge bg-surface p-6 text-xl font-medium [backface-visibility:hidden] [transform:rotateY(180deg)]" style={{ borderBottomWidth: 5 }}><span className="absolute left-3 top-3 eyebrow">{t("Back")}</span>{cur.back}</div>
         </div>
       </button>
       <p className="mt-3 text-sm text-muted">{t("{n} of {total} · tap the card to flip", { n: items.length - queue.length + 1, total: items.length })}</p>
@@ -261,7 +262,7 @@ function Ordering({ it, v, set }: { it: any; v?: string[]; set: (v: string[]) =>
     <div className="mb-6"><h3 className="mb-2 font-semibold">{it.prompt}</h3>
       <ol className="space-y-2">{order.map((sid, i) => (
         <li key={sid} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, i); setDrag(null); }}
-          className="flex cursor-grab items-center gap-2 pxc border-2 border-edge bg-surface p-2 active:cursor-grabbing">
+          className="flex cursor-grab items-center gap-2 pxc border border-edge bg-surface p-2 active:cursor-grabbing">
           <span className="grid h-7 w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc">{i + 1}</span>
           <span className="flex-1 text-sm">{text(sid)}</span>
           <button className="btn btn-ghost btn-sm btn-icon" aria-label={t("Move up")} disabled={i === 0} onClick={() => move(i, i - 1)}><span className="inline-flex -rotate-90"><Icon name="arrow" size={13} /></span></button>
@@ -318,7 +319,7 @@ function Crossword({ view, answers, set }: { view: any; answers: Ans; set: (k: s
   const inActive = (key: string) => cells.get(key)?.entries.some((x) => x.id === active);
   return (
     <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
-      <div className="overflow-x-auto"><div className="inline-grid gap-px pxc border-2 border-plum bg-plum p-px" style={{ gridTemplateColumns: `repeat(${view.cols}, minmax(26px, 34px))` }}>
+      <div className="overflow-x-auto"><div className="inline-grid gap-px pxc border border-edge bg-plum p-px" style={{ gridTemplateColumns: `repeat(${view.cols}, minmax(26px, 34px))` }}>
         {Array.from({ length: view.rows * view.cols }, (_, i) => {
           const key = `${Math.floor(i / view.cols)},${i % view.cols}`; const c = cells.get(key);
           if (!c) return <div key={key} className="aspect-square bg-plum" />;
@@ -364,10 +365,10 @@ function WordSearch({ view, found, set }: { view: any; found: Record<string, [nu
   };
   return (
     <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
-      <div className={`inline-grid gap-0.5 self-start pxc border-2 border-plum bg-surface p-1 ${miss ? "anim-shake" : ""}`} style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 0}, minmax(24px, 32px))` }}>
+      <div className={`inline-grid gap-0.5 self-start pxc border border-edge bg-surface p-1 ${miss ? "anim-shake" : ""}`} style={{ gridTemplateColumns: `repeat(${grid[0]?.length ?? 0}, minmax(24px, 32px))` }}>
         {grid.flatMap((row, r) => row.map((ch, c) => (
           <button key={`${r},${c}`} onClick={() => pick(r, c)} aria-label={`${ch}, row ${r + 1} column ${c + 1}`}
-            className={`aspect-square pxc text-sm font-semibold uppercase ${foundCells.has(`${r},${c}`) ? "bg-success-soft text-success" : startCell && startCell[0] === r && startCell[1] === c ? "bg-primary text-white" : "hover:bg-sunken"}`}>{ch}</button>)))}
+            className={`aspect-square pxc text-sm font-semibold uppercase ${foundCells.has(`${r},${c}`) ? "bg-success-soft text-success" : startCell && startCell[0] === r && startCell[1] === c ? "bg-primary text-primary-on" : "hover:bg-sunken"}`}>{ch}</button>)))}
       </div>
       <ul className="grid content-start gap-1.5 sm:grid-cols-2 lg:grid-cols-1">{view.items.map((w: any) => (
         <li key={w.id} className={`pxc border-2 p-2 text-sm ${found[w.word] ? "border-success bg-success-soft" : "border-edge"}`}><b className={found[w.word] ? "line-through" : ""}>{w.word}</b>{w.clue && <span className="block text-xs text-muted">{w.clue}</span>}</li>))}</ul>
@@ -386,15 +387,17 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {preview && id && <PreviewBanner id={id} />}
-      <div className="px-card hero-sky relative overflow-hidden p-6 pb-24 text-center">
-        <Scene kind="garden" className="absolute inset-x-0 bottom-0 h-20" />
-        <div className="relative mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
+      <div className="px-card relative overflow-hidden text-center">
+        <div className="relative h-32"><Landscape className="absolute inset-0 h-full w-full" /></div>
+        <div className="px-6 pb-7">
+        <div className="relative -mt-7 mb-2 flex justify-center"><IconTile name="trophy" tone="butter" size={56} /></div>
         <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">{t("This attempt was already finished.")}</p>}
         {r.locked_count > 0 && <p className="relative mt-2 text-sm">{t(r.locked_count === 1 ? "{n} question in levels you haven't opened yet counted as unanswered. Play again to reach them." : "{n} questions in levels you haven't opened yet counted as unanswered. Play again to reach them.", { n: r.locked_count })}</p>}
         <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <><Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
+        </div>
       </div>
       {s.type !== "flashcards" && (
         <ul className="space-y-2">{r.results.map((x: any, i: number) => (

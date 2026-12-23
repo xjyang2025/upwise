@@ -13,7 +13,7 @@ export default function AdminHome() { const t = useT();
     const count = (role: string) => o.users.filter((u: any) => u.role === role && u.status === "active").reduce((a: number, u: any) => a + u.n, 0);
     const failed = o.jobs.find((j: any) => j.status === "failed")?.n ?? 0;
     return (
-      <div className="fit flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <div className="shrink-0">
         <PageHeader icon="school" tone="primary" title="Centre overview" sub="People, classes and activity across your centre."
           actions={<div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-tour="a-actions">
@@ -33,7 +33,7 @@ export default function AdminHome() { const t = useT();
           <Stat label="Awaiting teacher review" value={o.awaiting_review} icon="pencil" tone="warn" />
           <Stat label="Registers not taken" value={o.unrecorded_attendance} sub="last 14 days" icon="alert" tone={o.unrecorded_attendance ? "danger" : "success"} />
         </Cols>
-        <div className="row row-fill row-stretch g-4">
+        <div className="row row-stretch g-4">
           <div className="col-lg-5"><Window title="Services" icon="gear" bar="sage-soft" fill actions={<Link to="/admin/audit" className="btn-quiet !py-0.5 text-xs">{t("Details")}</Link>}>
             <ul className="space-y-2 text-sm">
               <li className="flex items-center justify-between"><span>{t("AI provider")}</span>{o.ai.configured ? <Chip tone="success">{o.ai.provider} · {o.ai.model}</Chip> : <Chip tone="muted">{t("Off — local engines in use")}</Chip>}</li>

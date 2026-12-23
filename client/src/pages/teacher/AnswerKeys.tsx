@@ -109,7 +109,7 @@ export function AnswerKeyReview() { const t = useT();
           {k.status !== "confirmed" && k.used_by.some((a: any) => a.status === "draft") && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("Draft homework uses this key ({list}). Confirm the key before you publish it.", { list: k.used_by.filter((a: any) => a.status === "draft").map((a: any) => a.title).join(", ") })}</div>}
           <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
             {showSource && k.file && <Section title="Original" icon="image" tone="sky" className="lg:sticky lg:top-2 lg:self-start"><OriginalView file={k.file} /></Section>}
-            <Section title={`Answers (${k.items.length} · ${k.items.reduce((a: number, i: any) => a + i.marks, 0)} marks)`} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> {t("Add question")}</button>}>
+            <Section title={t("Answers ({n} · {m} marks)", { n: k.items.length, m: k.items.reduce((a: number, i: any) => a + i.marks, 0) })} action={!locked && <button className="btn btn-primary btn-sm" onClick={() => setEdit({ label: String(k.items.length + 1), qtype: "short", marks: 1, answer: "", alternatives: [], prompt: "" })}><Icon name="plus" size={12} /> {t("Add question")}</button>}>
               {k.items.length === 0 ? <Empty title="No answers yet" /> : (
                 <ul className="space-y-2">{k.items.map((it: any, ix: number) => (<React.Fragment key={it.id}>
                   {it.group_key && it.group && k.items[ix - 1]?.group_key !== it.group_key && <li><GroupHeader g={it.group} items={k.items.filter((x: any) => x.group_key === it.group_key)} onEdit={locked ? undefined : () => setGroupEdit(it.group_key)} /></li>}
@@ -121,7 +121,7 @@ export function AnswerKeyReview() { const t = useT();
                         {it.image_file_id && <img src={`/api/files/${it.image_file_id}`} alt={`Picture for question ${it.label}`} className="my-1 max-h-24 rounded-md border border-edge" loading="lazy" />}
                         {it.options?.length > 0 && <div className="text-xs text-muted">{it.options.map((o: any) => `${o.id}) ${o.text}`).join("   ")}</div>}
                         <div className="font-mono font-semibold">{it.manual_only || it.qtype === "subjective" ? <span className="font-sans italic text-muted">{t("Teacher marks by hand")}{it.answer ? ` · ${t("model answer:")} ${it.answer}` : ""}</span> : it.answer || <span className="text-danger">{t("No answer")}</span>}{it.unit ? ` ${it.unit}` : ""}</div>
-                        <div className="mt-1 flex flex-wrap gap-1 text-xs"><Chip>{QTYPES.find(([q]) => q === it.qtype)?.[1] ?? it.qtype}</Chip><Chip>{t(it.marks === 1 ? "{n} mark" : "{n} marks", { n: it.marks })}</Chip>{it.alternatives?.length > 0 && <Chip tone="info">{t("Also accepts:")} {it.alternatives.join(" · ")}</Chip>}{it.tolerance !== null && <Chip>±{it.tolerance}</Chip>}{it.confidence < 0.8 && <Chip tone="warn">{t("Read confidence")} {Math.round(it.confidence * 100)}%</Chip>}</div>
+                        <div className="mt-1 flex flex-wrap gap-1 text-xs"><Chip>{t(QTYPES.find(([q]) => q === it.qtype)?.[1] ?? it.qtype)}</Chip><Chip>{t(it.marks === 1 ? "{n} mark" : "{n} marks", { n: it.marks })}</Chip>{it.alternatives?.length > 0 && <Chip tone="info">{t("Also accepts:")} {it.alternatives.join(" · ")}</Chip>}{it.tolerance !== null && <Chip>±{it.tolerance}</Chip>}{it.confidence < 0.8 && it.review_status === "needs_review" && <Chip tone="warn">{t("Read confidence")} {Math.round(it.confidence * 100)}%</Chip>}</div>
                         {it.review_reason && it.review_status === "needs_review" && <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-warn-ink"><Icon name="alert" size={13} />{it.review_reason}</p>}
                         {it.source_text && <p className="mt-1 text-xs text-muted">{t("From the file:")} “{it.source_text}”</p>}
                       </div>
@@ -199,7 +199,7 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
       if (pendingImage && itemId) { const fd = new FormData(); fd.append("file", pendingImage); await api.upload(`/answer-keys/${keyId}/items/${itemId}/image`, fd); }
       else if (removeImage && itemId) await api.del(`/answer-keys/${keyId}/items/${itemId}/image`);
       await onSaved();
-      if (go && onGo) { toast.ok(`Saved question ${f.label}.`); onGo(go); } else onClose();
+      if (go && onGo) { toast.ok(t("Saved question {n}.", { n: f.label })); onGo(go); } else onClose();
     }
     catch (e) { toast.err(e); } finally { setBusy(false); }
   };
@@ -226,7 +226,7 @@ function ItemEditor({ keyId, item, onClose, onSaved, onGo, hasPrev, hasNext, pos
         <Field label={g?.kind === "gapfill" ? "Context (shown on marking screens)" : "Question (shown to students)"}><textarea className="input min-h-[3.75rem]" value={f.prompt ?? ""} onChange={(e) => setF({ ...f, prompt: e.target.value })} /></Field>
         <Field label="Picture (optional)" hint="A diagram, graph or photo shown with the question. You can also paste a screenshot here (Ctrl+V).">
           <div className="flex flex-wrap items-center gap-3">
-            {imageSrc && <img src={imageSrc} alt={`Picture for question ${f.label}`} className="max-h-32 max-w-[15rem] rounded-lg border-2 border-edge object-contain" />}
+            {imageSrc && <img src={imageSrc} alt={`Picture for question ${f.label}`} className="max-h-32 max-w-[15rem] rounded-lg border border-edge object-contain" />}
             <label className="btn btn-soft btn-sm cursor-pointer"><Icon name="image" size={12} /> {imageSrc ? t("Replace") : t("Add picture")}<input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={(e) => takeImage(e.target.files?.[0])} /></label>
             {imageSrc && <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => { setPendingImage(null); setRemoveImage(!!item.image_file_id); }}>{t("Remove")}</button>}
           </div>

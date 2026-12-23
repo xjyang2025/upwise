@@ -15,6 +15,8 @@ import { activities } from "./routes/activities.js";
 import { student } from "./routes/student.js";
 import { teacher } from "./routes/teacher.js";
 import { comms } from "./routes/comms.js";
+import { shared, tutoring } from "./routes/tutoring.js";
+import { search } from "./routes/search.js";
 import { admin } from "./routes/admin.js";
 import "./services/marking/service.js";
 
@@ -39,10 +41,11 @@ export function createApp() {
     next();
   });
   app.use("/api/auth", auth);
+  app.use("/api", shared); // reports opened from a parent's link: no account needed
   // Accounts created with a temporary password must choose their own before changing anything else.
   app.use("/api", (req, res, next) => (req.user?.must_change_password && !["GET", "HEAD"].includes(req.method)
     ? res.status(403).json({ error: "Please choose a new password first (Settings).", code: "must_change_password" }) : next()));
-  app.use("/api", requireAuth, academics, content, assignments, activities, comms);
+  app.use("/api", requireAuth, academics, content, assignments, activities, comms, search, tutoring);
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "student" ? student(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role !== "student" ? teacher(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "admin" ? admin(req, res, next) : next()));

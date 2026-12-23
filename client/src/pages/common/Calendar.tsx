@@ -1,5 +1,6 @@
 // Calendar for everyone: lessons, deadlines, events and (for students) the study plan, on cozy planner paper.
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -37,7 +38,7 @@ export default function Calendar() {
   const title = view === "month" ? cursor.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" })
     : view === "week" ? `${range[0].toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${new Date(range[1].getTime() - DAY).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`
     : cursor.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
-  const [adding, setAdding] = useState(false);
+  const [sp, setSp] = useSearchParams(); const [adding, setAdding] = useState(staff && sp.get("new") === "1");
   const now = new Date();
   const agenda = selected ? items.filter((e) => sameDay(e.at, selected)) : items.filter((e) => e.at >= now || (e.end && e.end > now)).slice(0, 6);
   return (
@@ -66,7 +67,7 @@ export default function Calendar() {
             <CozyCorner caption="Learn it. Level up." />
           </aside>
         </div>)}</Query></div>
-      {staff && <AddEvent open={adding} onClose={() => setAdding(false)} />}
+      {staff && <AddEvent open={adding} onClose={() => { setAdding(false); if (sp.has("new")) setSp({}, { replace: true }); }} />}
     </div>
   );
 }
@@ -83,7 +84,7 @@ function AddEvent({ open, onClose }: { open: boolean; onClose: () => void }) { c
     } catch (e) { toast.err(e); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.title} onClick={save}>{t("Add")}</button></>}>
+    <Modal open={open} onClose={onClose} title="Add an event" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!f.title.trim() || (user?.role !== "admin" && !f.class_id)} onClick={save}>{t("Add")}</button></>}>
       <div className="space-y-3">
         <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">

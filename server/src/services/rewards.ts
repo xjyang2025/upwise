@@ -5,7 +5,7 @@ import { config } from "../lib/config.js";
 import { addDays, dayKey, nowIso, uid } from "../lib/util.js";
 import { getSettings } from "../lib/settings.js";
 import { notify } from "./notify.js";
-import { addBond, petEvent } from "./pets.js";
+import { addBond, foodFor, giveFood, petEvent, petLearned } from "./pets.js";
 import { CATALOG } from "./catalog.js";
 
 export const today = () => dayKey(new Date(), config.timezone);
@@ -27,6 +27,7 @@ export async function grant(studentId: string, sourceKey: string, xp: number, co
     const before = (await one<any>("SELECT xp FROM student_stats WHERE student_id = ?", [studentId]))!.xp;
     await run("UPDATE student_stats SET xp = xp + ?, coins = coins + ? WHERE student_id = ?", [Math.max(0, xp), Math.max(0, coins), studentId]);
     if (bond) await addBond(studentId, bond);
+    await giveFood(studentId, foodFor(sourceKey));
     const lb = levelForXp(before), la = levelForXp(before + xp);
     if (la > lb) { await notify(studentId, "level", `Level up! You're now level ${la}`, "New shop items may have unlocked.", "/pet/shop", `level:${la}`); await petEvent(studentId, "celebrate"); }
     return true;
@@ -41,6 +42,7 @@ export async function spend(studentId: string, coins: number) {
 
 /** Called on any meaningful learning action. Keeps the daily streak (with forgiving shields). */
 export async function touchStreak(studentId: string) {
+  await petLearned(studentId);
   const s = await ensureStats(studentId), d = today();
   if (s.last_active_date === d) return;
   let streak = 1, shields = s.shields;
@@ -86,6 +88,8 @@ export const ACHIEVEMENTS = [
   { code: "mistakes_10", icon: "brain", title: "Learn from mistakes", desc: "Master 10 cards in your mistake notebook.", coins: 50 },
   { code: "improver", icon: "trend", title: "On the rise", desc: "Improve a topic score by 20 points or more.", coins: 50 },
   { code: "halfway", icon: "flag", title: "Halfway hero", desc: "Complete half the work in a course.", coins: 80 },
+  { code: "carer_7", icon: "paw", title: "Good company", desc: "Feed your pet 7 days in a row.", coins: 40 },
+  { code: "comeback", icon: "heart", title: "Comeback", desc: "Nurse your pet back to health.", coins: 20 },
   { code: "writer", icon: "edit", title: "Wordsmith", desc: "Submit a timed essay.", coins: 30 },
 ] as const;
 
@@ -109,6 +113,7 @@ export async function checkAchievements(studentId: string) {
   if (await n(`SELECT COUNT(*) n FROM submissions s JOIN assignments a ON a.id=s.assignment_id WHERE s.student_id=? AND s.submitted_at IS NOT NULL AND a.due_at::timestamptz - s.submitted_at::timestamptz > interval '1 day'`) >= 1) await award(studentId, "early_bird");
   if (s.longest_streak >= 7) await award(studentId, "streak_7");
   if (s.longest_streak >= 30) await award(studentId, "streak_30");
+  if (await n("SELECT COUNT(*) n FROM pets WHERE student_id=? AND best_care_streak>=7") >= 1) await award(studentId, "carer_7");
   const perfect = await n("SELECT COUNT(DISTINCT activity_id) n FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL AND max_score > 0 AND score >= max_score");
   if (perfect >= 1) await award(studentId, "perfect_1");
   if (perfect >= 5) await award(studentId, "perfect_5");

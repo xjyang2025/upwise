@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import { migrate, one, all, insert, run, tx, exec, closeDb, dbSchema } from "./lib/db.js";
 import { hashPassword } from "./lib/auth.js";
-import { uid, nowIso, addDays, dowOf, zonedTime, forEachAsync } from "./lib/util.js";
+import { uid, nowIso, addDays, dayKey, dowOf, zonedTime, forEachAsync } from "./lib/util.js";
 import { config } from "./lib/config.js";
 import { saveSetting, DEFAULT_SETTINGS } from "./lib/settings.js";
 import { storeFile } from "./services/storage.js";
@@ -14,6 +14,7 @@ import { analyse } from "./services/activities/concepts.js";
 import { generateLocal } from "./services/activities/generate.js";
 import { processSubmission, releaseSubmission } from "./services/marking/service.js";
 import { grant, ensureStats, touchStreak, checkAchievements } from "./services/rewards.js";
+import { seedTutoring } from "./seed-tutoring.js";
 import { DEFAULT_ROOM, FREE_DEFAULTS } from "./services/catalog.js";
 
 if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
@@ -58,7 +59,7 @@ async function user(name: string, role: "student" | "teacher" | "admin", extra: 
 }
 
 const result = await tx(async () => {
-  await saveSetting("centre", { ...DEFAULT_SETTINGS.centre, name: "Brightside Learning Studio (sample)", centreCode: CENTRE_CODE, demo: true } as any, "seed");
+  await saveSetting("centre", { ...DEFAULT_SETTINGS.centre, name: "Brightside Tutors (sample)", centreCode: CENTRE_CODE, demo: true } as any, "seed");
 
   const grace = await user("Grace Ho", "admin");
   const rachel = await user("Rachel Tan", "teacher", { subjects: "French, English", bio: "Languages teacher who loves a good debate." });
@@ -71,18 +72,27 @@ const result = await tx(async () => {
     ["lucas", await user("Lucas Moreau", "student", { year: "Year 11" })],
     ["priya", await user("Priya Nair", "student")],
     ["sofia", await user("Sofia Lim", "student", { year: "Year 9" })],
+    ["ethan", await user("Ethan Tan", "student", { guardian: "Joyce Tan", guardianEmail: "joyce.tan@upwise.demo" })],
+    ["hana", await user("Hana Sato", "student")],
+    ["noah", await user("Noah Williams", "student", { year: "Year 9" })],
+    ["zara", await user("Zara Khan", "student", { year: "Year 11" })],
+    ["chloe", await user("Chloe Ng", "student")],
+    ["oliver", await user("Oliver Grant", "student", { year: "Year 8", onboarded: true })],
+    ["ravi", await user("Ravi Kumar", "student", { year: "Year 11" })],
   ]) as Record<string, { id: string; name: string; email: string }>;
 
   // ── courses, topics, classes, lessons
+  // English meets today, whatever day the sample is made, so the teacher's desk always has a lesson on it.
+  const dow = dowOf(today);
   const COURSES = [
-    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: JOIN.fr, day: 1, time: "16:30", room: "Room 2", fee: 48000, feeMode: "term",
-      students: ["mei", "aisha", "lucas", "sofia"],
+    { key: "fr", code: "FR-IG", name: "IGCSE French", subject: "French", colour: "lilac", icon: "globe", teacher: rachel.id, join: JOIN.fr, day: (dow + 5) % 7, time: "16:30", room: "Room 2", fee: 48000, feeMode: "term",
+      students: ["mei", "aisha", "lucas", "sofia", "hana", "noah", "chloe"],
       topics: [["La vie quotidienne", ["Ma routine : les verbes pronominaux", "Les repas et la nourriture", "L'heure et l'emploi du temps"]], ["Ma famille et mes amis", ["Décrire sa famille", "Les adjectifs et l'accord", "Oral : présenter un ami"]], ["Ma ville et ma région", ["En ville : les lieux", "Donner des directions", "Ville ou campagne ?"]], ["Les vacances", ["Le passé composé avec avoir", "Le passé composé avec être", "Écrire une carte postale"]], ["L'école et l'avenir", ["Le système scolaire", "Mes projets : le futur simple", "Lettre de candidature"]]] },
-    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: JOIN.en, day: 3, time: "17:00", room: "Room 1", fee: 4500, feeMode: "lesson",
-      students: ["mei", "arjun", "danielo", "priya"],
+    { key: "en", code: "EN-IG", name: "IGCSE English Language", subject: "English", colour: "info", icon: "book", teacher: rachel.id, join: JOIN.en, day: dow, time: "17:00", room: "Room 1", fee: 4500, feeMode: "lesson",
+      students: ["mei", "arjun", "danielo", "priya", "ethan", "zara", "hana", "chloe"],
       topics: [["Reading for meaning", ["Explicit and implicit ideas", "Skimming and scanning", "Summary skills"]], ["Language analysis", ["Writer's effects: word choice", "Imagery and figurative language", "Paper 1 Question 2 practice"]], ["Directed writing", ["Writing a formal letter", "Writing a speech", "Using ideas from the reading text"]], ["Descriptive writing", ["Sensory detail", "Structure and pace", "Timed descriptive piece"]], ["Narrative writing", ["Planning a story", "Characters and dialogue", "Endings that work"]]] },
-    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: JOIN.am, day: 5, time: "10:00", room: "Room 3", fee: 20000, feeMode: "month",
-      students: ["mei", "aisha", "arjun", "danielo", "lucas", "priya"],
+    { key: "am", code: "AM-IG", name: "IGCSE Additional Mathematics", subject: "Mathematics", colour: "success", icon: "calc", teacher: daniel.id, join: JOIN.am, day: (dow + 2) % 7, time: "10:00", room: "Room 3", fee: 20000, feeMode: "month",
+      students: ["mei", "aisha", "arjun", "danielo", "lucas", "priya", "ethan", "ravi"],
       topics: [["Functions", ["Domain, range and mappings", "Composite and inverse functions", "Modulus functions"]], ["Quadratic functions", ["Completing the square", "The discriminant", "Quadratic inequalities"]], ["Factors of polynomials", ["Factor and remainder theorems", "Solving cubic equations"]], ["Simultaneous equations", ["Linear and non-linear pairs", "Problem solving with simultaneous equations"]], ["Indices and surds", ["Laws of indices", "Rationalising surds"]], ["Logarithms and exponentials", ["Laws of logarithms", "Solving exponential equations"]]] },
   ] as const;
   const termStart = addDays(today, -49), termEnd = addDays(today, 63);
@@ -307,7 +317,7 @@ await insert("mistakes", { id: uid("mk_"), student_id: S.mei.id, source_type: "m
 await insert("planner_tasks", { id: uid("pt_"), student_id: S.mei.id, title: "Revise completing the square", kind: "revision", course_id: C.am.courseId, scheduled_at: ahead(1, 2), duration_min: 30, status: "todo", created_at: ago(1) });
 
 // ── communication & calendar
-await insert("announcements", { id: uid("an_"), class_id: null, author_id: grace.id, title: "Welcome to Upwise! (demo centre)", body: "This is a demonstration centre with sample data. Explore freely — everything you do is saved.", pinned: 1, created_at: ago(14) });
+await insert("announcements", { id: uid("an_"), class_id: null, author_id: grace.id, title: "Welcome to the sample", body: "Everyone here is made up. Hand things in, mark them, feed the pet: nothing you do affects real students.", pinned: 1, created_at: ago(14) });
 await insert("announcements", { id: uid("an_"), class_id: C.am.classId, author_id: daniel.id, title: "Mock exam in two weeks", body: "Paper 1 mock covering functions and quadratics. Use the practice activities to prepare!", pinned: 0, created_at: ago(2) });
 await insert("events", { id: uid("ev_"), title: "Add Maths Paper 1 mock", type: "exam", class_id: C.am.classId, starts_at: ahead(14), ends_at: ahead(14, 2), created_by: daniel.id, created_at: ago(2) });
 await insert("events", { id: uid("ev_"), title: "Centre closed — public holiday", type: "holiday", class_id: null, starts_at: ahead(20), created_by: grace.id, created_at: ago(10) });
@@ -322,7 +332,16 @@ await insert("fee_payments", { id: uid("fp_"), class_id: null, month: today.slic
 await insert("fee_payments", { id: uid("fp_"), class_id: C.fr.classId, student_id: S.mei.id, amount_cents: 48000, method: "transfer", paid_on: addDays(today, -40), recorded_by: grace.id, created_at: ago(40) });
 await touchStreak(S.mei.id);
 
-console.log(`\nSeeded a sample centre for local development. Password for every sample account: ${DEMO_PASSWORD}\n`);
+// ── a term's worth of history: past marks, essays to grade, a self-marking quiz, web links and class conversation
+const { seedTerm } = await import("./seed-term.js");
+await seedTerm({ grace, rachel, daniel, S, C, rubricId, rand, ago, ahead });
+await seedTutoring({ rachel, S, C, ago, centre: "Brightside Tutors (sample)" });
+// Everything above is placed relative to now; give deadlines, exams and plans the tidy times a person would choose.
+for (const a of await all<any>("SELECT id, due_at FROM assignments WHERE due_at IS NOT NULL")) await run("UPDATE assignments SET due_at=? WHERE id=?", [zonedTime(dayKey(a.due_at, tz), "20:00", tz).toISOString(), a.id]);
+for (const e of await all<any>("SELECT id, starts_at, ends_at FROM events")) { const s = zonedTime(dayKey(e.starts_at, tz), "14:00", tz); await run("UPDATE events SET starts_at=?, ends_at=? WHERE id=?", [s.toISOString(), e.ends_at ? new Date(s.getTime() + 2 * 36e5).toISOString() : null, e.id]); }
+for (const p of await all<any>("SELECT id, scheduled_at FROM planner_tasks WHERE scheduled_at IS NOT NULL")) await run("UPDATE planner_tasks SET scheduled_at=? WHERE id=?", [zonedTime(dayKey(p.scheduled_at, tz), "19:30", tz).toISOString(), p.id]);
+
+console.log(`\nSeeded sample data for local development. Password for every sample account: ${DEMO_PASSWORD}\n`);
 for (const u of [grace, rachel, daniel, ...Object.values(S)]) console.log(`  ${((await one<any>("SELECT role FROM users WHERE id=?", [u.id]))!.role).padEnd(8)} ${u.email}`);
 console.log(`\nClass join codes: ${JOIN.fr} (French), ${JOIN.en} (English), ${JOIN.am} (Add Maths). Teacher sign-up code: ${CENTRE_CODE}`);
-await closeDb();
+if (process.env.UPWISE_BOOT !== "demo") await closeDb();

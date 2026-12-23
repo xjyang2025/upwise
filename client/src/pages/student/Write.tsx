@@ -150,7 +150,7 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
   }
   const over = cfg.max_words && words > cfg.max_words;
   const under = cfg.min_words && words < cfg.min_words;
-  const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-white" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn-ink" : "bg-sky-soft text-sky-ink";
+  const timerTone = remaining === null ? "" : remaining <= 0 ? "bg-danger text-primary-on" : remaining < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : remaining < 15 * 60_000 ? "bg-warn-soft text-warn-ink" : "bg-sky-soft text-sky-ink";
   // A reading to write about (a long brief or attached materials) sits beside the editor on wide screens, always in view.
   const reading = String(a.instructions ?? "").length > 300 || (a.materials ?? []).length > 0;
   const task = (
@@ -170,7 +170,7 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
         <Link to={`/homework/${a.id}`} className="btn btn-ghost btn-sm"><Icon name="back" size={12} /> {t("Exit")}</Link>
         <IconTile name="pencil" tone="peach" size={36} className="hidden sm:grid" /><div className="min-w-0 flex-1"><div className="truncate font-semibold">{a.title}</div><div className="flex items-center gap-1 text-xs text-muted" aria-live="polite"><span className={`inline-block h-2 w-2 ${save === "saved" ? "bg-success" : save === "saving" || save === "dirty" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />{save === "saved" ? `Saved${st.last_saved_at ? " " + relTime(st.last_saved_at) : ""}` : save === "saving" ? t("Saving…") : save === "dirty" ? t("Unsaved changes…") : save === "offline" ? t("Offline — saved on this device, will sync when you reconnect") : t("Couldn't save — retrying")}</div></div>
         {remaining !== null && (
-          <div className={`inline-flex items-center gap-1.5 pxc border-2 border-plum px-3 py-1 text-center num text-lg ${timerTone}`} role="timer" aria-label={t("Time remaining")}>
+          <div className={`inline-flex items-center gap-1.5 pxc border border-edge px-3 py-1 text-center num text-lg ${timerTone}`} role="timer" aria-label={t("Time remaining")}>
             <Icon name="clock" size={14} />{st.status === "paused" ? `Paused ${clock(remaining)}` : remaining > 0 ? clock(remaining) : graceLeft! > 0 ? `Grace ${clock(graceLeft!)}` : t("Time's up")}
           </div>
         )}
@@ -219,7 +219,7 @@ function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolea
       <B label="Heading" on={() => c().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })}>H2</B>
       <B label="Bulleted list" on={() => c().toggleBulletList().run()} active={editor.isActive("bulletList")}>•</B>
       <B label="Numbered list" on={() => c().toggleOrderedList().run()} active={editor.isActive("orderedList")}>1.</B>
-      <B label="Quote" on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}><span className="font-pixel text-lg leading-none">“</span></B>
+      <B label="Quote" on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}><span className="font-display font-extrabold text-lg leading-none">“</span></B>
       <B label="Undo" on={() => c().undo().run()}><Icon name="back" size={14} /></B>
       <B label="Redo" on={() => c().redo().run()}><Icon name="arrow" size={14} /></B>
     </div>

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDate, fmtDateTime, isoLocalInput } from "../../lib/format";
 import { Chip, COLOUR_BG, Empty, Field, Icon, IconTile, Modal, PageHeader, ProgressBar, Query, useToast, Window } from "../../components/ui";
+import { srv } from "../../lib/server-text";
 import { useT } from "../../lib/i18n";
 
 export default function Planner() { const t = useT();
@@ -24,16 +25,16 @@ export default function Planner() { const t = useT();
   };
   const doneN = (q.data ?? []).filter((x: any) => x.status === "done").length;
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="flag" tone="butter" title="Study planner" sub="Plan when you'll study. Planned sessions show on your calendar." actions={<button data-tour="planner-add" className="btn btn-primary" onClick={() => setEdit({ title: "", kind: "study", course_id: "", scheduled_at: isoLocalInput(new Date(Date.now() + 36e5)), duration_min: 30, notes: "" })}><Icon name="plus" size={14} /> {t("Add a task")}</button>} />
-      <div className="row row-fill row-stretch g-4">
+      <div className="row row-stretch g-4">
         <div className="col-lg-6 col-xl-7"><Window tour="planner-list" title="Your plan" icon="flag" bar="butter-soft" fill bodyClass="p-3 sm:p-4"
           actions={q.data?.length ? <span className="flex items-center gap-2 font-sans text-xs text-muted"><span className="w-20"><ProgressBar value={doneN} max={q.data.length} tone="success" label="Tasks done" /></span>{t("{n}/{total} done", { n: doneN, total: q.data.length })}</span> : null}>
           <Query q={q}>{(tasks: any[]) => tasks.length === 0 ? <Empty title="Nothing planned yet" icon="calendar">{t("Add a task, or pick a suggestion.")}</Empty> : (
             <ul className="space-y-2">{tasks.map((task) => (
               <li key={task.id} className={`row-item !items-start ${task.status === "done" ? "!bg-sage-soft/50" : ""}`}>
                 <button type="button" role="checkbox" aria-checked={task.status === "done"} onClick={() => toggle(task)} aria-label={`Mark ${task.title} ${task.status === "done" ? "not done" : "done"}`}
-                  className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center pxc transition ${task.status === "done" ? "bg-success text-white" : "bg-surface hover:bg-sage-soft"}`} style={{ border: "2px solid rgb(var(--plum))" }}>{task.status === "done" && <Icon name="check" size={13} />}</button>
+                  className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center pxc transition ${task.status === "done" ? "bg-success text-primary-on" : "bg-surface hover:bg-sage-soft"}`} style={{ border: "1.5px solid rgb(var(--edge-strong) / .8)" }}>{task.status === "done" && <Icon name="check" size={13} />}</button>
                 <div className="min-w-0 flex-1">
                   <div className={`font-semibold ${task.status === "done" ? "line-through text-muted" : ""}`}>{task.title}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -50,8 +51,8 @@ export default function Planner() { const t = useT();
         <div className="col-lg-6 col-xl-5"><Window title="Suggestions" icon="sparkle" bar="lilac-soft" fill bodyClass="p-3 sm:p-4">
           <p className="mb-2 text-sm text-muted">{t("Based on your deadlines, catch-up topics and mistake notebook.")}</p>
           <Query q={sugg}>{(list: any[]) => list.length === 0 ? <p className="text-sm text-muted">{t("No suggestions right now.")}</p> : (
-            <ul className="space-y-2">{list.map((s) => (
-              <li key={s.key} className="card-flat flex items-center gap-2.5 p-2.5"><IconTile name="sparkle" tone="lilac" size={30} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold">{s.title}</div><div className="text-xs text-muted">{s.why}</div></div><button className="btn btn-soft btn-sm" onClick={() => addSuggestion(s)}><Icon name="plus" size={12} />{t("Add")}</button></li>))}</ul>)}</Query>
+            <ul className="space-y-2">{list.slice(0, 6).map((s) => (
+              <li key={s.key} className="card-flat flex items-center gap-2.5 p-2.5"><IconTile name="sparkle" tone="lilac" size={30} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold">{srv(s.title)}</div><div className="text-sm text-muted">{srv(s.why)}</div></div><button className="btn btn-soft btn-sm" onClick={() => addSuggestion(s)}><Icon name="plus" size={12} />{t("Add")}</button></li>))}</ul>)}</Query>
         </Window></div>
       </div>
       <TaskModal

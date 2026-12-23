@@ -179,25 +179,24 @@ function TourRunner({ def, onDone }: { def: TourDef; onDone: () => void }) {
   return createPortal(
     <div aria-live="polite">
       {/* Clicks outside the popover are caught so the page underneath isn't changed mid-tour. */}
-      <div className="fixed inset-0 z-[80]" onClick={() => {}} style={rect ? undefined : { background: "rgb(28 22 48 / .55)" }} />
+      <div className="fixed inset-0 z-[80]" onClick={() => {}} style={rect ? undefined : { background: "rgb(34 28 22 / .5)" }} />
       {rect && <div className="tour-ring pulse" style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }} />}
       <div ref={pop} role="dialog" aria-modal="true" aria-labelledby="tour-title" className="tour-pop pop-in"
         style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}>
-        <div className="window" style={{ boxShadow: "0 4px 0 rgb(var(--plum)), 0 30px 60px -20px rgb(0 0 0 / .5)" }}>
-          <div className="window-bar" style={{ ["--bar" as any]: "rgb(var(--butter-soft))" }}>
-            <span className="window-dots" aria-hidden="true"><i /><i /><i /></span>
-            <span className="flex-1 truncate text-[0.875rem]">{t(def.title)}</span>
-            <span className="num text-xs text-muted">{i + 1}/{def.steps.length}</span>
+        <div className="px-card">
+          <div className="flex items-center gap-2 px-5 pt-4 text-sm text-muted">
+            <span className="flex-1 truncate font-semibold">{t(def.title)}</span>
+            <span className="num text-xs">{i + 1}/{def.steps.length}</span>
           </div>
-          <div className="flex gap-3 p-4">
+          <div className="flex gap-3 px-5 pb-4 pt-2">
             <span className="shrink-0 -mt-1" aria-hidden="true" dangerouslySetInnerHTML={{ __html: guide }} />
             <div className="min-w-0">
-              <h2 id="tour-title" className="font-display text-[1.0625rem] font-semibold leading-snug">{t(step.title)}</h2>
+              <h2 id="tour-title" className="font-display text-lg font-extrabold leading-snug">{t(step.title)}</h2>
               <p className="mt-1 text-sm text-muted">{t(step.body)}</p>
               {step.tip && <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-butter-soft px-2.5 py-1.5 text-xs text-butter-ink"><Icon name="sparkle" size={12} className="mt-0.5" />{t(step.tip)}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-2 px-4 pb-4">
+          <div className="flex items-center gap-2 px-5 pb-5">
             <div className="flex flex-1 gap-1" aria-hidden="true">
               {def.steps.map((_, n) => <i key={n} className={`block h-2 rounded-full transition-all ${n === i ? "w-5 bg-primary" : "w-2 bg-edge"}`} />)}
             </div>
@@ -256,12 +255,12 @@ export function GuideButton() {
   const fresh = available && !seenTour(available.id);
   return (
     <div className="relative" ref={ref} data-tour="guide">
-      <button className="btn btn-soft btn-sm gap-1.5 !px-2.5" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t("Guide")}>
-        <Icon name="help" size={16} /><span className="hidden md:inline">{t("Guide")}</span>
+      <button className="btn btn-ghost btn-sm !px-2.5" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t("Guide")}>
+        <Icon name="help" size={16} /><span className="hidden xl:inline">{t("Guide")}</span>
         {fresh && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-pink ring-2 ring-surface" />}
       </button>
       {open && (
-        <div className="px-card pop-in absolute right-0 top-11 z-40 w-64 p-1.5">
+        <div className="px-card pop-in absolute right-0 top-12 z-40 w-64 !rounded-2xl p-1.5">
           {available && <button className="menu-item" onClick={() => { setOpen(false); start(available.id); }}><span className="icon-tile !h-7 !w-7 bg-primary-soft text-primary-ink"><Icon name="play" size={14} /></span>{t("Show me around this page")}</button>}
           <button className="menu-item" onClick={() => { setOpen(false); openHelp(); }}><span className="icon-tile !h-7 !w-7 bg-butter-soft text-butter-ink"><Icon name="book" size={14} /></span>{t("All guides")}</button>
         </div>
@@ -276,7 +275,7 @@ export function Hint({ id, title, children, icon = "sparkle", tone = "butter", c
   const { hintSeen, dismissHint } = useTour();
   if (hintSeen(id)) return null;
   return (
-    <div className={`flex items-start gap-3 rounded-2xl border-[1.5px] border-dashed p-3 bg-${tone}-soft anim-rise ${className}`} style={{ borderColor: `rgb(var(--${tone}) / .7)` }} role="note">
+    <div className={`flex items-start gap-3 rounded-2xl p-3.5 bg-${tone}-soft anim-rise ${className}`} role="note">
       <span className={`icon-tile !h-8 !w-8 bg-surface text-${tone}-ink`}><Icon name={icon} size={16} /></span>
       <div className="min-w-0 flex-1 text-sm"><p className="font-semibold text-ink">{t(title)}</p><div className="text-muted">{typeof children === "string" ? t(children) : children}</div></div>
       <button className="btn btn-ghost btn-sm btn-icon shrink-0" onClick={() => dismissHint(id)} aria-label={t("Dismiss tip")}><Icon name="close" size={12} /></button>

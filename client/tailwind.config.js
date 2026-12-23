@@ -1,4 +1,4 @@
-/** Upwise design tokens ("Cosy Study" pixel identity). Colours are RGB CSS variables so night mode and alpha both work. */
+/** Upwise design tokens ("Study Grove"). Colours are RGB CSS variables so night mode and alpha both work. */
 const c = (v) => `rgb(var(--${v}) / <alpha-value>)`;
 const tone = (v) => ({ DEFAULT: c(v), soft: c(`${v}-soft`), ink: c(`${v}-ink`) });
 export default {
@@ -14,17 +14,16 @@ export default {
       colors: {
         canvas: c("canvas"), surface: c("surface"), sunken: c("sunken"), line: c("line"), edge: c("edge"), "edge-strong": c("edge-strong"),
         ink: c("ink"), muted: c("muted"), faint: c("faint"), plum: c("plum"),
-        primary: tone("primary"), lilac: tone("lilac"), success: tone("success"), warn: tone("warn"), danger: tone("danger"), info: tone("info"),
+        primary: { ...tone("primary"), on: c("on-primary") }, lilac: tone("lilac"), success: tone("success"), warn: tone("warn"), danger: tone("danger"), info: tone("info"),
         pink: tone("pink"), sage: tone("sage"), sky: tone("sky"), peach: tone("peach"), butter: tone("butter"),
-        coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), cream: c("cream"), mint: c("sage"),
+        coin: { DEFAULT: c("coin"), soft: c("butter-soft") }, streak: c("streak"), grove: { DEFAULT: c("grove"), 2: c("grove-2"), ink: c("grove-ink"), muted: c("grove-muted") }, cream: c("cream"), mint: c("sage"),
       },
       fontFamily: {
-        display: ['"Fredoka Variable"', "Fredoka", "ui-rounded", "system-ui", "sans-serif"],
-        sans: ['"Lexend Variable"', "Lexend", "ui-sans-serif", "system-ui", "sans-serif"],
-        pixel: ['"Upwise Digits"', '"Pixelify Sans"', "ui-monospace", "monospace"],
+        display: ['"Nunito Variable"', "Nunito", "ui-rounded", '"PingFang SC"', '"Microsoft YaHei"', "system-ui", "sans-serif"],
+        sans: ['"Atkinson Hyperlegible Next Variable"', '"Atkinson Hyperlegible"', "ui-sans-serif", '"PingFang SC"', '"Microsoft YaHei"', "system-ui", "sans-serif"],
       },
       borderRadius: { px: "2px", card: "20px" },
-      boxShadow: { px: "inset 0 -3px 0 rgb(var(--plum) / .25)", pxsm: "inset 0 -2px 0 rgb(var(--plum) / .2)", soft: "0 10px 30px -18px rgb(var(--plum) / .45)" },
+      boxShadow: { soft: "var(--shadow-card)", pop: "var(--shadow-pop)" },
     },
   },
 };

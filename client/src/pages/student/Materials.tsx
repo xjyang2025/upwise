@@ -10,14 +10,14 @@ export default function Materials() { const t = useT();
   const q = useQuery({ queryKey: ["materials"], queryFn: () => api.get("/materials") });
   const [search, setSearch] = useState("");
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="file" tone="sky" title="Materials" sub="Notes, worksheets and resources from your lessons." actions={<SearchBox value={search} onChange={setSearch} label="Search materials" />} />
       <Query q={q}>{(list: any[]) => {
         const rows = list.filter((m) => !search || `${m.title} ${m.topic_title ?? ""} ${m.course_name}`.toLowerCase().includes(search.toLowerCase()));
         const groups = Array.from(new Set(rows.map((m) => m.course_name)));
         const unseen = list.filter((m) => !m.viewed).length;
-        return <Window tour="mat-list" title="Resource library" icon="file" bar="sky-soft" fill className="fit-body" bodyClass="p-3 sm:p-4 space-y-5"
-          actions={<span className="font-sans text-[0.6875rem] text-muted">{t("{n} files", { n: list.length })}{unseen ? ` · ${t("{n} new", { n: unseen })}` : ""}</span>}>
+        return <Window tour="mat-list" title="Resource library" icon="file" bar="sky-soft" fill  bodyClass="p-3 sm:p-4 space-y-5"
+          actions={<span className="font-sans text-xs text-muted">{t("{n} files", { n: list.length })}{unseen ? ` · ${t("{n} new", { n: unseen })}` : ""}</span>}>
           {!rows.length ? <Empty title={search ? "No matches" : "No materials yet"} icon="file">{search ? t("Try a different word.") : t("Your teachers' notes and worksheets will appear here.")}</Empty> : groups.map((g) => (
           <section key={g}><h2 className="mb-2 flex items-center gap-2 font-display text-lg font-semibold"><Icon name="book" size={18} className="text-sage-ink" />{g}</h2>
             <Cols cols={{ xs: 1, md: 2, xxl: 3 }} g={2}>{rows.filter((m) => m.course_name === g).map((m) => (

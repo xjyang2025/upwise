@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { h, parse } from "../lib/http.js";
-import { all, insert, one, run, tx } from "../lib/db.js";
+import { all, insert, one, run, tx, update } from "../lib/db.js";
 import { badRequest, forbidden, notFound, nowIso, uid } from "../lib/util.js";
 import { staffClassIds, studentClassIds, teachesClass } from "../lib/access.js";
 import { notify, sendEmail, unreadCount, emailConfigured } from "../services/notify.js";
@@ -45,6 +45,16 @@ comms.post("/announcements", h(async (req) => {
   }
   await audit(req, "announcement.create", "announcement", id, { class: b.class_id, guardians: b.notify_guardians });
   return { id, notified: students.length, emails, email_configured: emailConfigured() };
+}));
+/** Correct a post in place. Nobody is notified again: a fixed typo isn't news. */
+comms.patch("/announcements/:id", h(async (req) => {
+  const a = await one<any>("SELECT * FROM announcements WHERE id=?", [req.params.id]);
+  if (!a) throw notFound();
+  if (!(req.user!.role === "admin" || (req.user!.role === "teacher" && a.author_id === req.user!.id))) throw forbidden();
+  const b = parse(z.object({ title: z.string().trim().min(1).max(160).optional(), body: z.string().trim().min(1).max(5000).optional(), pinned: z.boolean().optional() }), req.body);
+  await update("announcements", a.id, b);
+  await audit(req, "announcement.update", "announcement", a.id, { fields: Object.keys(b) });
+  return { ok: true };
 }));
 comms.delete("/announcements/:id", h(async (req) => {
   const a = await one<any>("SELECT * FROM announcements WHERE id=?", [req.params.id]);

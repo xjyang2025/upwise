@@ -11,10 +11,10 @@ export default function Mistakes() { const t = useT();
   const [review, setReview] = useState(false);
   const [adding, setAdding] = useState(false);
   return (
-    <div className="fit flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader icon="target" tone="pink" title="Mistake notebook" sub="Questions you got wrong come back for review at just the right time, until you've mastered them."
         actions={<><button className="btn btn-soft" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {t("Add my own")}</button><button className="btn btn-primary" onClick={() => setReview(true)}><Icon name="replay" size={14} /> {t("Review now")}</button></>} />
-      <Window tour="mist-list" title={filter === "due" ? "Due for review" : filter === "mastered" ? "Mastered" : "All mistakes"} icon="target" bar="pink-soft" fill className="fit-body" bodyClass="p-3 sm:p-4"
+      <Window tour="mist-list" title={filter === "due" ? "Due for review" : filter === "mastered" ? "Mastered" : "All mistakes"} icon="target" bar="pink-soft" fill  bodyClass="p-3 sm:p-4"
         actions={<div className="font-sans"><Tabs tabs={[["due", "Due for review"], ["all", "All"], ["mastered", "Mastered"]]} value={filter} onChange={setFilter} /></div>}>
         <Query q={q}>{(list: any[]) => list.length === 0 ? <Empty title={filter === "due" ? "Nothing to review right now" : "No mistakes here"} icon="check">{filter === "due" ? t("Come back later — cards return when they're due.") : filter === "mastered" ? t("Cards you remember easily a few times in a row move here.") : t("Wrong answers from homework and games are collected here automatically.")}</Empty> : (
           <Cols cols={{ xs: 1, md: 2, xxl: 3 }}>{list.map((m) => <MistakeCard key={m.id} m={m} />)}</Cols>)}</Query>
@@ -35,8 +35,8 @@ function MistakeCard({ m }: { m: any }) { const t = useT();
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs"><Chip tone="sky">{m.course_name ?? t("General")}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<Chip>{t(m.source_type)}</Chip>{m.mastered ? <Chip tone="success"><Icon name="star" size={11} />{t("Mastered")}</Chip> : <span className="inline-flex items-center gap-1 text-muted"><Icon name="clock" size={12} />{t("Review {when}", { when: relTime(m.due_at) })}</span>}</div>
       <p className="font-semibold leading-snug">{m.question}</p>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-        {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-danger-ink">{t("You wrote")}</span>{m.my_answer}</p>}
-        {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-success-ink">{t("Answer")}</span>{m.correct_answer}</p>}
+        {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-danger-ink">{t("You wrote")}</span>{m.my_answer}</p>}
+        {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-success-ink">{t("Answer")}</span>{m.correct_answer}</p>}
       </div>
       {m.explanation && <p className="mt-2 text-sm text-muted">{m.explanation}</p>}
       {m.teacher_feedback && <p className="text-sm"><b>{t("Teacher:")}</b> {m.teacher_feedback}</p>}

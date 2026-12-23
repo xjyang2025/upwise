@@ -20,7 +20,7 @@ export const EVENT_ANIM: Record<string, PetAnim> = {
   eating: "eating", drinking: "drinking", playing: "playing", petted: "petted", sleeping: "sleeping", waking: "waking", dancing: "dancing", celebrate: "celebrating",
   happy: "happy", comfort: "sad", pet: "petted", play: "playing",
 };
-export const MOOD_ANIM: Record<string, PetAnim> = { sleeping: "sleeping", tired: "tired", hungry: "sad", lonely: "sad", cheerful: "happy", content: "idle" };
+export const MOOD_ANIM: Record<string, PetAnim> = { sleeping: "sleeping", tired: "tired", hungry: "sad", lonely: "sad", cheerful: "happy", content: "idle", poorly: "tired" };
 
 export interface PetLook { breed: string; outfit?: string | null; hat?: string | null; accessory?: string | null }
 
