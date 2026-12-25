@@ -34,7 +34,7 @@ async function canReadFile(u: AuthUser, fileId: string): Promise<boolean> {
     if (u.role !== "student" && await someAsync(keysWithImage, async (k) => k.owner_id === u.id || (k.course_id && await teachesCourse(u, k.course_id)))) return true;
     if (u.role === "teacher" && await someAsync(keysWithImage, async (k) => !!await one("SELECT 1 FROM assignments WHERE answer_key_id=? AND created_by=?", [k.id, u.id]))) return true;
     if (u.role === "student") {
-      const asg = await all<any>(`SELECT a.id FROM assignments a WHERE a.answer_key_id IN (${keysWithImage.map(() => "?").join(",")}) AND a.status!='draft' AND a.kind='questions'`, keysWithImage.map((k) => k.id));
+      const asg = await all<any>(`SELECT a.id FROM assignments a WHERE a.answer_key_id IN (${keysWithImage.map(() => "?").join(",")}) AND a.status!='draft' AND a.kind IN ('questions','mixed')`, keysWithImage.map((k) => k.id));
       if (await someAsync(asg, async (a) => (await recipientsOf(a.id)).some((r: any) => r.id === u.id))) return true;
     }
   }

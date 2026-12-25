@@ -75,6 +75,11 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300. The sample password and teacher code are generated per run, and a local SMTP sink (`e2e/mail-sink.ts`) receives emails so tests can read them.
 
 
+**Timed, mixed and typed-only homework (`tests/timed-mixed.spec.ts`)**
+- A tutor sets one timed homework with four types; a student starts it, does each part and hands in once; each part is marked.
+- Paste, drop, cut and copy do nothing in answer boxes, and Chinese input still works.
+- When the time ends the last words typed are handed in, also with the page closed (the test moves the clock forward).
+
 **Setting homework (`tests/homework-setup.spec.ts`)**
 
 - A pasted key becomes an activity from the key page; new levels have no difficulty; questions split evenly and move to a level in bulk; two questions are deleted at once; renaming the key renames the linked activity.

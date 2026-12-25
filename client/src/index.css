@@ -341,6 +341,7 @@ img, svg { max-width: 100%; }
 
 /* Tiptap editor */
 .ProseMirror { outline: none; min-height: 50vh; }
+.essay-box .ProseMirror { min-height: 15rem; }
 .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: rgb(var(--faint)); float: left; height: 0; pointer-events: none; }
 
 /* Grid and flex children may shrink below their content width, so long titles truncate instead of widening the page on phones. */

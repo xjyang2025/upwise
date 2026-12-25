@@ -1,15 +1,16 @@
 // Plays every activity type. Answers are only ever checked by the server; the view never contains answers.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
-import { Chip, Confirm, ErrorBox, Icon, PageHeader, ProgressBar, RichText, Spinner, useToast } from "../../components/ui";
+import { Chip, Confirm, ErrorBox, Icon, Notice, PageHeader, ProgressBar, RichText, Spinner, useToast } from "../../components/ui";
 import { Cover, praise, Sticker } from "../../components/Scenery";
 import { useT } from "../../lib/i18n";
+import { Countdown, TypedOnly, useSaver } from "../../lib/work";
 
 type Ans = Record<string, any>;
-interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null }
+interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null; homework?: boolean }
 const HOW: Record<string, string> = {
   mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
   flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",
@@ -19,16 +20,25 @@ const HOW: Record<string, string> = {
 /** `preview`: a teacher trying the activity exactly as a student sees it. Answers are checked by the server but nothing is saved. */
 export default function Play({ preview = false }: { preview?: boolean }) {
   const { id } = useParams();
+  // Opened from a homework: its clock runs here too, and finishing leads back to it.
+  const hwId = useSearchParams()[0].get("assignment"), nav = useNavigate();
+  const hw = useQuery({ queryKey: ["assignment", hwId], queryFn: () => api.get(`/assignments/${hwId}`), enabled: !!hwId && !preview });
+  const [locked, setLocked] = useState(false); const t = useT();
   const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState<unknown>(null);
   const [key, setKey] = useState(0);
   // The activity's notes and levels come first, so students read them before the clock starts. A teacher's preview goes straight in.
   const [intro, setIntro] = useState<any>(preview ? null : undefined);
   useEffect(() => { if (preview) return; setIntro(undefined); api.get(`/activities/${id}`).then((x) => setIntro(x.instructions || (x.sections?.length > 1 && x.passPct != null) ? x : null), () => setIntro(null)); }, [id, preview]);
-  useEffect(() => { if (intro !== null) return; setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, intro, preview]);
+  const wait = !!hwId && !preview && (hw.isLoading || !!hw.data?.needs_start);
+  useEffect(() => { if (intro !== null || wait) return; setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, intro, preview, wait]);
+  if (!s && hw.data?.needs_start) return <div className="mx-auto max-w-2xl"><Notice tone="info" icon="clock" title="This homework is timed" action={<Link className="btn btn-primary btn-sm" to={`/homework/${hwId}`}>{t("Back to the homework")}</Link>}>{t("Open the homework and press Start first.")}</Notice></div>;
   if (err) return <ErrorBox error={err} />;
   if (intro) return <Intro x={intro} go={() => setIntro(null)} />;
   if (!s) return <Spinner label="Getting the activity ready…" />;
-  return <Player key={s.attempt_id} id={id!} s={s} preview={preview} again={() => setKey((k) => k + 1)} />;
+  return <>
+    {hw.data?.work && <div className="mx-auto mb-3 max-w-4xl"><Countdown assignmentId={hwId!} work={hw.data.work} onLock={setLocked} onOver={() => nav(`/homework/${hwId}`)} /></div>}
+    <TypedOnly on={!!s.homework}><fieldset disabled={locked} className="contents"><Player key={s.attempt_id} id={id!} s={s} preview={preview} hwId={hwId} timed={!!hw.data?.work} again={() => setKey((k) => k + 1)} /></fieldset></TypedOnly>
+  </>;
 }
 
 function Intro({ x, go }: { x: any; go: () => void }) { const t = useT();
@@ -54,7 +64,7 @@ function Instructions({ text }: { text?: string | null }) {
   return <details className="mb-4 card-flat p-3"><summary className="cursor-pointer font-semibold"><Icon name="note" size={14} /> {t("Instructions")}</summary><div className="mt-2"><RichText text={text} className="text-sm leading-relaxed" /></div></details>;
 }
 
-function Player({ id, s, again, preview }: { id: string; s: Session; again: () => void; preview: boolean }) { const t = useT();
+function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session; again: () => void; preview: boolean; hwId?: string | null; timed?: boolean }) { const t = useT();
   const base = `/activities/${id}/${preview ? "preview/" : ""}`;
   const [answers, setAnswers] = useState<Ans>(() => s.saved ?? {});
   const [view, setView] = useState<any>(s.view);
@@ -70,7 +80,8 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   const toast = useToast(); const qc = useQueryClient();
   const start = useRef(Date.now());
   useEffect(() => { const h = window.setInterval(() => setElapsed(Math.round((Date.now() - start.current) / 1000)), 1000); return () => window.clearInterval(h); }, []);
-  const set = (k: string, v: any) => { setAnswers((a) => ({ ...a, [k]: v })); setLevelFb((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; }); };
+  const saver = useSaver(answers, async () => { await api.put(`/activities/${id}/progress`, { attempt_id: s.attempt_id, answers }); }, preview || !s.homework || !!result);
+  const set = (k: string, v: any) => { saver.touch(); setAnswers((a) => ({ ...a, [k]: v })); setLevelFb((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; }); };
   const check = async (itemId: string, answer: any) => {
     try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
     catch (e) { toast.err(e); }
@@ -79,12 +90,12 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   const done = s.type === "matching" ? Object.keys(answers.pairs ?? {}).length : s.type === "wordsearch" ? Object.keys(answers.found ?? {}).length
     : view.items.filter((i: any) => answers[i.id] !== undefined && answers[i.id] !== "" && !(Array.isArray(answers[i.id]) && answers[i.id].every((x: any) => !x))).length;
   const finish = async () => {
-    setBusy(true);
+    setBusy(true); saver.done();
     try {
       const difficult = s.type === "flashcards" ? Object.entries(answers).filter(([, v]) => v === "again").map(([k]) => k) : undefined;
       const r = await api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, difficult, ...(preview ? { started_at: new Date(start.current).toISOString(), passed: view.sections?.filter((x: any) => x.passed).map((x: any) => x.id) ?? [] } : {}) });
       setResult(r); setConfirm(false);
-      if (!preview) ["activities", "dashboard", "me", "mistakes", "pet"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      if (!preview) ["activities", "dashboard", "me", "mistakes", "pet", "assignments", ...(hwId ? ["assignment"] : [])].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const checkLevel = async (sectionId: string) => {
@@ -98,7 +109,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
       else setLevelFb((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !mine.includes(k))));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} />;
+  if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} hwId={hwId} />;
   const fb = gated ? levelFb : s.type === "practice" ? {} : feedback;
   const instant = !gated && s.type !== "practice";
   const item = (it: any, i: number) => {
@@ -114,7 +125,7 @@ function Player({ id, s, again, preview }: { id: string; s: Session; again: () =
   return (
     <div className="mx-auto max-w-4xl" data-tour="play-stage">
       {preview && <PreviewBanner id={id} />}
-      <PageHeader back={preview ? `/teach/activities/${id}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : HOW[s.type]} icon="puzzle" tone="lilac" actions={<span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      <PageHeader back={preview ? `/teach/activities/${id}` : hwId ? `/homework/${hwId}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : HOW[s.type]} icon="puzzle" tone="lilac" actions={!timed && <span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <Instructions text={s.instructions} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="num text-lg text-muted">{done}/{total}</span></div>
       {levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
@@ -382,7 +393,7 @@ const PreviewBanner = ({ id }: { id: string }) => { const t = useT(); return (
     <Link className="btn btn-soft btn-sm" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link>
   </div>); };
 
-function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () => void; preview?: boolean; id?: string }) { const t = useT();
+function Result({ s, r, again, preview, id, hwId }: { s: Session; r: any; again: () => void; preview?: boolean; id?: string; hwId?: string | null }) { const t = useT();
   const p = r.max ? Math.round((r.score / r.max) * 100) : null;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -396,7 +407,7 @@ function Result({ s, r, again, preview, id }: { s: Session; r: any; again: () =>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">{t("This attempt was already finished.")}</p>}
         {r.locked_count > 0 && <p className="relative mt-2 text-sm">{t(r.locked_count === 1 ? "{n} question in levels you haven't opened yet counted as unanswered. Play again to reach them." : "{n} questions in levels you haven't opened yet counted as unanswered. Play again to reach them.", { n: r.locked_count })}</p>}
-        <div className="relative mt-5 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <><Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
+        <div className="relative mt-5 flex flex-wrap justify-center gap-2">{hwId ? <Link className="btn btn-primary" to={`/homework/${hwId}`}><Icon name="back" size={14} /> {t("Back to the homework")}</Link> : <button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>}{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <><Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
         </div>
       </div>
       {s.type !== "flashcards" && (

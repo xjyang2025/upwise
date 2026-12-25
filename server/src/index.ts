@@ -7,6 +7,7 @@ import { sampleInUse } from "./lib/auth.js";
 import { bootstrapAdmin } from "./lib/bootstrap.js";
 import { startJobs, stopJobs } from "./services/jobs.js";
 import { sweepExpired } from "./services/writing.js";
+import { sweepWork } from "./services/work.js";
 import { sendDueReminders, sendLessonReminders, sendOpeningNotices } from "./services/reminders.js";
 import { sendPetWarnings } from "./services/pets.js";
 import { createApp } from "./app.js";
@@ -45,6 +46,7 @@ if (isMain || process.env.UPWISE_BOOT === "demo") {
   if (problem) console.log("[startup] database reachable again; Upwise is ready");
 
   const rounds = async () => { try { await sweepExpired(); } catch (e) { console.error("[sweep]", e); }
+    try { await sweepWork(); } catch (e) { console.error("[time-up]", e); }
     try { await sendLessonReminders(); } catch (e) { console.error("[reminders]", e); }
     try { await sendPetWarnings(); } catch (e) { console.error("[pet warnings]", e); }
     try { await sendOpeningNotices(); } catch (e) { console.error("[opening notices]", e); }

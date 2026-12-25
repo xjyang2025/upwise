@@ -128,7 +128,8 @@ export async function submitSession(id: string, opts: { auto?: boolean; reason?:
       html = sanitizeHtml(opts.html).slice(0, 400_000); text = htmlToText(html); wc = words(text);
     }
     const a = (await one<any>("SELECT * FROM assignments WHERE id=?", [ws.assignment_id]))!;
-    const now = nowIso();
+    // Time that ran out counts from the deadline, even if the server only got round to it later.
+    const now = opts.auto && closed ? ws.deadline_at : nowIso();
     const late = new Date(now) > new Date(a.due_at);
     const subId = uid("sub_");
     const reason = opts.auto ? opts.reason ?? "Time expired" : "Submitted by student";

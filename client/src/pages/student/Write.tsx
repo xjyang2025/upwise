@@ -1,19 +1,16 @@
 // Timed essay writing. The server owns the clock and the saved draft; this page only mirrors them.
 // Safety rules: never overwrite a newer server version silently, keep a local backup while offline,
 // and lock editing the moment the server says time is up.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
-import Highlight from "@tiptap/extension-highlight";
-import CharacterCount from "@tiptap/extension-character-count";
-import Placeholder from "@tiptap/extension-placeholder";
+import { EditorContent, useEditor } from "@tiptap/react";
 import { api, ApiError } from "../../lib/api";
 import { relTime } from "../../lib/format";
 import { AttachedMaterials, Chip, Confirm, ErrorBox, Icon, IconTile, Modal, Notice, RichText, Spinner, useToast, Vignette } from "../../components/ui";
 import { FilePreview } from "../common/MaterialView";
+import { countWords, essayExtensions, Toolbar } from "../../components/EssayBox";
+import { TypedOnly } from "../../lib/work";
 import { useT } from "../../lib/i18n";
 
 type State = { id: string; status: string; version: number; html: string; word_count: number; remaining_ms: number | null; in_grace: boolean; expired: boolean; grace_sec: number; last_saved_at: string | null; submitted_at: string | null; auto_submitted: boolean; time_limit_sec: number | null; extension_sec: number };
@@ -21,7 +18,6 @@ type SaveState = "saved" | "saving" | "dirty" | "offline" | "error";
 
 const backupKey = (sid: string) => `upwise:essay:${sid}`;
 const readBackup = (sid: string) => { try { return JSON.parse(localStorage.getItem(backupKey(sid)) ?? "null") as { html: string; base: number; at: number } | null; } catch { return null; } };
-const countWords = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0); // same rule as the server
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h ? h + ":" : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(x).padStart(2, "0")}`; };
 
 export default function Write() {
@@ -53,7 +49,7 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
   const applyState = (s: State) => { setSt(s); version.current = s.version; anchor.current = { at: Date.now(), remaining: s.remaining_ms }; };
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [2, 3] } }), Underline, Highlight, CharacterCount, Placeholder.configure({ placeholder: "Start writing here…" })],
+    extensions: essayExtensions(t("Start writing here…")),
     content: initial.html || "",
     editable: !locked,
     onUpdate: ({ editor }) => { setWords(countWords(editor.getText())); setSave("dirty"); localStorage.setItem(backupKey(initial.id), JSON.stringify({ html: editor.getHTML(), base: version.current, at: Date.now() })); },
@@ -187,7 +183,7 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
           : <details className="mb-3 card-flat p-3" open={!initial.html}><summary className="flex cursor-pointer items-center gap-2 font-semibold"><Icon name="clipboard" size={15} />{t("Task")}</summary>{task}</details>}
         <div>
           <Toolbar editor={editor} disabled={locked} />
-          <div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div>
+          <TypedOnly><div data-tour="write-editor" className={`px-card paper prose-essay min-h-[55vh] p-5 sm:p-8 ${locked ? "opacity-80" : ""}`}><EditorContent editor={editor} /></div></TypedOnly>
         </div>
       </div>
       <Confirm open={confirmSubmit} title="Hand in your essay?" confirmLabel="Hand in" busy={busy} onConfirm={submit} onClose={() => setConfirmSubmit(false)}>
@@ -201,27 +197,6 @@ function Writer({ a, initial }: { a: any; initial: State }) { const t = useT();
           <div className="pxc border-2 border-primary bg-primary-soft p-2"><b>{t("This screen")}</b><div className="text-muted">{t("{n} words", { n: words })}</div></div>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-function Toolbar({ editor, disabled }: { editor: Editor | null; disabled: boolean }) { const t = useT();
-  if (!editor) return null;
-  const B = ({ on, active, label, children }: { on: () => void; active?: boolean; label: string; children: React.ReactNode }) =>
-    <button type="button" aria-label={label} title={label} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={on} className={`grid h-9 min-w-9 place-items-center pxc border-2 px-2 text-sm font-semibold transition-transform active:translate-y-px ${active ? "border-primary bg-primary-soft text-primary-ink" : "border-edge bg-surface hover:bg-sunken"} disabled:opacity-50`}>{children}</button>;
-  const c = () => editor.chain().focus();
-  return (
-    <div data-tour="write-tools" className="mb-2 flex flex-wrap gap-1 card-flat p-1.5" role="toolbar" aria-label={t("Formatting")}>
-      <B label="Bold" on={() => c().toggleBold().run()} active={editor.isActive("bold")}>B</B>
-      <B label="Italic" on={() => c().toggleItalic().run()} active={editor.isActive("italic")}><i>I</i></B>
-      <B label="Underline" on={() => c().toggleUnderline().run()} active={editor.isActive("underline")}><u>U</u></B>
-      <B label="Highlight" on={() => c().toggleHighlight().run()} active={editor.isActive("highlight")}><mark>H</mark></B>
-      <B label="Heading" on={() => c().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })}>H2</B>
-      <B label="Bulleted list" on={() => c().toggleBulletList().run()} active={editor.isActive("bulletList")}>•</B>
-      <B label="Numbered list" on={() => c().toggleOrderedList().run()} active={editor.isActive("orderedList")}>1.</B>
-      <B label="Quote" on={() => c().toggleBlockquote().run()} active={editor.isActive("blockquote")}><span className="font-display font-extrabold text-lg leading-none">“</span></B>
-      <B label="Undo" on={() => c().undo().run()}><Icon name="back" size={14} /></B>
-      <B label="Redo" on={() => c().redo().run()}><Icon name="arrow" size={14} /></B>
     </div>
   );
 }

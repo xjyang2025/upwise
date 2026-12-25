@@ -52,6 +52,9 @@ async function workQueue(u: any) {
   for (const ws of await all<any>(`SELECT w.id, w.deadline_at, u2.name, a.title, a.id aid FROM writing_sessions w JOIN assignments a ON a.id=w.assignment_id JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN users u2 ON u2.id=w.student_id
     WHERE ac.class_id IN (${inList(cls)}) AND w.status IN ('active','paused') GROUP BY w.id, u2.name, a.title, a.id`, cls))
     out.push({ kind: "live_writing", priority: 0, title: `${ws.name} is writing: ${ws.title}`, detail: ws.deadline_at ? `Ends ${new Date(ws.deadline_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: config.timezone })}` : "Untimed", link: `/teach/assignments/${ws.aid}` });
+  for (const w of await all<any>(`SELECT DISTINCT w.id, w.deadline_at, u2.name, a.title, a.id aid FROM work_sessions w JOIN assignments a ON a.id=w.assignment_id JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN users u2 ON u2.id=w.student_id
+    WHERE ac.class_id IN (${inList(cls)}) AND w.status='active'`, cls))
+    out.push({ kind: "live_writing", priority: 0, title: `${w.name} is working on: ${w.title}`, detail: `Ends ${new Date(w.deadline_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: config.timezone })}`, link: `/teach/assignments/${w.aid}` });
   for (const r of await all<any>(`SELECT r.lesson_id, u.name, l.title, l.starts_at, k.name class_name FROM reschedule_requests r JOIN lessons l ON l.id=r.lesson_id JOIN classes k ON k.id=l.class_id JOIN users u ON u.id=r.student_id
     WHERE r.status='open' AND l.class_id IN (${inList(cls)}) AND l.starts_at > ? ORDER BY l.starts_at`, [...cls, nowIso()]))
     out.push({ kind: "reschedule", priority: 0, title: `${r.name} asked to move a lesson`, detail: `${r.class_name} · ${lessonWhen(r.starts_at)}`, link: `/teach/lessons/${r.lesson_id}`, count: 1 });

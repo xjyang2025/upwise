@@ -5,7 +5,7 @@ import { h, parse, zDate } from "../lib/http.js";
 import { all, insert, one, run, tx, update, lock } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
 import { badRequest, conflict, forbidden, notFound, nowIso, parseJson, uid, filterAsync, mapAsync } from "../lib/util.js";
-import { canViewCourse, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
+import { canViewCourse, isRecipient, studentClassIds, teachesClass, teachesCourse } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
 import { studentView, scoreAttempt, itemQuestion, decodeAnswers, hintFor } from "../services/activities/play.js";
@@ -20,6 +20,7 @@ import { petEvent } from "../services/pets.js";
 import { AiError, aiStatus } from "../services/ai/index.js";
 import { importQuestions, adaptItem, kindLabel } from "../services/activities/importer.js";
 import { activityToKeyItems } from "../services/activities/convert.js";
+import { canSubmit, recordActivity, settleActivity, workStartedFor } from "../services/work.js";
 
 export const activities = Router();
 const staff = requireRole("teacher", "admin");
@@ -376,7 +377,10 @@ activities.post("/activities/:id/preview/finish", staff, h(async (req) => {
 // ───────────────────────── play
 activities.post("/activities/:id/start", requireRole("student"), h(async (req) => {
   const x = await actFor(req);
-  const open = await one<any>("SELECT id, started_at FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NULL ORDER BY started_at DESC LIMIT 1", [x.id, req.user!.id]);
+  await settleActivity(x.id, req.user!.id);
+  // Timed homework starts a fresh attempt, not one left open while practising.
+  const since = await workStartedFor(x.id, req.user!.id) ?? "";
+  const open = await one<any>("SELECT id, started_at FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NULL AND started_at >= ? ORDER BY started_at DESC LIMIT 1", [x.id, req.user!.id, since]);
   const attemptId = open?.id ?? uid("at_");
   if (!open) await insert("activity_attempts", { id: attemptId, activity_id: x.id, student_id: req.user!.id, started_at: nowIso() });
   const content = parseJson<any>(x.content_json, { items: [] });
@@ -384,7 +388,23 @@ activities.post("/activities/:id/start", requireRole("student"), h(async (req) =
   const passed: string[] = saved.__passed ?? [];
   const s = parseJson<any>(x.settings_json, {});
   return { attempt_id: attemptId, started_at: open?.started_at ?? nowIso(), view: playView(x.type, content, attemptId, passed), type: x.type, title: x.title,
-    settings: { timeLimitMin: s.timeLimitMin ?? null }, instructions: s.instructions ?? null, saved: open ? stripMeta(saved) : null };
+    settings: { timeLimitMin: s.timeLimitMin ?? null }, instructions: s.instructions ?? null, saved: open ? stripMeta(saved) : null,
+    homework: !!(await homeworkWith(x.id, req.user!.id)).length };
+}));
+
+/** Published homework for this student that uses the activity. */
+const homeworkWith = async (activityId: string, sid: string) => await filterAsync(await all<any>("SELECT * FROM assignments WHERE activity_id=? AND status='published'", [activityId]), async (a) => await isRecipient(a.id, sid));
+// Keep answers as the student works, so timed homework can hand them in when the time runs out.
+activities.put("/activities/:id/progress", requireRole("student"), h(async (req) => {
+  const x = await actFor(req), u = req.user!;
+  const b = parse(z.object({ attempt_id: z.string(), answers: z.record(z.string(), z.any()) }), req.body);
+  await tx(async () => {
+    await lock(`attempt:${b.attempt_id}`);
+    const at = await one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, u.id, x.id]);
+    if (!at || at.finished_at) throw badRequest("This attempt has finished. Start again to keep practising.");
+    await run("UPDATE activity_attempts SET answers_json=? WHERE id=?", [JSON.stringify({ ...parseJson<any>(at.answers_json, {}), ...stripMeta(b.answers) }), at.id]);
+  });
+  return { ok: true };
 }));
 
 /** The student's view of the questions they can reach, with the level each sits in. */
@@ -457,12 +477,18 @@ activities.post("/activities/:id/check", requireRole("student"), h(async (req) =
 }));
 
 activities.post("/activities/:id/finish", requireRole("student"), h(async (req) => {
-  const u = req.user!;
-  const x = await actFor(req);
+  const x = await actFor(req), sid = req.user!.id;
   const b = parse(z.object({ attempt_id: z.string(), answers: z.record(z.string(), z.any()), difficult: z.array(z.string()).optional() }), req.body);
-  const at = await one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, u.id, x.id]);
+  await settleActivity(x.id, sid);
+  const at = await one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, sid, x.id]);
   if (!at) throw notFound("Attempt not found.");
   if (at.finished_at) return { ...JSON.parse(at.results_json), already: true };
+  return await finishAttempt(sid, x, at, b.answers, b.difficult);
+}));
+
+/** Score an attempt, reward it and count it for any homework that uses the activity. Also called when a timed homework runs out. */
+export async function finishAttempt(sid: string, x: any, at: any, given: Record<string, any>, difficult?: string[]) {
+  const u = { id: sid }, b = { answers: given, difficult };
   const content = parseJson<any>(x.content_json, { items: [] });
   // Questions in levels the student hasn't opened count as unanswered, and their answers stay hidden.
   const locked = lockedItemIds(x.type, content, parseJson<any>(at.answers_json, {}).__passed ?? []);
@@ -500,17 +526,13 @@ activities.post("/activities/:id/finish", requireRole("student"), h(async (req) 
   await checkAchievements(u.id);
   // Homework linked to this activity → submission (auto-scored; teacher releases).
   // Each finished play is one attempt, up to the assignment's attempt limit ("students may retry"). The gradebook uses the latest.
-  for (const a of await all<any>(`SELECT a.* FROM assignments a WHERE a.activity_id=? AND a.status='published'`, [x.id])) {
-    const used = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM submissions WHERE assignment_id=? AND student_id=?", [a.id, u.id]))!.n);
-    if (used < Number(a.max_attempts ?? 1) && await isRecipientSafe(a.id, u.id)) {
-      const needs = scored.results.some((r) => r.review);
-      await insert("submissions", { id: uid("sub_"), assignment_id: a.id, student_id: u.id, attempt: used + 1, status: needs ? "needs_review" : "ready", answers_json: JSON.stringify(b.answers), submitted_at: nowIso(), is_late: new Date() > new Date(a.due_at), score: scored.score, max_score: scored.max, submit_reason: "Activity completed", created_at: nowIso(), updated_at: nowIso() });
-    }
-  }
+  for (const a of await homeworkWith(x.id, u.id))
+    await recordActivity(a, u.id, { score: scored.score, max: scored.max, review: scored.results.some((r) => r.review), answers: b.answers }, async () => {
+      if (a.kind === "mixed") return (await canSubmit(a, u.id)).ok;
+      return Number((await one<{ n: number }>("SELECT COUNT(*) n FROM submissions WHERE assignment_id=? AND student_id=? AND submitted_at IS NOT NULL", [a.id, u.id]))!.n) < Number(a.max_attempts ?? 1);
+    });
   return { ...payload, rewards };
-}));
-import { isRecipient } from "../lib/access.js";
-const isRecipientSafe = async (a: string, s: string) => { try { return await isRecipient(a, s); } catch { return false; } };
+}
 const fmtAnswer = (v: any) => v === undefined || v === null ? null : typeof v === "string" ? v : Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "True" : "False") : JSON.stringify(v);
 
 // Teacher: per-activity analytics (completion, average, hardest items).
