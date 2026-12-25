@@ -12,6 +12,7 @@ import { studentView, scoreAttempt, itemQuestion, decodeAnswers, hintFor } from 
 import { contentProblems } from "../services/activities/validate.js";
 import { normaliseVideo, videoOn, VIDEO_LINK_PROBLEM } from "../services/activities/video.js";
 import { videoOf } from "../lib/video.js";
+import { videoPlays } from "../services/activities/videoCheck.js";
 import { lockedItemIds, normaliseSections, passPctOf, scoreSection, sectionMeta, sectionsOf, unlockedIds } from "../services/activities/sections.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { materialText } from "./content.js";
@@ -58,6 +59,9 @@ activities.post("/activities/generate", staff, h(async (req) => {
   await audit(req, "activity.generate", "activity", id, { type: b.type, material: b.material_id, engine: b.engine });
   return { id };
 }));
+
+// While a tutor pastes a video link: does its site let it play here?
+activities.get("/video-check", staff, h(async (req) => ({ plays: await videoPlays(parse(z.object({ url: z.string().trim().min(1).max(2000) }), req.query).url) })));
 
 // Teacher writes the questions themselves: an empty draft they fill in the editor.
 activities.post("/activities", staff, h(async (req) => {

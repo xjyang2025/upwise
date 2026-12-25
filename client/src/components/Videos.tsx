@@ -1,7 +1,7 @@
 // The videos that belong to a lesson: the list people watch, and the rows a tutor edits.
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/api";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, qs } from "../lib/api";
 import { useT } from "../lib/i18n";
 import { videoOf } from "../lib/video";
 import { Icon, Modal, Section, useToast } from "./ui";
@@ -11,12 +11,50 @@ export type VideoRow = { title: string; url: string };
 const MAX_VIDEOS = 10;
 const nameOf = (v: VideoRow) => v.title || videoOf(v.url)?.site || v.url;
 
+/** Whether a readable link really plays: its site is asked, and a video file is tried in this browser. */
+export function useVideoPlays(url: string): "checking" | "yes" | "no" | "unknown" {
+  const link = url.trim(), v = videoOf(link);
+  const [settled, setSettled] = useState(link);
+  useEffect(() => { const h = window.setTimeout(() => setSettled(link), 400); return () => window.clearTimeout(h); }, [link]);
+  const q = useQuery({
+    queryKey: ["video-check", settled], enabled: !!v && settled === link, staleTime: 5 * 60_000, retry: false,
+    queryFn: () => (v!.site === "Video file" ? tryFile(v!.embed) : api.get(`/video-check${qs({ url: settled })}`).then((r: any) => r.plays as "yes" | "no" | "unknown")),
+  });
+  return settled !== link || q.isPending ? "checking" : q.data ?? "unknown";
+}
+const tryFile = (src: string) => new Promise<"yes" | "no" | "unknown">((done) => {
+  const el = document.createElement("video"); el.preload = "metadata"; el.muted = true;
+  const end = (r: "yes" | "no" | "unknown") => { window.clearTimeout(slow); el.onloadedmetadata = el.onerror = null; el.removeAttribute("src"); el.load(); done(r); };
+  const slow = window.setTimeout(() => end("unknown"), 10_000);
+  el.onloadedmetadata = () => end("yes"); el.onerror = () => end("no"); el.src = src;
+});
+const WHY: Record<string, string> = {
+  YouTube: "Its owner may have switched off playing on other sites, or it is private or removed.",
+  Vimeo: "It may be private, removed, or limited to certain sites.",
+  Bilibili: "It may be private, still in review, or removed.",
+  "Google Drive": "Share it in Drive as “Anyone with the link”, or students can't watch it.",
+  "Video file": "The file didn't open. Check the link, or that its site lets other sites play it.",
+};
+/** Said wherever a video turns out not to play. */
+export function VideoWontPlay({ site, saved }: { site: string; saved?: boolean }) { const t = useT();
+  const box = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (!saved) box.current?.scrollIntoView({ block: "nearest" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <p ref={box} role="alert" className="mt-2 flex gap-2 rounded-xl bg-warn-soft p-3 text-sm text-warn-ink"><Icon name="alert" size={16} className="mt-0.5 shrink-0" /><span><b>{t("This video probably won't play in Upwise.")}</b> {t(WHY[site])} {t(saved ? "Press play to check, or change the video." : "Choose another video, or press play after saving to check.")}</span></p>;
+}
+
+/** Under a saved video: only speaks up when it won't play. */
+export function VideoTrouble({ url }: { url: string }) { const plays = useVideoPlays(url), v = videoOf(url);
+  return v && plays === "no" ? <VideoWontPlay site={v.site} saved /> : null;
+}
+
 /** What a pasted link will do, said under its box. */
 export function VideoLinkNote({ url, questions }: { url: string; questions?: boolean }) { const t = useT();
+  const v = videoOf(url), plays = useVideoPlays(url);
   if (!url.trim()) return null;
-  const v = videoOf(url);
   if (!v) return <p className="mt-1 text-sm font-semibold text-danger-ink">{t(/^https?:\/\/b23\.tv\//i.test(url.trim()) ? "Open this short Bilibili link, then copy the full address from the browser." : "That video can't play inside Upwise. Use a YouTube, Vimeo, Bilibili or Google Drive link, or an https link to an .mp4 file.")}</p>;
-  return <p className="mt-1 text-sm"><b className="text-success-ink">{t("{site}: plays inside Upwise.", { site: v.site === "Video file" ? t("Video file") : v.site })}</b>
+  const site = v.site === "Video file" ? t("Video file") : v.site;
+  if (plays === "no") return <VideoWontPlay site={v.site} />;
+  return <p className="mt-1 text-sm" role="status"><b className={plays === "yes" ? "text-success-ink" : "text-muted"}>{t(plays === "yes" ? "{site}: plays inside Upwise." : plays === "checking" ? "{site}: checking that it plays…" : "{site}: Upwise couldn't check this one. Press play after saving to be sure.", { site })}</b>
     {v.site === "Google Drive" && <span className="text-muted"> {t("Share it in Drive as “Anyone with the link”, or students can't watch it.")}</span>}
     {questions && !v.pause && <span className="text-muted"> {t("Upwise can't pause this site's videos, so questions come after the video.")}</span>}</p>;
 }

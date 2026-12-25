@@ -70,6 +70,8 @@ function file(v: HTMLVideoElement, on: Events): Driver {
   return { play: () => void v.play().catch(() => {}), pause: () => v.pause(), seek: (s) => { v.currentTime = s; }, speed: (r) => { v.playbackRate = r; }, stop: () => { v.pause(); for (const [e, f] of hs) v.removeEventListener(e, f); } };
 }
 
+const AGAIN = 15; // seconds
+
 interface Props { url: string; title?: string; /** Where questions wait: gold until answered. */ marks?: { at: number; done?: boolean }[]; onTime?: (t: number) => void; onReady?: () => void; onEnd?: () => void; onFail?: (failed: boolean) => void }
 
 export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({ url, title, marks = [], ...cb }, ref) { const t = useT();
@@ -79,21 +81,26 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
   const on = useRef(cb); on.current = cb;
   const [now, setNow] = useState(0); const [dur, setDur] = useState(0); const [playing, setPlaying] = useState(false); const [failed, setFailed] = useState(false); const [speed, setSpeed] = useState("1");
   const live = useRef({ now: 0, dur: 0 });
+  const until = useRef<number | null>(null); // "Hear it again" pressed while paused: stop where it was paused
   const fail = (f: boolean) => { setFailed(f); on.current.onFail?.(f); };
   useEffect(() => {
-    setNow(0); setDur(0); setPlaying(false); setFailed(false); setSpeed("1"); live.current = { now: 0, dur: 0 };
+    until.current = null; setNow(0); setDur(0); setPlaying(false); setFailed(false); setSpeed("1"); live.current = { now: 0, dur: 0 };
     if (!v?.pause || !media.current) return;
     // A site that is blocked where the student is never answers at all.
     const slow = window.setTimeout(() => fail(true), 15_000);
     const events: Events = {
       ready: (d) => { window.clearTimeout(slow); fail(false); live.current.dur = d; setDur(d); on.current.onReady?.(); },
-      time: (s, d) => { live.current = { now: s, dur: d || live.current.dur }; setNow(s); if (d) setDur(d); on.current.onTime?.(s); },
+      time: (s, d) => { live.current = { now: s, dur: d || live.current.dur }; setNow(s); if (d) setDur(d);
+        if (until.current !== null && s >= until.current - 0.05) { until.current = null; driver.current?.pause(); }
+        on.current.onTime?.(s); },
       playing: setPlaying, end: () => { setPlaying(false); on.current.onEnd?.(); }, fail: () => { window.clearTimeout(slow); fail(true); },
     };
     driver.current = (v.site === "YouTube" ? youtube : v.site === "Vimeo" ? vimeo : file)(media.current, events);
     return () => { window.clearTimeout(slow); driver.current?.stop(); driver.current = null; };
   }, [v]);
-  useImperativeHandle(ref, () => ({ play: () => driver.current?.play(), pause: () => driver.current?.pause(), seek: (s) => driver.current?.seek(s), time: () => live.current.now, duration: () => live.current.dur }), []);
+  const play = () => { until.current = null; driver.current?.play(); }, pause = () => { until.current = null; driver.current?.pause(); }, seek = (s: number) => { until.current = null; driver.current?.seek(s); };
+  const hearAgain = () => { const s = live.current.now, back = Math.max(0, s - AGAIN); seek(back); until.current = playing ? null : s; live.current.now = back; setNow(back); driver.current?.play(); };
+  useImperativeHandle(ref, () => ({ play, pause, seek, time: () => live.current.now, duration: () => live.current.dur }), []);
   if (!v) return <p className="rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger-ink">{t("That video can't play inside Upwise. Use a YouTube, Vimeo, Bilibili or Google Drive link, or an https link to an .mp4 file.")}</p>;
   const full = () => {
     if (document.fullscreenElement) return void document.exitFullscreen();
@@ -103,12 +110,12 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
   return (
     <div>
       <div ref={wrap} className="vid">
-        {v.site === "Video file" ? <video key={v.embed} ref={media} src={v.embed} playsInline preload="metadata" aria-label={name} onClick={() => (playing ? driver.current?.pause() : driver.current?.play())} />
+        {v.site === "Video file" ? <video key={v.embed} ref={media} src={v.embed} playsInline preload="metadata" aria-label={name} onClick={() => (playing ? pause() : play())} />
           : <iframe key={src} ref={media} src={src} title={name} {...FRAME} allowFullScreen />}
         {v.pause && <div className="vid-bar">
-          <button type="button" aria-label={t(playing ? "Pause video" : "Play video")} disabled={!dur} onClick={() => (playing ? driver.current?.pause() : driver.current?.play())}><Icon name={playing ? "vpause" : "play"} size={19} /></button>
+          <button type="button" aria-label={t(playing ? "Pause video" : "Play video")} disabled={!dur} onClick={() => (playing ? pause() : play())}><Icon name={playing ? "vpause" : "play"} size={19} /></button>
           <div className="vid-track">
-            <input type="range" min={0} max={dur || 1} step={0.5} value={Math.min(now, dur || 1)} disabled={!dur} aria-label={t("Position in the video")} aria-valuetext={clock(now)} style={{ ["--p" as any]: `${dur ? (now / dur) * 100 : 0}%` }} onChange={(e) => { const s = Number(e.target.value); setNow(s); driver.current?.seek(s); }} />
+            <input type="range" min={0} max={dur || 1} step={0.5} value={Math.min(now, dur || 1)} disabled={!dur} aria-label={t("Position in the video")} aria-valuetext={clock(now)} style={{ ["--p" as any]: `${dur ? (now / dur) * 100 : 0}%` }} onChange={(e) => { const s = Number(e.target.value); setNow(s); seek(s); }} />
             {dur > 0 && marks.filter((m) => m.at <= dur).map((m, i) => <i key={i} className={m.done ? "done" : ""} style={{ left: `calc(8px + (100% - 16px) * ${m.at / dur})` }} aria-hidden="true" />)}
           </div>
           <span className="num shrink-0 px-1 text-sm">{clock(now)} / {clock(dur)}</span>
@@ -117,7 +124,9 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
         </div>}
       </div>
       {failed && <p role="alert" className="mt-2 rounded-xl bg-warn-soft p-3 text-sm font-semibold text-warn-ink">{t("The video isn't loading here.")}</p>}
-      <a className="link mt-1.5 inline-flex items-center gap-1 text-sm" href={url} target="_blank" rel="noopener noreferrer">{t(v.site === "Video file" ? "Open the video in a new tab" : "Open in {site}", { site: v.site })}</a>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+      {v.pause && <button type="button" className="btn btn-soft btn-sm" disabled={!dur || now < 0.5} onClick={hearAgain}><Icon name="replay" size={14} /> {t("Hear it again")} <span className="font-normal text-muted">{t("last {n} seconds", { n: AGAIN })}</span></button>}
+      <a className="link inline-flex items-center gap-1 text-sm" href={url} target="_blank" rel="noopener noreferrer">{t(v.site === "Video file" ? "Open the video in a new tab" : "Open in {site}", { site: v.site })}</a></div>
     </div>
   );
 });
