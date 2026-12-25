@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS = {
     { code: "care", label: "Feed and play with your pet", target: 1, xp: 5, coins: 5 },
   ],
   // care: "full" pets can fall ill when neglected; "gentle" pets get hungry but stay healthy.
-  pets: { allowBreedSwitch: true, lockSpecies: true, care: "full" as "full" | "gentle" },
+  pets: { allowBreedSwitch: true, care: "full" as "full" | "gentle" },
   shop: { disabled: [] as string[], priceOverrides: {} as Record<string, number> },
   marking: { autoReleaseWhenNoReview: false, fuzzySpelling: true, defaultConfidenceThreshold: 0.8 },
 };

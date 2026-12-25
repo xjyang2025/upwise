@@ -1,10 +1,10 @@
-// Pet home (care, wardrobe, room), shop, and first-time adoption.
+// Pet home (care, wardrobe, room) and first-time adoption. The shop is in Shop.tsx.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { Chip, Coin, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
+import { Coin, Empty, Field, Icon, IconTile, Logo, Modal, ProgressBar, Query, Tabs, useToast } from "../../components/ui";
 import { Sticker } from "../../components/Scenery";
 import { Art, EVENT_ANIM, ItemThumb, MOOD_ANIM, PetSprite, RoomStage, type PetAnim, type PetPlace } from "../../components/Pet";
 import { fmtDate } from "../../lib/format";
@@ -16,7 +16,7 @@ const PERSONALITY: Record<string, string> = { cheerful: "Always happy to see you
 const ROOM_SLOT_LABEL: Record<string, string> = { walls: "Wallpaper", boards: "Floor", window: "Window", wall: "On the wall", hang: "Ceiling", storage: "Storage", side: "By the window", plant: "Plant", table: "Table", rug: "Rug", bed: "Pet bed", tower: "Play corner", bowls: "Bowls", corner: "Floor corner", trail: "Hanging plant", toys: "Toys on the floor" };
 const FIXED = ["walls", "boards", "window"];
 
-function useShop(enabled = true) { return useQuery({ queryKey: ["shop"], queryFn: () => api.get("/shop"), enabled }); }
+export function useShop(enabled = true) { return useQuery({ queryKey: ["shop"], queryFn: () => api.get("/shop"), enabled }); }
 
 /** Plays a one-off event animation, then settles back into the mood animation; idles between walk/sit occasionally. */
 function useAnim(pet: any) {
@@ -192,7 +192,7 @@ function PetInner({ d, tab, setTab, night }: { d: any; tab: "care" | "wardrobe" 
       </div>
       <Modal open={!!p.choose_look} onClose={() => {}} title={t("Choose {name}'s new look", vars)}>
         <p>{t("The pets have new pictures. Pick the one you like best, free. {name} keeps their name, health, bond and everything you've earned.", vars)}</p>
-        <LookGrid breeds={d.breeds} onPick={changeBreed} />
+        <LookGrid breeds={d.breeds[p.species] ? { [p.species]: d.breeds[p.species] } : d.breeds} onPick={changeBreed} />
       </Modal>
       <Modal open={help} onClose={() => setHelp(false)} title="How care works" footer={<button className="btn btn-primary" onClick={() => setHelp(false)}>{t("Got it")}</button>}><CareGuide gentle={p.gentle} /></Modal>
       <Modal open={ask} onClose={() => setAsk(false)} title={t("Give {name} a break", vars)} footer={<button className="btn btn-ghost" onClick={() => setAsk(false)}>{t("Cancel")}</button>}>
@@ -226,79 +226,6 @@ export function CareGuide({ gentle }: { gentle?: boolean }) { const t = useT();
   return <ul className="space-y-4">{rows.map(([ic, h, b]) => <li key={h} className="flex gap-3.5"><IconTile name={ic} tone="sage" size={40} /><div><p className="font-display font-extrabold">{t(h)}</p><p className="text-muted">{t(b)}</p></div></li>)}</ul>;
 }
 
-const RARITY_TONE: Record<string, string> = { common: "muted", rare: "info", epic: "lilac", legendary: "warn" };
-/** The same three groups as the pet's own page. */
-const CATS: [string, string, string[]][] = [["care", "Care", ["food", "toy", "powerup"]], ["wardrobe", "Wardrobe", ["hat", "accessory", "breed"]], ["room", "Room", ["decor"]], ["all", "All", []]];
-
-const inCat = (i: any, k: string) => k === "all" || !!CATS.find(([c]) => c === k)?.[2].includes(i.category);
-
-export function Shop() { const t = useT();
-  const shop = useShop(); const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.get("/pet") });
-  const [cat, setCat] = useState("care"); const [confirm, setConfirm] = useState<any>(null); const [busy, setBusy] = useState(false);
-  const qc = useQueryClient(); const toast = useToast();
-  const reqId = useRef<string>("");
-  const buy = async () => {
-    if (!confirm) return;
-    setBusy(true);
-    try {
-      const r = await api.post("/shop/buy", { item_code: confirm.code, request_id: reqId.current });
-      toast.ok(r.duplicate ? "Already bought — no extra coins taken." : t("Bought {name}!", { name: t(confirm.name) }));
-      setConfirm(null);
-      qc.invalidateQueries({ queryKey: ["shop"] }); qc.invalidateQueries({ queryKey: ["pet"] }); qc.invalidateQueries({ queryKey: ["me"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
-    } catch (e) { toast.err(e); } finally { setBusy(false); }
-  };
-  const open = (it: any) => { reqId.current = (crypto as any).randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`; setConfirm(it); };
-  return (
-    <Query q={shop}>{(s: any) => {
-      const list = s.items.filter((i: any) => i.available && i.price !== null && inCat(i, cat) && !i.species_mismatch);
-      const count = (k: string) => s.items.filter((i: any) => i.available && i.price !== null && inCat(i, k) && !i.species_mismatch).length;
-      return (
-        <div className="flex flex-col gap-3">
-          <div className="relative flex shrink-0 items-center justify-between gap-3 overflow-hidden rounded-[1.375rem] bg-sky-soft px-6 py-3.5">
-            <div className="pointer-events-none absolute bottom-0 right-44 hidden items-end gap-5 lg:flex" aria-hidden="true">{["room/house_wood", "food/kibble", "wave/ginger", "food/treats", "toy/yarn"].map((k) => <Art key={k} k={k} className={k.startsWith("wave") ? "w-32" : "mb-1 hidden h-14 w-auto min-[1400px]:block"} />)}</div>
-            <div className="relative" data-tour="page-header">
-              <Link to="/pet" className="link inline-flex items-center gap-1 text-xs"><Icon name="back" size={11} />{pet.data?.pet?.name ? t("Back to {name}", { name: pet.data.pet.name }) : t("Back to your pet")}</Link>
-              <h1 className="h1">{t("Pet shop")}</h1>
-              <p className="text-sm text-muted">{t("Spend coins you've earned from learning. Coins can't be bought.")}</p>
-            </div>
-            <span className="hud relative bg-butter-soft !h-12 !px-4 !text-2xl" data-tour="shop-wallet" aria-label={t("{n} coins", { n: s.coins })}><Coin size={22} /> {s.coins}</span>
-          </div>
-          <nav aria-label={t("Shop sections")} data-tour="shop-cats" className="card flex gap-1 overflow-x-auto p-1.5 no-scrollbar">
-              {CATS.filter(([k]) => count(k)).map(([k, l]) => (
-                <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${cat === k ? "bg-primary text-primary-on shadow-[0_2px_0_rgb(var(--primary-ink))]" : "text-muted hover:bg-sunken hover:text-ink"}`}>
-                  {t(l)}<span className={`num text-xs ${cat === k ? "text-white/80" : "text-faint"}`}>{count(k)}</span>
-                </button>))}
-          </nav>
-          <div data-tour="shop-grid">
-              {list.length === 0 ? <Empty title="Nothing here right now" /> : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))]">
-                  {list.map((it: any) => {
-                    const have = !it.consumable && it.owned > 0;
-                    const short = it.price > s.coins;
-                    return (
-                      <div key={it.code} className={`card lift flex flex-col items-center p-3 text-center ${it.locked ? "opacity-60" : ""}`}>
-                        <div className="flex w-full items-center justify-between"><Chip tone={RARITY_TONE[it.rarity] ?? "muted"} className="text-xs capitalize">{t(it.rarity)}</Chip>{it.season && <Chip tone="peach" className="text-xs capitalize">{t(it.season)}</Chip>}</div>
-                        <div className="my-1.5 grid h-[4.5rem] w-full place-items-center rounded-xl bg-sunken"><ItemThumb item={it} size={56} /></div>
-                        <div className="text-sm font-semibold leading-tight">{t(it.name)}</div>
-                        <div className="mb-2 text-xs text-muted">{it.consumable && it.owned ? t("You have {n}", { n: it.owned }) : it.category === "food" ? t("+{n} food", { n: it.effect.hunger }) : it.category === "toy" ? t("+{n} fun", { n: it.effect.happiness }) : it.room_slot ? `${t("Room")} · ${t(ROOM_SLOT_LABEL[it.room_slot] ?? it.room_slot)}` : " "}</div>
-                        {have ? <span className="chip bg-success-soft text-success-ink mt-auto"><Icon name="check" size={11} />{t("Owned")}</span>
-                          : it.locked ? <span className="chip mt-auto bg-sunken text-muted"><Icon name="lock" size={12} /> {t("Level {n}", { n: it.level })}</span>
-                          : <button className={`btn btn-sm btn-soft mt-auto w-full ${short ? "" : "!border-primary/40"}`} disabled={short} onClick={() => open(it)} title={short ? t("You need {n} more coins", { n: it.price - s.coins }) : undefined}><Coin size={13} /> <span className="num text-sm">{it.price}</span></button>}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-          </div>
-          <Modal open={!!confirm} onClose={() => setConfirm(null)} title={t("Buy {name}?", { name: t(confirm?.name ?? "") })} footer={<><button className="btn btn-ghost" onClick={() => setConfirm(null)}>{t("Cancel")}</button><button className="btn btn-primary" disabled={busy} onClick={buy}>{busy ? t("Buying…") : <>{t("Buy for")} <Coin /> {confirm?.price}</>}</button></>}>
-            {confirm && <div className="flex items-center gap-4"><span className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-sunken"><ItemThumb item={confirm} size={80} /></span><p>{t("You'll have {n} coins left.", { n: s.coins - confirm.price })}{confirm.category === "breed" ? ` ${t("You can switch your pet to this look in the wardrobe.")}` : confirm.room_slot ? ` ${t("Place it from the Room tab in your pet's home.")}` : ""}</p></div>}
-          </Modal>
-        </div>
-      );
-    }}</Query>
-  );
-}
-
 export function Adopt() { const t = useT();
   const meta = useQuery({ queryKey: ["pet"], queryFn: () => api.get("/pet") });
   const { user, refresh } = useAuth(); const nav = useNavigate(); const toast = useToast();
@@ -322,7 +249,8 @@ export function Adopt() { const t = useT();
             {step === 1 && <>{t("Lovely choice! What will you call them, and what are they like?")}</>}
             {step === 2 && <>{t("Ready? Learning earns coins for food, toys and furniture. Your pet gets hungry every day, so drop by to feed it.")}</>}
           </div></div>
-          {step === 0 && <LookGrid breeds={breeds} value={f.breed} onPick={(b) => setF({ ...f, species: speciesOf(b), breed: b })} />}
+          {step === 0 && <><p className="flex items-start gap-2.5 rounded-2xl bg-butter-soft px-4 py-3 text-sm text-butter-ink"><Icon name="info" size={18} className="mt-0.5 shrink-0" /><span>{t("Choose carefully: a cat stays a cat and a dog stays a dog. Later you can buy other breeds of the same animal, but you can't swap.")}</span></p>
+            <LookGrid breeds={breeds} value={f.breed} onPick={(b) => setF({ ...f, species: speciesOf(b), breed: b })} /></>}
           {step === 1 && (
             <div className="grid gap-5 sm:grid-cols-[180px_1fr]">
               <div className="flex justify-center"><PetSprite look={{ breed: f.breed }} anim="sitting" size={170} /></div>
@@ -337,6 +265,7 @@ export function Adopt() { const t = useT();
             <div className="text-center">
               <div className="flex justify-center"><PetSprite look={{ breed: f.breed }} anim="celebrating" size={190} /></div>
               <p className="font-display font-extrabold mt-2 text-3xl">{f.name}</p><p className="text-muted capitalize">{t(f.personality)} · {t(LOOKS[f.breed] ?? "")}</p>
+              <p className="mt-2 text-sm">{t(f.species === "dog" ? "{name} will always be a dog. You can't change this after adopting." : "{name} will always be a cat. You can't change this after adopting.", { name: f.name })}</p>
             </div>
           )}
           <div className="mt-6 flex justify-between">

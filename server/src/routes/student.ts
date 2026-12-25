@@ -11,7 +11,7 @@ import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";
 import { applyNeeds, addBond, drinkWater, freeBowl, pausePet, petFed, petView, petEvent, resumePet, RULES } from "../services/pets.js";
-import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FIXED_SLOTS, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, needsNewLook, roomSlot, speciesOf, wearSlot } from "../services/catalog.js";
+import { BREEDS, PERSONALITIES, SPECIES, DEFAULT_ROOM, FIXED_SLOTS, FREE_DEFAULTS, ROOM_SLOTS, catalog, item, needsNewLook, roomSlot, speciesOf, suits, wearSlot } from "../services/catalog.js";
 import { studentTopics, attendanceSummary } from "../services/progress.js";
 import { audit } from "../lib/audit.js";
 
@@ -232,12 +232,13 @@ student.patch("/pet", h(async (req) => {
   if (!p) throw notFound("Adopt a pet first.");
   const b = parse(z.object({ name: z.string().trim().min(1).max(20).optional(), breed: z.string().optional(), personality: z.enum(PERSONALITIES).optional() }), req.body);
   if (b.breed && needsNewLook(b.breed)) throw badRequest("Choose a breed for that animal.");
+  // The animal is chosen once, at adoption. Only a pet whose animal no longer exists (the old rabbits) may become either.
+  if (b.breed && speciesOf(b.breed) !== p.species && (SPECIES as readonly string[]).includes(p.species)) throw badRequest("Your pet's species can't be changed.");
   if (b.breed && needsNewLook(p.breed)) { // the old look is gone, so the new one is free
     await run("INSERT INTO inventory (student_id, item_code, qty, acquired_at) VALUES (?,?,1,?) ON CONFLICT DO NOTHING", [id, b.breed, nowIso()]);
   } else if (b.breed && b.breed !== p.breed) {
     const s = (await getSettings()).pets;
     if (!s.allowBreedSwitch) throw badRequest("Changing your pet's look is turned off at your centre.");
-    if (s.lockSpecies && speciesOf(b.breed) !== p.species) throw badRequest("Your pet's species can't be changed.");
     if (!await one("SELECT 1 FROM inventory WHERE student_id=? AND item_code=?", [id, b.breed])) throw badRequest("Unlock that look in the shop first.");
   }
   await run("UPDATE pets SET name=COALESCE(?, name), breed=COALESCE(?, breed), species=COALESCE(?, species), personality=COALESCE(?, personality) WHERE student_id=?", [b.name ?? null, b.breed ?? null, b.breed ? speciesOf(b.breed) : null, b.personality ?? null, id]);
@@ -318,14 +319,12 @@ student.get("/shop", h(async (req) => {
   const st = await statsFor(id);
   const owned = new Map((await inventoryFor(id)).map((i) => [i.item_code, i.qty]));
   const pet = await one<any>("SELECT species FROM pets WHERE student_id=?", [id]);
-  return {
-    coins: st.coins, level: st.level,
-    items: await mapAsync((await catalog()), async (i) => ({
-          ...i, owned: owned.get(i.code) ?? 0, locked: i.level > st.level, room_slot: roomSlot(i), wear_slot: wearSlot(i),
-          consumable: i.category === "food" || i.code === "streak_shield",
-          species_mismatch: i.category === "breed" && pet && speciesOf(i.code) !== pet.species && (await getSettings()).pets.lockSpecies,
-        })),
-  };
+  // What the student can buy, plus everything they own: old or other-animal things stay usable, they just aren't sold.
+  const items = (await catalog()).map((i) => ({
+    ...i, owned: owned.get(i.code) ?? 0, locked: i.level > st.level, room_slot: roomSlot(i), wear_slot: wearSlot(i),
+    consumable: i.category === "food" || i.code === "streak_shield", for_sale: i.available && (!pet || suits(i, pet.species)),
+  }));
+  return { coins: st.coins, level: st.level, items: items.filter((i) => i.for_sale || i.owned > 0) };
 }));
 student.post("/shop/buy", h(async (req) => {
   const id = req.user!.id;
@@ -338,9 +337,10 @@ student.post("/shop/buy", h(async (req) => {
   const prior = await one<any>("SELECT * FROM purchases WHERE student_id=? AND request_id=?", [id, b.request_id]);
   if (prior) return { ok: true, duplicate: true, coins: (await statsFor(id)).coins };
   if (!consumable && await one("SELECT 1 FROM inventory WHERE student_id=? AND item_code=? AND qty>0", [id, it.code])) throw badRequest("You already own this.");
-  if (it.category === "breed") {
+  if (it.for) {
     const p = await one<any>("SELECT species FROM pets WHERE student_id=?", [id]);
-    if (p && (await getSettings()).pets.lockSpecies && speciesOf(it.code) !== p.species) throw badRequest("This look is for a different animal.");
+    if (!p) throw badRequest("Adopt a pet first.");
+    if (!suits(it, p.species)) throw badRequest(it.category === "breed" ? "This look is for a different animal." : "This item is for a different animal.");
   }
   const price = it.price;
   await tx(async () => {

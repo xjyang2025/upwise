@@ -27,9 +27,18 @@ Use them with `Sticker` in `client/src/components/Scenery.tsx`. They belong on e
 ## The room
 
 - One flat, front-on room for every pet: 192 by 112 room pixels, saved at 8 times that size. Nothing is isometric.
-- Cats and dogs share the room and the whole furniture collection.
+- Cats and dogs share the room. Most furniture suits both; the pieces for one animal are marked in the catalogue (see below).
 - `client/src/lib/pet-art.ts` holds each picture's size, and where a cap, collar, badge or bow sits on each pet.
 - `RoomStage` in `client/src/components/Pet.tsx` holds where each spot is. The spots are `ROOM_SLOTS` in `server/src/services/catalog.ts`.
 
-To replace a picture, save a `.webp` with the same name and proportions. To remove an item from the shop, delete it from
-`server/src/services/catalog.json`. After changing the logo, run `node scripts/icons.mjs` to make the icons again.
+## The shop
+
+Everything students can own is in `server/src/services/catalog.json`.
+
+- `"for": "cat"` or `"for": "dog"` marks an item for one animal. Owners of the other animal don't see it and can't buy it. The animal is chosen at adoption and never changes; other breeds of it can be bought.
+- `"retired": true` takes an item off sale for good. Don't delete it: students who own one keep it and can still use it.
+- Items with price 0 are the free starter pieces. They are given to every pet and aren't listed in the shop. Both animals get the same ones.
+- Windows and pictures, Furniture, Plants and lanterns, and Pet corner sell at most 15 items each (`server/tests/shop.test.ts` checks this). Leave out dark, blurry or off-style pictures.
+- The satin bow and heart button (`wear/`) were cut from sheets supplied on 25 December 2026 and put on a clean pixel grid. The fish, bone biscuit, steak, tennis ball and yarn ball were sharpened the same way. The rights to them are not confirmed either.
+
+To replace a picture, save a `.webp` with the same name and proportions. After changing the logo, run `node scripts/icons.mjs` to make the icons again.
