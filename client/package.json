@@ -19,6 +19,7 @@
     "@tiptap/extension-underline": "^2.27.3",
     "@tiptap/react": "^2.27.3",
     "@tiptap/starter-kit": "^2.27.3",
+    "@vimeo/player": "^2.30.4",
     "bootstrap": "^5.3.9",
     "html2canvas-pro": "^2.6.9",
     "jspdf": "^4.2.1",

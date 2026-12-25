@@ -56,7 +56,8 @@ export function itemProblems(kind: string, i: any): string[] {
 /** Tidies and checks edited content in place. Returns every problem, numbered the way the teacher sees the questions. */
 export function contentProblems(type: string, c: { items: any[] }): string[] {
   const out: string[] = [];
-  if (!c.items.length) return ["Keep at least one question."];
+  // A video can be saved before its questions are written (publishing still needs one).
+  if (!c.items.length) return type === "practice" && (c as any).video ? [] : ["Keep at least one question."];
   for (const [n, i] of c.items.entries()) {
     const kind = type === "practice" ? i.kind : type;
     if (!i.id) i.id = uid("q");

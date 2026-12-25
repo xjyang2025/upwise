@@ -1,4 +1,6 @@
 // Courses, topics, classes, enrolments, lessons, attendance, calendar & timetable.
+import { videoOf } from "../lib/video.js";
+import { VIDEO_LINK_PROBLEM } from "../services/activities/video.js";
 import { Router } from "express";
 import { z } from "zod";
 import crypto from "node:crypto";
@@ -155,7 +157,8 @@ const zLink = z.string().trim().max(500).nullable().optional().transform((v) => 
   .refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), "Links must start with http:// or https://");
 /** Slides for a lesson: named links, http(s) only. */
 const zSlides = z.array(z.object({ title: z.string().trim().max(120).default(""), url: z.string().trim().max(2000).regex(/^https?:\/\/\S+$/i, "Links must start with http:// or https://") })).max(10).optional();
-const withSlides = ({ slides_json, ...l }: any) => ({ ...l, slides: parseJson<{ title: string; url: string }[]>(slides_json, []) });
+const zVideos = z.array(z.object({ title: z.string().trim().max(120).default(""), url: z.string().trim().max(2000).refine((u) => !!videoOf(u), VIDEO_LINK_PROBLEM) })).max(10).optional();
+const withLinks = ({ slides_json, videos_json, ...l }: any) => ({ ...l, slides: parseJson<{ title: string; url: string }[]>(slides_json, []), videos: parseJson<{ title: string; url: string }[]>(videos_json, []) });
 const ClassBody = z.object({
   course_id: z.string(), name: z.string().trim().min(1).max(80), teacher_id: z.string().nullable().optional(), room: zLocation, link_url: zLink,
   repeat: RepeatRule.nullable().optional(), alert_min: z.number().int().min(0).max(10080).nullable().optional(),
@@ -242,7 +245,7 @@ academics.post("/schedule/preview", staff, h((req) => {
 /**
  * Creates the lessons the class's repeat rule asks for, skipping ones that already exist; returns clash warnings.
  * With `replace`, upcoming lessons that no longer fit the schedule are removed — but only untouched ones
- * (no register, notes, slides, materials or homework); anything with work attached is kept and reported.
+ * (no register, notes, slides, videos, materials or homework); anything with work attached is kept and reported.
  */
 async function generateLessons(classId: string, replace = false): Promise<string[]> {
   const k = (await one<any>("SELECT * FROM classes WHERE id=?", [classId]))!;
@@ -269,7 +272,7 @@ async function generateLessons(classId: string, replace = false): Promise<string
     if (replace) {
       for (const l of await all<any>("SELECT * FROM lessons WHERE class_id=? AND status IN ('scheduled','cancelled') AND starts_at>? AND series_at IS NOT NULL", [classId, nowIso()])) {
         if (wanted.has(l.series_at)) continue;
-        const used = l.attendance_recorded_at || l.notes || l.slides_json || await one("SELECT 1 FROM materials WHERE lesson_id=?", [l.id]) || await one("SELECT 1 FROM assignments WHERE lesson_id=?", [l.id]);
+        const used = l.attendance_recorded_at || l.notes || l.slides_json || l.videos_json || await one("SELECT 1 FROM materials WHERE lesson_id=?", [l.id]) || await one("SELECT 1 FROM assignments WHERE lesson_id=?", [l.id]);
         if (used) warnings.push(`${l.starts_at.slice(0, 10)}: “${l.title}” no longer fits the schedule but has work attached, so it was kept.`);
         else await run("DELETE FROM lessons WHERE id=?", [l.id]);
       }
@@ -340,14 +343,14 @@ academics.get("/lessons", h(async (req) => {
   if (!ids.length) return [];
   return (await all<any>(`SELECT l.*, k.name class_name, k.course_id, c.name course_name, c.colour, t.title topic_title FROM lessons l JOIN classes k ON k.id=l.class_id JOIN courses c ON c.id=k.course_id
     LEFT JOIN topics t ON t.id=l.topic_id WHERE l.class_id IN (${ids.map(() => "?").join(",")}) AND l.starts_at >= ? AND l.starts_at < ? ORDER BY l.starts_at`,
-    [...ids, q.from ?? "0000", q.to ?? "9999"])).map(withSlides);
+    [...ids, q.from ?? "0000", q.to ?? "9999"])).map(withLinks);
 }));
 
 academics.get("/lessons/:id", h(async (req) => {
   const row = await one<any>(`SELECT l.*, k.name class_name, k.course_id, k.teacher_id, c.name course_name, c.colour, t.title topic_title, t.objectives topic_objectives FROM lessons l JOIN classes k ON k.id=l.class_id
     JOIN courses c ON c.id=k.course_id LEFT JOIN topics t ON t.id=l.topic_id WHERE l.id=?`, [req.params.id]);
   if (!row || !(await scopeClassIds(req)).includes(row.class_id)) throw notFound("Lesson not found.");
-  const l = withSlides(row);
+  const l = withLinks(row);
   const u = req.user!;
   const materials = await all<any>("SELECT id, title, kind, created_at FROM materials WHERE lesson_id=? AND (visible=1 OR ?)", [l.id, isStaff(u) ? 1 : 0]);
   const assignments = await all<any>(`SELECT a.id, a.title, a.kind, a.due_at, a.status FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id AND ac.class_id=? WHERE a.lesson_id=? ${isStaff(u) ? "" : "AND a.status='published'"}`, [l.class_id, l.id]);
@@ -363,7 +366,7 @@ academics.get("/lessons/:id", h(async (req) => {
 
 const LessonBody = z.object({
   title: z.string().trim().min(1).max(120), topic_id: z.string().nullable().optional(), starts_at: zDate, duration_min: z.number().int().min(10).max(600).optional(),
-  room: zLocation, link_url: zLink, objectives: z.string().max(2000).nullable().optional(), notes: z.string().max(5000).nullable().optional(), slides: zSlides, force: z.boolean().optional(),
+  room: zLocation, link_url: zLink, objectives: z.string().max(2000).nullable().optional(), notes: z.string().max(5000).nullable().optional(), slides: zSlides, videos: zVideos, force: z.boolean().optional(),
 });
 academics.post("/classes/:id/lessons", staff, h(async (req) => {
   const k = await one<any>("SELECT * FROM classes WHERE id=?", [req.params.id]);
@@ -373,7 +376,7 @@ academics.post("/classes/:id/lessons", staff, h(async (req) => {
   const cs = await findConflicts(k.teacher_id, b.room ?? k.room, start.toISOString(), end.toISOString(), null);
   if (cs.length && !b.force) throw conflict("This lesson clashes with another booking.", { conflicts: cs });
   const id = uid("l_");
-  await insert("lessons", { id, class_id: k.id, topic_id: b.topic_id ?? null, title: b.title, starts_at: start.toISOString(), ends_at: end.toISOString(), room: b.room ?? k.room, link_url: b.link_url ?? k.link_url ?? null, objectives: b.objectives, notes: b.notes, slides_json: b.slides?.length ? JSON.stringify(b.slides) : null, status: "scheduled" });
+  await insert("lessons", { id, class_id: k.id, topic_id: b.topic_id ?? null, title: b.title, starts_at: start.toISOString(), ends_at: end.toISOString(), room: b.room ?? k.room, link_url: b.link_url ?? k.link_url ?? null, objectives: b.objectives, notes: b.notes, slides_json: b.slides?.length ? JSON.stringify(b.slides) : null, videos_json: b.videos?.length ? JSON.stringify(b.videos) : null, status: "scheduled" });
   await audit(req, "lesson.create", "lesson", id, { conflicts: cs });
   return { id, conflicts: cs };
 }));
@@ -387,8 +390,9 @@ academics.patch("/lessons/:id", staff, h(async (req) => {
   const l = await one<any>("SELECT l.*, k.teacher_id FROM lessons l JOIN classes k ON k.id=l.class_id WHERE l.id=?", [req.params.id]);
   if (!l || !await teachesClass(req.user!, l.class_id)) throw forbidden();
   const b = parse(LessonBody.partial().extend({ status: z.enum(["scheduled", "completed", "cancelled"]).optional(), cancel_reason: z.string().max(200).nullable().optional() }), req.body);
-  const patch: any = { ...b }; delete patch.force; delete patch.duration_min; delete patch.slides;
+  const patch: any = { ...b }; delete patch.force; delete patch.duration_min; delete patch.slides; delete patch.videos;
   if (b.slides) patch.slides_json = b.slides.length ? JSON.stringify(b.slides) : null;
+  if (b.videos) patch.videos_json = b.videos.length ? JSON.stringify(b.videos) : null;
   if (b.starts_at || b.duration_min) {
     const start = new Date(b.starts_at ?? l.starts_at), dur = b.duration_min ?? (new Date(l.ends_at).getTime() - new Date(l.starts_at).getTime()) / 60_000;
     const end = new Date(start.getTime() + dur * 60_000);

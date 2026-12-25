@@ -10,6 +10,8 @@ import { audit } from "../lib/audit.js";
 import { ACTIVITY_TYPES, TYPE_LABEL, generateActivity, GenerationError, rebuildDerived, type ActivityType } from "../services/activities/generate.js";
 import { studentView, scoreAttempt, itemQuestion, decodeAnswers, hintFor } from "../services/activities/play.js";
 import { contentProblems } from "../services/activities/validate.js";
+import { normaliseVideo, videoOn, VIDEO_LINK_PROBLEM } from "../services/activities/video.js";
+import { videoOf } from "../lib/video.js";
 import { lockedItemIds, normaliseSections, passPctOf, scoreSection, sectionMeta, sectionsOf, unlockedIds } from "../services/activities/sections.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { materialText } from "./content.js";
@@ -22,6 +24,9 @@ import { importQuestions, adaptItem, kindLabel } from "../services/activities/im
 import { activityToKeyItems } from "../services/activities/convert.js";
 import { canSubmit, recordActivity, settleActivity, workStartedFor } from "../services/work.js";
 
+/** SQL: whether activity x has a video (see services/activities/video.ts). */
+const HAS_VIDEO = "(x.type='practice' AND jsonb_typeof(x.content_json::jsonb->'video')='object')";
+const labelOf = (type: string, video: unknown) => (video ? "Video" : TYPE_LABEL[type as ActivityType]);
 export const activities = Router();
 const staff = requireRole("teacher", "admin");
 
@@ -55,13 +60,14 @@ activities.post("/activities/generate", staff, h(async (req) => {
 
 // Teacher writes the questions themselves: an empty draft they fill in the editor.
 activities.post("/activities", staff, h(async (req) => {
-  const b = parse(z.object({ course_id: z.string(), topic_id: z.string().nullable().optional(), type: z.enum(ACTIVITY_TYPES), title: z.string().trim().max(160).optional(),
+  const b = parse(z.object({ course_id: z.string(), topic_id: z.string().nullable().optional(), type: z.enum(ACTIVITY_TYPES), title: z.string().trim().max(160).optional(), video_url: z.string().trim().max(2000).optional(),
     difficulty: z.enum(["easy", "medium", "hard"]).default("medium"), purpose: z.enum(["practice", "revision", "challenge", "homework"]).default("homework") }), req.body);
   if (!await teachesCourse(req.user!, b.course_id)) throw forbidden("Choose a course you teach.");
+  if (b.video_url !== undefined && (b.type !== "practice" || !videoOf(b.video_url))) throw badRequest(VIDEO_LINK_PROBLEM);
   const id = uid("x_");
   await insert("activities", {
-    id, course_id: b.course_id, topic_id: b.topic_id ?? null, material_id: null, title: b.title || TYPE_LABEL[b.type], type: b.type, purpose: b.purpose, difficulty: b.difficulty,
-    status: "draft", content_json: JSON.stringify({ items: [] }), settings_json: JSON.stringify(b.type === "practice" ? { feedback: "end" } : {}), generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
+    id, course_id: b.course_id, topic_id: b.topic_id ?? null, material_id: null, title: b.title || labelOf(b.type, b.video_url), type: b.type, purpose: b.purpose, difficulty: b.difficulty,
+    status: "draft", content_json: JSON.stringify({ items: [], ...(b.video_url ? { video: { url: b.video_url, title: "" } } : {}) }), settings_json: JSON.stringify(b.type === "practice" ? { feedback: "end" } : {}), generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
   });
   await audit(req, "activity.create", "activity", id, { type: b.type, manual: true });
   return { id };
@@ -111,21 +117,21 @@ activities.get("/activities", h(async (req) => {
   if (u.role === "student") {
     const cls = await studentClassIds(u.id);
     if (!cls.length) return [];
-    return await mapAsync((await all<any>(`SELECT DISTINCT x.id, x.title, x.type, x.purpose, x.difficulty, x.course_id, x.topic_id, c.name course_name, c.colour, t.title topic_title, ac.due_at, x.published_at
+    return await mapAsync((await all<any>(`SELECT DISTINCT x.id, x.title, x.type, x.purpose, x.difficulty, x.course_id, x.topic_id, ${HAS_VIDEO} video, c.name course_name, c.colour, t.title topic_title, ac.due_at, x.published_at
       FROM activities x JOIN activity_classes ac ON ac.activity_id=x.id JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id
       WHERE x.status='published' AND ac.class_id IN (${cls.map(() => "?").join(",")}) ${q.course_id ? "AND x.course_id=?" : ""} ORDER BY x.published_at DESC`, [...cls, ...(q.course_id ? [q.course_id] : [])])), async (x) => {
             const best = await one<any>("SELECT MAX(score) best, MAX(max_score) max_score, COUNT(*) n FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NOT NULL", [x.id, u.id]);
-            return { ...x, label: TYPE_LABEL[x.type as ActivityType], attempts: best?.n ?? 0, best: best?.best ?? null, max: best?.max_score ?? null };
+            return { ...x, label: labelOf(x.type, x.video), attempts: best?.n ?? 0, best: best?.best ?? null, max: best?.max_score ?? null };
           });
   }
   const courses = u.role === "admin" ? null : (await all<any>("SELECT DISTINCT course_id FROM classes WHERE teacher_id=? AND archived=0", [u.id])).map((r) => r.course_id);
   if (courses && !courses.length) return [];
-  return (await all<any>(`SELECT x.id, x.title, x.type, x.purpose, x.difficulty, x.status, x.course_id, x.topic_id, x.material_id, x.generated_by, x.error, x.created_at, x.updated_at, x.published_at,
+  return (await all<any>(`SELECT x.id, x.title, x.type, x.purpose, x.difficulty, x.status, x.course_id, x.topic_id, x.material_id, x.generated_by, x.error, x.created_at, x.updated_at, x.published_at, ${HAS_VIDEO} video,
     c.name course_name, c.colour, t.title topic_title, m.title material_title, (SELECT COUNT(DISTINCT student_id) FROM activity_attempts WHERE activity_id=x.id AND finished_at IS NOT NULL) players
     FROM activities x JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id LEFT JOIN materials m ON m.id=x.material_id
     WHERE x.status!='archived' ${courses ? `AND x.course_id IN (${courses.map(() => "?").join(",")})` : ""} ${q.course_id ? "AND x.course_id=?" : ""} ${q.status ? "AND x.status=?" : ""} ${q.material_id ? "AND x.material_id=?" : ""}
     ORDER BY x.updated_at DESC`, [...(courses ?? []), ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : []), ...(q.material_id ? [q.material_id] : [])]))
-    .map((x) => ({ ...x, label: TYPE_LABEL[x.type as ActivityType] }));
+    .map((x) => ({ ...x, label: labelOf(x.type, x.video) }));
 }));
 
 activities.get("/activities/:id", h(async (req) => {
@@ -134,11 +140,12 @@ activities.get("/activities/:id", h(async (req) => {
   if (u.role === "student") {
     const attempts = await all<any>("SELECT id, started_at, finished_at, score, max_score, time_spent_sec FROM activity_attempts WHERE activity_id=? AND student_id=? ORDER BY started_at DESC LIMIT 10", [x.id, u.id]);
     const s = parseJson<any>(x.settings_json, {}), content = parseJson<any>(x.content_json, { items: [] });
-    return { id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: s.timeLimitMin ?? null },
+    return { id: x.id, title: x.title, type: x.type, label: labelOf(x.type, videoOn(x.type, content)), video: !!videoOn(x.type, content), purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: s.timeLimitMin ?? null },
       instructions: s.instructions ?? null, count: content.items?.length ?? 0, sections: sectionMeta(x.type, content, []).map(({ locked: _l, passed: _p, ...m }) => m), passPct: passPctOf(x.type, content), attempts };
   }
   const settings = parseJson<any>(x.settings_json, {});
-  return { ...x, label: TYPE_LABEL[x.type as ActivityType], content: parseJson(x.content_json, { items: [] }), settings, notes: settings.notes ?? [],
+  const content = parseJson<any>(x.content_json, { items: [] });
+  return { ...x, label: labelOf(x.type, videoOn(x.type, content)), content, settings, notes: settings.notes ?? [],
     locked: !!await one("SELECT 1 FROM activity_attempts WHERE activity_id=? AND finished_at IS NOT NULL", [x.id]),
     classes: await all<any>("SELECT ac.class_id, ac.due_at, k.name FROM activity_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.activity_id=?", [x.id]),
     available_classes: await filterAsync((await all<any>("SELECT id, name FROM classes WHERE course_id=? AND archived=0", [x.course_id])), async (k) => await teachesClass(u, k.id)),
@@ -178,7 +185,7 @@ activities.patch("/activities/:id", staff, h(async (req) => {
   let content = b.content, dropped: string[] = [];
   if (content) {
     validateContent(x.type, content);
-    try { content = normaliseSections(x.type, content, () => uid("s")); } catch (e: any) { throw badRequest(e.message); }
+    try { content = normaliseSections(x.type, normaliseVideo(x.type, content), () => uid("s")); } catch (e: any) { throw badRequest(e.message); }
     const r = rebuildDerived(x.type, content, b.difficulty ?? x.difficulty); content = r.content; dropped = r.dropped;
   }
   const settings = parseJson<any>(x.settings_json, {});
@@ -218,7 +225,7 @@ activities.post("/activities/:id/publish", staff, h(async (req) => {
   });
   // Students are told unless the teacher publishes quietly (e.g. getting things ready in advance).
   if (b.notify !== false) for (const c of b.classes) for (const s of await all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [c.class_id]))
-    await notify(s.student_id, "activity", `New activity: ${x.title}`, TYPE_LABEL[x.type as ActivityType], `/play/${x.id}`, `act:${x.id}`);
+    await notify(s.student_id, "activity", `New activity: ${x.title}`, labelOf(x.type, videoOn(x.type, parseJson(x.content_json, {}))), `/play/${x.id}`, `act:${x.id}`);
   await audit(req, "activity.publish", "activity", x.id, { classes: b.classes.map((c) => c.class_id), notify: b.notify !== false });
   return { ok: true };
 }));
@@ -410,7 +417,12 @@ activities.put("/activities/:id/progress", requireRole("student"), h(async (req)
 /** The student's view of the questions they can reach, with the level each sits in. */
 function playView(type: string, content: any, seedKey: string, passed: string[]) {
   const secs = sectionsOf(type, content);
-  if (!secs.length) return studentView(type, content, seedKey);
+  if (!secs.length) {
+    const view = studentView(type, content, seedKey), video = videoOn(type, content);
+    if (!video) return view;
+    const at = new Map(content.items.map((i: any) => [i.id, i.at ?? null]));
+    return { ...view, video, items: view.items.map((v: any) => ({ ...v, at: at.get(v.id) })) };
+  }
   const locked = lockedItemIds(type, content, passed);
   const items = content.items.filter((i: any) => !locked.has(i.id));
   const view = studentView(type, { ...content, items }, seedKey);
