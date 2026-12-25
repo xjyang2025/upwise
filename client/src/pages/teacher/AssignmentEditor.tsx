@@ -173,7 +173,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
             {essay && Number(v) > 0 && <div className="w-28"><Field label="Grace (min)"><input className="input" type="number" min={0} value={f.essay.grace_min ?? 0} onChange={(e) => setE("grace_min", e.target.value)} /></Field></div>}
             <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label={t("Quick choices")}>{["", 15, 30, 45, 60].map((n) => <button key={n} type="button" aria-pressed={String(v) === String(n)} className={`btn btn-sm ${String(v) === String(n) ? "btn-primary" : "btn-soft"}`} onClick={() => put(n)}>{n ? t("{n} min", { n }) : t("No limit")}</button>)}</div>
           </div>
-          <p className="mt-2 text-sm text-muted">{Number(v) > 0 ? t("The clock starts when a student presses Start and keeps running if they close the page. When it ends, whatever they have done is handed in by itself.") : t("Students can take as long as they like until it's due.")}</p>
+          <p className="mt-2 text-sm text-muted">{Number(v) > 0 ? t("The clock starts when a student presses Start and keeps running if they close the page. When it ends, whatever they have done is handed in by itself, blanks included. Handing in earlier still needs everything finished.") : t("Students can take as long as they like until it's due.")}</p>
           {essay && Number(v) > 0 && <label className="mt-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.essay.allow_pause} onChange={(e) => setE("allow_pause", e.target.checked)} /> {t("Allow pausing")}</label>}
         </Section>); })()}
       </div>

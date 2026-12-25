@@ -342,6 +342,10 @@ function BlankList({ q, children }: { q: Answers; children?: React.ReactNode }) 
               </div>
   );
 }
+/** Blanks only stop an early hand-in. When the clock runs out the work goes in as it is. */
+function BlanksAtTimeUp() { const t = useT();
+  return <p className="mt-1.5 text-xs text-muted">{t("Not sure of an answer? Keep going. When the time ends, your work is handed in even with blanks.")}</p>;
+}
 const BAR = "sticky bottom-[4.5rem] lg:bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 bg-surface p-3 pxc", BAR_EDGE = { border: "1.5px solid rgb(var(--edge-strong) / .8)" };
 
 function QuestionForm({ a, draft, preview, kept, roomy, locked }: { roomy?: boolean; a: any; draft?: Record<string, string>; preview?: boolean; kept?: any; locked: boolean }) { const t = useT();
@@ -376,7 +380,7 @@ function QuestionForm({ a, draft, preview, kept, roomy, locked }: { roomy?: bool
         <>
           <QuestionList q={q} roomy={roomy} />
           <div className={`${BAR} mt-4`} style={BAR_EDGE}>
-            {showBlank && blank.length > 0 && <BlankList q={q}>{canUpload && <p className="mt-1.5 text-xs text-muted">{t("Handing in a photo or PDF instead? Upwise can't check those for blanks, so make sure every answer is there.")}</p>}</BlankList>}
+            {showBlank && blank.length > 0 && <BlankList q={q}>{a.work && <BlanksAtTimeUp />}{canUpload && <p className="mt-1.5 text-xs text-muted">{t("Handing in a photo or PDF instead? Upwise can't check those for blanks, so make sure every answer is there.")}</p>}</BlankList>}
             <div className="flex min-w-[10rem] flex-1 items-center gap-3"><span className="text-lg font-semibold tabular-nums whitespace-nowrap">{answered}/{a.questions.length}</span><div className="flex-1 max-w-xs"><ProgressBar value={answered} max={a.questions.length} tone="sage" label="Questions answered" /></div></div>
             <button className="btn btn-primary" disabled={preview} title={preview ? "Students hand in here. Disabled in preview." : blank.length ? t("Answer every question first") : undefined} onClick={tryHandIn}>{t("Hand in")}</button>
           </div>
@@ -452,6 +456,7 @@ function MixedForm({ a, draft, preview, roomy, locked }: { a: any; draft?: any; 
         {showMissing && missing.length > 0 && <div className="w-full space-y-2">
           {others.length > 0 && <p role="alert" className="text-sm font-semibold text-warn">{t("Finish every part before handing in:")} {others.map((p) => need[p.type]).join(" · ")}</p>}
           {q.blank.length > 0 && state.questions === false && parts.some((p) => p.type === "questions") && <BlankList q={q} />}
+          {a.work && <BlanksAtTimeUp />}
         </div>}
         <div className="flex min-w-[10rem] flex-1 flex-wrap items-center gap-1.5">{parts.map((p, i) => <button key={p.type} type="button" className="btn btn-soft btn-sm" aria-label={`${i + 1}. ${t(KIND[p.type])}${state[p.type] ? `, ${t("Done")}` : ""}`} onClick={() => goTo(p.type)}><Icon name={state[p.type] ? "check" : KIND_ICON[p.type]} size={13} />{i + 1}<span className="-ml-1.5 max-sm:hidden">. {t(KIND[p.type])}</span></button>)}<SaveChip savers={[q.saver, essaySaver]} preview={preview} /></div>
         <button className="btn btn-primary" disabled={preview} title={preview ? t("Students hand in here. Disabled in preview.") : undefined} onClick={tryHandIn}>{t("Hand in")}</button>
@@ -485,7 +490,8 @@ function StartCard({ a, again, preview }: { a: any; again?: boolean; preview?: b
           <p className="text-base font-semibold">{t("You have {n} minutes once you press Start.", { n })}</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>{t("The clock keeps running even if you close the page.")}</li>
-            <li>{t("When the time ends, whatever you have done is handed in by itself.")}</li>
+            <li>{t("When the time ends, whatever you have done is handed in by itself, even if some of it is blank.")}</li>
+            {(has("questions") || a.kind === "mixed") && <li>{t("To hand in before the time ends, finish everything first.")}</li>}
             {(has("questions") || has("essay")) && <li>{t("Type your answers yourself: copy and paste are off.")}</li>}
           </ul>
           <p className="flex flex-wrap gap-1.5">{(a.kind === "mixed" ? a.parts.map((p: any) => p.type) : [a.kind]).map((k: string) => <Chip key={k} tone="info"><Icon name={KIND_ICON[k]} size={12} />{k === "questions" && count ? t(count === 1 ? "{n} question" : "{n} questions", { n: count }) : t(KIND[k])}</Chip>)}{a.hidden_materials ? <Chip><Icon name="file" size={12} />{t(a.hidden_materials === 1 ? "{n} attached file, opens when you start" : "{n} attached files, open when you start", { n: a.hidden_materials })}</Chip> : null}</p>

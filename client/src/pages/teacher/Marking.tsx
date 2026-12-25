@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, relTime } from "../../lib/format";
-import { Chip, Field, Icon, Modal, PageHeader, PxDots, Query, Section, StatusChip, useToast } from "../../components/ui";
+import { Chip, Field, Icon, Modal, Notice, PageHeader, PxDots, Query, Section, StatusChip, useToast } from "../../components/ui";
 import { FilePreview } from "../common/MaterialView";
 import { useT } from "../../lib/i18n";
 
@@ -45,6 +45,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
           <button className="btn btn-ghost btn-sm" disabled={!next} onClick={() => nav(`/teach/submissions/${next.id}`)}>{next?.name.split(" ")[0] ?? ""} ›</button>
         </>} />
       {s.status === "processing" && <div className="card flex items-center gap-3 bg-lilac-soft p-3 font-semibold"><PxDots className="bg-plum" /> {t("Reading and marking… this updates by itself.")}</div>}
+      {s.auto_submitted && s.submit_reason === "Time ran out" && s.status !== "processing" && <TimeUpNote s={s} />}
       {s.extraction_note && <div className="card bg-info-soft p-3 text-sm">{s.extraction_note}</div>}
       <div className={`grid gap-4 ${s.file ? "xl:grid-cols-2" : essayMode ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(21rem,1fr)]" : ""}`}>
         {s.file && <Section title="Student's file" icon="file" tone="sky" className="xl:sticky xl:top-20 xl:self-start"><div className="max-h-[calc(100dvh-10rem)] overflow-auto"><FilePreview fileId={s.file.id} /></div></Section>}
@@ -80,6 +81,19 @@ function MarkingView({ s }: { s: any }) { const t = useT();
       <GuardianModal open={mail} onClose={() => setMail(false)} s={s} />
     </div>
   );
+}
+
+/** Work handed in by the clock may have gaps. Say which, so a blank doesn't look like a fault. */
+function TimeUpNote({ s }: { s: any }) { const t = useT();
+  const has = (k: string) => s.assignment.kind === k || s.parts?.some((p: any) => p.type === k);
+  const blanks = s.file && !s.parts ? 0 : s.results.filter((r: any) => !String(r.student_answer ?? "").trim()).length; // an uploaded file isn't checked for blanks
+  const gaps = [
+    blanks > 0 && t(blanks === 1 ? "{n} question is blank" : "{n} questions are blank", { n: blanks }),
+    has("essay") && !String(s.text_html ?? "").replace(/<[^>]*>|&nbsp;/g, "").trim() && t("nothing was written"),
+    has("file") && !s.file && t("no file was added"),
+    s.parts?.some((p: any) => p.type === "activity" && !p.auto) && t("the activity wasn't finished"),
+  ].filter(Boolean);
+  return <Notice tone="info" icon="clock" title="Time ran out, so this was handed in as it was.">{gaps.length ? t("Left undone: {list}.", { list: gaps.join(t(", ")) }) : t("Nothing was left blank.")}</Notice>;
 }
 
 function AnswerRow({ r, released, withReason, onSaved }: { r: any; released: boolean; withReason: (fn: (reason?: string) => Promise<void>) => void; onSaved: () => void }) { const t = useT();

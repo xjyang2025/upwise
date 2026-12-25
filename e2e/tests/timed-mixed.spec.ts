@@ -140,12 +140,21 @@ test.describe.serial("timed, mixed and typed-only homework", () => {
     await expect(page.getByText("Your teacher added 5 extra minutes")).toBeVisible();
     await expect(page.getByRole("timer")).toHaveText(/^1[45]:\d\d$/);
 
+    // Blanks stop an early hand-in, but not the one at the end of the time.
+    await page.getByRole("button", { name: "Hand in", exact: true }).click();
+    await expect(page.getByText("When the time ends, your work is handed in even with blanks.")).toBeVisible();
+
     await setClock(id, 7); await page.reload();
     await page.locator('[data-q="1"] input').pressSequentially("Paris", { delay: 30 });
     await expect(page.getByText(/^Time ran out\./)).toBeVisible({ timeout: 20_000 });
     const s = (await api(page, "GET", `/assignments/${id}`)).body.submissions;
     expect(s).toHaveLength(1);
     expect([s[0].auto_submitted, s[0].answers]).toEqual([true, { 1: "Paris" }]);
+    let row: any;
+    await expect.poll(async () => { row = (await api(t, "GET", `/assignments/${id}`)).body.students.find((r: any) => r.submission?.auto_submitted); return row?.submission.status; }, { timeout: 30_000 }).toBe("ready");
+    await t.goto(`/teach/submissions/${row.submission.id}`);
+    await expect(t.getByText("Time ran out, so this was handed in as it was.")).toBeVisible();
+    await expect(t.getByText("Left undone: 1 question is blank.")).toBeVisible();
 
     // The page can be closed: the server hands the work in without it.
     const away = await make({ title: "E2E away", kind: "questions", answer_key_id: keyId });

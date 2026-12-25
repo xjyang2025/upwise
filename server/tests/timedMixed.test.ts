@@ -129,6 +129,19 @@ test("the last save as the clock reaches zero still counts, and the work goes in
   assert.equal((await sub(b, "ben")).is_late, 0);
 });
 
+test("time running out hands in blanks, which an early hand-in refuses", async () => {
+  const id = await set({ kind: "questions", answer_key_id: "key", time_limit_min: 5 });
+  await ok("ana", "POST", `/assignments/${id}/start`);
+  assert.match((await api("ana", "POST", `/assignments/${id}/submit`, { answers: {} })).body.error, /Still blank/);
+  await runOut(id); await sweepWork();
+  const s = await sub(id); await processSubmission(s.id, null);
+  const m = await ok("t1", "GET", `/submissions/${s.id}`);
+  assert.deepEqual([m.status, m.auto_submitted ? 1 : 0], ["ready", 1]);
+  assert.deepEqual(m.results.map((r: any) => [r.suggested, r.final_marks]), [["blank", 0], ["blank", 0]]);
+  await ok("t1", "POST", `/submissions/${s.id}/release`);
+  assert.equal((await sub(id)).score, 0);
+});
+
 test("a running clock lets a student finish after the due date", async () => {
   const id = await set({ kind: "questions", answer_key_id: "key", time_limit_min: 30, allow_late: false });
   await ok("ana", "POST", `/assignments/${id}/start`);
