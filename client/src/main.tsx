@@ -50,7 +50,7 @@ const Mistakes = L(() => import("./pages/student/Mistakes"));
 const Grades = L(() => import("./pages/student/Grades"));
 const Journey = L(() => import("./pages/student/Journey"));
 const PetHome = L(() => import("./pages/student/Pet"), "PetHome");
-const Shop = L(() => import("./pages/student/Pet"), "Shop");
+const Shop = L(() => import("./pages/student/Shop"), "Shop");
 const Adopt = L(() => import("./pages/student/Pet"), "Adopt");
 // teacher
 const TeachHome = L(() => import("./pages/teacher/Home"));

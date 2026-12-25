@@ -28,6 +28,8 @@ const WEAR: Record<string, (p: (typeof PETS)[string]) => { art: string; w: numbe
   acc_tag: (p) => ({ art: "wear/tag_collar", w: 92, x: p.x, y: p.neck + 12 }),
   acc_bow: (p) => ({ art: "wear/bow", w: 66, x: p.x, y: p.neck + 12 }),
   acc_star: (p) => ({ art: "home/rosette", w: 46, x: p.x + 34, y: p.neck + 34 }),
+  acc_satin: (p) => ({ art: "wear/satin_bow", w: 76, x: p.x, y: p.neck + 16 }),
+  acc_heart: (p) => ({ art: "wear/heart_button", w: 42, x: p.x, y: p.neck + 19 }),
   acc_flower: (p) => ({ art: "wear/daisy", w: 42, x: p.x + 40, y: p.top + 14 }),
 };
 /** The face for each moment. Everything else keeps the open eyes and blinks. */
@@ -90,9 +92,9 @@ export const showItems = (r: Record<string, string>) => new Map<string, RoomItem
  * The pet's room. On a phone it is wider than the screen and scrolls sideways, following the pet or the chosen spot.
  * In edit mode every piece is a button that selects its spot.
  */
-export function RoomStage({ layout, items, night = false, pet, place = "floor", edit, selected, onPick, className = "", label, fit }: {
+export function RoomStage({ layout, items, night = false, pet, place = "floor", edit, selected, onPick, className = "", label, fit, highlight }: {
   layout: Record<string, string | null | undefined>; items: Map<string, RoomItem>; night?: boolean; pet?: React.ReactNode; place?: PetPlace;
-  edit?: boolean; selected?: string | null; onPick?: (slot: string) => void; className?: string; label?: string; fit?: boolean;
+  edit?: boolean; selected?: string | null; onPick?: (slot: string) => void; className?: string; label?: string; fit?: boolean; /** Makes the piece in this spot stand out. */ highlight?: string;
 }) {
   const art = (slot: string, fallback?: string) => (layout[slot] ? (items.get(layout[slot]!)?.effect?.art as string | undefined) : undefined) ?? fallback;
   const placed = Object.entries(SPOT).flatMap(([slot, sp]) => {
@@ -114,7 +116,7 @@ export function RoomStage({ layout, items, night = false, pet, place = "floor", 
         {placed.map((p) => {
           const style: React.CSSProperties = { left: pc(p.left, W), top: pc(p.top, H), width: pc(p.w, W), height: pc(p.h, H), zIndex: p.z };
           const inner = <Art k={p.k} className="block h-full w-full" />;
-          if (!edit) return <span key={p.slot} className={`home-piece absolute at-${p.slot}`} style={style}>{inner}</span>;
+          if (!edit) return <span key={p.slot} className={`home-piece absolute at-${p.slot} ${highlight === p.slot ? "is-shown" : ""}`} style={style}>{inner}</span>;
           return <button key={p.slot} type="button" onClick={() => onPick?.(p.slot)} aria-label={p.name} title={p.name} aria-pressed={selected === p.slot} className={`home-piece is-edit absolute ${selected === p.slot ? "is-on" : ""}`} style={style}>{inner}</button>;
         })}
         {pet && <div className="home-pet absolute" style={{ left: pc(at.x - PET_PX / 2, W), width: pc(PET_PX, W), bottom: pc(H - at.y, H), zIndex: at.z }}>{pet}</div>}
@@ -124,10 +126,12 @@ export function RoomStage({ layout, items, night = false, pet, place = "floor", 
   );
 }
 
+/** Wallpaper and floors fill their thumbnail instead of floating in it. */
+export const isSurface = (art: string) => /room\/(wall_(?!clock|shelf)|floor_(?!lamp))/.test(art);
 /** Thumbnail for any shop/inventory item. */
 export function ItemThumb({ item, size = 56 }: { item: { code: string; category?: string; effect?: Record<string, any> }; size?: number; species?: string }) {
   const art = item.effect?.art ?? (PETS[item.code] ? `pet/${item.code}` : null);
-  if (art && /room\/(wall_(?!clock|shelf)|floor_(?!lamp))/.test(art)) return <img src={artUrl(art)} alt="" className="rounded-md object-cover object-left" style={{ width: size, height: size * 0.8 }} draggable={false} />;
+  if (art && isSurface(art)) return <img src={artUrl(art)} alt="" className="rounded-md object-cover object-left" style={{ width: size, height: size * 0.8 }} draggable={false} />;
   if (art) return <img src={artUrl(art)} alt="" className="object-contain" style={{ width: size, height: size }} draggable={false} />;
   return <span className="grid place-items-center text-primary-ink" style={{ width: size, height: size }}><Icon name={item.code === "streak_shield" ? "shield" : "sparkle"} size={Math.round(size * 0.6)} /></span>;
 }

@@ -97,6 +97,21 @@ test.describe("student", () => {
     await noErrors(page);
   });
 
+  test("shop: a cat owner sees no dog things, tries an item in the room and buys it", async ({ page }) => {
+    await page.goto("/pet/shop");
+    const sections = page.getByRole("navigation", { name: "Shop sections" });
+    await sections.getByRole("button", { name: /Pet corner/ }).click();
+    await expect(page.getByRole("button", { name: "Try Rose scratching post" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try Bone-roof kennel" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Try Double bowls" }).click();
+    const box = page.getByRole("dialog", { name: "Double bowls" });
+    await expect(box.getByRole("img", { name: "Double bowls in the room" })).toBeVisible();
+    await box.getByRole("button", { name: /Buy for/ }).click();
+    await expect(box).toHaveCount(0);
+    await expect(page.locator(".card", { hasText: "Double bowls" }).getByText("Yours")).toBeVisible();
+    await noErrors(page);
+  });
+
   test("activity: finishing too fast earns no reward", async ({ page }) => {
     const acts = (await api(page, "GET", "/activities")).body as any[];
     expect(acts.length).toBeGreaterThan(0);

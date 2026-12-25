@@ -1,14 +1,14 @@
 # Testing report
 
-Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). The type-checks, build, unit tests, end-to-end run and layout check are from that date. The other rows are from earlier runs and say what was checked then.
+Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Playwright 1.63). The type-checks, build, unit tests, end-to-end run and layout check are from that date. The other rows are from earlier runs and say what was checked then.
 
 | Suite | Command | Result |
 |---|---|---|
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, job recovery) | `npm test` (with `DATABASE_URL` set) | **117 / 117 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **62 pass, 1 skipped** because it needs an AI key (about 2.5 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **156 / 156 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **77 pass, 1 skipped** because it needs an AI key (about 4 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -35,6 +35,13 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - Spacing and symbol variants are not marked wrong (`-1<x<4`, `−1 < x < 4`, `x≤3`).
 - Rewritten inequalities, and answers with the right numbers written in words (e.g. "x between -1 and 4"), go to the teacher instead of being marked wrong.
 - Reads labelled student answers from extracted text.
+
+**Pet shop**
+
+- Each room section sells at most 15 items, and free starter pieces aren't sold.
+- Cat owners don't see and can't buy dog things, and the other way round. Both have food and a toy to buy.
+- A pet's animal can't be changed, also when its old look is gone. Another breed of it can be bought and worn.
+- Items taken off sale can't be bought, but students who own one can still wear it, feed it or place it.
 
 **Activities**
 

@@ -87,8 +87,8 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "s-shop", role: "student", path: "/pet/shop", match: /^\/pet\/shop$/, title: "Pet shop", summary: "Spend coins on food, outfits and furniture.", icon: "bag", steps: [
     { target: "shop-wallet", title: "Your coins", body: "Coins come from homework, practice and daily missions." },
-    { target: "shop-cats", title: "Browse by type", body: "Food and toys for care, looks, collars and badges for the wardrobe, and furniture for the room." },
-    { target: "shop-grid", title: "Buy something", body: "Tap Buy on an item. It goes straight into your pet's room or wardrobe." },
+    { target: "shop-cats", title: "Browse by type", body: "Tap a picture to see food and toys, things to wear, or furniture for the room." },
+    { target: "shop-grid", title: "Try it, then buy it", body: "Tap an item to see it in your room or on your pet. If you like it, buy it with your coins." },
   ] },
   { id: "s-calendar", role: "student", path: "/calendar", match: /^\/calendar$/, title: "Calendar", summary: "Your lessons and deadlines.", icon: "calendar", steps: [
     { target: "cal-views", title: "Month, week or day", body: "Switch views and step through dates with the arrows." },

@@ -8,7 +8,8 @@
   "effect": {
    "art": "wear/cap"
   },
-  "name": "Paw cap"
+  "name": "Paw cap",
+  "retired": true
  },
  {
   "code": "acc_bell",
@@ -19,7 +20,8 @@
   "effect": {
    "art": "wear/bell_collar"
   },
-  "name": "Bell collar"
+  "name": "Bell collar",
+  "retired": true
  },
  {
   "code": "acc_flower",
@@ -30,7 +32,8 @@
   "effect": {
    "art": "wear/daisy"
   },
-  "name": "Daisy clip"
+  "name": "Daisy clip",
+  "retired": true
  },
  {
   "code": "acc_star",
@@ -44,6 +47,28 @@
   "name": "Star rosette"
  },
  {
+  "code": "acc_satin",
+  "category": "accessory",
+  "price": 130,
+  "rarity": "rare",
+  "level": 3,
+  "effect": {
+   "art": "wear/satin_bow"
+  },
+  "name": "Satin bow"
+ },
+ {
+  "code": "acc_heart",
+  "category": "accessory",
+  "price": 70,
+  "rarity": "common",
+  "level": 1,
+  "effect": {
+   "art": "wear/heart_button"
+  },
+  "name": "Heart button"
+ },
+ {
   "code": "acc_tag",
   "category": "accessory",
   "price": 80,
@@ -52,7 +77,8 @@
   "effect": {
    "art": "wear/tag_collar"
   },
-  "name": "Red tag collar"
+  "name": "Red tag collar",
+  "retired": true
  },
  {
   "code": "acc_bow",
@@ -63,7 +89,8 @@
   "effect": {
    "art": "wear/bow"
   },
-  "name": "Pink bow"
+  "name": "Pink bow",
+  "retired": true
  },
  {
   "code": "food_carrot",
@@ -77,7 +104,8 @@
    "energy": 5,
    "art": "food/banana"
   },
-  "name": "Banana"
+  "name": "Banana",
+  "retired": true
  },
  {
   "code": "food_fish",
@@ -91,7 +119,8 @@
    "energy": 0,
    "art": "food/fish"
   },
-  "name": "Fish"
+  "name": "Fish",
+  "for": "cat"
  },
  {
   "code": "food_cookie",
@@ -105,7 +134,8 @@
    "energy": 0,
    "art": "food/bone"
   },
-  "name": "Bone biscuit"
+  "name": "Bone biscuit",
+  "for": "dog"
  },
  {
   "code": "food_onigiri",
@@ -119,7 +149,8 @@
    "energy": 5,
    "art": "food/kibble"
   },
-  "name": "Bag of kibble"
+  "name": "Bag of kibble",
+  "retired": true
  },
  {
   "code": "food_berries",
@@ -133,7 +164,8 @@
    "energy": 10,
    "art": "food/treats"
   },
-  "name": "Box of treats"
+  "name": "Box of treats",
+  "retired": true
  },
  {
   "code": "food_cake",
@@ -160,7 +192,8 @@
    "energy": 15,
    "art": "toy/ball"
   },
-  "name": "Tennis ball"
+  "name": "Tennis ball",
+  "for": "dog"
  },
  {
   "code": "toy_yarn",
@@ -173,7 +206,8 @@
    "energy": 15,
    "art": "toy/yarn"
   },
-  "name": "Yarn ball"
+  "name": "Yarn ball",
+  "for": "cat"
  },
  {
   "code": "toy_feather",
@@ -186,7 +220,8 @@
    "energy": 15,
    "art": "toy/feather"
   },
-  "name": "Feather wand"
+  "name": "Feather wand",
+  "retired": true
  },
  {
   "code": "toy_plush",
@@ -199,7 +234,8 @@
    "energy": 10,
    "art": "toy/mouse"
   },
-  "name": "Toy mouse"
+  "name": "Toy mouse",
+  "retired": true
  },
  {
   "code": "toy_kite",
@@ -212,7 +248,8 @@
    "energy": 25,
    "art": "toy/launcher"
   },
-  "name": "Ball launcher"
+  "name": "Ball launcher",
+  "retired": true
  },
  {
   "code": "toy_chew",
@@ -225,7 +262,8 @@
    "energy": 12,
    "art": "toy/chew"
   },
-  "name": "Chew bone"
+  "name": "Chew bone",
+  "retired": true
  },
  {
   "code": "streak_shield",
@@ -245,7 +283,8 @@
   "effect": {
    "art": "pet/cat_tabby"
   },
-  "name": "Orange tabby"
+  "name": "Orange tabby",
+  "for": "cat"
  },
  {
   "code": "cat_tuxedo",
@@ -256,7 +295,8 @@
   "effect": {
    "art": "pet/cat_tuxedo"
   },
-  "name": "Tuxedo"
+  "name": "Tuxedo",
+  "for": "cat"
  },
  {
   "code": "cat_calico",
@@ -267,7 +307,8 @@
   "effect": {
    "art": "pet/cat_calico"
   },
-  "name": "Calico"
+  "name": "Calico",
+  "for": "cat"
  },
  {
   "code": "cat_siamese",
@@ -278,7 +319,8 @@
   "effect": {
    "art": "pet/cat_siamese"
   },
-  "name": "Siamese"
+  "name": "Siamese",
+  "for": "cat"
  },
  {
   "code": "cat_grey",
@@ -289,7 +331,8 @@
   "effect": {
    "art": "pet/cat_grey"
   },
-  "name": "Grey tabby"
+  "name": "Grey tabby",
+  "for": "cat"
  },
  {
   "code": "dog_golden",
@@ -300,7 +343,8 @@
   "effect": {
    "art": "pet/dog_golden"
   },
-  "name": "Golden retriever"
+  "name": "Golden retriever",
+  "for": "dog"
  },
  {
   "code": "dog_corgi",
@@ -311,7 +355,8 @@
   "effect": {
    "art": "pet/dog_corgi"
   },
-  "name": "Corgi"
+  "name": "Corgi",
+  "for": "dog"
  },
  {
   "code": "dog_dalmatian",
@@ -322,7 +367,8 @@
   "effect": {
    "art": "pet/dog_dalmatian"
   },
-  "name": "Dalmatian"
+  "name": "Dalmatian",
+  "for": "dog"
  },
  {
   "code": "dog_collie",
@@ -333,7 +379,8 @@
   "effect": {
    "art": "pet/dog_collie"
   },
-  "name": "Border collie"
+  "name": "Border collie",
+  "for": "dog"
  },
  {
   "code": "dog_frenchie",
@@ -344,7 +391,8 @@
   "effect": {
    "art": "pet/dog_frenchie"
   },
-  "name": "French bulldog"
+  "name": "French bulldog",
+  "for": "dog"
  },
  {
   "code": "flat_wall_cream",
@@ -512,7 +560,8 @@
    "slot": "window",
    "art": "room/window_wood"
   },
-  "name": "Wooden window"
+  "name": "Wooden window",
+  "retired": true
  },
  {
   "code": "flat_window_round",
@@ -620,7 +669,8 @@
    "slot": "hang",
    "art": "room/ivy"
   },
-  "name": "Trailing ivy"
+  "name": "Trailing ivy",
+  "retired": true
  },
  {
   "code": "flat_bookcase",
@@ -656,7 +706,8 @@
    "slot": "storage",
    "art": "room/cubes"
   },
-  "name": "Cube shelf"
+  "name": "Cube shelf",
+  "retired": true
  },
  {
   "code": "flat_desk",
@@ -740,7 +791,8 @@
    "slot": "side",
    "art": "room/lamp_table"
   },
-  "name": "Lamp table"
+  "name": "Lamp table",
+  "retired": true
  },
  {
   "code": "flat_floor_lamp",
@@ -812,7 +864,8 @@
    "slot": "plant",
    "art": "room/plant_cactus"
   },
-  "name": "Flowering cactus"
+  "name": "Flowering cactus",
+  "retired": true
  },
  {
   "code": "flat_plant_fig",
@@ -848,7 +901,8 @@
    "slot": "table",
    "art": "room/games_table"
   },
-  "name": "Games table"
+  "name": "Games table",
+  "retired": true
  },
  {
   "code": "flat_round_table",
@@ -944,7 +998,8 @@
    "slot": "bed",
    "art": "room/bed_box"
   },
-  "name": "Best box ever"
+  "name": "Best box ever",
+  "for": "cat"
  },
  {
   "code": "flat_bed_basket",
@@ -968,7 +1023,8 @@
    "slot": "bed",
    "art": "room/carrier"
   },
-  "name": "Travel carrier"
+  "name": "Travel carrier",
+  "retired": true
  },
  {
   "code": "flat_cave",
@@ -980,7 +1036,8 @@
    "slot": "bed",
    "art": "room/cave"
   },
-  "name": "Snug cave"
+  "name": "Snug cave",
+  "retired": true
  },
  {
   "code": "flat_house_wood",
@@ -992,7 +1049,8 @@
    "slot": "bed",
    "art": "room/house_wood"
   },
-  "name": "Wooden pet house"
+  "name": "Wooden pet house",
+  "retired": true
  },
  {
   "code": "flat_house_rose",
@@ -1004,7 +1062,8 @@
    "slot": "bed",
    "art": "room/house_rose"
   },
-  "name": "Rose cottage"
+  "name": "Rose cottage",
+  "retired": true
  },
  {
   "code": "flat_post_teal",
@@ -1028,7 +1087,8 @@
    "slot": "tower",
    "art": "room/post_rose"
   },
-  "name": "Rose scratching post"
+  "name": "Rose scratching post",
+  "for": "cat"
  },
  {
   "code": "flat_post_wood",
@@ -1040,7 +1100,8 @@
    "slot": "tower",
    "art": "room/post_wood"
   },
-  "name": "Low scratching post"
+  "name": "Low scratching post",
+  "retired": true
  },
  {
   "code": "flat_swing_wood",
@@ -1052,7 +1113,8 @@
    "slot": "tower",
    "art": "room/swing_wood"
   },
-  "name": "Swing post"
+  "name": "Swing post",
+  "retired": true
  },
  {
   "code": "flat_tree_wood",
@@ -1064,7 +1126,8 @@
    "slot": "tower",
    "art": "room/tree_wood"
   },
-  "name": "Climbing tree"
+  "name": "Climbing tree",
+  "retired": true
  },
  {
   "code": "flat_tower_wood",
@@ -1076,7 +1139,8 @@
    "slot": "tower",
    "art": "room/tower_wood"
   },
-  "name": "Lookout tower"
+  "name": "Lookout tower",
+  "retired": true
  },
  {
   "code": "flat_tower_green",
@@ -1088,7 +1152,8 @@
    "slot": "tower",
    "art": "room/tower_green"
   },
-  "name": "Forest tower"
+  "name": "Forest tower",
+  "retired": true
  },
  {
   "code": "flat_tower_grey",
@@ -1100,7 +1165,8 @@
    "slot": "tower",
    "art": "room/tower_grey"
   },
-  "name": "Cloud tower"
+  "name": "Cloud tower",
+  "for": "cat"
  },
  {
   "code": "flat_bowl_food",
@@ -1136,7 +1202,8 @@
    "slot": "bowls",
    "art": "room/fountain"
   },
-  "name": "Water fountain"
+  "name": "Water fountain",
+  "retired": true
  },
  {
   "code": "flat_kibble",
@@ -1148,7 +1215,8 @@
    "slot": "bowls",
    "art": "room/kibble"
   },
-  "name": "Food bag"
+  "name": "Food bag",
+  "retired": true
  },
  {
   "code": "flat_toy_basket",
@@ -1184,7 +1252,8 @@
    "slot": "corner",
    "art": "room/tray"
   },
-  "name": "Litter tray"
+  "name": "Litter tray",
+  "retired": true
  },
  {
   "code": "flat_mouse",
@@ -1196,7 +1265,8 @@
    "slot": "corner",
    "art": "room/mouse"
   },
-  "name": "Toy mouse on the floor"
+  "name": "Toy mouse on the floor",
+  "retired": true
  },
  {
   "code": "flat_ball",
@@ -1208,7 +1278,8 @@
    "slot": "corner",
    "art": "room/ball"
   },
-  "name": "Green ball"
+  "name": "Green ball",
+  "retired": true
  },
  {
   "code": "flat_pumpkin",
@@ -1220,7 +1291,8 @@
    "slot": "corner",
    "art": "room/pumpkin"
   },
-  "name": "Pumpkin"
+  "name": "Pumpkin",
+  "retired": true
  },
  {
   "code": "flat_gallery",
@@ -1244,7 +1316,8 @@
    "slot": "wall",
    "art": "room/walk_hooks"
   },
-  "name": "Walk hooks"
+  "name": "Walk hooks",
+  "retired": true
  },
  {
   "code": "flat_trail_pearls",
@@ -1280,7 +1353,8 @@
    "slot": "trail",
    "art": "room/trail_pothos"
   },
-  "name": "Hanging pothos"
+  "name": "Hanging pothos",
+  "retired": true
  },
  {
   "code": "flat_paper_lantern",
@@ -1304,7 +1378,8 @@
    "slot": "bed",
    "art": "room/kennel"
   },
-  "name": "Bone-roof kennel"
+  "name": "Bone-roof kennel",
+  "for": "dog"
  },
  {
   "code": "flat_jump_hoop",
@@ -1316,7 +1391,8 @@
    "slot": "tower",
    "art": "room/jump_hoop"
   },
-  "name": "Jump hoop"
+  "name": "Jump hoop",
+  "for": "dog"
  },
  {
   "code": "flat_ball_box",
@@ -1328,7 +1404,8 @@
    "slot": "tower",
    "art": "room/ball_box"
   },
-  "name": "Ball box"
+  "name": "Ball box",
+  "retired": true
  },
  {
   "code": "flat_toys_mix",
@@ -1352,7 +1429,8 @@
    "slot": "toys",
    "art": "room/toy_bone"
   },
-  "name": "Big bone"
+  "name": "Big bone",
+  "retired": true
  },
  {
   "code": "flat_toy_tennis",
@@ -1364,7 +1442,8 @@
    "slot": "toys",
    "art": "room/toy_tennis"
   },
-  "name": "Tennis balls"
+  "name": "Tennis balls",
+  "for": "dog"
  },
  {
   "code": "flat_toy_yarn",
@@ -1376,7 +1455,8 @@
    "slot": "toys",
    "art": "room/toy_yarn"
   },
-  "name": "Balls of yarn"
+  "name": "Balls of yarn",
+  "retired": true
  },
  {
   "code": "flat_toy_rope",
@@ -1388,7 +1468,8 @@
    "slot": "toys",
    "art": "room/toy_rope"
   },
-  "name": "Tug rope"
+  "name": "Tug rope",
+  "retired": true
  },
  {
   "code": "collect_trophy",

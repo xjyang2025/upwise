@@ -124,6 +124,7 @@ export const ZH_ERRORS: Record<string, string> = {
   "This key is used by published homework. Duplicate it to make changes.": "该答案已用于已发布的作业，请复制后再修改。",
   "This lesson clashes with another booking.": "这节课与其他安排冲突。",
   "This look is for a different animal.": "该外观属于另一种动物。",
+  "This item is for a different animal.": "该物品是给另一种动物用的。",
   "This older Office format isn't supported. Please save it as .docx, .pptx or PDF and upload again.": "不支持旧版 Office 格式，请另存为 .docx、.pptx 或 PDF 后重新上传。",
   "This report link has ended. Ask the tutor for a new one.": "该报告链接已失效，请向老师索取新链接。",
   "This request has already been answered.": "该申请已处理。",

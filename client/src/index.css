@@ -317,6 +317,7 @@ img, svg { max-width: 100%; }
 .home-piece.is-edit { border-radius: 6px; cursor: pointer; }
 .home-piece.is-edit:hover { transform: translateY(-3px); }
 .home-piece.is-on { outline: 2.5px solid rgb(var(--primary)); outline-offset: 3px; background: rgb(var(--primary) / .14); }
+.home-piece.is-shown { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 0 5px #fff); }
 .home-pet { transition: left .7s cubic-bezier(.4, 0, .2, 1), bottom .7s cubic-bezier(.4, 0, .2, 1); }
 .is-night .home-shell, .is-night .home-piece { filter: brightness(.62) saturate(.85) hue-rotate(-6deg); }
 .is-night .home-pet { filter: brightness(.86); }
