@@ -13,6 +13,7 @@ import { content } from "./routes/content.js";
 import { assignments } from "./routes/assignments.js";
 import { activities } from "./routes/activities.js";
 import { quest } from "./routes/quest.js";
+import { library } from "./routes/library.js";
 import { student } from "./routes/student.js";
 import { teacher } from "./routes/teacher.js";
 import { comms } from "./routes/comms.js";
@@ -53,7 +54,7 @@ export function createApp() {
   // Accounts created with a temporary password must choose their own before changing anything else.
   app.use("/api", (req, res, next) => (req.user?.must_change_password && !["GET", "HEAD"].includes(req.method)
     ? res.status(403).json({ error: "Please choose a new password first (Settings).", code: "must_change_password" }) : next()));
-  app.use("/api", requireAuth, academics, content, assignments, activities, quest, comms, search, tutoring, payments, feedback);
+  app.use("/api", requireAuth, academics, library, content, assignments, activities, quest, comms, search, tutoring, payments, feedback);
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "student" ? student(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role !== "student" ? teacher(req, res, next) : next()));
   app.use("/api", requireAuth, (req, res, next) => (req.user!.role === "admin" ? admin(req, res, next) : next()));

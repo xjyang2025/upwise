@@ -174,7 +174,7 @@ export const Chip = ({ tone = "muted", children, className = "" }: { tone?: stri
 export const STATUS: Record<string, [string, string]> = {
   todo: ["To do", "info"], draft: ["Draft", "muted"], in_progress: ["In progress", "lilac"], submitted: ["Submitted", "primary"], processing: ["Marking…", "lilac"], reading: ["Reading your key…", "lilac"],
   needs_review: ["Needs review", "warn"], ready: ["Marked, not sent", "success"], released: ["Released", "success"], graded: ["Marked", "success"], returned: ["Returned for revision", "warn"],
-  overdue: ["Overdue", "danger"], missing: ["Missing", "danger"], published: ["Published", "success"], closed: ["Closed", "muted"], review: ["Needs checking", "warn"],
+  overdue: ["Overdue", "danger"], missing: ["Missing", "danger"], published: ["Published", "success"], closed: ["Closed", "muted"], review: ["Needs confirming", "warn"],
   confirmed: ["Confirmed", "success"], failed: ["Failed", "danger"], generating: ["Generating…", "lilac"], archived: ["Archived", "muted"], scheduled: ["Scheduled", "info"],
   completed: ["Completed", "success"], taught: ["Lessons taught", "success"], not_planned: ["Not planned", "muted"], cancelled: ["Cancelled", "danger"], not_due: ["Not due", "muted"], present: ["Present", "success"], absent: ["Absent", "danger"], late: ["Late", "warn"], excused: ["Excused", "info"],
 };

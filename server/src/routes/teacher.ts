@@ -43,7 +43,7 @@ async function workQueue(u: any) {
     const days = Math.ceil((new Date(a.due_at).getTime() - Date.now()) / 864e5);
     out.push({ kind: "draft", priority: days <= 1 ? 1 : 3, title: `Not published: ${a.title}`, detail: days < 0 ? "Its due date has passed and students never saw it." : `Due ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`} — students can't see it until you publish.`, link: `/teach/assignments/${a.id}` });
   }
-  for (const k of await all<any>("SELECT * FROM answer_keys WHERE status='review' AND owner_id=?", [u.id]))
+  for (const k of await all<any>("SELECT * FROM answer_keys WHERE status='review' AND archived_at IS NULL AND owner_id=?", [u.id]))
     out.push({ kind: "answer_key", priority: 2, title: `Confirm answer key: ${k.title}`, detail: "Check the extracted answers before marking uses them.", link: `/teach/answer-keys/${k.id}` });
   for (const x of await all<any>(`SELECT id, title FROM activities WHERE status='draft' AND created_by=? AND generated_by IS NOT NULL AND published_at IS NULL`, [u.id]))
     out.push({ kind: "activity", priority: 4, title: `Review generated activity: ${x.title}`, detail: "Generated content is never published automatically.", link: `/teach/activities/${x.id}` });
