@@ -20,6 +20,7 @@ import { petEvent } from "../services/pets.js";
 import { AiError, aiStatus } from "../services/ai/index.js";
 import { importQuestions, adaptItem, kindLabel } from "../services/activities/importer.js";
 import { activityToKeyItems } from "../services/activities/convert.js";
+import { stopFor } from "../services/quest.js";
 import { canSubmit, recordActivity, settleActivity, workStartedFor } from "../services/work.js";
 
 export const activities = Router();
@@ -135,7 +136,7 @@ activities.get("/activities/:id", h(async (req) => {
     const attempts = await all<any>("SELECT id, started_at, finished_at, score, max_score, time_spent_sec FROM activity_attempts WHERE activity_id=? AND student_id=? ORDER BY started_at DESC LIMIT 10", [x.id, u.id]);
     const s = parseJson<any>(x.settings_json, {}), content = parseJson<any>(x.content_json, { items: [] });
     return { id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], purpose: x.purpose, difficulty: x.difficulty, settings: { timeLimitMin: s.timeLimitMin ?? null },
-      instructions: s.instructions ?? null, count: content.items?.length ?? 0, sections: sectionMeta(x.type, content, []).map(({ locked: _l, passed: _p, ...m }) => m), passPct: passPctOf(x.type, content), attempts };
+      instructions: s.instructions ?? null, count: content.items?.length ?? 0, sections: sectionMeta(x.type, content, []).map(({ locked: _l, passed: _p, ...m }) => m), passPct: passPctOf(x.type, content), attempts, map_locked: (await stopFor(x.id, u.id))?.stop.open === false };
   }
   const settings = parseJson<any>(x.settings_json, {});
   return { ...x, label: TYPE_LABEL[x.type as ActivityType], content: parseJson(x.content_json, { items: [] }), settings, notes: settings.notes ?? [],
@@ -375,6 +376,7 @@ activities.post("/activities/:id/preview/finish", staff, h(async (req) => {
 }));
 
 // ───────────────────────── play
+const LOCKED = "This game is still locked on your quest map. Earn a star on the stop before it first.";
 activities.post("/activities/:id/start", requireRole("student"), h(async (req) => {
   const x = await actFor(req);
   await settleActivity(x.id, req.user!.id);
@@ -382,7 +384,11 @@ activities.post("/activities/:id/start", requireRole("student"), h(async (req) =
   const since = await workStartedFor(x.id, req.user!.id) ?? "";
   const open = await one<any>("SELECT id, started_at FROM activity_attempts WHERE activity_id=? AND student_id=? AND finished_at IS NULL AND started_at >= ? ORDER BY started_at DESC LIMIT 1", [x.id, req.user!.id, since]);
   const attemptId = open?.id ?? uid("at_");
-  if (!open) await insert("activity_attempts", { id: attemptId, activity_id: x.id, student_id: req.user!.id, started_at: nowIso() });
+  if (!open) {
+    const at = await stopFor(x.id, req.user!.id);
+    if (at && !at.stop.open) throw badRequest(LOCKED);
+    await insert("activity_attempts", { id: attemptId, activity_id: x.id, student_id: req.user!.id, started_at: nowIso() });
+  }
   const content = parseJson<any>(x.content_json, { items: [] });
   const saved = open ? parseJson<any>((await one<any>("SELECT answers_json FROM activity_attempts WHERE id=?", [attemptId]))?.answers_json, {}) : {};
   const passed: string[] = saved.__passed ?? [];
@@ -483,8 +489,20 @@ activities.post("/activities/:id/finish", requireRole("student"), h(async (req) 
   const at = await one<any>("SELECT * FROM activity_attempts WHERE id=? AND student_id=? AND activity_id=?", [b.attempt_id, sid, x.id]);
   if (!at) throw notFound("Attempt not found.");
   if (at.finished_at) return { ...JSON.parse(at.results_json), already: true };
-  return await finishAttempt(sid, x, at, b.answers, b.difficult);
+  const before = await stopFor(x.id, sid);
+  const done = await finishAttempt(sid, x, at, b.answers, b.difficult);
+  const after = before && await stopFor(x.id, sid);
+  if (!after) return done;
+  // What this game did on the quest map: its best stars, and the stop it has just opened.
+  const next = !before.stop.stars && after.stop.stars ? after.stage.stops.find((p) => p.id === after.stage.next && !before.stage.stops.find((q) => q.id === p.id)?.open) : null;
+  return { ...done, quest: { id: x.id, pass_pct: after.pass_pct, two_pct: after.two_pct, stars: after.stop.stars, first: !before.stop.stars && after.stop.stars > 0, next: next ? { boss: next.boss, title: next.title } : null } };
 }));
+
+/** Put a question in the student's mistake notebook, or bring it back if they had mastered it. */
+export const saveMistake = (sid: string, source: "flashcard" | "activity", x: any, item: any, qa: { question: string; answer: string }, answer: unknown) =>
+  run(`INSERT INTO mistakes (id, student_id, source_type, source_id, item_ref, course_id, topic_id, question, my_answer, correct_answer, explanation, due_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(student_id, source_type, source_id, item_ref) DO UPDATE SET mastered=0, due_at=excluded.due_at, my_answer=excluded.my_answer`,
+    [uid("mk_"), sid, source, x.id, item.id, x.course_id, x.topic_id, qa.question, fmtAnswer(answer), qa.answer, item.explanation ?? null, nowIso(), nowIso()]);
 
 /** Score an attempt, reward it and count it for any homework that uses the activity. Also called when a timed homework runs out. */
 export async function finishAttempt(sid: string, x: any, at: any, given: Record<string, any>, difficult?: string[]) {
@@ -508,9 +526,7 @@ export async function finishAttempt(sid: string, x: any, at: any, given: Record<
     const wrong = x.type === "flashcards" ? content.items.filter((i: any) => b.answers[i.id] === "again" || b.difficult?.includes(i.id)) : scored.results.filter((r) => !r.correct && !r.review && r.max > 0 && !locked.has(r.id)).map((r) => content.items.find((i: any) => i.id === r.id));
     for (const item of wrong.filter(Boolean)) {
       const qa = itemQuestion(x.type, item);
-      await run(`INSERT INTO mistakes (id, student_id, source_type, source_id, item_ref, course_id, topic_id, question, my_answer, correct_answer, explanation, due_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(student_id, source_type, source_id, item_ref) DO UPDATE SET mastered=0, due_at=excluded.due_at, my_answer=excluded.my_answer`,
-        [uid("mk_"), u.id, x.type === "flashcards" ? "flashcard" : "activity", x.id, item.id, x.course_id, x.topic_id, qa.question, x.type === "flashcards" ? null : fmtAnswer(b.answers[item.id]), qa.answer, item.explanation ?? null, nowIso(), nowIso()]);
+      await saveMistake(u.id, x.type === "flashcards" ? "flashcard" : "activity", x, item, qa, x.type === "flashcards" ? null : b.answers[item.id]);
     }
   });
   // Rewards: only for genuine effort (minimum time, daily cap), once per activity; perfect bonus once.

@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { Field, Icon, PageHeader, Query, Section, Tabs, useToast } from "../../components/ui";
 import { useT } from "../../lib/i18n";
 
-const REWARD_LABEL: Record<string, string> = { homeworkSubmit: "Hand in homework", homeworkOnTime: "On time bonus", homeworkGreat: "Great result bonus", essaySubmit: "Submit an essay", lessonAttended: "Come to a lesson", activityComplete: "Finish an activity", activityPerfect: "Perfect activity bonus", mistakeMastered: "Master a mistake", plannerTask: "Complete a planner task" };
+const REWARD_LABEL: Record<string, string> = { homeworkSubmit: "Hand in homework", homeworkOnTime: "On time bonus", homeworkGreat: "Great result bonus", essaySubmit: "Submit an essay", lessonAttended: "Come to a lesson", activityComplete: "Finish an activity", activityPerfect: "Perfect activity bonus", bossWin: "Beat a boss level", mistakeMastered: "Master a mistake", plannerTask: "Complete a planner task" };
 
 export default function AdminSettings() {
   const q = useQuery({ queryKey: ["admin-settings"], queryFn: () => api.get("/admin/settings") });

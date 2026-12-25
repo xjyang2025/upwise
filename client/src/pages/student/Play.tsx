@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { fmtDuration } from "../../lib/format";
 import { Chip, Confirm, ErrorBox, Icon, Notice, PageHeader, ProgressBar, RichText, Spinner, useToast } from "../../components/ui";
 import { Cover, praise, Sticker } from "../../components/Scenery";
+import { Stars } from "../../components/QuestMap";
 import { useT } from "../../lib/i18n";
 import { Countdown, TypedOnly, useSaver } from "../../lib/work";
 
@@ -27,12 +28,13 @@ export default function Play({ preview = false }: { preview?: boolean }) {
   const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState<unknown>(null);
   const [key, setKey] = useState(0);
   // The activity's notes and levels come first, so students read them before the clock starts. A teacher's preview goes straight in.
-  const [intro, setIntro] = useState<any>(preview ? null : undefined);
-  useEffect(() => { if (preview) return; setIntro(undefined); api.get(`/activities/${id}`).then((x) => setIntro(x.instructions || (x.sections?.length > 1 && x.passPct != null) ? x : null), () => setIntro(null)); }, [id, preview]);
+  const [intro, setIntro] = useState<any>(preview ? null : undefined); const [shut, setShut] = useState<any>(null);
+  useEffect(() => { if (preview) return; setIntro(undefined); setShut(null); api.get(`/activities/${id}`).then((x) => x.map_locked ? setShut(x) : setIntro(x.instructions || (x.sections?.length > 1 && x.passPct != null) ? x : null), () => setIntro(null)); }, [id, preview]);
   const wait = !!hwId && !preview && (hw.isLoading || !!hw.data?.needs_start);
   useEffect(() => { if (intro !== null || wait) return; setS(null); api.post(`/activities/${id}/${preview ? "preview/" : ""}start`).then(setS, setErr); }, [id, key, intro, preview, wait]);
   if (!s && hw.data?.needs_start) return <div className="mx-auto max-w-2xl"><Notice tone="info" icon="clock" title="This homework is timed" action={<Link className="btn btn-primary btn-sm" to={`/homework/${hwId}`}>{t("Back to the homework")}</Link>}>{t("Open the homework and press Start first.")}</Notice></div>;
   if (err) return <ErrorBox error={err} />;
+  if (shut) return <div className="mx-auto max-w-2xl space-y-4"><PageHeader back="/activities" title={shut.title} /><Notice tone="info" icon="lock" title="This game is still locked" action={<Link className="btn btn-primary btn-sm" to="/activities"><Icon name="map" size={14} /> {t("Open the map")}</Link>}>{t("Earn a star on the stop before it and it opens on your quest map.")}</Notice></div>;
   if (intro) return <Intro x={intro} go={() => setIntro(null)} />;
   if (!s) return <Spinner label="Getting the activity ready…" />;
   return <>
@@ -94,8 +96,8 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
     try {
       const difficult = s.type === "flashcards" ? Object.entries(answers).filter(([, v]) => v === "again").map(([k]) => k) : undefined;
       const r = await api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, difficult, ...(preview ? { started_at: new Date(start.current).toISOString(), passed: view.sections?.filter((x: any) => x.passed).map((x: any) => x.id) ?? [] } : {}) });
-      setResult(r); setConfirm(false);
-      if (!preview) ["activities", "dashboard", "me", "mistakes", "pet", "assignments", ...(hwId ? ["assignment"] : [])].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      setResult(r); setConfirm(false); window.scrollTo(0, 0);
+      if (!preview) ["activities", "quest-maps", "dashboard", "me", "mistakes", "pet", "assignments", ...(hwId ? ["assignment"] : [])].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
   const checkLevel = async (sectionId: string) => {
@@ -170,6 +172,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
 const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
 function Feedback({ fb }: { fb?: any }) { const t = useT();
   if (!fb) return null;
+  if (fb.uncounted) return <div className="mt-2 pxc p-2 text-sm anim-pop bg-info-soft" role="status"><b>{t("This one doesn't count.")}</b> {t("Only a teacher could judge that answer, so you get another question.")}</div>;
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
     <div className={`mt-2 pxc p-2 text-sm anim-pop ${tone}`} role="status">
@@ -183,7 +186,7 @@ function Feedback({ fb }: { fb?: any }) { const t = useT();
     </div>
   );
 }
-function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) { const t = useT();
+export function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) { const t = useT();
   const sel = v ?? [];
   const toggle = (o: string) => set(it.multi ? (sel.includes(o) ? sel.filter((x) => x !== o) : [...sel, o]) : [o]);
   return (
@@ -196,7 +199,7 @@ function Mcq({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; s
     </div>
   );
 }
-function TrueFalse({ n, it, v, set, fb }: { n: number; it: any; v?: boolean; set: (v: boolean) => void; fb?: any }) { const t = useT();
+export function TrueFalse({ n, it, v, set, fb }: { n: number; it: any; v?: boolean; set: (v: boolean) => void; fb?: any }) { const t = useT();
   return (
     <div className="mb-6"><Q n={n}>{it.statement}</Q>
       <div className="flex gap-2">{[true, false].map((b) => <button key={String(b)} disabled={!!fb && !fb.level} className={`btn ${v === b ? "btn-primary" : "btn-soft"}`} onClick={() => set(b)}>{b ? t("True") : t("False")}</button>)}</div>
@@ -207,7 +210,7 @@ function WordBank({ words }: { words?: string[] | null }) { const t = useT();
   if (!words?.length) return null;
   return <div className="mb-4 card-flat p-3"><div className="eyebrow mb-1.5">{t("Word bank")}</div><div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="chip bg-surface border border-edge">{w}</span>)}</div></div>;
 }
-function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) { const t = useT();
+export function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; set: (v: string[]) => void; fb?: any; check?: () => void }) { const t = useT();
   const parts = String(it.text).split("___");
   const vals = v ?? Array(it.blanks).fill("");
   return (
@@ -217,7 +220,7 @@ function Fill({ n, it, v, set, fb, check }: { n: number; it: any; v?: string[]; 
       <Feedback fb={fb} /></div>
   );
 }
-function Short({ n, prompt, v, set, fb, check }: { n: number; prompt: string; v?: string; set: (v: string) => void; fb?: any; check?: () => void }) { const t = useT();
+export function Short({ n, prompt, v, set, fb, check }: { n: number; prompt: string; v?: string; set: (v: string) => void; fb?: any; check?: () => void }) { const t = useT();
   return (
     <div className="mb-6"><Q n={n}>{prompt}</Q>
       <div className="flex gap-2"><input className="input" disabled={!!fb && !fb.level} value={v ?? ""} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check && v) check(); }} />{check && !fb && v && <button className="btn btn-soft" onClick={check}>{t("Check")}</button>}</div>
@@ -405,9 +408,11 @@ function Result({ s, r, again, preview, id, hwId }: { s: Session; r: any; again:
         <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
         <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
+        {r.quest && !hwId && <div className="relative mt-3"><Stars n={r.quest.stars} size={30} className="justify-center" /><p className="mt-1 text-sm">{r.quest.next ? r.quest.next.boss ? <b>{t("The boss level is now open.")}</b> : <b>{t("{title} is now open.", { title: r.quest.next.title })}</b>
+          : !r.quest.stars ? t("Score {pct}% to earn a star and open the next stop.", { pct: r.quest.pass_pct }) : r.quest.stars === 3 ? t("Full stars!") : r.quest.stars === 1 ? t("Score {pct}% for 2 stars.", { pct: r.quest.two_pct }) : t("Get every question right for 3 stars.")}</p></div>}
         {r.already && <p className="relative mt-2 text-sm text-muted">{t("This attempt was already finished.")}</p>}
         {r.locked_count > 0 && <p className="relative mt-2 text-sm">{t(r.locked_count === 1 ? "{n} question in levels you haven't opened yet counted as unanswered. Play again to reach them." : "{n} questions in levels you haven't opened yet counted as unanswered. Play again to reach them.", { n: r.locked_count })}</p>}
-        <div className="relative mt-5 flex flex-wrap justify-center gap-2">{hwId ? <Link className="btn btn-primary" to={`/homework/${hwId}`}><Icon name="back" size={14} /> {t("Back to the homework")}</Link> : <button className="btn btn-primary" onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>}{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <><Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
+        <div className="relative mt-5 flex flex-wrap justify-center gap-2">{hwId ? <Link className="btn btn-primary" to={`/homework/${hwId}`}><Icon name="back" size={14} /> {t("Back to the homework")}</Link> : <button className={`btn ${r.quest ? "btn-soft" : "btn-primary"}`} onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>}{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <>{r.quest && !hwId ? <Link className="btn btn-primary" to="/activities" state={{ won: r.quest.id, walk: r.quest.first }}><Icon name="map" size={14} /> {t("Back to the map")}</Link> : <Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>}{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
         </div>
       </div>
       {s.type !== "flashcards" && (

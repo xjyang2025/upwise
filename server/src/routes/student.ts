@@ -1,5 +1,6 @@
 // Student experience: dashboard, planner, mistake notebook (spaced repetition), journey, grades, rewards, pet, shop, room.
 import { Router } from "express";
+import { lockedGames } from "../services/quest.js";
 import { z } from "zod";
 import { h, parse, zDate } from "../lib/http.js";
 import { config } from "../lib/config.js";
@@ -53,8 +54,10 @@ student.get("/me/dashboard", h(async (req) => {
     WHERE l.class_id IN (${inCls}) AND l.ends_at > ? AND l.status!='cancelled' ORDER BY l.starts_at LIMIT 3`, [...cls, nowIso()]);
   const grades = await all<any>(`SELECT s.id, s.score, s.max_score, s.released_at, a.id assignment_id, a.title, c.name course_name, c.colour FROM submissions s JOIN assignments a ON a.id=s.assignment_id JOIN courses c ON c.id=a.course_id
     WHERE s.student_id=? AND s.status='released' ORDER BY s.released_at DESC LIMIT 4`, [id]);
-  const newActivities = await all<any>(`SELECT DISTINCT x.id, x.title, x.type, x.published_at, c.name course_name, c.colour FROM activities x JOIN activity_classes ac ON ac.activity_id=x.id JOIN courses c ON c.id=x.course_id
-    WHERE ac.class_id IN (${inCls}) AND x.status='published' AND NOT EXISTS (SELECT 1 FROM activity_attempts t WHERE t.activity_id=x.id AND t.student_id=? AND t.finished_at IS NOT NULL) ORDER BY x.published_at DESC LIMIT 4`, [...cls, id]);
+  const unplayed = await all<any>(`SELECT DISTINCT x.id, x.title, x.type, x.published_at, c.name course_name, c.colour FROM activities x JOIN activity_classes ac ON ac.activity_id=x.id JOIN courses c ON c.id=x.course_id
+    WHERE ac.class_id IN (${inCls}) AND x.status='published' AND NOT EXISTS (SELECT 1 FROM activity_attempts t WHERE t.activity_id=x.id AND t.student_id=? AND t.finished_at IS NOT NULL) ORDER BY x.published_at DESC`, [...cls, id]);
+  const locked = unplayed.length ? await lockedGames(id) : new Set<string>();
+  const newActivities = unplayed.filter((x) => !locked.has(x.id)).slice(0, 4);
   const catchup = await flatMapAsync(cls, async (k) => (await studentTopics(k, id)).filter((t) => t.student?.state === "catchup" || t.student?.state === "practise").map((t) => ({ ...t, class_id: k })));
   const announcements = await all<any>(`SELECT a.id, a.title, a.body, a.pinned, a.created_at, u.name author, k.name class_name FROM announcements a JOIN users u ON u.id=a.author_id LEFT JOIN classes k ON k.id=a.class_id
     WHERE a.class_id IS NULL OR a.class_id IN (${inCls}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 3`, cls);

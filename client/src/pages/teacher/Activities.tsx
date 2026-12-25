@@ -20,7 +20,7 @@ export function TeacherActivities() { const t = useT();
   const [gen, setGen] = useState(!!sp.get("material") || !!sp.get("new"));
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> {t("New activity")}</button>} />
+      <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<><Link className="btn btn-soft" to="/teach/quest-map"><Icon name="map" size={14} /> {t("Quest map")}</Link><button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> {t("New activity")}</button></>} />
       <Window title="Activity library" icon="puzzle" bar="lilac-soft" fill  bodyClass="p-3 sm:p-4"
         actions={<div className="font-sans"><Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} /></div>}>
       <Query q={q}>{(list: any[]) => {
