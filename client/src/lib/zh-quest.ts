@@ -42,4 +42,9 @@ export const ZH_QUEST: Record<string, string> = {
   "Published games line up as a map for each class. Open Quest map to change the order or the score needed.": "已发布的游戏会自动排成每个班级的地图。打开“闯关地图”可以调整顺序或所需分数。", "How games line up as a path for each class.": "游戏如何为每个班级排成一条路。",
   "The stops": "关卡", "The games you published for a topic, in the order students meet them. Move one, or take it off the map and keep it on the shelf.": "你为某个主题发布的游戏，按学生遇到的顺序排列。可以移动，也可以移出地图但保留在游戏架上。",
   "The rules": "规则", "Choose the score that opens the next stop, and whether each stage ends with a boss level.": "选择打开下一关所需的分数，以及每个阶段最后是否有首领关。", "See each student's place in the stage. Stuck student? Open their next stop.": "查看每位学生在阶段中的位置。有学生卡住了？为他们打开下一关。",
+  // ── publish several at once
+  "Add games to the map": "添加游戏到地图", "Publish activities": "发布练习活动", "Publish 1 activity": "发布 1 个练习", "Publish {n} activities": "发布 {n} 个练习", "1 activity published.": "已发布 1 个练习。", "{n} activities published.": "已发布 {n} 个练习。",
+  "Publish activities from one course at a time.": "每次只能发布同一门课程的练习。", "No questions yet": "还没有题目", "Tell students, with one alert for all of them": "通知学生（全部合并为一条通知）",
+  "1 of these is a draft. Publishing confirms you've checked it.": "其中 1 个是草稿。发布即表示你已检查过。", "{n} of these are drafts. Publishing confirms you've checked them.": "其中 {n} 个是草稿。发布即表示你已检查过。",
+  "{n} new activities": "{n} 个新练习", "{names} and {n} more": "{names} 等，另有 {n} 个", "These can't be published yet: {names}": "这些还不能发布：{names}", "These have no questions yet: {names}": "这些还没有题目：{names}",
 };

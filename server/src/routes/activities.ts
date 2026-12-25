@@ -128,7 +128,8 @@ activities.get("/activities", h(async (req) => {
   const courses = u.role === "admin" ? null : (await all<any>("SELECT DISTINCT course_id FROM classes WHERE teacher_id=? AND archived=0", [u.id])).map((r) => r.course_id);
   if (courses && !courses.length) return [];
   return (await all<any>(`SELECT x.id, x.title, x.type, x.purpose, x.difficulty, x.status, x.course_id, x.topic_id, x.material_id, x.generated_by, x.error, x.created_at, x.updated_at, x.published_at, ${HAS_VIDEO} video,
-    c.name course_name, c.colour, t.title topic_title, m.title material_title, (SELECT COUNT(DISTINCT student_id) FROM activity_attempts WHERE activity_id=x.id AND finished_at IS NOT NULL) players
+    c.name course_name, c.colour, t.title topic_title, m.title material_title, (SELECT COUNT(DISTINCT student_id) FROM activity_attempts WHERE activity_id=x.id AND finished_at IS NOT NULL) players,
+    CASE WHEN jsonb_typeof(x.content_json::jsonb->'items')='array' THEN jsonb_array_length(x.content_json::jsonb->'items') ELSE 0 END questions
     FROM activities x JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id LEFT JOIN materials m ON m.id=x.material_id
     WHERE x.status!='archived' ${courses ? `AND x.course_id IN (${courses.map(() => "?").join(",")})` : ""} ${q.course_id ? "AND x.course_id=?" : ""} ${q.status ? "AND x.status=?" : ""} ${q.material_id ? "AND x.material_id=?" : ""}
     ORDER BY x.updated_at DESC`, [...(courses ?? []), ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : []), ...(q.material_id ? [q.material_id] : [])]))
@@ -214,6 +215,46 @@ activities.post("/activities/:id/regenerate", staff, h(async (req) => {
   return { ok: true };
 }));
 
+/** Many at once: all of them or none, and one alert per student for the whole batch. */
+activities.post("/activities/publish", staff, h(async (req) => {
+  const b = parse(z.object({ ids: z.array(z.string()).min(1).max(200), classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1).max(50), notify: z.boolean().optional() }), req.body);
+  const ids = Array.from(new Set(b.ids)), marks = (xs: unknown[]) => xs.map(() => "?").join(",");
+  const found = new Map((await all<any>(`SELECT * FROM activities WHERE id IN (${marks(ids)})`, ids)).map((x) => [x.id, x]));
+  const list = ids.map((id) => found.get(id));
+  if (list.some((x) => !x)) throw notFound("Activity not found.");
+  const course = list[0].course_id;
+  if (list.some((x) => x.course_id !== course)) throw badRequest("Publish activities from one course at a time.");
+  if (!await teachesCourse(req.user!, course)) throw notFound("Activity not found.");
+  const wrong = list.filter((x) => !["draft", "published"].includes(x.status)), empty = list.filter((x) => !parseJson<any>(x.content_json, { items: [] }).items?.length);
+  if (wrong.length) throw badRequest(`These can't be published yet: ${wrong.map((x) => x.title).join(", ")}`);
+  if (empty.length) throw badRequest(`These have no questions yet: ${empty.map((x) => x.title).join(", ")}`);
+  const classes = Array.from(new Map(b.classes.map((c) => [c.class_id, c])).values());
+  for (const c of classes) { const k = await one<any>("SELECT course_id FROM classes WHERE id=?", [c.class_id]); if (!k || k.course_id !== course || !await teachesClass(req.user!, c.class_id)) throw badRequest("Choose classes from this course that you teach."); }
+  // Only what a class didn't have yet is news. A deadline already set stays unless a new one was sent.
+  const fresh = new Map<string, any[]>(), start = Date.now();
+  await tx(async () => {
+    for (const c of classes) {
+      const had = new Set((await all<any>(`SELECT activity_id FROM activity_classes WHERE class_id=? AND activity_id IN (${marks(ids)})`, [c.class_id, ...ids])).map((r) => r.activity_id));
+      fresh.set(c.class_id, list.filter((x) => !had.has(x.id)));
+      // A millisecond apart, so the map keeps them in the order they were sent.
+      for (const [i, x] of list.entries()) await run(`INSERT INTO activity_classes (activity_id, class_id, due_at, published_at) VALUES (?,?,?,?) ON CONFLICT(activity_id, class_id) DO ${c.due_at === undefined ? "NOTHING" : "UPDATE SET due_at=excluded.due_at"}`, [x.id, c.class_id, c.due_at ?? null, new Date(start + i).toISOString()]);
+    }
+    await run(`UPDATE activities SET status='published', published_at=COALESCE(published_at, ?), updated_at=? WHERE id IN (${marks(ids)})`, [nowIso(), nowIso(), ...ids]);
+  });
+  let told = 0;
+  if (b.notify !== false) {
+    const news = new Map<string, Map<string, any>>();
+    for (const c of classes) if (fresh.get(c.class_id)!.length) for (const s of await all<any>("SELECT student_id FROM enrolments WHERE class_id=? AND status='active'", [c.class_id])) {
+      const mine = news.get(s.student_id) ?? new Map(); fresh.get(c.class_id)!.forEach((x) => mine.set(x.id, x)); news.set(s.student_id, mine);
+    }
+    const batch = uid("b_");
+    for (const [sid, m] of news) { const xs = [...m.values()], x = xs[0];
+      if (xs.length === 1 ? await notify(sid, "activity", `New activity: ${x.title}`, labelOf(x.type, videoOn(x.type, parseJson(x.content_json, {}))), `/play/${x.id}`, `act:${x.id}`)
+        : await notify(sid, "activity", `${xs.length} new activities`, xs.slice(0, 3).map((y) => y.title).join(", ") + (xs.length > 3 ? ` and ${xs.length - 3} more` : ""), "/activities", `acts:${batch}`)) told++; }
+  }
+  await audit(req, "activity.publish_many", "course", course, { count: ids.length, classes: classes.map((c) => c.class_id), notify: b.notify !== false });
+  return { published: ids.length, added: [...fresh.values()].reduce((n, xs) => n + xs.length, 0), told };
+}));
 activities.post("/activities/:id/publish", staff, h(async (req) => {
   const x = await actFor(req, true);
   if (!["draft", "published"].includes(x.status)) throw badRequest("Only reviewed activities can be published.");
