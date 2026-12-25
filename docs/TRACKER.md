@@ -33,7 +33,7 @@ Status as of 23 December 2026. See [`TESTING.md`](TESTING.md) for evidence. "Ver
 
 ## New
 
-- **Private tutoring:** students managed by the tutor, one-to-one classes, lessons booked one at a time, requests to move a lesson, lesson feedback and notes, insights, and progress reports for any dates in English or Chinese (PDF, print, email, private link).
+- **Private tutoring:** students managed by the tutor, one-to-one classes, lessons booked one at a time, requests to move a lesson, slide links on a lesson, lesson feedback and notes, insights, and progress reports for any dates in English or Chinese (PDF, print, email, private link).
 - **Demo copy:** `npm run demo`, or `render.demo.yaml` for a hosted one.
 - **Scheduling like a calendar app:** classes repeat daily, on chosen weekdays, every N weeks, monthly or not at all, ending on a date, after N classes or never. A location replaces "room", and each class or lesson can carry a meeting link. Teachers and students get an alert before class (30 minutes by default, adjustable or off). The admin timetable has week and month views.
 

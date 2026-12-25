@@ -213,6 +213,7 @@ docs/     product plan, tracker, testing report, deployment
 
 - **Students and classes.** A tutor adds a student, one-to-one or into a group, and gets sign-in details to pass on. An administrator can switch this off in Settings.
 - **Flexible lessons.** A class can repeat weekly, or have each lesson booked on its own, several at a time, with clash warnings. Students can ask to move a lesson and suggest times; the tutor accepts, offers another or keeps the time.
+- **Slides on a lesson.** A tutor attaches up to 10 slide links (Google Slides, Canva, PowerPoint or any web link) to a lesson, and its students open them from the lesson. Links typed into the objectives earlier can be moved over with one button; nothing is moved automatically.
 - **After a lesson.** Attendance, what was covered, effort, what went well and the next step, plus notes only the tutor sees.
 - **Progress reports.** Choose a student and any dates. Attendance, homework, results, topics and lesson feedback are gathered and a first wording is drafted in English or Chinese. Edit it, download a PDF, print it, email it, or share a private link that expires and can be switched off.
 
