@@ -42,6 +42,7 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "s-activities", role: "student", path: "/activities", match: /^\/activities$/, title: "Practice games", summary: "Quizzes and games your teachers made for you.", icon: "puzzle", steps: [
     { target: "page-header", title: "Practice", body: "Quick games and quizzes to practise what you've learned. They're great before a test." },
+    { target: "act-week", title: "Start here", body: "The timetable picks one stop for you, from the lesson you have this week." },
     { target: "act-list", title: "Follow the map", body: "Each topic is a stage and each game is a stop. One star opens the next stop, and a boss level closes the stage.", tip: "A new stage opens when your tutor teaches its first lesson." },
     { target: "act-view", title: "Or use the game shelf", body: "The shelf lists the same games as cards, with your stars and best scores. Play as many times as you like." },
   ] },
@@ -157,8 +158,10 @@ export const TOURS: TourDef[] = [
     { title: "Quest map", body: "Published games line up as a map for each class. Open Quest map to change the order or the score needed." },
   ] },
   { id: "t-quest-map", role: "teacher", also: ["admin"], path: "/teach/quest-map", match: /^\/teach\/quest-map$/, title: "Quest map", summary: "How games line up as a path for each class.", icon: "map", steps: [
-    { target: "quest-stops", title: "The stops", body: "The games you published for a topic, in the order students meet them. Move one, or take it off the map and keep it on the shelf." },
+    { target: "quest-stops", title: "The stops", body: "The games you published for a topic, in the order students meet them. Drag one to move it, or take it off the map and keep it on the shelf." },
     { target: "quest-settings", title: "The rules", body: "Choose the score that opens the next stop, and whether each stage ends with a boss level." },
+    { target: "quest-maps", title: "More than one map", body: "Give a set of topics its own named map, with its own score and rules." },
+    { target: "quest-preview", title: "See it as a student", body: "Open the map as a new student or as one of yours. Nothing you do there is saved." },
     { target: "quest-people", title: "Where everyone is", body: "See each student's place in the stage. Stuck student? Open their next stop." },
   ] },
   { id: "t-activity", role: "teacher", also: ["admin"], path: "/teach/activities", match: /^\/teach\/activities\/[^/]+$/, title: "Editing an activity", summary: "Questions, settings and publishing.", icon: "edit", steps: [

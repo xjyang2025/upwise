@@ -9,7 +9,7 @@ import { studentClassIds, teachesClass } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { getSettings } from "../lib/settings.js";
 import { itemQuestion, scoreItem, studentView } from "../services/activities/play.js";
-import { BOSS, mapBase, mapSettings, mapsFor, stageQuestions, studentMaps, type BossItem } from "../services/quest.js";
+import { BOSS, MAIN, classMaps, mapBase, mapSettings, mapsFor, stageQuestions, studentMaps, type BossItem } from "../services/quest.js";
 import { bump, checkAchievements, grant, touchStreak } from "../services/rewards.js";
 import { petEvent, petView } from "../services/pets.js";
 import { saveMistake } from "./activities.js";
@@ -19,7 +19,7 @@ const student = requireRole("student"), staff = requireRole("teacher", "admin");
 
 quest.get("/quest-maps", student, h(async (req) => {
   const pet = await petView(req.user!.id), R = (await getSettings()).rewards;
-  return { maps: await mapsFor(req.user!.id), pet: pet && { name: pet.name, breed: pet.breed, hat: pet.hat, accessory: pet.accessory }, boss: { ...BOSS, ...R.bossWin }, game: R.activityComplete };
+  return { ...await mapsFor(req.user!.id), pet: pet && { name: pet.name, breed: pet.breed, hat: pet.hat, accessory: pet.accessory }, boss: { ...BOSS, ...R.bossWin }, game: R.activityComplete };
 }));
 
 // ───────────── boss level
@@ -99,27 +99,84 @@ quest.get("/classes/:id/quest-map", staff, h(async (req) => {
   const base = await mine(req);
   const people = await all<any>("SELECT u.id, u.name FROM enrolments e JOIN users u ON u.id=e.student_id WHERE e.class_id=? AND e.status='active' AND u.status='active' ORDER BY u.name", [base.class_id]);
   const maps = await studentMaps(base, people.map((p) => p.id));
-  const { order: _o, hidden: _h, ...settings } = base.settings;
-  return { class_id: base.class_id, class_name: base.class_name, course_name: base.course_name, colour: base.colour, settings, stages: base.stages, needs: BOSS,
+    return { class_id: base.class_id, class_name: base.class_name, course_name: base.course_name, colour: base.colour, course_id: base.course_id, maps: base.settings.paths, stages: base.stages, needs: BOSS,
     students: people.map((p) => { const st = maps.get(p.id)!;
       return { ...p, stars: st.reduce((n, s) => n + s.stops.reduce((m, x) => m + x.stars, 0), 0),
         stages: Object.fromEntries(st.map((s) => { const now = s.stops.find((x) => x.id === s.next); return [s.key, { open: s.open, now: now ? { boss: now.boss, title: now.title } : null, done: s.stops.length > 0 && s.stops.every((x) => x.stars), locked: s.stops.some((x) => !x.open) }]; })) }; }) };
 }));
 quest.put("/classes/:id/quest-map", staff, h(async (req) => {
   const base = await mine(req);
-  const b = parse(z.object({ pass_pct: z.union([z.literal(40), z.literal(60), z.literal(80)]).optional(), boss: z.boolean().optional(), any_order: z.boolean().optional(),
+  const b = parse(z.object({ pass_pct: z.union([z.literal(40), z.literal(60), z.literal(80)]).optional(), boss: z.boolean().optional(), any_order: z.boolean().optional(), map: z.string().default(MAIN),
     order: z.array(z.string()).max(500).optional(), hidden: z.array(z.string()).max(500).optional() }), req.body);
   const real = new Set(base.stages.flatMap((s) => s.games.map((g) => g.id)));
   const clean = (xs: string[]) => Array.from(new Set(xs)).filter((x) => real.has(x));
+  if (!base.settings.paths.some((p) => p.id === b.map)) throw notFound("That map isn't there any more. Refresh the page.");
   await tx(async () => {
     await lock(`quest-map:${base.class_id}`);
-    const now = { ...await mapSettings(base.class_id), ...b };
-    await run(`INSERT INTO quest_maps (class_id, pass_pct, boss, any_order, order_json, hidden_json, updated_at) VALUES (?,?,?,?,?,?,?)
-      ON CONFLICT(class_id) DO UPDATE SET pass_pct=excluded.pass_pct, boss=excluded.boss, any_order=excluded.any_order, order_json=excluded.order_json, hidden_json=excluded.hidden_json, updated_at=excluded.updated_at`,
-      [base.class_id, now.pass_pct, now.boss ? 1 : 0, now.any_order ? 1 : 0, JSON.stringify(clean(now.order)), JSON.stringify(clean(now.hidden)), nowIso()]);
+    const old = await mapSettings(base.class_id), main = old.paths[0], put = { pass_pct: b.pass_pct, boss: b.boss, any_order: b.any_order };
+    const change = <T extends object>(x: T): T => ({ ...x, ...Object.fromEntries(Object.entries(put).filter(([, v]) => v !== undefined)) });
+    // The order and what's off the map belong to the class; the rules belong to one map.
+    if (b.map === MAIN || b.order || b.hidden) {
+      const now = b.map === MAIN ? change(main) : main;
+      await run(`INSERT INTO quest_maps (class_id, pass_pct, boss, any_order, order_json, hidden_json, updated_at) VALUES (?,?,?,?,?,?,?)
+        ON CONFLICT(class_id) DO UPDATE SET pass_pct=excluded.pass_pct, boss=excluded.boss, any_order=excluded.any_order, order_json=excluded.order_json, hidden_json=excluded.hidden_json, updated_at=excluded.updated_at`,
+        [base.class_id, now.pass_pct, now.boss ? 1 : 0, now.any_order ? 1 : 0, JSON.stringify(clean(b.order ?? old.order)), JSON.stringify(clean(b.hidden ?? old.hidden)), nowIso()]);
+    }
+    const own = b.map !== MAIN && old.paths.find((p) => p.id === b.map);
+    if (own) { const now = change(own); await run("UPDATE quest_paths SET pass_pct=?, boss=?, any_order=? WHERE id=?", [now.pass_pct, now.boss ? 1 : 0, now.any_order ? 1 : 0, own.id]); }
   });
   await audit(req, "quest_map.update", "class", base.class_id, { fields: Object.keys(b) });
   return { ok: true };
+}));
+
+// Named maps: a class can keep, say, a video series and its grammar topics on separate maps, each with its own rules.
+const MapBody = z.object({ name: z.string().trim().min(1, "Give the map a name.").max(60), topics: z.array(z.string()).max(500).default([]) });
+/** Put exactly these topics on a named map. The ones it lets go of return to the class's first map. */
+async function place(classId: string, id: string, topics: string[], base: { stages: { key: string }[] }) {
+  await run("DELETE FROM quest_path_stages WHERE class_id=? AND path_id=?", [classId, id]);
+  const real = new Set([...base.stages.map((s) => s.key), "other"]);
+  for (const t of new Set(topics)) if (real.has(t)) await run("INSERT INTO quest_path_stages (class_id, stage, path_id) VALUES (?,?,?) ON CONFLICT(class_id, stage) DO UPDATE SET path_id=excluded.path_id", [classId, t, id]);
+}
+quest.post("/classes/:id/quest-map/maps", staff, h(async (req) => {
+  const base = await mine(req), b = parse(MapBody, req.body);
+  if (!b.topics.length) throw badRequest("Choose at least one topic for this map.");
+  if (base.settings.paths.length >= 20) throw badRequest("A class can have up to 20 maps.");
+  const id = uid("qm_"), rule = base.settings.paths[0];
+  await tx(async () => {
+    await lock(`quest-map:${base.class_id}`);
+    await insert("quest_paths", { id, class_id: base.class_id, name: b.name, pass_pct: rule.pass_pct, boss: rule.boss ? 1 : 0, any_order: rule.any_order ? 1 : 0, created_at: nowIso() });
+    await place(base.class_id, id, b.topics, base);
+  });
+  await audit(req, "quest_map.create", "class", base.class_id, { map: id });
+  return { id };
+}));
+quest.put("/classes/:id/quest-map/maps/:map", staff, h(async (req) => {
+  const base = await mine(req), b = parse(MapBody, req.body), id = req.params.map;
+  if (!base.settings.paths.some((p) => p.id === id)) throw notFound("That map isn't there any more. Refresh the page.");
+  if (id !== MAIN && !b.topics.length) throw badRequest("Choose at least one topic for this map.");
+  await tx(async () => {
+    await lock(`quest-map:${base.class_id}`);
+    if (id === MAIN) return void await run("INSERT INTO quest_maps (class_id, name, updated_at) VALUES (?,?,?) ON CONFLICT(class_id) DO UPDATE SET name=excluded.name, updated_at=excluded.updated_at", [base.class_id, b.name, nowIso()]);
+    await run("UPDATE quest_paths SET name=? WHERE id=?", [b.name, id]);
+    await place(base.class_id, id, b.topics, base);
+  });
+  await audit(req, "quest_map.update", "class", base.class_id, { map: id });
+  return { ok: true };
+}));
+/** Its topics go back to the class's first map. Games, stars and boss wins are untouched. */
+quest.delete("/classes/:id/quest-map/maps/:map", staff, h(async (req) => {
+  const base = await mine(req);
+  if (req.params.map === MAIN || !base.settings.paths.some((p) => p.id === req.params.map)) throw notFound("That map isn't there any more. Refresh the page.");
+  await run("DELETE FROM quest_paths WHERE id=? AND class_id=?", [req.params.map, base.class_id]);
+  await audit(req, "quest_map.delete", "class", base.class_id, { map: req.params.map });
+  return { ok: true };
+}));
+/** The student's own page, for the tutor to look at. Without a student: how it looks to someone who has just joined. */
+quest.get("/classes/:id/quest-map/preview", staff, h(async (req) => {
+  const base = await mine(req), sid = typeof req.query.student_id === "string" ? req.query.student_id : "";
+  if (sid && !await one("SELECT 1 FROM enrolments WHERE class_id=? AND student_id=? AND status='active'", [base.class_id, sid])) throw notFound("Student not found.");
+  const { maps, week } = await classMaps(base, sid), R = (await getSettings()).rewards, pet = sid ? await one<any>("SELECT name, breed, hat, accessory FROM pets WHERE student_id=?", [sid]) : null;
+  return { maps, weeks: week ? [week] : [], pet: pet ?? null, boss: { ...BOSS, ...R.bossWin }, game: R.activityComplete };
 }));
 /** Let one student into their next locked stop of a stage, whatever they scored before it. */
 quest.post("/classes/:id/quest-map/unlock", staff, h(async (req) => {

@@ -189,3 +189,61 @@ test("publishing several: all or none, one alert each, and only for what is new 
   assert.deepEqual((await send(["p1", "p2"])).body, { published: 2, added: 0, told: 0 }, "nothing new, so no alert");
   await run("DELETE FROM activity_classes WHERE activity_id IN ('p1','p2','p3','p4')"); await run("UPDATE activities SET status='archived' WHERE id LIKE 'p_'");
 });
+
+test("named maps: topics move to a map with its own rules, stars stay, and deleting it brings them back", async () => {
+  const t = "/classes/k1/quest-map", get = async () => ok("t1", "GET", t);
+  const names = async () => (await ok("ana", "GET", "/quest-maps")).maps.map((m: any) => [m.name, m.settings.pass_pct, m.stages.map((s: any) => s.key)]);
+  const before = (await stage("now")).stops.map((p: any) => [p.id, p.stars]), pass = (await get()).maps[0].pass_pct;
+  assert.equal((await api("t2", "POST", `${t}/maps`, { name: "X", topics: ["now"] })).status, 404, "another tutor's class");
+  assert.equal((await api("t1", "POST", `${t}/maps`, { name: " ", topics: ["now"] })).status, 400);
+  assert.equal((await api("t1", "POST", `${t}/maps`, { name: "Empty", topics: [] })).status, 400);
+  const { id } = await ok("t1", "POST", `${t}/maps`, { name: "Mouk", topics: ["now", "other"] });
+  assert.deepEqual(await names(), [[null, pass, ["soon", "free"]], ["Mouk", pass, ["now", "other"]]]);
+  await ok("t1", "PUT", t, { map: id, pass_pct: 80, boss: false });
+  await ok("t1", "PUT", `${t}/maps/main`, { name: "Grammar" });
+  assert.deepEqual((await names()).map((m: any) => m.slice(0, 2)), [["Grammar", pass], ["Mouk", 80]], "each map keeps its own score");
+  assert.deepEqual((await get()).maps.map((m: any) => m.boss), [true, false]);
+  assert.ok(!(await ok("ana", "GET", "/quest-maps")).maps[1].stages[0].stops.some((p: any) => p.boss), "its boss is off");
+  await ok("t1", "PUT", t, { map: "main", pass_pct: 40 });
+  assert.equal((await get()).maps[1].pass_pct, 80, "changing the first map leaves the other alone");
+  await ok("t1", "PUT", `${t}/maps/${id}`, { name: "Mouk videos", topics: ["now"] });
+  assert.deepEqual((await names()).map((m: any) => m[2]), [["soon", "free", "other"], ["now"]]);
+  assert.equal((await api("t1", "PUT", t, { map: "gone", pass_pct: 60 })).status, 404);
+  assert.equal((await api("t1", "DELETE", `${t}/maps/main`)).status, 404, "the first map can't be deleted");
+  await ok("t1", "DELETE", `${t}/maps/${id}`); await ok("t1", "PUT", t, { pass_pct: pass });
+  assert.equal((await names()).length, 1);
+  assert.deepEqual((await stage("now")).stops.map((p: any) => [p.id, p.stars]), before);
+});
+
+test("this week's stop follows the timetable: a begun lesson first, then one to come, then the last one taught", async () => {
+  const { weekStop, mapBase, studentMaps } = await import("../src/services/quest.js");
+  const now = new Date("2026-03-11T04:00:00Z"); // a Wednesday in Singapore
+  await insert("classes", { id: "kw", course_id: "c1", name: "kw", teacher_id: "t1", join_code: "kw", duration_min: 60, created_at: at });
+  for (const x of ["a", "b"]) { await insert("topics", { id: `w${x}`, course_id: "c1", title: `W${x}`, position: 9 });
+    for (const n of [1, 2]) { await insert("activities", { id: `w${x}${n}`, course_id: "c1", topic_id: `w${x}`, title: `W${x}${n}`, type: "mcq", content_json: JSON.stringify({ items: Qs(2, x) }), status: "published", created_by: "t1", created_at: at, updated_at: at }); await insert("activity_classes", { activity_id: `w${x}${n}`, class_id: "kw", published_at: `2026-01-0${n}T00:00:00.000Z` }); } }
+  const L = (id: string, topic: string | null, day: string) => insert("lessons", { id, class_id: "kw", topic_id: topic, title: id, starts_at: `${day}T08:00:00.000Z`, ends_at: `${day}T09:00:00.000Z` });
+  const week = async () => { const b = (await mapBase("kw"))!, w = await weekStop(b, (await studentMaps(b, ["nobody"])).get("nobody")!, now); return w && [w.when, w.lesson.id, w.stop.id, w.opens_at !== null, w.linked]; };
+  assert.equal(await week(), null, "nothing booked, nothing claimed");
+  await L("old", "wa", "2026-02-10");
+  assert.deepEqual(await week(), ["last", "old", "wa1", false, true]);
+  await L("sat", "wa", "2026-03-14");
+  assert.deepEqual(await week(), ["week", "sat", "wa1", false, true]);
+  await L("mon", null, "2026-03-09");
+  assert.deepEqual(await week(), ["week", "sat", "wa1", false, true], "a lesson without a topic gives way to one that has it");
+  await L("tue", "wb", "2026-03-10");
+  assert.deepEqual(await week(), ["week", "tue", "wb1", false, true], "the newest lesson that has begun");
+  await run("UPDATE lessons SET status='cancelled' WHERE id IN ('tue','sat')");
+  assert.deepEqual(await week(), ["week", "mon", "wa1", false, false], "no topic: the next stop on the map");
+  await insert("materials", { id: "mw", course_id: "c1", lesson_id: "mon", title: "Sheet", kind: "worksheet", uploaded_by: "t1", created_at: at });
+  await run("UPDATE activities SET material_id='mw' WHERE id='wb1'");
+  assert.equal((await week())![2], "wb1", "a game made from the lesson's own material");
+});
+
+test("the tutor previews the map as a new student or as one of their own, and changes nothing", async () => {
+  const fresh = await ok("t1", "GET", "/classes/k1/quest-map/preview"), hers = await ok("t1", "GET", "/classes/k1/quest-map/preview?student_id=ana"), real = await ok("ana", "GET", "/quest-maps");
+  assert.ok(fresh.maps[0].stages.every((s: any) => s.stops.every((p: any) => !p.stars && !p.played)));
+  assert.deepEqual(hers.maps, real.maps); assert.deepEqual(hers.weeks, real.weeks);
+  assert.equal((await api("t1", "GET", "/classes/k1/quest-map/preview?student_id=cy")).status, 404, "not in this class");
+  assert.equal((await api("t2", "GET", "/classes/k1/quest-map/preview")).status, 404);
+  assert.equal((await api("ana", "GET", "/classes/k1/quest-map/preview")).status, 403);
+});

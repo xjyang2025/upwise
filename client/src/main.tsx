@@ -66,6 +66,7 @@ const AssignmentDetail = L(() => import("./pages/teacher/Assignments"), "Assignm
 const Marking = L(() => import("./pages/teacher/Marking"));
 const TActivities = L(() => import("./pages/teacher/Activities"), "TeacherActivities");
 const TQuestMap = L(() => import("./pages/teacher/QuestMap"));
+const TQuestPreview = L(() => import("./pages/teacher/QuestPreview"));
 const ActivityEditor = L(() => import("./pages/teacher/Activities"), "ActivityEditor");
 const Gradebook = L(() => import("./pages/teacher/Gradebook"));
 const StudentProfile = L(() => import("./pages/teacher/StudentProfile"));
@@ -181,6 +182,7 @@ function App() {
         {r("/teach/submissions/:id", <Marking />, T)}
         {r("/teach/activities", <TActivities />, T)}
         {r("/teach/quest-map", <TQuestMap />, T)}
+        {r("/teach/quest-map/preview", <TQuestPreview />, T)}
         {r("/teach/activities/:id", <ActivityEditor />, T)}
         {r("/teach/activities/:id/preview", <Play preview />, T)}
         {r("/teach/gradebook", <Gradebook />, T)}
