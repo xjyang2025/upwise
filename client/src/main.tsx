@@ -42,6 +42,7 @@ const HomeworkDetail = L(() => import("./pages/student/Homework"), "HomeworkDeta
 const HomeworkPreview = L(() => import("./pages/student/Homework"), "HomeworkPreview");
 const Write = L(() => import("./pages/student/Write"));
 const Activities = L(() => import("./pages/student/Activities"));
+const Boss = L(() => import("./pages/student/Boss"));
 const Play = L(() => import("./pages/student/Play"));
 const Materials = L(() => import("./pages/student/Materials"));
 const Planner = L(() => import("./pages/student/Planner"));
@@ -64,6 +65,7 @@ const AssignmentEditor = L(() => import("./pages/teacher/AssignmentEditor"));
 const AssignmentDetail = L(() => import("./pages/teacher/Assignments"), "AssignmentDetail");
 const Marking = L(() => import("./pages/teacher/Marking"));
 const TActivities = L(() => import("./pages/teacher/Activities"), "TeacherActivities");
+const TQuestMap = L(() => import("./pages/teacher/QuestMap"));
 const ActivityEditor = L(() => import("./pages/teacher/Activities"), "ActivityEditor");
 const Gradebook = L(() => import("./pages/teacher/Gradebook"));
 const StudentProfile = L(() => import("./pages/teacher/StudentProfile"));
@@ -155,6 +157,7 @@ function App() {
         {r("/write/:id", <Write />, S)}
         {r("/activities", <Activities />, S)}
         {r("/play/:id", <Play />, S)}
+        {r("/boss/:classId/:stage", <Boss />, S)}
         {r("/materials", <Materials />, S)}
         {r("/planner", <Planner />, S)}
         {r("/mistakes", <Mistakes />, S)}
@@ -177,6 +180,7 @@ function App() {
         {r("/teach/assignments/:id/marking", <AssignmentDetail initialTab="students" />, T)}
         {r("/teach/submissions/:id", <Marking />, T)}
         {r("/teach/activities", <TActivities />, T)}
+        {r("/teach/quest-map", <TQuestMap />, T)}
         {r("/teach/activities/:id", <ActivityEditor />, T)}
         {r("/teach/activities/:id/preview", <Play preview />, T)}
         {r("/teach/gradebook", <Gradebook />, T)}

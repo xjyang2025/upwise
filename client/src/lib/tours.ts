@@ -42,7 +42,8 @@ export const TOURS: TourDef[] = [
   ] },
   { id: "s-activities", role: "student", path: "/activities", match: /^\/activities$/, title: "Practice games", summary: "Quizzes and games your teachers made for you.", icon: "puzzle", steps: [
     { target: "page-header", title: "Practice", body: "Quick games and quizzes to practise what you've learned. They're great before a test." },
-    { target: "act-list", title: "Pick a game", body: "Each card shows the type of game and your best score. Play as many times as you like.", tip: "Every round earns XP, and your best score is kept." },
+    { target: "act-list", title: "Follow the map", body: "Each topic is a stage and each game is a stop. One star opens the next stop, and a boss level closes the stage.", tip: "A new stage opens when your tutor teaches its first lesson." },
+    { target: "act-view", title: "Or use the game shelf", body: "The shelf lists the same games as cards, with your stars and best scores. Play as many times as you like." },
   ] },
   { id: "s-play", role: "student", path: "/activities", match: /^\/play\/[^/]+$/, title: "Playing a game", summary: "How practice games work.", icon: "play", steps: [
     { target: "play-stage", title: "Let's play", body: "Answer each question to move on. You'll see straight away if you were right, with the correct answer if not." },
@@ -153,6 +154,12 @@ export const TOURS: TourDef[] = [
   { id: "t-activities", role: "teacher", also: ["admin"], path: "/teach/activities", match: /^\/teach\/activities$/, title: "Practice activities", summary: "Make games and quizzes for practice.", icon: "puzzle", steps: [
     { target: "page-header", title: "Practice activities", body: "Games and quizzes students can play as often as they like." },
     { title: "Create one", body: "Write questions yourself or generate them from a topic or material, then publish to a class." },
+    { title: "Quest map", body: "Published games line up as a map for each class. Open Quest map to change the order or the score needed." },
+  ] },
+  { id: "t-quest-map", role: "teacher", also: ["admin"], path: "/teach/quest-map", match: /^\/teach\/quest-map$/, title: "Quest map", summary: "How games line up as a path for each class.", icon: "map", steps: [
+    { target: "quest-stops", title: "The stops", body: "The games you published for a topic, in the order students meet them. Move one, or take it off the map and keep it on the shelf." },
+    { target: "quest-settings", title: "The rules", body: "Choose the score that opens the next stop, and whether each stage ends with a boss level." },
+    { target: "quest-people", title: "Where everyone is", body: "See each student's place in the stage. Stuck student? Open their next stop." },
   ] },
   { id: "t-activity", role: "teacher", also: ["admin"], path: "/teach/activities", match: /^\/teach\/activities\/[^/]+$/, title: "Editing an activity", summary: "Questions, settings and publishing.", icon: "edit", steps: [
     { target: "page-header", title: "Your activity", body: "Edit the questions, choose the game type and preview it as a student." },

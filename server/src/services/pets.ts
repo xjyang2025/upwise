@@ -33,7 +33,7 @@ export const FLOORS = { happiness: 20, energy: 15 };
 export const BOND_DAILY_CAP = 60;
 export const STREAK_REWARDS: Record<number, { coins: number; food: number }> = { 3: { coins: 15, food: 1 }, 7: { coins: 40, food: 2 }, 14: { coins: 80, food: 3 }, 30: { coins: 160, food: 5 }, 60: { coins: 300, food: 8 }, 100: { coins: 500, food: 12 } };
 /** Meals earned with each kind of learning, by reward ledger prefix. */
-const FOOD_FOR: Record<string, number> = { hw: 2, "hw-ontime": 1, act: 1, "act-perfect": 1, mastered: 0, lesson: 2, "hw-great": 1, review: 1, plan: 0 };
+const FOOD_FOR: Record<string, number> = { hw: 2, "hw-ontime": 1, act: 1, "act-perfect": 1, boss: 1, mastered: 0, lesson: 2, "hw-great": 1, review: 1, plan: 0 };
 const FAVOURITE: Record<string, string> = { cat: "food_fish", dog: "food_cookie" };
 
 export type Stage = "thriving" | "well" | "hungry" | "poorly" | "critical";

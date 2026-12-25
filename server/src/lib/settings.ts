@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
     lessonAttended: { xp: 20, coins: 10 },
     activityComplete: { xp: 15, coins: 8 },
     activityPerfect: { xp: 10, coins: 5 },
+    bossWin: { xp: 40, coins: 20 }, // a boss level on the quest map, once per stage
     mistakeMastered: { xp: 5, coins: 2 },
     plannerTask: { xp: 5, coins: 2 },
     dailyActivityCap: 6, // max activity rewards per day — avoid rewarding rushing

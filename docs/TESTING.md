@@ -40,6 +40,7 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 
 - Concept analysis finds definitions, step sequences and headed lists.
 - A document's title line is not treated as a definition.
+- Quest map: a stage opens with its first lesson, a star opens the next stop, and the server refuses a locked activity. Played activities, homework and deadlines never lock. A boss level deals one question at a time without its answer, pays once, and costs nothing to lose. Other tutors can't change the map.
 - All 11 activity types generate and score. Perfect answers score full marks and empty answers score zero.
 - Matching and ordering games do not reveal answers through item ids. Answers use per-attempt opaque tokens.
 - When the material is too thin, generation gives a clear error instead of inventing content.

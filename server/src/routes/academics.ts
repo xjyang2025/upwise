@@ -123,6 +123,7 @@ academics.get("/classes", h(async (req) => {
   const ids = u.role === "student" ? await studentClassIds(u.id) : await staffClassIds(u);
   if (!ids.length) return [];
   return (await all<any>(`SELECT k.*, c.name course_name, c.colour, c.icon, u.name teacher_name, (SELECT COUNT(*) FROM enrolments e WHERE e.class_id=k.id AND e.status='active') students,
+    (SELECT COUNT(*) FROM activity_classes ac JOIN activities x ON x.id=ac.activity_id WHERE ac.class_id=k.id AND x.status='published') games,
     (SELECT MIN(l.starts_at) FROM lessons l WHERE l.class_id=k.id AND l.status='scheduled' AND l.starts_at > ?) next_lesson_at
     FROM classes k JOIN courses c ON c.id=k.course_id LEFT JOIN users u ON u.id=k.teacher_id WHERE k.id IN (${ids.map(() => "?").join(",")}) ORDER BY c.name, k.name`, [nowIso(), ...ids]))
     .map((k) => ({ ...k, schedule: scheduleText(k), repeat: ruleOf(k), join_code: u.role === "student" ? undefined : k.join_code }));
