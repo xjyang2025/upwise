@@ -1,0 +1,57 @@
+// A video activity: the video pauses at each question's moment and waits for the answer. Questions without a moment
+// (and any the video never reached) come after it.
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../../components/ui";
+import { VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
+import { useT } from "../../lib/i18n";
+import { videoOf } from "../../lib/video";
+
+export function VideoStage({ video, items, answers, feedback, check, render, busy, onFinish }: {
+  video: { url: string; title: string }; items: any[]; answers: Record<string, any>; feedback: Record<string, any>;
+  check: (id: string, answer: any) => Promise<boolean>; busy: boolean; onFinish: () => void;
+  render: (it: any, n: number, p: { v: any; set: (v: any) => void; check: (v?: any) => void; fb: any }) => React.ReactNode;
+}) { const t = useT();
+  const player = useRef<VideoHandle>(null), card = useRef<HTMLDivElement>(null);
+  const pausable = !!videoOf(video.url)?.pause;
+  const [open, setOpen] = useState<string | null>(null); const [ended, setEnded] = useState(false); const [failed, setFailed] = useState(false);
+  const [draft, setDraft] = useState<Record<string, any>>({});
+  const answered = (it: any) => it.id in answers;
+  const timed = pausable ? items.filter((i) => i.at !== null && i.at !== undefined) : [];
+  const next = timed.find((i) => !answered(i));
+  const cur = items.find((i) => i.id === open) ?? (ended ? items.find((i) => !answered(i)) : undefined);
+  const all = items.every(answered);
+  useEffect(() => { if (open && window.innerWidth < 1024) card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [open]);
+  const onTime = (s: number) => {
+    if (!next || ended || s < next.at - 0.05) return;
+    player.current?.pause(); if (s > next.at + 1) player.current?.seek(next.at); // skipping ahead stops at the first unanswered question
+    if (open !== next.id) { if (document.fullscreenElement) void document.exitFullscreen(); setOpen(next.id); }
+  };
+  const go = () => {
+    // The next question can wait at the very same moment.
+    const same = cur && !ended ? timed.find((i) => !answered(i) && i.at === cur.at) : undefined;
+    setOpen(same?.id ?? null); if (!same && !ended) player.current?.play();
+  };
+  const again = () => { const before = timed.filter((i) => i.at < cur.at).at(-1); setOpen(null); player.current?.seek(before?.at ?? 0); player.current?.play(); };
+  const done = cur && answered(cur), fb = cur && feedback[cur.id];
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <VideoPlayer ref={player} url={video.url} title={video.title} marks={timed.map((i) => ({ at: i.at, done: answered(i) }))} onTime={onTime} onFail={setFailed} onEnd={() => { setEnded(true); setOpen(null); }}
+        onReady={() => { const last = timed.filter(answered).at(-1); if (last) player.current?.seek(last.at); }} />
+      <div ref={card} className="px-card p-4 sm:p-5" style={{ scrollMarginBottom: 90 }}>
+        {cur ? <>
+          {render(cur, items.indexOf(cur), { v: done ? answers[cur.id] : draft[cur.id], fb, set: (v) => setDraft((d) => ({ ...d, [cur.id]: v })),
+            check: (v) => { const id = cur.id; void check(id, v === undefined ? draft[id] : v).then((ok) => { if (ok) setOpen(id); }); } })}
+          {done && <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary" autoFocus onClick={go}>{t(ended ? "Next" : "Carry on")} <Icon name="arrow" size={14} /></button>
+            {!ended && cur.at !== null && fb && !fb.correct && !fb.review && <button className="btn btn-soft" onClick={again}><Icon name="replay" size={14} /> {t("Watch that part again")}</button>}
+          </div>}
+        </> : ended && all ? <div className="text-center"><p className="h3 mb-3">{t("That's every question")}</p><button className="btn btn-primary" disabled={busy} onClick={onFinish}>{t("See my score")}</button></div>
+          : <div className="space-y-3">
+            <p className="font-semibold">{t(next ? "Questions appear here when the video pauses." : all ? "Every question is answered. You can watch to the end." : "Questions appear here after the video.")}</p>
+            {next && <p className="text-sm text-muted">{t("Gold dots on the bar show where.")}</p>}
+            {(!pausable || failed) && <button className="btn btn-soft" onClick={() => setEnded(true)}>{t(failed ? "Answer without the video" : all ? "I've watched it" : "I've watched it. Show the questions")}</button>}
+          </div>}
+      </div>
+    </div>
+  );
+}

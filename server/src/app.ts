@@ -23,12 +23,15 @@ import { sample } from "./routes/sample.js";
 import { payments } from "./routes/payments.js";
 import "./services/marking/service.js";
 
+/** The players a tutor's video links open in (lib/video.ts). Links to video files can be on any https site. */
+const VIDEO_SITES = ["https://www.youtube-nocookie.com", "https://player.vimeo.com", "https://player.bilibili.com", "https://drive.google.com"];
+
 export function createApp() {
   const app = express();
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(helmet({
-    contentSecurityPolicy: { directives: { "default-src": ["'self'"], "img-src": ["'self'", "data:", "blob:"], "style-src": ["'self'", "'unsafe-inline'"], "font-src": ["'self'", "data:"], "worker-src": ["'self'"], "manifest-src": ["'self'"], "frame-src": ["'self'", "blob:"], "object-src": ["'self'", "blob:"] } },
+    contentSecurityPolicy: { directives: { "default-src": ["'self'"], "img-src": ["'self'", "data:", "blob:"], "style-src": ["'self'", "'unsafe-inline'"], "font-src": ["'self'", "data:"], "worker-src": ["'self'"], "manifest-src": ["'self'"], "frame-src": ["'self'", "blob:", ...VIDEO_SITES], "media-src": ["'self'", "blob:", "https:"], "object-src": ["'self'", "blob:"] } },
     crossOriginEmbedderPolicy: false,
   }));
   app.use(cookieParser());

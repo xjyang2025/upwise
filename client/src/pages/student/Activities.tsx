@@ -25,7 +25,7 @@ export default function Activities() { const t = useT();
           {rows.length === 0 ? <Empty title="No activities yet" icon="puzzle">{t("When your teacher publishes practice activities they'll appear here.")}</Empty> : (
             <Cols cols={{ xs: 1, sm: 2, lg: 3, xxl: 4 }}>{rows.map((a) => (
               <Link key={a.id} to={`/play/${a.id}`} className="card lift group flex h-full flex-col p-4">
-                <div className="mb-3 flex items-center gap-2"><IconTile name={TYPE_ICON[a.type] ?? "puzzle"} tone={TILE[a.colour] ?? "lilac"} size={44} /><Chip tone="lilac">{t(a.label)}</Chip>{a.attempts === 0 && <Chip tone="pink"><Icon name="sparkle" size={11} />{t("New")}</Chip>}</div>
+                <div className="mb-3 flex items-center gap-2"><IconTile name={a.video ? "video" : TYPE_ICON[a.type] ?? "puzzle"} tone={TILE[a.colour] ?? "lilac"} size={44} /><Chip tone="lilac">{t(a.label)}</Chip>{a.attempts === 0 && <Chip tone="pink"><Icon name="sparkle" size={11} />{t("New")}</Chip>}</div>
                 <h3 className="font-semibold leading-snug">{a.title}</h3>
                 <p className="text-sm text-muted">{a.course_name}{a.topic_title ? ` · ${a.topic_title}` : ""}</p>
                 <div className="mt-auto flex items-center justify-between pt-4 text-xs font-medium text-muted">

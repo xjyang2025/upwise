@@ -9,9 +9,12 @@ import { fmtDuration, isoLocalInput, relTime } from "../../lib/format";
 import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useMyCourses } from "./Materials";
 import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
+import { VideoLinkNote } from "../../components/Videos";
+import { clock, readClock, VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
+import { videoOf } from "../../lib/video";
 import { useT } from "../../lib/i18n";
 
-const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle" };
+const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle", video: "video" };
 
 export function TeacherActivities() { const t = useT();
   const [sp, setSp] = useSearchParams();
@@ -30,7 +33,7 @@ export function TeacherActivities() { const t = useT();
           <Cols cols={{ xs: 1, sm: 2, xl: 3, xxl: 4 }}>
             {rows.map((x) => (
               <Link key={x.id} to={`/teach/activities/${x.id}`} className="card lift flex h-full flex-col gap-2 p-4">
-                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center pxc bg-primary-soft"><Icon name={TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{x.title}</p><p className="text-xs text-muted">{t(x.label)} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
+                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center pxc bg-primary-soft"><Icon name={x.video ? "video" : TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{x.title}</p><p className="text-xs text-muted">{t(x.label)} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
                 <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
                   {x.status === "generating" ? <Chip tone="info">{t("Generating…")}</Chip> : <StatusChip s={x.status} />}
                   <Chip>{t(x.difficulty)}</Chip>
@@ -59,7 +62,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
   const mats = useQuery({ queryKey: ["materials"], queryFn: () => api.get("/materials"), enabled: open });
   const courses = useMyCourses();
   const startSource = materialId ? "material" : preset?.source === "material" || preset?.source === "text" ? preset.source : "write";
-  const [f, setF] = useState<any>({ source: startSource, material_id: materialId ?? "", text: "", course_id: preset?.course_id ?? "", type: startSource === "write" ? "practice" : "flashcards", count: 10, difficulty: "medium", purpose: "practice", engine: "auto", focus: "", title: "" });
+  const [f, setF] = useState<any>({ source: startSource, material_id: materialId ?? "", text: "", course_id: preset?.course_id ?? "", type: startSource === "write" ? "practice" : "flashcards", count: 10, difficulty: "medium", purpose: "practice", engine: "auto", focus: "", title: "", video_url: "" });
   useEffect(() => { if (materialId) setF((x: any) => ({ ...x, material_id: materialId, source: "material" })); }, [materialId]);
   useEffect(() => { if (open && (preset?.source || preset?.course_id)) setF((x: any) => ({ ...x, source: preset?.source === "material" || preset?.source === "text" ? preset.source : preset?.source ? "write" : x.source, course_id: preset?.course_id ?? x.course_id, type: preset?.source && !["material", "text"].includes(preset.source) ? "practice" : x.type })); }, [open, preset?.source, preset?.course_id]);
   const [busy, setBusy] = useState(false); const toast = useToast(); const nav = useNavigate(); const qc = useQueryClient();
@@ -69,7 +72,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
     setBusy(true);
     try {
       if (f.source === "write") {
-        const r = await api.post("/activities", { course_id: f.course_id, type: f.type, title: f.title || undefined, difficulty: f.difficulty, purpose: f.purpose });
+        const r = await api.post("/activities", { course_id: f.course_id, ...(f.type === "video" ? { type: "practice", video_url: f.video_url.trim() } : { type: f.type }), title: f.title || undefined, difficulty: f.difficulty, purpose: f.purpose });
         qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`); return;
       }
       const body: any = { type: f.type, count: f.count, difficulty: f.difficulty, purpose: f.purpose, engine: f.engine, focus: f.focus || undefined, title: f.title || undefined };
@@ -78,13 +81,15 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
       qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`);
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const ok = f.source === "write" ? !!f.course_id : f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
+  const ok = f.source === "write" ? !!f.course_id && (f.type !== "video" || !!videoOf(f.video_url)) : f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
   const write = f.source === "write";
   const typeList = (types.data?.types ?? []).filter((ty: any) => !write || WRITE_TYPES.includes(ty.type)).sort((a: any, b: any) => (write ? WRITE_TYPES.indexOf(a.type) - WRITE_TYPES.indexOf(b.type) : 0));
+  // A video activity is a mini test with a video on it, so it exists only among the ones a tutor writes.
+  if (write && types.data) typeList.unshift({ type: "video", label: "Video" });
   return (
     <Modal open={open} onClose={onClose} wide title="New activity" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={!ok || busy} onClick={go}>{busy ? t("Starting…") : write ? t("Start writing") : t("Create draft")}</button></>}>
       <div className="space-y-3">
-        <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type })} />
+        <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type === "video" ? "flashcards" : f.type })} />
         {write ? (<>
           <p className="text-sm text-muted">{t("Start with an empty draft and type the questions yourself. Pick")} <b>{t("Mini practice test")}</b> {t("to mix multiple choice, fill in the blanks, true or false and short answers in one set.")} {t("Already have a list? On the next screen,")} <b>{t("Import questions")}</b> {t("reads pasted text or a CSV, no AI needed.")}</p>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
@@ -95,7 +100,8 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Text" hint="Definitions like “Term: meaning”, numbered steps and headed lists work best."><textarea className="input min-h-[8.75rem]" value={f.text} onChange={set("text")} /></Field>
         </>)}
-        <Field label="Activity type"><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{typeList.map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {t(ty.label)}</button>)}</div></Field>
+        <div role="group" aria-label={t("Activity type")}><p className="label">{t("Activity type")}</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{typeList.map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {t(ty.label)}</button>)}</div></div>
+        {write && f.type === "video" && <div><Field label="Link to the video"><input className="input" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={f.video_url} onChange={set("video_url")} /></Field><VideoLinkNote url={f.video_url} questions /></div>}
         {write ? <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Title (optional)"><input className="input" value={f.title} onChange={set("title")} /></Field>
           <Field label="Difficulty"><select className="input" value={f.difficulty} onChange={set("difficulty")}>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>
@@ -185,7 +191,7 @@ const newId = () => `q${Date.now().toString(36)}${Math.random().toString(36).sli
 /** Gives every item an id (keys, jump links) and an explicit multiple-answers flag. */
 const prepare = (items: any[]) => structuredClone(items).map((it: any) => ({ ...it, id: it.id ?? newId(), ...((it.kind ?? "") === "mcq" || Array.isArray(it.options) ? { multi: isMulti(it) } : {}) }));
 const draftKey = (id: string) => `upwise.activityDraft.${id}`;
-type Draft = { items: any[]; meta: any; sections?: any[]; passPct?: string; base: string; at: number };
+type Draft = { items: any[]; meta: any; video?: any; sections?: any[]; passPct?: string; base: string; at: number };
 const readDraft = (id: string): Draft | null => { try { return JSON.parse(localStorage.getItem(draftKey(id)) ?? "null"); } catch { return null; } };
 
 // Question activities can be split into levels (sections), each with its own difficulty and an optional pass mark to open the next.
@@ -211,14 +217,19 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   const [open, setOpen] = useState<Set<string>>(() => new Set(x.content.items.length <= 8 ? prepare(x.content.items).map((i: any) => i.id) : []));
   const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false); const [bulkDel, setBulkDel] = useState(false);
   const saved = new Set(x.content.items.map((i: any) => i.id));
-  const [draft, setDraft] = useState<Draft | null>(() => { const d = readDraft(x.id); return d && (JSON.stringify(d.items) !== JSON.stringify(prepare(x.content.items).map((i: any) => ({ ...i }))) || JSON.stringify(d.meta) !== JSON.stringify(metaOf(x)) || JSON.stringify(d.sections ?? []) !== JSON.stringify(x.content.sections ?? [])) ? d : null; });
+  const [draft, setDraft] = useState<Draft | null>(() => { const d = readDraft(x.id); return d && (JSON.stringify(d.items) !== JSON.stringify(prepare(x.content.items).map((i: any) => ({ ...i }))) || JSON.stringify(d.meta) !== JSON.stringify(metaOf(x)) || JSON.stringify(d.video ?? null) !== JSON.stringify(x.content.video ?? null) || JSON.stringify(d.sections ?? []) !== JSON.stringify(x.content.sections ?? [])) ? d : null; });
+  const [video, setVideoRaw] = useState<{ url: string; title: string } | null>(x.content.video ?? null); const player = useRef<VideoHandle | null>(null);
+  const canPause = !!video && !!videoOf(video.url)?.pause;
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null); const [armed, setArmed] = useState<string | null>(null);
   const refs = useRef<Record<string, HTMLLIElement | null>>({});
-  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id) || items.some((i) => i.id === id))); }, [x.updated_at]);
+  useEffect(() => { if (!dirty) { setItemsRaw(prepare(x.content.items)); setMetaRaw(metaOf(x)); setSectionsRaw(structuredClone(x.content.sections ?? [])); setVideoRaw(x.content.video ?? null); setPassPctRaw(x.content.passPct != null ? String(x.content.passPct) : ""); } setSel((s) => s.filter((id) => x.content.items.some((i: any) => i.id === id) || items.some((i) => i.id === id))); }, [x.updated_at]);
   const setItems = (v: any[]) => { setItemsRaw(v); setDirty(true); };
   const setMeta = (v: any) => { setMetaRaw(v); setDirty(true); };
   const locked = x.players > 0 || x.locked;
-  const canLevel = LEVEL_TYPES.includes(x.type);
+  const canLevel = LEVEL_TYPES.includes(x.type) && !video;
+  // Questions sit in the order the video asks them; the ones for afterwards come last.
+  const inOrder = (v: any[]) => (video ? [...v].sort((a, b) => ((a.at ?? Infinity) === (b.at ?? Infinity) ? 0 : (a.at ?? Infinity) - (b.at ?? Infinity))) : v);
+  const setAt = (i: number, at: number | null) => setItems(inOrder(items.map((it, j) => (j === i ? { ...it, at } : it))));
   const setSections = (next: any[], nextItems = items) => { setSectionsRaw(next); setItems(byLevel(nextItems, next)); };
   const setPassPct = (v: string) => { setPassPctRaw(v); setDirty(true); };
   // Vocabulary and spelling quizzes: a small slip counts as wrong instead of being accepted.
@@ -246,9 +257,9 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   // Keep a copy of unsaved work on this device, so a closed tab or a failed save loses nothing.
   useEffect(() => {
     if (!dirty) return;
-    const h = window.setTimeout(() => { try { localStorage.setItem(draftKey(x.id), JSON.stringify({ items, meta, sections, passPct, base: x.updated_at, at: Date.now() })); } catch { /* storage full: the leave warning still protects the work */ } }, 600);
+    const h = window.setTimeout(() => { try { localStorage.setItem(draftKey(x.id), JSON.stringify({ items, meta, sections, passPct, video, base: x.updated_at, at: Date.now() })); } catch { /* storage full: the leave warning still protects the work */ } }, 600);
     return () => window.clearTimeout(h);
-  }, [items, meta, sections, passPct, dirty]);
+  }, [items, meta, sections, passPct, video, dirty]);
   // Warn before leaving with unsaved edits: closing or reloading the tab, and links inside the app.
   useEffect(() => {
     if (!dirty) return;
@@ -275,7 +286,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
     }
     setBusy(true);
     try {
-      const content = { ...x.content, items, sections: sections.length ? sections : null, passPct: sections.length > 1 && passPct !== "" ? Number(passPct) : null, exactSpelling: exactSpelling || undefined };
+      const content = { ...x.content, items, sections: sections.length ? sections : null, passPct: sections.length > 1 && passPct !== "" ? Number(passPct) : null, exactSpelling: exactSpelling || undefined, video: video ?? undefined };
       const r = await api.patch(`/activities/${x.id}`, { title: meta.title, difficulty: meta.difficulty, purpose: meta.purpose, timeLimitMin: meta.timeLimitMin === "" ? null : Number(meta.timeLimitMin), instructions: meta.instructions.trim() || null, ...(dirty ? { content } : {}) });
       toast.ok(r.dropped?.length ? t("Saved. {n} item(s) couldn't fit the grid: {list}", { n: r.dropped.length, list: r.dropped.join(", ") }) : "Saved.");
       setDirty(false); setTried(false); localStorage.removeItem(draftKey(x.id)); setDraft(null); onSaved(); return true;
@@ -288,18 +299,19 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   });
   const upd = (i: number, patch: any) => setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   // Moving a question past a level heading puts it in that level.
-  const move = (from: number, to: number) => { if (to < 0 || to >= items.length || from === to) return; const c = [...items]; const [m] = c.splice(from, 1); c.splice(to, 0, sections.length ? { ...m, section: items[to].section } : m); setItems(byLevel(c, sections)); };
+  const move = (from: number, to: number) => { if (to < 0 || to >= items.length || from === to) return; const c = [...items]; const [m] = c.splice(from, 1); c.splice(to, 0, sections.length ? { ...m, section: items[to].section } : m); setItems(inOrder(byLevel(c, sections))); };
   const addKind = x.type === "practice" ? null : x.type;
-  const add = (kind: string) => { const id = newId(); setItems([...items, { id, ...(x.type === "practice" ? { kind } : {}), ...(sections.length ? { section: sections[sections.length - 1].id } : {}), ...blank(kind) }]); openOnly(id); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
+  const add = (kind: string) => { const id = newId(); setItems([...items, { id, ...(x.type === "practice" ? { kind } : {}), ...(sections.length ? { section: sections[sections.length - 1].id } : {}), ...(canPause && player.current?.duration() ? { at: Math.floor(player.current.time()) } : {}), ...blank(kind) }].sort(video ? (a, b) => ((a.at ?? Infinity) === (b.at ?? Infinity) ? 0 : (a.at ?? Infinity) - (b.at ?? Infinity)) : () => 0)); player.current?.pause(); openOnly(id); window.setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
   const allOpen = items.length > 0 && items.every((it) => open.has(it.id));
   return (
-    <div className="space-y-4">
+    <div className={video ? "ve" : "space-y-4"}>
       {draft && <div className="card flex flex-wrap items-center gap-2 bg-warn-soft p-3 text-sm" role="alert">
         <Icon name="alert" size={16} /><span className="flex-1"><b>{t("Unsaved changes found")}</b> {t("from {when} on this device.", { when: relTime(new Date(draft.at).toISOString()) })}{draft.base !== x.updated_at && ` ${t("The activity has been saved since then, so check before you restore.")}`}</span>
-        <button className="btn btn-primary btn-sm" onClick={() => { setItemsRaw(prepare(draft.items)); setMetaRaw({ ...metaOf(x), ...draft.meta }); if (draft.sections) setSectionsRaw(draft.sections); if (draft.passPct !== undefined) setPassPctRaw(draft.passPct); setDirty(true); setDraft(null); setOpen(new Set()); toast.info("Restored. Save to keep these changes."); }}>{t("Restore")}</button>
+        <button className="btn btn-primary btn-sm" onClick={() => { setItemsRaw(prepare(draft.items)); setMetaRaw({ ...metaOf(x), ...draft.meta }); if (draft.sections) setSectionsRaw(draft.sections); if (draft.video !== undefined) setVideoRaw(draft.video); if (draft.passPct !== undefined) setPassPctRaw(draft.passPct); setDirty(true); setDraft(null); setOpen(new Set()); toast.info("Restored. Save to keep these changes."); }}>{t("Restore")}</button>
         <button className="btn btn-ghost btn-sm" onClick={() => { localStorage.removeItem(draftKey(x.id)); setDraft(null); }}>{t("Discard")}</button>
       </div>}
-      <Section title="Settings" icon="gear" tone="lilac">
+      {video && <VideoPanel key={x.id} video={video} locked={locked} items={items} player={player} onChange={(v) => { setVideoRaw(v); setDirty(true); }} />}
+      <Section className="ve-late" title="Settings" icon="gear" tone="lilac">
         <div className="grid gap-4 lg:grid-cols-2"><div className="grid content-start gap-3 sm:grid-cols-2">
           <Field label="Title"><input className="input" value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
           {sections.length ? <Field label="Difficulty"><p className="pt-2 text-sm text-muted">{t("Set for each level below.")}</p></Field>
@@ -340,9 +352,10 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           <p className="mt-2 text-xs text-muted">{t(passPct !== "" && sections.length > 1 ? "Students check each level when they've answered it. Wrong answers are marked with a hint, and after a second wrong try they also see your explanation. They can change answers and check again until they pass. Questions in levels they haven't opened count as unanswered." : "Use the level picker on each question to move it, or tick several questions and use “Move to”. Removing a level moves its questions into the level above.")}</p>
         </>}
       </Section>}
-      {["short", "fill", "practice"].includes(x.type) && <label className="flex items-start gap-2 px-1 text-sm"><input type="checkbox" className="mt-0.5" disabled={locked} checked={exactSpelling} onChange={(e) => setExact(e.target.checked)} /><span><b>{t("Spelling must be exact")}</b><span className="block text-xs text-muted">{t(exactSpelling ? "A typed answer with a spelling slip is marked wrong, and the student is told to check the spelling." : "Small spelling slips are accepted, and the student sees “Correct, but check the spelling: …”. Tick this for vocabulary and spelling quizzes.")}</span></span></label>}
+      {["short", "fill", "practice"].includes(x.type) && <label className="ve-late flex items-start gap-2 px-1 text-sm"><input type="checkbox" className="mt-0.5" disabled={locked} checked={exactSpelling} onChange={(e) => setExact(e.target.checked)} /><span><b>{t("Spelling must be exact")}</b><span className="block text-xs text-muted">{t(exactSpelling ? "A typed answer with a spelling slip is marked wrong, and the student is told to check the spelling." : "Small spelling slips are accepted, and the student sees “Correct, but check the spelling: …”. Tick this for vocabulary and spelling quizzes.")}</span></span></label>}
       <Section icon="puzzle" tone="lilac" title={t("Questions ({n})", { n: items.length })} action={<div className="flex gap-1">{items.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((i) => i.id)))}>{allOpen ? t("Collapse all") : t("Expand all")}</button>}{!locked && x.material_id && <button className="btn btn-ghost btn-sm" onClick={() => onRegenerate({})}>{t("Regenerate from material")}</button>}</div>}>
         <p className="mb-3 text-sm text-muted">{x.generated_by === "manual" ? t("Type your questions below, then save.") : t(locked ? "Check each item against its source. Edit anything that isn't quite right." : "Check each item against its source. Edit anything that isn't quite right, or remove it.")}{!locked && items.length > 1 && ` ${t("Drag ⠿ or use the arrows to reorder.")}`}</p>
+        {video && !locked && <p className="mb-3 text-sm text-muted">{t(canPause ? "Pause the video where you want a question, then add it. The video stops there and waits for an answer. Leave the time empty to ask after the video." : "Upwise can't pause this site's videos, so questions come after the video.")}</p>}
         {!items.length && <p className="mb-3 pxc bg-sunken p-3 text-sm">{t(x.type === "practice" ? "No questions yet. Use the buttons below to add one." : "No questions yet. Use the button below to add one.")}{canImport(x.type) && ` ${t("Or use Import questions to paste or upload a whole list.")}`}</p>}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {!locked && canImport(x.type) && <button className="btn btn-soft btn-sm" onClick={() => setImp(true)}><Icon name="upload" size={14} /> {t("Import questions")}</button>}
@@ -355,7 +368,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           {sel.length > 0 && dirty && <span className="text-xs text-muted">{t("Save your changes first, then copy or move.")}</span>}
         </div>
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t("Students have played this activity, so the questions are locked. Duplicate it to make changes.")}</p>}
-        <ol className="grid items-start gap-3 lg:grid-cols-2">
+        <ol className={`grid items-start gap-3 ${video ? "" : "lg:grid-cols-2"}`}>
           {items.map((it, i) => {
             const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
             // A question being written for the first time isn't nagged until a save; anything else shows why it needs fixing.
@@ -366,16 +379,16 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
               <React.Fragment key={it.id}>
               {head && <li className="col-span-full flex items-center gap-2 pt-2 font-semibold"><Icon name="target" size={14} />{sec.title || t("Untitled level")}{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}</li>}
               <li ref={(el) => { refs.current[it.id] = el; }} data-testid={`question-${i + 1}`} style={{ scrollMarginTop: 80 }}
-                className={`pxc min-w-0 border-2 p-3 ${isOpen && (FIELDS[kind] ?? []).length !== 2 ? "lg:col-span-2" : ""} ${drag && drag.over === i && drag.from !== i ? "border-primary" : showProbs && tried ? "border-danger" : "border-edge"} ${drag?.from === i ? "opacity-50" : ""}`}
+                className={`pxc min-w-0 border-2 p-3 ${isOpen && (FIELDS[kind] ?? []).length !== 2 && !video ? "lg:col-span-2" : ""} ${drag && drag.over === i && drag.from !== i ? "border-primary" : showProbs && tried ? "border-danger" : "border-edge"} ${drag?.from === i ? "opacity-50" : ""}`}
                 draggable={!locked && armed === it.id}
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ from: i, over: i }); }}
                 onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.over !== i) setDrag({ ...drag, over: i }); }}
                 onDrop={(e) => { e.preventDefault(); if (drag) move(drag.from, i); setDrag(null); setArmed(null); }}
                 onDragEnd={() => { setDrag(null); setArmed(null); }}>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:flex-wrap">
                   {(!locked || saved.has(it.id)) && <input type="checkbox" checked={sel.includes(it.id)} aria-label={t("Select item {n}", { n: i + 1 })} onChange={(e) => setSel(e.target.checked ? [...sel, it.id] : sel.filter((s) => s !== it.id))} />}
                   {!locked && items.length > 1 && <span className="cursor-grab select-none px-1 text-muted" title={t("Drag to reorder")} aria-hidden onMouseDown={() => setArmed(it.id)} onMouseUp={() => setArmed(null)}>⠿</span>}
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => toggle(it.id)} aria-expanded={isOpen}>
+                  <button type="button" className="flex min-w-0 flex-1 max-sm:min-w-[11rem] items-center gap-2 text-left" onClick={() => toggle(it.id)} aria-expanded={isOpen}>
                     <span className="grid h-6 min-w-[1.5rem] place-items-center bg-primary-soft text-xs font-semibold">{i + 1}</span>
                     {x.type === "practice" && <Chip>{t(PRACTICE_KINDS.find(([k]) => k === kind)?.[1] ?? kind)}</Chip>}
                     {!isOpen && <span className="truncate text-sm">{itemSummary(kind, it)}</span>}
@@ -390,9 +403,10 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
                   </>}
                 </div>
                 {showProbs && <ul className="mt-2 list-disc pl-6 text-sm text-danger" role="alert">{probs.map((p) => <li key={p}>{t(p)}</li>)}</ul>}
+                {canPause && <PauseAt n={i + 1} at={it.at ?? null} locked={locked} player={player} onChange={(at) => setAt(i, at)} />}
                 {isOpen && <div className="mt-2">
                   {kind === "categorise" ? <CategoriseEdit it={it} disabled={locked} onChange={(p) => upd(i, p)} /> :
-                    <div className="grid gap-2 sm:grid-cols-2">{(FIELDS[kind] ?? []).map(([k, label, ty, hint]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} hint={hint} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
+                    <div className={`grid gap-2 sm:grid-cols-2 ${video ? "lg:grid-cols-1" : ""}`}>{(FIELDS[kind] ?? []).map(([k, label, ty, hint]) => <ItemField key={k} it={it} k={k} label={label} ty={ty} hint={hint} disabled={locked} onChange={(p) => upd(i, p)} />)}</div>}
                   {it.source && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer font-semibold">{t("Source in material")}</summary><blockquote className="mt-1 whitespace-pre-wrap border-l-4 border-edge pl-2">{it.source}</blockquote></details>}
                 </div>}
               </li>
@@ -403,7 +417,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         {!locked && addKind && (FIELDS[addKind] || addKind === "categorise") && <button className="btn btn-soft btn-sm mt-3" onClick={() => add(addKind)}>{t("+ Add item")}</button>}
         {!locked && x.type === "practice" && <div className="mt-3 flex flex-wrap gap-2">{PRACTICE_KINDS.map(([k, l]) => <button key={k} className="btn btn-soft btn-sm" onClick={() => add(k)}>+ {t(l)}</button>)}</div>}
       </Section>
-      <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border border-edge bg-surface p-2 shadow-lg">
+      <div className="ve-last sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-2 pxc border border-edge bg-surface p-2 shadow-lg">
         {items.length > 3 && <nav aria-label={t("Jump to question")} className="flex w-full gap-1 overflow-x-auto pb-1">
           {items.map((it, i) => <button key={it.id} type="button" onClick={() => jump(i)} title={problems[i].length ? problems[i].map((p) => t(p)).join(" ") : itemSummary(kindOf(it), it)} aria-label={t(problems[i].length ? "Go to question {n} (needs fixing)" : "Go to question {n}", { n: i + 1 })}
             className={`h-7 min-w-[1.75rem] shrink-0 px-1 text-xs font-semibold pxc border-2 ${problems[i].length ? "border-danger bg-danger-soft text-danger-ink" : "border-edge hover:bg-sunken"}`}>{i + 1}</button>)}
@@ -418,6 +432,27 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
       <TransferModal open={xfer} onClose={() => setXfer(false)} x={x} selected={sel} locked={locked} onDone={({ mode }) => { setSel([]); if (mode === "move") onSaved(); }} />
     </div>
   );
+}
+
+/** The video of a video activity: watch it, or change the link. */
+function VideoPanel({ video, locked, items, player, onChange }: { video: { url: string; title: string }; locked: boolean; items: any[]; player: React.MutableRefObject<VideoHandle | null>; onChange: (v: { url: string; title: string }) => void }) { const t = useT();
+  const [edit, setEdit] = useState(false); const [url, setUrl] = useState(video.url);
+  return <div className="ve-video"><Section title="Video" icon="video" tone="sky" action={!locked && !edit && <button className="btn btn-soft btn-sm" onClick={() => { setUrl(video.url); setEdit(true); }}><Icon name="edit" size={12} />{t("Change video")}</button>}>
+    {edit ? <div><Field label="Link to the video"><input className="input" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} /></Field><VideoLinkNote url={url} questions />
+      <div className="mt-3 flex gap-2"><button className="btn btn-primary btn-sm" disabled={!videoOf(url)} onClick={() => { onChange({ ...video, url: url.trim() }); setEdit(false); }}>{t("Use this video")}</button><button className="btn btn-ghost btn-sm" onClick={() => setEdit(false)}>{t("Cancel")}</button></div></div>
+      : <VideoPlayer ref={player} url={video.url} title={video.title} marks={items.filter((i) => typeof i.at === "number").map((i) => ({ at: i.at }))} />}
+  </Section></div>;
+}
+
+/** Where the video stops for a question. Empty means after the video. */
+function PauseAt({ n, at, locked, player, onChange }: { n: number; at: number | null; locked: boolean; player: React.MutableRefObject<VideoHandle | null>; onChange: (at: number | null) => void }) { const t = useT();
+  const [v, setV] = useState(at === null ? "" : clock(at)); const [bad, setBad] = useState(false);
+  useEffect(() => { setV(at === null ? "" : clock(at)); setBad(false); }, [at]);
+  const commit = () => { if (!v.trim()) { setBad(false); if (at !== null) onChange(null); return; } const s = readClock(v), end = player.current?.duration() ?? 0; if (s === null || (end > 0 && s > end)) return setBad(true); setBad(false); if (s !== at) onChange(s); else setV(clock(s)); };
+  return <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 font-semibold">{t("Pause at")}<input className="input num !w-24 !py-1.5" inputMode="text" disabled={locked} aria-label={t("Pause for question {n} at", { n })} aria-invalid={bad} placeholder={t("After")} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }} /></label>
+    {!locked && <button type="button" className="btn btn-soft btn-sm" onClick={() => onChange(Math.floor(player.current?.time() ?? 0))}>{t("Use this moment")}</button>}
+    {bad && <span role="alert" className="font-semibold text-danger-ink">{t("Write a time in the video, like 1:05.")}</span>}</div>;
 }
 
 function ItemField({ it, k, label, ty, hint, disabled, onChange }: { it: any; k: string; label: string; ty: string; hint?: string; disabled: boolean; onChange: (p: any) => void }) { const t = useT();
