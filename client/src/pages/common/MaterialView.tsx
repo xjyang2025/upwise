@@ -5,6 +5,8 @@ import { useAuth } from "../../lib/auth";
 import { fmtDate, relTime } from "../../lib/format";
 import { Chip, Empty, Icon, PageHeader, Query, Section } from "../../components/ui";
 import { downloadUrl, FileLink } from "../../components/FileViewer";
+import { VideoPlayer } from "../../components/VideoPlayer";
+import { videoOf } from "../../lib/video";
 import { useT } from "../../lib/i18n";
 
 /** Phones and tablets show nothing, or only page 1, when a PDF is put inside a page. */
@@ -44,7 +46,7 @@ export default function MaterialView() { const t = useT();
       <div>
         <PageHeader icon="book" tone="sky" back={staff ? "/teach/materials" : "/materials"} title={m.title} sub={<span className="flex flex-wrap items-center gap-2"><Chip tone="info">{m.course_name}</Chip>{m.topic_title && <Chip>{m.topic_title}</Chip>}<span>{t("Added {when}", { when: fmtDate(m.created_at) })}</span>{staff && !m.visible && <Chip tone="warn">{t("Hidden from students")}</Chip>}</span>} />
         <div className="row g-4 items-start">
-          <div className={aside ? "col-lg-8 col-xl-9" : "col-12"}><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}{m.link_url && <a className="btn btn-primary mb-4 max-w-full" href={m.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={15} /><span className="truncate">{t("Open {site}", { site: site(m.link_url) })}</span></a>}{(m.file_id || m.body_text || !m.link_url) && <FilePreview fileId={m.file_id} fallbackText={m.body_text} />}</Section></div>
+          <div className={aside ? "col-lg-8 col-xl-9" : "col-12"}><Section>{m.description && <p className="mb-3 text-muted">{m.description}</p>}{m.link_url && videoOf(m.link_url) ? <div className="mb-4 max-w-4xl"><VideoPlayer url={m.link_url} title={m.title} /></div> : m.link_url && <a className="btn btn-primary mb-4 max-w-full" href={m.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={15} /><span className="truncate">{t("Open {site}", { site: site(m.link_url) })}</span></a>}{(m.file_id || m.body_text || !m.link_url) && <FilePreview fileId={m.file_id} fallbackText={m.body_text} />}</Section></div>
           {aside && <div className="col-lg-4 col-xl-3 side-pane"><div className="space-y-4">
             <Section title="Practise this" icon="puzzle" tone="lilac">
               {m.activities?.length ? (

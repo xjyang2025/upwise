@@ -526,3 +526,24 @@ a:hover .owl-eyes, .owl-awake .owl-eyes { animation: owl-blink 4.2s ease-in-out 
 .quest-pips { display: flex; gap: .25rem; width: 100%; max-width: 13rem; height: 1.2rem; align-items: center; margin-top: .3rem; } .quest-pips i { flex: 1; height: .75rem; border-radius: .25rem; background: rgb(var(--danger)); transition: background-color .3s; } .quest-pips .is-off { background: rgb(var(--edge)); }
 .quest-list { margin-top: .25rem; } .quest-list li { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid rgb(var(--line)); } .quest-list li:last-child { border: 0; padding-bottom: 0; }
 .quest-num { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: rgb(var(--primary-soft)); color: rgb(var(--primary-ink)); font-weight: 800; font-size: .875rem; }
+
+/* ── Videos: one dark control bar under the picture, for every site. */
+.vid { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-md); }
+.vid > video, .vid > iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #14181f; object-fit: contain; }
+.vid:fullscreen { border-radius: 0; background: #14181f; } .vid:fullscreen > :first-child { flex: 1; min-height: 0; aspect-ratio: auto; }
+.vid-bar { display: flex; align-items: center; gap: .3rem; padding: .3rem .5rem; background: #14181f; color: #fff; }
+.vid-bar > button, .vid-bar > select { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; border: 0; border-radius: .7rem; background: transparent; color: #fff; font-weight: 700; font-size: .875rem; }
+.vid-bar > button:hover:not(:disabled), .vid-bar > select:hover { background: rgb(255 255 255 / .14); } .vid-bar > button:disabled { opacity: .45; } .vid-bar option { color: #2c323b; }
+.vid-bar :focus-visible { outline-color: #9dbbd8; outline-offset: -2px; }
+.vid-track { position: relative; flex: 1; min-width: 0; height: 2.75rem; }
+.vid-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+.vid-track input::-webkit-slider-runnable-track { height: 6px; border-radius: 9px; background: linear-gradient(90deg, #9dbbd8 var(--p), rgb(255 255 255 / .24) var(--p)); }
+.vid-track input::-moz-range-track { height: 6px; border-radius: 9px; background: linear-gradient(90deg, #9dbbd8 var(--p), rgb(255 255 255 / .24) var(--p)); }
+.vid-track input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: #fff; }
+.vid-track input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+.vid-track i { position: absolute; top: 50%; z-index: 1; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #14181f; border-radius: 50%; background: #edc36f; pointer-events: none; }
+.vid-track i.done { background: #9ec78f; }
+/* The editor of a video activity: the video stays beside its questions, and settings come after them. */
+.ve { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.ve > * { grid-column: 1 / -1; } .ve > .ve-late { order: 1; } .ve > .ve-last { order: 2; }
+@media (min-width: 1024px) { .ve { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } .ve > .ve-video { grid-column: 1; position: sticky; top: calc(4.5rem + var(--bar, 0rem)); } .ve > .ve-video + .ve-late ~ .panel:not(.ve-late) { grid-column: 2; } }

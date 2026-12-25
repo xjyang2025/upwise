@@ -1,0 +1,21 @@
+// Simplified Chinese for videos: video activities, videos on lessons, and the player. Keyed by the English text. See zh.ts.
+export const ZH_VIDEOS: Record<string, string> = {
+  "Video": "视频", "Videos": "视频", "Add video": "添加视频", "Edit videos": "编辑视频", "Change video": "更换视频", "Use this video": "使用这个视频",
+  "Videos for this lesson": "本节课的视频", "Videos saved.": "视频已保存。", "No videos attached yet.": "还没有添加视频。",
+  "Name of video {n} (optional)": "第 {n} 个视频的名称（可选）", "Link to video {n}": "第 {n} 个视频的链接", "Remove video {n}": "移除第 {n} 个视频", "Link to the video": "视频链接", "Showing {name}": "正在显示：{name}",
+  "YouTube, Vimeo, Bilibili, Google Drive or an .mp4 link. Students watch them on the lesson, inside Upwise.": "可以是 YouTube、Vimeo、哔哩哔哩、Google 云端硬盘或 .mp4 链接。学生可以直接在 Upwise 的课程中观看。",
+  "YouTube, Vimeo, Bilibili and Google Drive videos play inside Upwise. Anything else opens in a new tab.": "YouTube、Vimeo、哔哩哔哩和 Google 云端硬盘的视频可直接在 Upwise 中播放，其他链接会在新标签页中打开。",
+  "Video file": "视频文件", "{site}: plays inside Upwise.": "{site}：可在 Upwise 中播放。",
+  "Share it in Drive as “Anyone with the link”, or students can't watch it.": "请在云端硬盘中将共享设为“知道链接的任何人”，否则学生无法观看。",
+  "Upwise can't pause this site's videos, so questions come after the video.": "Upwise 无法暂停这个网站的视频，所以题目会在视频之后出现。",
+  "Open this short Bilibili link, then copy the full address from the browser.": "请先打开这个哔哩哔哩短链接，再从浏览器复制完整网址。",
+  "That video can't play inside Upwise. Use a YouTube, Vimeo, Bilibili or Google Drive link, or an https link to an .mp4 file.": "这个视频无法在 Upwise 中播放。请使用 YouTube、Vimeo、哔哩哔哩或 Google 云端硬盘链接，或指向 .mp4 文件的 https 链接。",
+  "Pause the video where you want a question, then add it. The video stops there and waits for an answer. Leave the time empty to ask after the video.": "在想提问的地方暂停视频，然后添加题目。视频会停在那里等待学生作答。时间留空则在视频结束后提问。",
+  "Pause at": "暂停于", "Pause for question {n} at": "第 {n} 题的暂停时间", "After": "视频后", "Use this moment": "使用当前时间", "Write a time in the video, like 1:05.": "请填写视频内的时间，例如 1:05。",
+  "Play video": "播放视频", "Pause video": "暂停视频", "Position in the video": "视频进度", "Speed": "速度", "The video isn't loading here.": "视频无法在这里加载。",
+  "Open the video in a new tab": "在新标签页中打开视频", "Open in {site}": "在 {site} 中打开",
+  "Watch, and answer when it pauses.": "观看视频，暂停时作答。", "Carry on": "继续", "Watch that part again": "重看这一段", "That's every question": "所有题目都完成了", "See my score": "查看我的得分",
+  "Questions appear here when the video pauses.": "视频暂停时，题目会显示在这里。", "Questions appear here after the video.": "视频结束后，题目会显示在这里。",
+  "Every question is answered. You can watch to the end.": "所有题目都已作答，你可以把视频看完。", "Gold dots on the bar show where.": "进度条上的金色圆点表示提问的位置。",
+  "Answer without the video": "不看视频，直接作答", "I've watched it": "我看完了", "I've watched it. Show the questions": "我看完了，显示题目",
+};

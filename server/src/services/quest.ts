@@ -5,6 +5,7 @@ import { all, one } from "../lib/db.js";
 import { parseJson } from "../lib/util.js";
 import { studentClassIds } from "../lib/access.js";
 import { classTopics } from "./progress.js";
+import { videoOn } from "./activities/video.js";
 import { TYPE_LABEL, type ActivityType } from "./activities/generate.js";
 
 export const BOSS = { toWin: 6, hearts: 3, minGames: 2, minQuestions: 6 };
@@ -75,7 +76,7 @@ export async function mapBase(classId: string): Promise<MapBase | null> {
     const mine = sorted.filter((x) => stageOf(x) === key), shown = mine.filter((x) => !settings.hidden.includes(x.id));
     const questions = shown.reduce((n, x) => n + bossItems(x, parseJson(x.content_json, { items: [] })).length, 0);
     return { key, title, open, questions, boss: settings.boss && shown.length >= BOSS.minGames && questions >= BOSS.minQuestions,
-      games: mine.map((x) => ({ id: x.id, title: x.title, type: x.type, label: TYPE_LABEL[x.type as ActivityType], stage: key, hidden: settings.hidden.includes(x.id) })) };
+      games: mine.map((x) => { const video = videoOn(x.type, parseJson(x.content_json, null)); return { id: x.id, title: x.title, type: video ? "video" : x.type, label: video ? "Video" : TYPE_LABEL[x.type as ActivityType], stage: key, hidden: settings.hidden.includes(x.id) }; }) };
   };
   // A stage opens with its first lesson. A topic with no lessons linked to it has nothing to wait for.
   const stages = topics.map((t) => stage(t.id, t.title, t.state !== "upcoming" || !t.lessons));

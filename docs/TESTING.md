@@ -76,6 +76,17 @@ Last full run: 24 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 Each run seeds a fresh database in `server/.e2e-data` and starts a separate server on port 4300. The sample password and teacher code are generated per run, and a local SMTP sink (`e2e/mail-sink.ts`) receives emails so tests can read them.
 
 
+**Videos (`tests/videos.spec.ts`)**
+
+No real video site is reached: a short file stands in for a video link, and a small page that speaks YouTube's player messages stands in for YouTube.
+
+- A tutor makes a video activity, places a question at a moment, is told about a time past the end, and a link that can't play is refused.
+- A student watches (a video file, then YouTube): the video stops at a question, stays there until it is answered, can't be skipped past it, and carries on where it was after a reload. A question with no time comes at the end.
+- A Bilibili video, which can't be paused, shows its questions once the student says they have watched it.
+- A tutor puts a video on a lesson; its student plays it from the course page and the calendar. A video link in Materials plays on its page.
+
+By hand on 25 December 2026, a real YouTube video loaded, played, paused, jumped and changed speed with the same messages. A real Vimeo video loaded and reported its length, but was not seen playing in the test browser. Google Drive was not tried.
+
 **Timed, mixed and typed-only homework (`tests/timed-mixed.spec.ts`)**
 - A tutor sets one timed homework with four types; a student starts it, does each part and hands in once; each part is marked.
 - Paste, drop, cut and copy do nothing in answer boxes, and Chinese input still works.

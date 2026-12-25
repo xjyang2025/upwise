@@ -16,6 +16,7 @@ import { ZH_HOMEWORK } from "./zh-homework";
 import { ZH_LANDING } from "./zh-landing";
 import { ZH_QUEST } from "./zh-quest";
 import { ZH_TUTORING } from "./zh-tutoring";
+import { ZH_VIDEOS } from "./zh-videos";
 
 const BASE: Record<string, string> = {
   // ── navigation and shell
@@ -226,4 +227,4 @@ const BASE: Record<string, string> = {
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
 
-export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_LANDING, ...ZH_HOME, ...ZH_PAYMENTS, ...ZH_SAMPLE, ...ZH_OFFICE, ...ZH_HOMEWORK, ...ZH_QUEST };
+export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_VIDEOS, ...ZH_LANDING, ...ZH_HOME, ...ZH_PAYMENTS, ...ZH_SAMPLE, ...ZH_OFFICE, ...ZH_HOMEWORK, ...ZH_QUEST };

@@ -7,7 +7,7 @@ import { useT } from "../lib/i18n";
 
 export interface Stop { id: string; boss: boolean; title: string | null; type: string | null; label: string | null; stars: number; open: boolean; played: number; best: number | null }
 export interface Stage { key: string; title: string | null; open: boolean; stops: Stop[]; hidden: Stop[]; next: string | null }
-export const GAME_ICON: Record<string, string> = { mcq: "target", truefalse: "check", fill: "edit", short: "note", flashcards: "cards", matching: "link", ordering: "flag", categorise: "puzzle", crossword: "puzzle", wordsearch: "search", practice: "medal" };
+export const GAME_ICON: Record<string, string> = { mcq: "target", truefalse: "check", fill: "edit", short: "note", flashcards: "cards", matching: "link", ordering: "flag", categorise: "puzzle", crossword: "puzzle", wordsearch: "search", practice: "medal", video: "video" };
 /** The boss is another pet: the tuxedo cat, or the grey one for a student whose own pet is the tuxedo. */
 export const bossOf = (breed?: string | null) => breed === "cat_tuxedo" ? { breed: "cat_grey", name: "Professor Ash" } : { breed: "cat_tuxedo", name: "Professor Tux" };
 const TONES = ["sage", "butter", "sky", "peach", "lilac"];

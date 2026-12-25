@@ -8,6 +8,7 @@ import { Chip, Confirm, ErrorBox, Icon, Notice, PageHeader, ProgressBar, RichTex
 import { Cover, praise, Sticker } from "../../components/Scenery";
 import { Stars } from "../../components/QuestMap";
 import { useT } from "../../lib/i18n";
+import { VideoStage } from "./VideoStage";
 import { Countdown, TypedOnly, useSaver } from "../../lib/work";
 
 type Ans = Record<string, any>;
@@ -85,8 +86,8 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
   const saver = useSaver(answers, async () => { await api.put(`/activities/${id}/progress`, { attempt_id: s.attempt_id, answers }); }, preview || !s.homework || !!result);
   const set = (k: string, v: any) => { saver.touch(); setAnswers((a) => ({ ...a, [k]: v })); setLevelFb((f) => { if (!(k in f)) return f; const { [k]: _gone, ...rest } = f; return rest; }); };
   const check = async (itemId: string, answer: any) => {
-    try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); }
-    catch (e) { toast.err(e); }
+    try { const r = await api.post(`${base}check`, { attempt_id: s.attempt_id, item_id: itemId, answer }); setFeedback((f) => ({ ...f, [itemId]: r })); return true; }
+    catch (e) { toast.err(e); return false; }
   };
   const total = s.type === "matching" ? view.left.length : view.total ?? view.items.length;
   const done = s.type === "matching" ? Object.keys(answers.pairs ?? {}).length : s.type === "wordsearch" ? Object.keys(answers.found ?? {}).length
@@ -124,13 +125,18 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
   };
   const levels = LIST_TYPES.has(s.type) && view.sections?.length > 0;
   let n = 0;
+  const watch = view.video ? <VideoStage video={view.video} items={view.items} answers={answers} feedback={feedback} busy={busy} onFinish={finish}
+    check={async (qid, a) => { const ok = await check(qid, a); if (ok) set(qid, a); return ok; }}
+    render={(it, i, p) => { const q = { n: i + 1, v: p.v, fb: p.fb ?? (it.id in answers ? { saved: true } : undefined), set: p.set, check: () => p.check() };
+      return it.kind === "mcq" ? <Mcq key={it.id} it={it} {...q} /> : it.kind === "truefalse" ? <TrueFalse key={it.id} it={it} n={q.n} v={q.v} fb={q.fb} set={(v) => { p.set(v); p.check(v); }} />
+        : it.kind === "fill" ? <Fill key={it.id} it={it} {...q} /> : <Short key={it.id} prompt={it.prompt} {...q} />; }} /> : null;
   return (
-    <div className="mx-auto max-w-4xl" data-tour="play-stage">
+    <div className={`mx-auto ${watch ? "max-w-6xl" : "max-w-4xl"}`} data-tour="play-stage">
       {preview && <PreviewBanner id={id} />}
-      <PageHeader back={preview ? `/teach/activities/${id}` : hwId ? `/homework/${hwId}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : HOW[s.type]} icon="puzzle" tone="lilac" actions={!timed && <span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
+      <PageHeader back={preview ? `/teach/activities/${id}` : hwId ? `/homework/${hwId}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : watch ? "Watch, and answer when it pauses." : HOW[s.type]} icon="puzzle" tone="lilac" actions={!timed && <span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
       <Instructions text={s.instructions} />
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="num text-lg text-muted">{done}/{total}</span></div>
-      {levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
+      {watch ?? (levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
         const its = view.items.filter((i: any) => i.section === sec.id);
         const msg = levelMsg[sec.id];
         if (sec.locked) { n += sec.count; return <div key={sec.id} className="px-card flex items-center gap-3 p-4 text-muted"><Icon name="lock" size={16} /><span className="font-semibold">{sec.title}</span>{sec.difficulty && <Chip>{t(sec.difficulty)}</Chip>}<span className="text-sm">{t(sec.count === 1 ? "{n} question" : "{n} questions", { n: sec.count })} · {t("opens when you pass the level before")}</span></div>; }
@@ -160,8 +166,8 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
         {s.type === "categorise" && s.view.items.map((it: any) => <Categorise key={it.id} it={it} v={answers[it.id] ?? {}} set={(v) => set(it.id, v)} />)}
         {s.type === "crossword" && <Crossword view={s.view} answers={answers} set={set} />}
         {s.type === "wordsearch" && <WordSearch view={s.view} found={answers.found ?? {}} set={(f) => set("found", f)} />}
-      </div>}
-      <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={() => setConfirm(true)} disabled={busy || done === 0}>{t("Finish")}</button></div>
+      </div>)}
+      <div className="mt-4 flex justify-end"><button className={`btn ${watch ? "btn-soft" : "btn-primary"}`} onClick={() => setConfirm(true)} disabled={busy || done === 0}>{t("Finish")}</button></div>
       <Confirm open={confirm} title="Finish and see your score?" confirmLabel="Finish" busy={busy} onConfirm={finish} onClose={() => setConfirm(false)}>
         {done < total ? <p>{t("You've answered {n} of {total}. Unanswered ones count as wrong.", { n: done, total })}</p> : <p>{t("All done — nice work!")}</p>}
       </Confirm>
@@ -171,7 +177,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
 
 const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
 function Feedback({ fb }: { fb?: any }) { const t = useT();
-  if (!fb) return null;
+  if (!fb || fb.saved) return null; // saved: answered before the page was reopened
   if (fb.uncounted) return <div className="mt-2 pxc p-2 text-sm anim-pop bg-info-soft" role="status"><b>{t("This one doesn't count.")}</b> {t("Only a teacher could judge that answer, so you get another question.")}</div>;
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
