@@ -65,6 +65,8 @@ export const ZH_COMMON: Record<string, string> = {
   "Post one with New announcement.": "点击“新公告”发布一条。",
   "Pinned": "已置顶",
   "Whole centre": "整个中心",
+  "Teachers only": "仅老师",
+  "Students only": "仅学生",
   "Delete": "删除",
   "Post": "发布",
   "Audience": "对象",

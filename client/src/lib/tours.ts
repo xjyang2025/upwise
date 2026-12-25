@@ -251,7 +251,7 @@ export const TOURS: TourDef[] = [
     { target: "msg-compose", title: "Reply or start one", body: "Write a reply, or start a new conversation." },
   ] },
   { id: "a-announcements", role: "admin", path: "/announcements", match: /^\/announcements$/, title: "Announcements", summary: "Post centre-wide news.", icon: "pin", steps: [
-    { target: "page-header", title: "Announcements", body: "Post news to the whole centre or to specific classes." },
+    { target: "page-header", title: "Announcements", body: "Post news to the whole centre, only teachers, only students, or one class." },
   ] },
   { id: "a-settings-me", role: "admin", path: "/settings", match: /^\/settings$/, title: "Your settings", summary: "Account and display preferences.", icon: "gear", steps: [
     { target: "page-header", title: "Settings", body: "Change your password, language and display preferences." },

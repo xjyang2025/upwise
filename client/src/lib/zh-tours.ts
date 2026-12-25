@@ -257,7 +257,7 @@ export const ZH_TOURS: Record<string, string> = {
   "Talk with staff and students.": "与同事和学生交流。",
   "Your conversations.": "你的对话。",
   "Post centre-wide news.": "发布面向整个中心的消息。",
-  "Post news to the whole centre or to specific classes.": "向整个中心或指定班级发布消息。",
+  "Post news to the whole centre, only teachers, only students, or one class.": "向整个中心、仅老师、仅学生或某个班级发布消息。",
   "Your settings": "你的设置",
   "Your dashboard: homework that's due, your next classes, new marks and notices.": "你的主页：待交作业、接下来的课程、新成绩和公告。",
   "Each day starts here. It shows only what matters today: homework that's due and your next classes.": "每天都从这里开始。这里只显示今天重要的内容：待交作业和接下来的课程。",

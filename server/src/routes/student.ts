@@ -57,7 +57,7 @@ student.get("/me/dashboard", h(async (req) => {
     WHERE ac.class_id IN (${inCls}) AND x.status='published' AND NOT EXISTS (SELECT 1 FROM activity_attempts t WHERE t.activity_id=x.id AND t.student_id=? AND t.finished_at IS NOT NULL) ORDER BY x.published_at DESC LIMIT 4`, [...cls, id]);
   const catchup = await flatMapAsync(cls, async (k) => (await studentTopics(k, id)).filter((t) => t.student?.state === "catchup" || t.student?.state === "practise").map((t) => ({ ...t, class_id: k })));
   const announcements = await all<any>(`SELECT a.id, a.title, a.body, a.pinned, a.created_at, u.name author, k.name class_name FROM announcements a JOIN users u ON u.id=a.author_id LEFT JOIN classes k ON k.id=a.class_id
-    WHERE a.class_id IS NULL OR a.class_id IN (${inCls}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 3`, cls);
+    WHERE (a.class_id IS NULL AND a.audience IN ('all','students')) OR a.class_id IN (${inCls}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 3`, cls);
   const mistakesDue = (await one<{ n: number }>("SELECT COUNT(*) n FROM mistakes WHERE student_id=? AND mastered=0 AND due_at <= ?", [id, nowIso()]))!.n;
   const planner = await all<any>("SELECT * FROM planner_tasks WHERE student_id=? AND status='todo' AND (scheduled_at IS NULL OR substr(scheduled_at,1,10) <= ?) ORDER BY scheduled_at LIMIT 5", [id, addDays(today(), 1)]);
   const average = (await one<{ v: number | null }>("SELECT AVG(score*100.0/NULLIF(max_score,0)) v FROM submissions WHERE student_id=? AND status='released'", [id]))!.v;

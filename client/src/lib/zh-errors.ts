@@ -54,6 +54,8 @@ export const ZH_ERRORS: Record<string, string> = {
   "Only administrators can change course codes or archive courses.": "只有管理员可以更改课程代码或归档课程。",
   "Only administrators can change teacher, course, fees or archive classes.": "只有管理员可以更改老师、课程、费用或归档班级。",
   "Only administrators can post centre-wide announcements.": "只有管理员可以发布全中心公告。",
+  "Choose either a class or a group, not both.": "请选择班级或群体，不能同时选择。",
+  "A teachers-only announcement can't be emailed to parents.": "仅老师可见的公告不能发邮件给家长。",
   "Only offline assignments take direct scores.": "只有线下作业可以直接输入分数。",
   "Only question activities (multiple choice, true or false, fill in the blank, short answer) can become an answer key.": "只有题目类活动（选择、判断、填空、简答）可以转为答案。",
   "Only reviewed activities can be published.": "只有已检查的活动可以发布。",

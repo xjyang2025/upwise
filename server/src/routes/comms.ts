@@ -24,18 +24,24 @@ comms.post("/notifications/read", h(async (req) => {
 // ───────────────────────── announcements
 const visibleClassIds = async (u: any) => (u.role === "student" ? await studentClassIds(u.id) : await staffClassIds(u));
 comms.get("/announcements", h(async (req) => {
-  const cls = await visibleClassIds(req.user!);
+  const u = req.user!;
+  const cls = await visibleClassIds(u);
+  // Teachers' and students' posts are kept apart here, not on screen. Administrators see both.
+  const audiences = u.role === "admin" ? ["all", "teachers", "students"] : ["all", u.role === "student" ? "students" : "teachers"];
   return await all<any>(`SELECT a.*, u.name author, k.name class_name FROM announcements a JOIN users u ON u.id=a.author_id LEFT JOIN classes k ON k.id=a.class_id
-    WHERE a.class_id IS NULL OR a.class_id IN (${cls.map(() => "?").join(",") || "''"}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 100`, cls);
+    WHERE (a.class_id IS NULL AND a.audience IN (${audiences.map(() => "?").join(",")})) OR a.class_id IN (${cls.map(() => "?").join(",") || "''"}) ORDER BY a.pinned DESC, a.created_at DESC LIMIT 100`, [...audiences, ...cls]);
 }));
 comms.post("/announcements", h(async (req) => {
   const u = req.user!;
   if (u.role === "student") throw forbidden();
-  const b = parse(z.object({ class_id: z.string().nullable().optional(), title: z.string().trim().min(1).max(160), body: z.string().trim().min(1).max(5000), pinned: z.boolean().optional(), notify_guardians: z.boolean().optional() }), req.body);
+  const b = parse(z.object({ class_id: z.string().nullable().optional(), audience: z.enum(["all", "teachers", "students"]).default("all"), title: z.string().trim().min(1).max(160), body: z.string().trim().min(1).max(5000), pinned: z.boolean().optional(), notify_guardians: z.boolean().optional() }), req.body);
   if (b.class_id ? !await teachesClass(u, b.class_id) : u.role !== "admin") throw forbidden("Only administrators can post centre-wide announcements.");
+  if (b.class_id && b.audience !== "all") throw badRequest("Choose either a class or a group, not both.");
+  if (b.audience === "teachers" && b.notify_guardians) throw badRequest("A teachers-only announcement can't be emailed to parents.");
+  const roles = b.audience === "teachers" ? ["teacher"] : b.audience === "students" ? ["student"] : ["student", "teacher"];
   const id = uid("an_");
-  await insert("announcements", { id, class_id: b.class_id ?? null, author_id: u.id, title: b.title, body: b.body, pinned: !!b.pinned, notify_guardians: !!b.notify_guardians, created_at: nowIso() });
-  const students = b.class_id ? await all<any>("SELECT e.student_id id FROM enrolments e WHERE e.class_id=? AND e.status='active'", [b.class_id]) : await all<any>("SELECT id FROM users WHERE role IN ('student','teacher') AND status='active' AND id != ?", [u.id]);
+  await insert("announcements", { id, class_id: b.class_id ?? null, audience: b.audience, author_id: u.id, title: b.title, body: b.body, pinned: !!b.pinned, notify_guardians: !!b.notify_guardians, created_at: nowIso() });
+  const students = b.class_id ? await all<any>("SELECT e.student_id id FROM enrolments e WHERE e.class_id=? AND e.status='active'", [b.class_id]) : await all<any>(`SELECT id FROM users WHERE role IN (${roles.map(() => "?").join(",")}) AND status='active' AND id != ?`, [...roles, u.id]);
   for (const s of students) await notify(s.id, "announcement", b.title, b.body.slice(0, 200), "/announcements", `an:${id}`);
   let emails = { sent: 0, not_configured: 0, failed: 0 };
   if (b.notify_guardians) {
@@ -43,7 +49,7 @@ comms.post("/announcements", h(async (req) => {
     const guardians = ids.length ? await all<any>(`SELECT guardian_email FROM student_profiles WHERE guardian_email IS NOT NULL AND guardian_email != '' AND user_id IN (${ids.map(() => "?").join(",")})`, ids) : [];
     for (const g of guardians) { const r = await sendEmail(g.guardian_email, b.title, b.body, `announcement:${id}`, u.id); emails[r.status === "sent" ? "sent" : r.status === "failed" ? "failed" : "not_configured"]++; }
   }
-  await audit(req, "announcement.create", "announcement", id, { class: b.class_id, guardians: b.notify_guardians });
+  await audit(req, "announcement.create", "announcement", id, { class: b.class_id, audience: b.audience, guardians: b.notify_guardians });
   return { id, notified: students.length, emails, email_configured: emailConfigured() };
 }));
 /** Correct a post in place. Nobody is notified again: a fixed typo isn't news. */
