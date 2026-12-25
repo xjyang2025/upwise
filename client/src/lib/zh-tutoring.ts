@@ -1,5 +1,12 @@
 // Chinese for tutoring (booking, moving lessons, reports, insights), pet care and server-written sentences.
 export const ZH_TUTORING: Record<string, string> = {
+  // ── slides on a lesson
+  "Slides": "幻灯片", "Add slides": "添加幻灯片", "Edit slides": "编辑幻灯片", "Slides for this lesson": "本节课的幻灯片", "Slides saved.": "幻灯片已保存。",
+  "No slides attached yet.": "还没有添加幻灯片。", "Name (optional)": "名称（可选）", "Name of slides {n} (optional)": "第 {n} 份幻灯片的名称（可选）", "Link to slides {n}": "第 {n} 份幻灯片的链接",
+  "Remove slides {n}": "移除第 {n} 份幻灯片", "Add the link, or remove this row.": "请填写链接，或移除这一行。", "(opens in a new tab)": "（在新标签页中打开）",
+  "Google Slides, Canva, PowerPoint or any other link. Students can open them from the lesson.": "可以是 Google 幻灯片、Canva、PowerPoint 或其他链接。学生可以在课程中打开。",
+  "There's a link in the objectives.": "教学目标里有 1 个链接。", "There are {n} links in the objectives.": "教学目标里有 {n} 个链接。", "Move to slides": "移到幻灯片",
+  "There's a link in the objectives you can move here.": "教学目标里有链接，可以移到这里。", "Objectives after moving the links": "移走链接后的教学目标",
   // ── booking and moving lessons
   "These times clash": "时间有冲突", "Lesson booked. The student has been told.": "课程已安排，学生已收到通知。", "Lessons booked. Students have been told.": "课程已安排，学生已收到通知。",
   "Book lessons": "安排课程", "Book anyway": "仍然安排", "Book lesson": "安排课程", "Book {n} lessons": "安排 {n} 节课", "Day and time": "日期和时间", "Lesson {n} starts": "第 {n} 节开始时间", "Remove this lesson": "移除这节课",

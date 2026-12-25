@@ -44,6 +44,8 @@ export async function seedTutoring({ rachel, S, C, ago, centre }: { rachel: Who;
     [-3, "16:45", 45, "Polite requests", "请, 可以…吗？ and saying no kindly.", { effort: 4, well: "Used 请 without a reminder.", next: "Record a 30-second order and send it before Thursday." }],
     [2, "18:30", 45, "Ordering for a friend"], [6, "09:30", 60, "Market day role play"], [13, "16:00", 45, "Review and mini test"],
   ]);
+  await run("UPDATE lessons SET slides_json=? WHERE id=?", [JSON.stringify([{ title: "Ordering food: slides", url: "https://slides.example.com/ordering-food" }, { title: "Menu pictures", url: "https://slides.example.com/menu-pictures" }]), ol[8]]);
+  await run("UPDATE lessons SET objectives=? WHERE id=?", ["Buy three things and ask the price.\nSlides: https://slides.example.com/market-day", ol[9]]); // a link typed the old way, to try moving it
   const marks: [string, string, number, number, number, number][] = [["Tone listening check", "quiz", 0, 47, 13, 20], ["Introduce yourself: voice note", "homework", 0, 36, 16, 20], ["Numbers dictation", "quiz", 1, 27, 18, 20], ["My day in six sentences", "homework", 1, 14, 21, 25], ["Menu characters", "quiz", 2, 5, 17, 20]];
   for (const [title, category, topic, days, score, max] of marks) {
     const id = uid("a_");
