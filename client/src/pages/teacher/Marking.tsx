@@ -31,6 +31,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
   const release = async () => { try { await api.post(`/submissions/${s.id}/release`); toast.ok(t("Released to {name}.", { name: s.student.name })); refresh(); if (nextToMark) nav(`/teach/submissions/${nextToMark.id}`); } catch (e) { toast.err(e); } };
   const acceptAll = async () => { try { const r = await api.post(`/submissions/${s.id}/accept-suggested`); toast.ok(t("Kept {n} sure auto-marks.", { n: r.accepted })); refresh(); } catch (e) { toast.err(e); } };
   const isQuestions = s.results.length > 0;
+  const hand = (s.parts ?? []).filter((p: any) => p.type !== "questions"), waiting = hand.filter((p: any) => p.score === null).length; // mixed homework: parts the tutor marks one by one
   // Essays: the essay on the left, the score and comments beside it, so marking needs no scrolling past the essay.
   const essayMode = !!s.text_html && !s.file;
   const [quote, setQuote] = useState<string | null>(null);
@@ -38,7 +39,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
   return (
     <div className="space-y-4">
       <PageHeader icon="pencil" tone="sage" back={`/teach/assignments/${s.assignment.id}/marking`} title={<span>{s.student.name} <span className="text-muted font-semibold">· {s.assignment.title}</span></span>}
-        sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={s.status} />{t("Handed in {when}", { when: fmtDateTime(s.submitted_at) })}{s.is_late ? <Chip tone="warn">{t("Late")}{s.assignment.late_penalty_pct ? ` ${t("(−{n}% on release)", { n: s.assignment.late_penalty_pct })}` : ""}</Chip> : null}{s.auto_submitted ? <Chip tone="info">{s.submit_reason}</Chip> : null}{s.attempts.length > 1 && <Chip>{t("Attempt {n} of {total}", { n: s.attempt, total: s.attempts.length })}</Chip>}</span>}
+        sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={s.status} />{t("Handed in {when}", { when: fmtDateTime(s.submitted_at) })}{s.is_late ? <Chip tone="warn">{t("Late")}{s.assignment.late_penalty_pct ? ` ${t("(−{n}% on release)", { n: s.assignment.late_penalty_pct })}` : ""}</Chip> : null}{s.auto_submitted ? <Chip tone="info">{t(s.submit_reason)}</Chip> : null}{s.time_taken_sec && s.assignment.kind !== "essay" ? <Chip><Icon name="clock" size={12} />{t("Took {time}", { time: fmtDuration(s.time_taken_sec) })}</Chip> : null}{s.attempts.length > 1 && <Chip>{t("Attempt {n} of {total}", { n: s.attempt, total: s.attempts.length })}</Chip>}</span>}
         actions={<>
           <button className="btn btn-ghost btn-sm" disabled={!prev} onClick={() => nav(`/teach/submissions/${prev.id}`)}>‹ {prev?.name.split(" ")[0] ?? ""}</button>
           <button className="btn btn-ghost btn-sm" disabled={!next} onClick={() => nav(`/teach/submissions/${next.id}`)}>{next?.name.split(" ")[0] ?? ""} ›</button>
@@ -56,19 +57,19 @@ function MarkingView({ s }: { s: any }) { const t = useT();
             </Section>
           )}
           {s.text_html && !essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
-          {!isQuestions && <GradePanel s={s} released={released} withReason={withReason} onSaved={refresh} />}
+          {s.parts ? <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]">{hand.map((p: any) => <GradePanel key={`${s.id}-${p.type}`} s={s} part={p} released={released} withReason={withReason} onSaved={refresh} />)}</div> : !isQuestions && <GradePanel s={s} released={released} withReason={withReason} onSaved={refresh} />}
           {s.text_html && <CommentsPanel s={s} quote={quote} setQuote={setQuote} active={active} onPick={setActive} onSaved={refresh} />}
           <FeedbackPanel s={s} onSaved={refresh} />
           <Section>
             <div className="flex flex-wrap items-center gap-2">
-              {!released ? <button className="btn btn-success" disabled={pending > 0 || s.score === null && !isQuestions || s.status === "processing"} onClick={release}><Icon name="rocket" size={14} /> {t("Send marks to student")}</button> : <Chip tone="success">{t("Released {when}", { when: relTime(s.released_at) })}</Chip>}
+              {!released ? <button className="btn btn-success" disabled={pending > 0 || waiting > 0 || s.score === null && !isQuestions && !s.parts || s.status === "processing"} onClick={release}><Icon name="rocket" size={14} /> {t("Send marks to student")}</button> : <Chip tone="success">{t("Released {when}", { when: relTime(s.released_at) })}</Chip>}
               {!released && <button className="btn btn-soft" onClick={() => setRet(true)}>{t("Return for revision")}</button>}
               {(() => { const why = !s.email_configured ? t("Email isn't set up on this server yet, so nothing would be sent. An administrator adds the SMTP settings (see Admin › Audit & system).") : !s.student.has_guardian_email ? t("No guardian email for {name}. Add one under People.", { name: s.student.name }) : "";
                 return <button className="btn btn-ghost" disabled={!!why} title={why || undefined} aria-describedby={why ? "guardian-why" : undefined} onClick={() => setMail(true)}>{t("Email guardian")}</button>; })()}
               {!released && s.file && <button className="btn btn-ghost" onClick={async () => { try { await api.post(`/submissions/${s.id}/reprocess`); toast.ok("Reading the file again."); refresh(); } catch (e) { toast.err(e); } }}>{t("Re-read file")}</button>}
               {nextToMark && <Link className="btn btn-ghost ml-auto" to={`/teach/submissions/${nextToMark.id}`}>{t("Next to mark:")} {nextToMark.name} ›</Link>}
             </div>
-            {pending > 0 && !released && <p className="mt-2 text-xs text-muted">{t("You can send the marks once every answer has a mark.")}</p>}
+            {(pending > 0 || waiting > 0) && !released && <p className="mt-2 text-xs text-muted">{t(waiting > 0 ? "You can send the marks once every part has a mark." : "You can send the marks once every answer has a mark.")}</p>}
             {(!s.email_configured || !s.student.has_guardian_email) && <p id="guardian-why" className="mt-2 text-xs text-muted">{!s.email_configured ? t("Email guardian is off: email isn't set up on this server yet, so nothing would be sent. An administrator adds the SMTP settings (see Admin › Audit & system).") : t("Email guardian is off: there's no guardian email for {name}. Add one under People.", { name: s.student.name })}</p>}
           </Section>
           {s.history.length > 0 && <Section title="Change history" icon="archive" tone="lilac"><ul className="space-y-1 text-sm">{s.history.map((h: any) => <li key={h.id}>{fmtDateTime(h.created_at)} · {h.by_name}: {h.item_id ? "answer" : "score"} {h.old_value ?? "—"} → <b>{h.new_value}</b>{h.reason ? ` — “${h.reason}”` : ""}</li>)}</ul></Section>}
@@ -170,7 +171,7 @@ function EssayPanel({ s, onQuote, active, onPick }: { s: any; onQuote: (q: strin
   const onUp = () => { const sel = window.getSelection(); const txt = sel?.toString().trim(); if (txt && ref.current?.contains(sel!.anchorNode)) onQuote(txt.slice(0, 900)); };
   const onClick = (ev: React.MouseEvent) => { const m = (ev.target as HTMLElement).closest<HTMLElement>("mark.essay-mark"); if (m) { onPick(m.dataset.comment!); document.getElementById(`comment-${m.dataset.comment}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }); } };
   return (
-    <Section title="Essay" icon="pencil" tone="peach" action={<span className="text-xs font-semibold text-muted tabular-nums">{t("{n} words", { n: s.word_count })}{e.min_words && s.word_count < e.min_words ? ` ${t("(below {n} minimum)", { n: e.min_words })}` : ""}{s.time_taken_sec ? ` · ${t("{time} writing", { time: fmtDuration(s.time_taken_sec) })}` : ""}</span>}>
+    <Section title="Essay" icon="pencil" tone="peach" action={<span className="text-xs font-semibold text-muted tabular-nums">{t("{n} words", { n: s.word_count })}{e.min_words && s.word_count < e.min_words ? ` ${t("(below {n} minimum)", { n: e.min_words })}` : ""}{s.time_taken_sec && s.assignment.kind === "essay" ? ` · ${t("{time} writing", { time: fmtDuration(s.time_taken_sec) })}` : ""}</span>}>
       <p className="mb-2 text-xs text-muted">{t("Select text to leave a comment on it. Commented text is highlighted; click a highlight to find its comment.")}</p>
       <div ref={ref} onMouseUp={onUp} onClick={onClick} className="prose-essay pxc border border-edge p-4" />
     </Section>
@@ -203,27 +204,31 @@ function CommentsPanel({ s, quote, setQuote, active, onPick, onSaved }: { s: any
   );
 }
 
-function GradePanel({ s, released, withReason, onSaved }: { s: any; released: boolean; withReason: (fn: (reason?: string) => Promise<void>) => void; onSaved: () => void }) { const t = useT();
+const PART: Record<string, [string, string]> = { essay: ["Writing", "pencil"], file: ["File upload", "upload"], activity: ["Activity", "puzzle"] };
+/** The mark for the whole work, or with `part` for one part of a mixed homework. */
+function GradePanel({ s, part, released, withReason, onSaved }: { s: any; part?: any; released: boolean; withReason: (fn: (reason?: string) => Promise<void>) => void; onSaved: () => void }) { const t = useT();
   const [scores, setScores] = useState<Record<string, number>>(s.rubric_scores ?? {});
-  const [score, setScore] = useState<string>(s.score ?? "");
+  const [score, setScore] = useState<string>((part ? part.score : s.score) ?? "");
+  const rubric = !part || part.type === "essay" ? s.rubric : null, max = part?.max ?? s.max_score;
   const toast = useToast();
-  const ai = s.ai_suggestion;
-  const total = s.rubric ? s.rubric.reduce((a: number, c: any) => a + (Number(scores[c.id]) || 0), 0) : Number(score);
+  const ai = !part || part.type === "essay" ? s.ai_suggestion : null;
+  const total = rubric ? rubric.reduce((a: number, c: any) => a + (Number(scores[c.id]) || 0), 0) : Number(score);
   const save = () => withReason(async (reason) => {
-    try { await api.patch(`/submissions/${s.id}/grade`, s.rubric ? { rubric_scores: Object.fromEntries(s.rubric.map((c: any) => [c.id, Number(scores[c.id]) || 0])), reason } : { score: Number(score), reason }); toast.ok("Mark saved."); onSaved(); }
+    try { await api.patch(`/submissions/${s.id}/grade`, rubric ? { rubric_scores: Object.fromEntries(rubric.map((c: any) => [c.id, Number(scores[c.id]) || 0])), reason } : part ? { part_scores: { [part.type]: Number(score) }, reason } : { score: Number(score), reason }); toast.ok("Mark saved."); onSaved(); }
     catch (e) { toast.err(e); }
   });
   return (
-    <Section icon="badge" tone="butter" title={s.rubric ? t("Mark · {a}/{b}", { a: total, b: s.rubric.reduce((a: number, c: any) => a + c.max, 0) }) : t("Mark · out of {n}", { n: s.max_score })}>
+    <Section icon={part ? PART[part.type][1] : "badge"} tone="butter" title={`${part ? `${t(PART[part.type][0])} · ` : ""}${rubric ? t("Mark · {a}/{b}", { a: total, b: rubric.reduce((a: number, c: any) => a + c.max, 0) }) : t("Mark · out of {n}", { n: max })}`} action={part && (part.score === null ? <Chip tone="warn">{t("Needs a mark")}</Chip> : <Chip tone="success"><Icon name="check" size={12} />{part.score}/{part.max}</Chip>)}>
+      {part?.auto && <p className="mb-3 text-sm text-muted">{t("The activity gave {a} out of {b}. Change it only if you disagree.", { a: part.auto.score, b: part.auto.max })}{part.auto.review ? ` ${t("It has typed answers for you to check.")}` : ""}</p>}
       {ai && <div className="mb-3 pxc border-2 border-lilac bg-lilac-soft p-3 text-sm"><b>{t("AI suggestion")}</b> <span className="text-xs text-muted">{t("({provider} — suggestions only; you decide)", { provider: ai.provider })}</span>{ai.strengths?.length > 0 && <p className="mt-1"><b>{t("Strengths:")}</b> {ai.strengths.join("; ")}</p>}{ai.next_steps?.length > 0 && <p><b>{t("Next steps:")}</b> {ai.next_steps.join("; ")}</p>}</div>}
-      {s.rubric ? (
+      {rubric ? (
         <table className="tbl"><thead><tr><th>{t("Criterion")}</th><th className="w-28">{t("Score")}</th></tr></thead><tbody>
-          {s.rubric.map((c: any) => { const sug = ai?.criteria?.find((x: any) => x.id === c.id); return (
+          {rubric.map((c: any) => { const sug = ai?.criteria?.find((x: any) => x.id === c.id); return (
             <tr key={c.id}><td><b>{c.label}</b> <span className="text-xs text-muted">/ {c.max}</span><div className="text-xs text-muted">{c.description}</div>{sug && <div className="mt-1 text-xs text-lilac">AI: {sug.score} — {sug.reasoning} <button className="link" onClick={() => setScores({ ...scores, [c.id]: Math.min(c.max, sug.score) })}>{t("Use")}</button></div>}</td>
               <td><input className="input" type="number" min={0} max={c.max} step={0.5} value={scores[c.id] ?? ""} onChange={(e) => setScores({ ...scores, [c.id]: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} aria-label={c.label} /></td></tr>); })}
         </tbody></table>
-      ) : <Field label={t("Score (out of {n})", { n: s.max_score })}><input className="input w-32" type="number" min={0} max={s.max_score} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} /></Field>}
-      <button className="btn btn-primary mt-3" disabled={s.rubric ? s.rubric.some((c: any) => scores[c.id] === undefined || scores[c.id] > c.max) : score === "" || Number(score) > s.max_score} onClick={save}>{released ? t("Update mark") : t("Save mark")}</button>
+      ) : <Field label={t("Score (out of {n})", { n: max })}><input className="input w-32" type="number" min={0} max={max} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} /></Field>}
+      <button className="btn btn-primary mt-3" disabled={rubric ? rubric.some((c: any) => scores[c.id] === undefined || scores[c.id] > c.max) : score === "" || Number(score) > max} onClick={save}>{released ? t("Update mark") : t("Save mark")}</button>
     </Section>
   );
 }

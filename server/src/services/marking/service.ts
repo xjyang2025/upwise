@@ -13,6 +13,7 @@ import { getSettings } from "../../lib/settings.js";
 import { notify } from "../notify.js";
 import { rewardRelease, checkAchievements } from "../rewards.js";
 import { petEvent } from "../pets.js";
+import { hasPart, mixedMax, partMarks, partMax, partsOf, partScores } from "../parts.js";
 
 // ───────────────────────────────────────────── answer keys
 const AiKey = z.object({
@@ -135,6 +136,8 @@ registerJob("submission.process:failed", async ({ submissionId }) => {
 async function readUploaded(submissionId: string) {
   const s = await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]);
   if (!s?.file_id) return null;
+  // In a mixed homework the file is a part of its own, marked by the teacher; it isn't read for answers.
+  if ((await one<any>("SELECT kind FROM assignments WHERE id=?", [s.assignment_id]))?.kind === "mixed") return null;
   try {
     const ex = await extractFile(s.file_id);
     await run("UPDATE submissions SET extracted_text = ?, extraction_note = ? WHERE id = ?", [ex.text.slice(0, 200_000), ex.warnings.join(" ") || null, submissionId]);
@@ -156,7 +159,11 @@ export async function processSubmission(submissionId: string, ex: any) {
     if (a.kind === "essay" && aiAvailable()) await enqueue("essay.ai_suggest", { submissionId }, { dedupeKey: `essayai:${submissionId}` });
     return;
   }
-  const items = await keyItems(a.answer_key_id);
+  if (a.kind === "activity") { // timed, and the time ran out before the activity was opened
+    await run("UPDATE submissions SET status='ready', score=COALESCE(score, 0), max_score=?, updated_at=? WHERE id=? AND status!='draft'", [await partMax(a, { type: "activity" }), nowIso(), submissionId]);
+    return;
+  }
+  const items = a.kind !== "mixed" || hasPart(a, "questions") ? await keyItems(a.answer_key_id) : [];
   const answersOf = (it: any) => it.qtype === "short" ? [it.answer ?? "", ...(it.alternatives ?? [])].filter((x: string) => x.trim()) : [];
   for (const it of items) it.siblings = items.filter((o: any) => o.id !== it.id).flatMap(answersOf);
   const typed = parseJson<Record<string, any>>(s.answers_json, {});
@@ -190,11 +197,20 @@ export async function processSubmission(submissionId: string, ex: any) {
       if (prior) await run(`UPDATE answer_results SET ${Object.keys(row).map((k) => `${k}=@${k}`).join(",")} WHERE id=@id`, { ...row, id: prior.id });
       else await insert("answer_results", { id: uid("ar_"), submission_id: submissionId, item_id: it.id, ...row });
     }
-    const maxScore = items.reduce((t, i) => t + i.marks, 0);
+    let maxScore = items.reduce((t, i) => t + i.marks, 0);
+    if (a.kind === "mixed") {
+      const ps = partScores(await one("SELECT part_scores_json FROM submissions WHERE id=?", [submissionId]));
+      // The activity marks itself, unless one of its answers needs a teacher. Not finished in time: nothing scored.
+      if (hasPart(a, "activity") && ps.activity === undefined && !ps.activity_auto?.review) ps.activity = ps.activity_auto?.score ?? 0;
+      await run("UPDATE submissions SET part_scores_json=? WHERE id=?", [JSON.stringify(ps), submissionId]);
+      needs += partsOf(a).filter((p) => p.type !== "questions" && ps[p.type as "essay"] === undefined).length;
+      maxScore = await mixedMax(a, ps);
+    }
     await run("UPDATE submissions SET status=?, max_score=?, updated_at=? WHERE id=?", [needs ? "needs_review" : "ready", maxScore, nowIso(), submissionId]);
   });
   if (skipped) return;
   const subjective = await all<any>("SELECT ar.id FROM answer_results ar WHERE ar.submission_id=? AND ar.suggested IN ('subjective','uncertain') AND ar.ai_json IS NULL AND ar.student_answer IS NOT NULL", [submissionId]);
+  if (a.kind === "mixed" && hasPart(a, "essay") && s.text_plain && aiAvailable()) await enqueue("essay.ai_suggest", { submissionId }, { dedupeKey: `essayai:${submissionId}` });
   if (subjective.length && aiAvailable()) await enqueue("answers.ai_suggest", { submissionId }, { dedupeKey: `ansai:${submissionId}` });
   if (!needs && (await getSettings()).marking.autoReleaseWhenNoReview) await releaseSubmission(submissionId, null);
 }
@@ -225,12 +241,13 @@ registerJob("essay.ai_suggest", async ({ submissionId }) => {
   const a = (await one<any>("SELECT * FROM assignments WHERE id = ?", [s.assignment_id]))!;
   const rubric = a.rubric_id ? parseJson<any[]>((await one<any>("SELECT criteria_json FROM rubrics WHERE id=?", [a.rubric_id]))?.criteria_json, []) : [];
   const essay = parseJson<any>(a.essay_json, {});
+  const essayMax = a.kind === "mixed" ? await partMax(a, partsOf(a).find((p) => p.type === "essay")!) : a.max_marks;
   const text = s.text_plain || s.extracted_text;
   if (!text) return { skipped: "no text" };
   const res = await aiJson({
     purpose: "essay_suggestion", schema: AiEssay, effort: "high",
     system: "You help a teacher mark student writing against their rubric. Your scores are suggestions; the teacher makes the final judgement. Be fair, specific and encouraging. Quote short phrases from the essay as evidence. Never penalise valid alternative approaches or wording.",
-    parts: [{ type: "text", text: `Task: ${essay.prompt ?? a.title}\nWord limits: ${essay.min_words ?? "-"}–${essay.max_words ?? "-"}\nRubric (score each criterion from 0 to its max):\n${rubric.map((c) => `- id=${c.id} "${c.label}" (max ${c.max}): ${c.description ?? ""}`).join("\n") || "- id=overall \"Overall quality\" (max " + a.max_marks + ")"}\n\n<essay>\n${text.slice(0, 60_000)}\n</essay>` }],
+    parts: [{ type: "text", text: `Task: ${essay.prompt ?? a.title}\nWord limits: ${essay.min_words ?? "-"}–${essay.max_words ?? "-"}\nRubric (score each criterion from 0 to its max):\n${rubric.map((c) => `- id=${c.id} "${c.label}" (max ${c.max}): ${c.description ?? ""}`).join("\n") || "- id=overall \"Overall quality\" (max " + essayMax + ")"}\n\n<essay>\n${text.slice(0, 60_000)}\n</essay>` }],
   });
   await run("UPDATE submissions SET ai_suggestion_json = ? WHERE id = ?", [JSON.stringify({ ...res.data, provider: res.provider, model: res.model }), submissionId]);
   return { ok: true };
@@ -248,10 +265,16 @@ export async function reviewAnswer(resultId: string, teacherId: string, marks: n
     await refreshSubmissionStatus(r.submission_id);
   });
 }
+/** Essay, file and activity parts of a mixed homework that still need a mark. */
+async function partsWaiting(submissionId: string) {
+  const s = (await one<any>("SELECT * FROM submissions WHERE id=?", [submissionId]))!;
+  const a = (await one<any>("SELECT * FROM assignments WHERE id=?", [s.assignment_id]))!;
+  return a.kind === "mixed" ? (await partMarks(a, s)).filter((p) => p.type !== "questions" && p.score === null).length : 0;
+}
 export async function refreshSubmissionStatus(submissionId: string) {
   const s = (await one<any>("SELECT status FROM submissions WHERE id=?", [submissionId]))!;
   if (!["needs_review", "ready", "submitted"].includes(s.status)) return;
-  const pending = (await one<{ n: number }>("SELECT COUNT(*) n FROM answer_results WHERE submission_id=? AND final_marks IS NULL", [submissionId]))!.n;
+  const pending = (await one<{ n: number }>("SELECT COUNT(*) n FROM answer_results WHERE submission_id=? AND final_marks IS NULL", [submissionId]))!.n + await partsWaiting(submissionId);
   await run("UPDATE submissions SET status=?, updated_at=? WHERE id=?", [pending ? "needs_review" : "ready", nowIso(), submissionId]);
 }
 
@@ -264,7 +287,11 @@ export async function releaseSubmission(submissionId: string, teacherId: string 
   const s = (await one<any>("SELECT * FROM submissions WHERE id = ?", [submissionId]))!;
   const a = (await one<any>("SELECT * FROM assignments WHERE id = ?", [s.assignment_id]))!;
   let score: number | null = s.score, max: number = s.max_score ?? a.max_marks;
-  if (a.answer_key_id && a.kind !== "essay") {
+  if (a.kind === "mixed") {
+    const parts = await partMarks(a, s);
+    if (parts.some((p) => p.score === null)) throw new Error("Every part needs a mark first.");
+    score = parts.reduce((t, p) => t + p.score!, 0); max = parts.reduce((t, p) => t + p.max, 0);
+  } else if (a.answer_key_id && a.kind !== "essay") {
     const pending = (await one<{ n: number }>("SELECT COUNT(*) n FROM answer_results WHERE submission_id=? AND final_marks IS NULL", [submissionId]))!.n;
     if (pending) throw new Error(`${pending} answer(s) still need a mark.`);
     const r = await rawScore(submissionId); score = r.s ?? 0; max = r.m;

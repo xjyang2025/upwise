@@ -12,8 +12,10 @@ const KINDS: [string, string, string][] = [
   ["essay", "Essay / writing", "Rich text editor with optional timer, word limits and rubric. Or a Word/PDF upload."],
   ["file", "File upload", "Students upload a file; you mark it."],
   ["activity", "Activity", "One of your practice activities, scored automatically."],
+  ["mixed", "Mixed", "Two or more of these in one homework, handed in together."],
   ["offline", "On paper", "Handed in on paper; you enter scores here."],
 ];
+const PARTS: [string, string, string][] = [["questions", "Questions", "note"], ["essay", "Essay / writing", "pencil"], ["file", "File upload", "upload"], ["activity", "Activity", "puzzle"]];
 const local = (iso?: string | null) => (iso ? isoLocalInput(new Date(iso)) : "");
 const toIso = (v: string) => (v ? new Date(v).toISOString() : null);
 
@@ -34,10 +36,10 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const due = new Date(Date.now() + 7 * 864e5); due.setHours(23, 0, 0, 0);
   const [f, setF] = useState<any>(() => a ? {
     ...a, class_ids: a.classes.map((k: any) => k.id), due_at: local(a.due_at), available_from: local(a.available_from), late_cutoff_at: local(a.late_cutoff_at),
-    essay: a.essay ?? {}, submission_modes: a.submission_modes ?? ["online"], allow_late: !!a.allow_late, show_answers: !!a.show_answers, instructions: a.instructions ?? "",
+    essay: a.essay ?? {}, submission_modes: a.submission_modes ?? ["online"], allow_late: !!a.allow_late, show_answers: !!a.show_answers, instructions: a.instructions ?? "", parts: a.parts?.length > 1 ? a.parts : [], time_limit_min: a.time_limit_min ?? "",
     material_ids: (a.materials ?? []).map((m: any) => m.id), auto_remind: Number(a.auto_remind ?? 1) !== 0,
   } : {
-    material_ids: [],
+    material_ids: [], parts: [], time_limit_min: "",
     course_id: preset.course_id ?? "", class_ids: preset.class_id ? [preset.class_id] : [], topic_id: preset.topic_id ?? "", lesson_id: preset.lesson_id ?? null, title: "", kind: preset.activity_id ? "activity" : "questions", category: "homework", instructions: "",
     answer_key_id: preset.answer_key_id ?? "", activity_id: preset.activity_id ?? "", rubric_id: "", max_marks: 10, due_at: isoLocalInput(due), available_from: "",
     allow_late: true, late_penalty_pct: 0, late_cutoff_at: "", auto_remind: true, max_attempts: 1, show_answers: true, submission_modes: ["online", "upload"],
@@ -47,6 +49,12 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   const [busy, setBusy] = useState(false);
   const [newRubric, setNewRubric] = useState(false);
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  const mixed = f.kind === "mixed", uses = (k: string) => f.kind === k || (mixed && f.parts.some((x: any) => x.type === k));
+  // Ticked types are done in the order they were ticked. What was set for an unticked one is kept in case it's ticked again.
+  const [spare, setSpare] = useState<Record<string, any>>({});
+  const togglePart = (k: string) => { const p = f.parts.find((x: any) => x.type === k); if (p) { setSpare({ ...spare, [k]: p }); set("parts", f.parts.filter((x: any) => x !== p)); } else set("parts", [...f.parts, spare[k] ?? { type: k, marks: ["essay", "file"].includes(k) ? 10 : null, instructions: "" }]); };
+  const part = (k: string) => f.parts.find((x: any) => x.type === k) ?? {};
+  const setPart = (k: string, v: any) => set("parts", f.parts.map((x: any) => (x.type === k ? { ...x, ...v } : x)));
   const setE = (k: string, v: any) => setF((x: any) => ({ ...x, essay: { ...x.essay, [k]: v } }));
   // Preselect course from a preset key/activity.
   useEffect(() => {
@@ -103,11 +111,13 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       course_id: f.course_id, topic_id: f.topic_id || null, ...(a ? {} : { lesson_id: f.lesson_id || null }), title: f.title, kind: f.kind, category: f.kind === "essay" ? "essay" : f.category, instructions: f.instructions || null,
       due_at: toIso(f.due_at), available_from: toIso(f.available_from), late_cutoff_at: f.allow_late ? toIso(f.late_cutoff_at) : null, allow_late: f.allow_late, late_penalty_pct: Number(f.late_penalty_pct) || 0, auto_remind: f.auto_remind,
       max_attempts: Number(f.max_attempts) || 1, show_answers: f.show_answers, class_ids: f.class_ids, material_ids: f.material_ids,
-      answer_key_id: f.kind === "questions" ? f.answer_key_id || null : null, activity_id: f.kind === "activity" ? f.activity_id || null : null,
-      rubric_id: f.kind === "essay" || f.kind === "file" ? f.rubric_id || null : null,
+      answer_key_id: uses("questions") ? f.answer_key_id || null : null, activity_id: uses("activity") ? f.activity_id || null : null,
+      parts: mixed ? f.parts.map((x: any) => ({ type: x.type, marks: x.type === "file" || (x.type === "essay" && !f.rubric_id) ? Number(x.marks) || null : null, instructions: x.instructions?.trim() || null })) : null,
+      time_limit_min: f.kind === "essay" || f.kind === "offline" ? null : Number(f.time_limit_min) || null,
+      rubric_id: uses("essay") || f.kind === "file" ? f.rubric_id || null : null,
       max_marks: ["essay", "file", "offline"].includes(f.kind) && !f.rubric_id ? Number(f.max_marks) : undefined,
       submission_modes: f.kind === "questions" ? f.submission_modes : undefined,
-      essay: f.kind === "essay" ? { ...f.essay, min_words: f.essay.min_words ? Number(f.essay.min_words) : null, max_words: f.essay.max_words ? Number(f.essay.max_words) : null, time_limit_min: f.essay.time_limit_min ? Number(f.essay.time_limit_min) : null, grace_min: Number(f.essay.grace_min) || 0 } : undefined,
+      essay: uses("essay") ? { ...f.essay, ...(mixed ? { formats: ["online"], allow_pause: false } : {}), min_words: f.essay.min_words ? Number(f.essay.min_words) : null, max_words: f.essay.max_words ? Number(f.essay.max_words) : null, time_limit_min: !mixed && f.essay.time_limit_min ? Number(f.essay.time_limit_min) : null, grace_min: Number(f.essay.grace_min) || 0 } : undefined,
     };
     try {
       if (a) { await api.patch(`/assignments/${a.id}`, { ...body, reason: reason || undefined }); toast.ok(dueChanged ? "Saved. Students were told about the new due date." : "Saved."); qc.invalidateQueries({ queryKey: ["t-assignment", a.id] }); nav(`/teach/assignments/${a.id}`); }
@@ -117,14 +127,20 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
   };
   const confirmedKeys = (keys.data ?? []).filter((k: any) => (!f.course_id || !k.course_id || k.course_id === f.course_id));
   const courseActs = (acts.data ?? []).filter((x: any) => x.course_id === f.course_id && ["draft", "published"].includes(x.status));
-  const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (f.kind !== "questions" || f.answer_key_id) && (f.kind !== "activity" || f.activity_id);
+  const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (!uses("questions") || f.answer_key_id) && (!uses("activity") || f.activity_id) && (!mixed || f.parts.length > 1);
   if (!courses.data || !classes.data) return <Spinner label="Loading your courses and classes…" />;
   return (
     <div className="space-y-4">
       <PageHeader icon="edit" tone="peach" back={a ? `/teach/assignments/${a.id}` : "/teach/assignments"} title={a ? `Edit: ${a.title}` : "New assignment"} sub={a?.status === "published" ? "This is live. Students are notified if the due date changes." : "Saved as a draft until you publish."} />
       <Section title="What kind of work?" icon="sparkle" tone="lilac">
-        <div role="group" aria-label={t("Kind of work")} className="grid gap-2 sm:grid-cols-5">{KINDS.map(([k, l, d]) => (
+        <div role="group" aria-label={t("Kind of work")} className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">{KINDS.map(([k, l, d]) => (
           <button key={k} type="button" aria-pressed={f.kind === k} aria-label={t(l)} aria-describedby={`kind-${k}`} disabled={!!submitted && k !== f.kind} onClick={() => set("kind", k)} className={`pxc flex flex-col border-2 p-3 text-left disabled:opacity-40 ${f.kind === k ? "border-primary bg-primary-soft" : "border-edge hover:bg-sunken"}`}><b className="block text-sm" aria-hidden="true">{t(l)}</b><span id={`kind-${k}`} className="mt-0.5 text-[0.8125rem] leading-snug text-muted">{t(d)}</span></button>))}</div>
+        {mixed && <div className="mt-3 pxc bg-sunken p-3">
+          <p className="mb-2 text-sm font-semibold">{t("Which types? Tick at least two. Students do them in this order.")}</p>
+          <div role="group" aria-label={t("Types in this homework")} className="flex flex-wrap gap-2">{PARTS.map(([k, l, icon]) => { const at = f.parts.findIndex((x: any) => x.type === k); return (
+            <button key={k} type="button" aria-pressed={at >= 0} disabled={!!submitted} onClick={() => togglePart(k)} className={`inline-flex min-h-[2.5rem] items-center gap-2 pxc border-2 px-3 py-1.5 text-sm font-semibold disabled:opacity-60 ${at >= 0 ? "border-primary bg-primary-soft" : "border-edge bg-surface hover:bg-sunken"}`}>{at >= 0 ? <span className="grid h-6 min-w-6 place-items-center rounded-lg bg-primary px-1 num text-sm text-primary-on">{at + 1}</span> : <Icon name={icon} size={15} />}{t(l)}</button>); })}</div>
+          {f.parts.length > 1 && !submitted && <button type="button" className="link mt-2 text-xs" onClick={() => set("parts", [...f.parts.slice(1), f.parts[0]])}>{t("Move the first one to the end")}</button>}
+        </div>}
         {submitted && <p className="mt-2 text-xs text-muted">{t("Students have handed in work, so the type and marking can't change. Duplicate the assignment to change them.")}</p>}
       </Section>
       <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -150,41 +166,54 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
           {mentionsAttachment(f.instructions) && !f.material_ids.length && <p role="status" className="mt-1.5 pxc bg-warn-soft p-2 text-sm"><Icon name="alert" size={14} className="mr-1 inline" />{t("The instructions mention an attachment, but no file is attached. Add it under Attached materials below, or students won't find it.")}</p>}</Field>
         {f.course_id && <MaterialPicker courseId={f.course_id} lessonId={f.lesson_id} value={f.material_ids} onChange={(v) => set("material_ids", v)} />}
       </Section>
+      {f.kind !== "offline" && (() => { const essay = f.kind === "essay", v = (essay ? f.essay.time_limit_min : f.time_limit_min) ?? "", put = (x: any) => (essay ? setE("time_limit_min", x) : set("time_limit_min", x)); return (
+        <Section title="Time limit" icon="clock" tone="butter">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-40"><Field label="Time limit (min)"><input className="input" type="number" min={1} max={600} value={v} placeholder={t("No limit")} onChange={(e) => put(e.target.value)} /></Field></div>
+            {essay && Number(v) > 0 && <div className="w-28"><Field label="Grace (min)"><input className="input" type="number" min={0} value={f.essay.grace_min ?? 0} onChange={(e) => setE("grace_min", e.target.value)} /></Field></div>}
+            <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label={t("Quick choices")}>{["", 15, 30, 45, 60].map((n) => <button key={n} type="button" aria-pressed={String(v) === String(n)} className={`btn btn-sm ${String(v) === String(n) ? "btn-primary" : "btn-soft"}`} onClick={() => put(n)}>{n ? t("{n} min", { n }) : t("No limit")}</button>)}</div>
+          </div>
+          <p className="mt-2 text-sm text-muted">{Number(v) > 0 ? t("The clock starts when a student presses Start and keeps running if they close the page. When it ends, whatever they have done is handed in by itself.") : t("Students can take as long as they like until it's due.")}</p>
+          {essay && Number(v) > 0 && <label className="mt-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!f.essay.allow_pause} onChange={(e) => setE("allow_pause", e.target.checked)} /> {t("Allow pausing")}</label>}
+        </Section>); })()}
       </div>
       <div className="space-y-4">
-      {f.kind === "questions" && (
-        <Section title="Marking" icon="check" tone="sage">
+      {uses("questions") && (
+        <Section title={mixed ? "Questions" : "Marking"} icon="check" tone="sage">
           <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
           {(() => { const k = keys.data?.find((x: any) => x.id === f.answer_key_id); return k && k.status !== "confirmed" && <p className="mt-2 pxc bg-warn-soft p-2 text-sm font-semibold" role="status">{t("“{title}” isn't confirmed yet. You can save this as a draft now, but you can only publish it after you confirm the key.", { title: k.title })} <Link className="link" to={`/teach/answer-keys/${k.id}`}>{t("Check and confirm the key")}</Link></p>; })()}
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Students may upload photos/PDFs of handwritten work")}</label>
+            {!mixed && <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Students may upload photos/PDFs of handwritten work")}</label>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={f.show_answers} onChange={(e) => set("show_answers", e.target.checked)} /> {t("Show correct answers after release")}</label>
           </div>
         </Section>
       )}
-      {f.kind === "activity" && <Section title="Activity" icon="puzzle" tone="lilac">{!f.course_id ? <p className="text-sm text-muted">{t("Choose a course under Basics first. The activities for that course are listed here.")}</p> : <>
+      {uses("activity") && <Section title="Activity" icon="puzzle" tone="lilac">{!f.course_id ? <p className="text-sm text-muted">{t("Choose a course under Basics first. The activities for that course are listed here.")}</p> : <>
         <Field label="Which activity?"><select className="input" value={f.activity_id ?? ""} disabled={!courseActs.length} onChange={(e) => set("activity_id", e.target.value)}><option value="">{courseActs.length ? t("Choose…") : t("No activities in this course yet")}</option>{courseActs.map((x: any) => <option key={x.id} value={x.id}>{x.title} ({x.label}{x.status === "draft" ? t(", draft") : ""})</option>)}</select></Field>
         {!courseActs.length && <div className="mt-3 pxc bg-sunken p-3 text-sm"><p>{t("You haven't made an activity for {course} yet. Make one, then use “Set as homework” on it (or come back here and pick it).", { course: course?.name ?? t("this course") })}</p>
           <div className="mt-2 flex flex-wrap gap-2"><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=write&course=${f.course_id}`}>{t("Write my own questions")}</Link><Link className="btn btn-soft btn-sm" to={`/teach/activities?new=material&course=${f.course_id}`}>{t("Make from an uploaded material")}</Link></div></div>}
         <p className="mt-2 text-xs text-muted">{t("Publishing the assignment also publishes the activity to these classes.")}</p></>}</Section>}
-      {f.kind === "essay" && (
+      {uses("essay") && (
         <Section title="Writing settings" icon="pencil" tone="peach">
           <Field label="Prompt (shown at the top of the editor)"><textarea className="input" value={f.essay.prompt ?? ""} onChange={(e) => setE("prompt", e.target.value)} /></Field>
-          <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-3">
             <Field label="Min words"><input className="input" type="number" value={f.essay.min_words ?? ""} onChange={(e) => setE("min_words", e.target.value)} /></Field>
             <Field label="Max words"><input className="input" type="number" value={f.essay.max_words ?? ""} onChange={(e) => setE("max_words", e.target.value)} /></Field>
-            <Field label="Time limit (min)" hint="Blank = untimed"><input className="input" type="number" value={f.essay.time_limit_min ?? ""} onChange={(e) => setE("time_limit_min", e.target.value)} /></Field>
-            <Field label="Grace (min)"><input className="input" type="number" value={f.essay.grace_min ?? 0} onChange={(e) => setE("grace_min", e.target.value)} /></Field>
           </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.essay.allow_pause} onChange={(e) => setE("allow_pause", e.target.checked)} /> {t("Allow pausing")}</label>
+          {!mixed && <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
             <label className="flex items-center gap-2"><input type="checkbox" checked={(f.essay.formats ?? ["online"]).includes("upload")} onChange={(e) => setE("formats", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Also accept Word/PDF upload")}</label>
-            <span className="text-muted">{t("Auto-submit when time runs out is always on for timed essays.")}</span>
-          </div>
+          </div>}
           <div className="mt-3"><Field label="Rubric"><div className="flex gap-2"><select className="input" value={f.rubric_id ?? ""} onChange={(e) => set("rubric_id", e.target.value)}><option value="">{t("No rubric — one overall mark")}</option>{(rubrics.data ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.title} {t("({n} marks)", { n: r.criteria.reduce((s: number, c: any) => s + c.max, 0) })}</option>)}</select><button className="btn btn-soft whitespace-nowrap" onClick={() => setNewRubric(true)}>{t("New rubric")}</button></div></Field></div>
           {newRubric && <RubricMaker onDone={(rid) => { setNewRubric(false); qc.invalidateQueries({ queryKey: ["rubrics"] }); set("rubric_id", rid); }} onCancel={() => setNewRubric(false)} />}
+          {mixed && !f.rubric_id && <div className="mt-3"><Field label="Essay is out of"><input className="input w-32" type="number" min={1} value={part("essay").marks ?? ""} onChange={(e) => setPart("essay", { marks: e.target.value })} /></Field></div>}
         </Section>
       )}
+      {mixed && uses("file") && <Section title="File upload" icon="upload" tone="sky">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          <Field label="What should they upload?"><input className="input" value={part("file").instructions ?? ""} onChange={(e) => setPart("file", { instructions: e.target.value })} placeholder={t("e.g. A photo of your working")} /></Field>
+          <Field label="File is out of"><input className="input" type="number" min={1} value={part("file").marks ?? ""} onChange={(e) => setPart("file", { marks: e.target.value })} /></Field>
+        </div>
+      </Section>}
       {(["file", "offline"].includes(f.kind) || (f.kind === "essay" && !f.rubric_id)) && <Section title="Marks" icon="star" tone="butter"><Field label="Out of"><input className="input w-32" type="number" min={1} value={f.max_marks ?? ""} onChange={(e) => set("max_marks", e.target.value)} /></Field></Section>}
       <Section title="Dates & rules" icon="calendar" tone="sky">
         <div className="grid gap-3 sm:grid-cols-3">

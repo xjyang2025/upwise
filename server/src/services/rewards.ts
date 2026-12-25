@@ -119,7 +119,7 @@ export async function checkAchievements(studentId: string) {
   if (perfect >= 5) await award(studentId, "perfect_5");
   if (await n("SELECT COUNT(DISTINCT activity_id) n FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL") >= 10) await award(studentId, "activities_10");
   if (await n("SELECT COUNT(*) n FROM mistakes WHERE student_id=? AND mastered=1") >= 10) await award(studentId, "mistakes_10");
-  if (await n("SELECT COUNT(*) n FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.student_id=? AND a.kind='essay' AND s.submitted_at IS NOT NULL") >= 1) await award(studentId, "writer");
+  if (await n("SELECT COUNT(*) n FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.student_id=? AND (a.kind='essay' OR a.kind='mixed' AND COALESCE(s.text_plain,'') <> '') AND s.submitted_at IS NOT NULL") >= 1) await award(studentId, "writer");
   // Halfway: in some course, ≥50% of published work for the student is done (released homework or finished activity).
   for (const c of await all<{ course_id: string }>("SELECT DISTINCT c.course_id FROM enrolments e JOIN classes c ON c.id=e.class_id WHERE e.student_id=? AND e.status='active'", [studentId])) {
     const total = await n(`SELECT (SELECT COUNT(DISTINCT a.id) FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN enrolments e ON e.class_id=ac.class_id AND e.student_id=@s WHERE a.course_id=@c AND a.status='published')

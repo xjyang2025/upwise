@@ -6,7 +6,11 @@ import { draftWarning, dueLabel, fmtDateTime, relTime } from "../../lib/format";
 import { AttachedMaterials, Chip, COLOUR_BG, RichText, Cols, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
 import { useT } from "../../lib/i18n";
 
-const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity" };
+const KIND: Record<string, string> = { questions: "Questions", essay: "Essay", file: "File upload", offline: "On paper", activity: "Activity", mixed: "Mixed" };
+const PART: Record<string, string> = { ...KIND, essay: "Writing" };
+const has = (a: any, k: string) => a.kind === k || (a.kind === "mixed" && a.parts?.some((p: any) => p.type === k));
+const kindOf = (a: any, t: (k: string) => string) => a.kind === "mixed" && a.parts?.length ? a.parts.map((p: any) => t(PART[p.type])).join(" + ") : t(KIND[a.kind] ?? a.kind);
+const minutesOf = (a: any) => (a.kind === "essay" ? a.essay?.time_limit_min : a.time_limit_min) || null;
 
 export function Assignments() { const t = useT();
   const [status, setStatus] = useState<"active" | "draft" | "closed" | "all">("active");
@@ -28,7 +32,7 @@ export function Assignments() { const t = useT();
             return (
               <Link key={a.id} to={`/teach/assignments/${a.id}`} className="card lift flex h-full flex-wrap items-center gap-3 p-3 hover:bg-sunken">
                 <span className={`w-1.5 self-stretch rounded-full ${COLOUR_BG[a.colour] ?? "bg-primary"}`} />
-                <div className="min-w-[12.5rem] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {t(KIND[a.kind] ?? a.kind)} · {dueLabel(a.due_at, false)}</div></div>
+                <div className="min-w-[12.5rem] flex-1"><div className="font-semibold">{a.title}</div><div className="text-xs text-muted">{a.course_name} · {a.classes.map((k: any) => k.name).join(", ")} · {kindOf(a, t)}{minutesOf(a) ? ` · ${t("{n} min", { n: minutesOf(a) })}` : ""} · {dueLabel(a.due_at, false)}</div></div>
                 <StatusChip s={a.status} />
                 {draftWarning(a) && <Chip tone="danger"><Icon name="alert" size={12} /> {draftWarning(a)}</Chip>}
                 {a.status !== "draft" && <div className="w-40"><div className="flex justify-between text-xs font-semibold"><span>{t("Handed in")}</span><span>{c.submitted}/{c.recipients}</span></div><ProgressBar value={c.submitted} max={Math.max(1, c.recipients)} tone="success" /></div>}
@@ -44,7 +48,7 @@ export function Assignments() { const t = useT();
 
 export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "overview" | "analytics" }) { const t = useT();
   const { id } = useParams();
-  const q = useQuery({ queryKey: ["t-assignment", id], queryFn: () => api.get(`/assignments/${id}`), refetchInterval: (qq) => ((qq.state.data as any)?.students?.some((s: any) => s.submission?.status === "processing" || s.writing) ? 5000 : false) });
+  const q = useQuery({ queryKey: ["t-assignment", id], queryFn: () => api.get(`/assignments/${id}`), refetchInterval: (qq) => ((qq.state.data as any)?.students?.some((s: any) => s.submission?.status === "processing" || s.writing || s.work) ? 5000 : false) });
   const [tab, setTab] = useState(initialTab ?? "students");
   const nav = useNavigate(); const toast = useToast(); const qc = useQueryClient();
   const [confirm, setConfirm] = useState<null | "publish" | "close" | "delete">(null);
@@ -64,17 +68,17 @@ export function AssignmentDetail({ initialTab }: { initialTab?: "students" | "ov
   return (
     <Query q={q}>{(a: any) => (
       <div className="space-y-4">
-        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} />{a.status === "published" && a.notify_at && <Chip tone="info">{t("Students are told {when}", { when: fmtDateTime(a.notify_at) })}</Chip>}<Chip tone="info">{a.course.name}</Chip><Chip>{t(KIND[a.kind] ?? a.kind)}</Chip><span>{t("Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
+        <PageHeader icon="note" tone="peach" back="/teach/assignments" title={a.title} sub={<span className="flex flex-wrap items-center gap-2"><StatusChip s={a.status} />{a.status === "published" && a.notify_at && <Chip tone="info">{t("Students are told {when}", { when: fmtDateTime(a.notify_at) })}</Chip>}<Chip tone="info">{a.course.name}</Chip><Chip>{kindOf(a, t)}</Chip>{minutesOf(a) && <Chip tone="warn"><Icon name="clock" size={12} />{t("{n} min", { n: minutesOf(a) })}</Chip>}<span>{t("Due {when}", { when: fmtDateTime(a.due_at) })}</span>{a.classes.map((k: any) => <Chip key={k.id}>{k.name}</Chip>)}</span>}
           actions={<>
             <Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/edit`}><Icon name="edit" size={12} /> {t("Edit")}</Link><Link className="btn btn-soft btn-sm" to={`/teach/assignments/${a.id}/preview`}><Icon name="eye" size={12} /> {t("Preview as student")}</Link>
             <button className="btn btn-soft btn-sm" onClick={dup}>{t("Duplicate")}</button>
             <a className="btn btn-soft btn-sm" href={`/api/assignments/${a.id}/export.csv`}>{t("Export CSV")}</a>
-            {a.status === "draft" && (() => { const blocked = a.kind === "questions" && (!a.key || a.key.status !== "confirmed");
+            {a.status === "draft" && (() => { const blocked = has(a, "questions") && (!a.key || a.key.status !== "confirmed");
               return <button className="btn btn-primary btn-sm" disabled={blocked} title={blocked ? t("Confirm the answer key first") : undefined} onClick={() => { setTell(true); setConfirm("publish"); }}>{t("Publish")}</button>; })()}
             {a.status === "published" && <button className="btn btn-ghost btn-sm" onClick={() => setConfirm("close")}>{t("Close")}</button>}
             {a.status === "draft" && <button className="btn btn-ghost btn-sm text-danger" onClick={() => setConfirm("delete")}>{t("Delete")}</button>}
           </>} />
-        {a.kind === "questions" && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("The answer key “{title}” isn't confirmed yet.", { title: a.key.title })} <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{t("Review it before publishing.")}</Link> <span className="font-normal">{t("Publish stays off until the key is confirmed.")}</span></div>}
+        {has(a, "questions") && a.key && a.key.status !== "confirmed" && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("The answer key “{title}” isn't confirmed yet.", { title: a.key.title })} <Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{t("Review it before publishing.")}</Link> <span className="font-normal">{t("Publish stays off until the key is confirmed.")}</span></div>}
         <Cols cols={{ xs: 2, md: 3, lg: 5 }}>
 
           <Stat label="Students" value={a.counts.recipients} icon="users" />
@@ -119,7 +123,7 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) { con
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         <div><button className="btn btn-success btn-sm" disabled={busy || !a.counts.ready} onClick={() => setAsk("release_ready")}><Icon name="rocket" size={12} /> {t("Send marks to students ({n} ready)", { n: a.counts.ready })}</button>
           <p className="mt-1 text-xs text-muted">{a.counts.ready ? t("Students see their score and feedback for work that's fully marked.") : t("Nothing fully marked yet. Work appears here once every answer has a mark.")}</p></div>
-        {a.kind === "questions" && <div><button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => setAsk("accept_confident")}><Icon name="check" size={12} /> {t("Accept the sure auto-marks")}</button>
+        {has(a, "questions") && <div><button className="btn btn-soft btn-sm" disabled={busy || !a.counts.needs_review} onClick={() => setAsk("accept_confident")}><Icon name="check" size={12} /> {t("Accept the sure auto-marks")}</button>
           <p className="mt-1 text-xs text-muted">{t("Keeps the marks the checker is sure about. Answers it's unsure of still wait for you.")}</p></div>}
         <div><button className="btn btn-soft btn-sm" disabled={busy || !missing || a.status !== "published"} onClick={() => bulk("remind_missing")}><Icon name="bell" size={12} /> {t("Remind {n} not handed in", { n: missing })}</button>
           <p className="mt-1 text-xs text-muted">{t("Sends each of them a reminder in the app.")}</p></div>
@@ -135,12 +139,12 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) { con
           return (
             <tr key={r.student_id}>
               <td className="font-semibold"><Link to={`/teach/students/${r.student_id}`} className="link">{r.name}</Link></td>
-              <td>{s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Writing now")}</Chip><span className="text-xs text-muted">{t("{n} words", { n: r.writing.word_count })} · {t("saved {when}", { when: relTime(r.writing.last_saved_at) })}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
+              <td>{r.work ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Working now")}</Chip><span className="text-xs text-muted">{t("{n} min left", { n: Math.max(0, Math.ceil(r.work.remaining_ms / 60_000)) })}</span></span> : s ? <StatusChip s={s.status} /> : r.writing ? <span className="flex flex-col gap-0.5"><Chip tone="lilac">{t("Writing now")}</Chip><span className="text-xs text-muted">{t("{n} words", { n: r.writing.word_count })} · {t("saved {when}", { when: relTime(r.writing.last_saved_at) })}</span></span> : new Date(a.due_at) < new Date() ? <StatusChip s="missing" /> : <StatusChip s="todo" />}</td>
               <td className="whitespace-nowrap text-sm">{s?.submitted_at ? <>{relTime(s.submitted_at)}{s.is_late ? <Chip tone="warn" className="ml-1">{t("Late")}</Chip> : null}{s.auto_submitted ? <Chip tone="info" className="ml-1">{t("Auto")}</Chip> : null}</> : "—"}</td>
               <td className="font-semibold">{s?.score !== null && s?.score !== undefined ? `${s.score}/${s.max_score}` : "—"}</td>
               <td>{a.kind === "essay" ? (s?.word_count ?? "—") : s?.pending ? <Chip tone="warn">{s.pending}</Chip> : s ? "—" : ""}</td>
               <td className="whitespace-nowrap text-right">
-                {r.writing && a.essay?.time_limit_min && <button className="btn btn-ghost btn-sm" onClick={() => setExtend(r)}>{t("+ Time")}</button>}
+                {(r.work || r.writing && a.essay?.time_limit_min) && <button className="btn btn-ghost btn-sm" onClick={() => setExtend(r)}>{t("+ Time")}</button>}
                 {s?.submitted_at && <Link className="btn btn-soft btn-sm" to={`/teach/submissions/${s.id}`}>{s.status === "released" ? t("View") : t("Mark")}</Link>}
               </td>
             </tr>
@@ -154,7 +158,7 @@ function StudentTable({ a, onChanged }: { a: any; onChanged: () => void }) { con
 
 function ExtendModal({ row, onClose, onDone }: { row: any; onClose: () => void; onDone: () => void }) { const t = useT();
   const [minutes, setMinutes] = useState(10); const [reason, setReason] = useState(""); const toast = useToast();
-  const go = async () => { try { await api.post(`/writing/${row.writing.id}/extend`, { minutes, reason }); toast.ok(t("Gave {name} {n} extra minutes.", { name: row.name, n: minutes })); onDone(); onClose(); } catch (e) { toast.err(e); } };
+  const go = async () => { try { await api.post(row.work ? `/work/${row.work.id}/extend` : `/writing/${row.writing.id}/extend`, { minutes, reason }); toast.ok(t("Gave {name} {n} extra minutes.", { name: row.name, n: minutes })); onDone(); onClose(); } catch (e) { toast.err(e); } };
   return (
     <Modal open onClose={onClose} title={t("Extra time for {name}", { name: row.name })} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button><button className="btn btn-primary" disabled={reason.trim().length < 3} onClick={go}>{t("Add time")}</button></>}>
       <div className="space-y-3"><Field label="Extra minutes"><input className="input" type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></Field>
@@ -186,6 +190,8 @@ function Overview({ a }: { a: any }) { const t = useT();
     <div className="row row-stretch g-4">
       <div className="col-lg-6"><Section title="Settings" icon="gear" tone="lilac"><dl className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
         <dt className="text-muted">{t("Category")}</dt><dd className="capitalize">{t(a.category)}</dd>
+        {a.kind !== "offline" && <><dt className="text-muted">{t("Time limit")}</dt><dd>{minutesOf(a) ? t("{n} min", { n: minutesOf(a) }) : t("No time limit")}</dd></>}
+        {a.kind === "mixed" && <><dt className="text-muted">{t("Parts")}</dt><dd>{a.parts.map((p: any) => t(PART[p.type])).join(" + ")}</dd></>}
         <dt className="text-muted">{t("Opens")}</dt><dd>{a.available_from ? fmtDateTime(a.available_from) : t("Straight away")}</dd>
         <dt className="text-muted">{t("Due")}</dt><dd>{fmtDateTime(a.due_at)}</dd>
         <dt className="text-muted">{t("Late work")}</dt><dd>{a.allow_late ? `${t("Accepted")}${a.late_penalty_pct ? `, −${a.late_penalty_pct}%` : ""}${a.late_cutoff_at ? ` ${t("until {when}", { when: fmtDateTime(a.late_cutoff_at) })}` : ""}` : t("Not accepted")}</dd>
@@ -194,7 +200,7 @@ function Overview({ a }: { a: any }) { const t = useT();
         <dt className="text-muted">{t("Max marks")}</dt><dd>{a.max_marks}</dd>
         {a.key && <><dt className="text-muted">{t("Answer key")}</dt><dd><Link className="link" to={`/teach/answer-keys/${a.key.id}`}>{a.key.title}</Link> <StatusChip s={a.key.status === "review" ? "review" : a.key.status} /></dd></>}
         {a.activity && <><dt className="text-muted">{t("Activity")}</dt><dd><Link className="link" to={`/teach/activities/${a.activity.id}`}>{a.activity.title}</Link></dd></>}
-        {a.essay && <><dt className="text-muted">{t("Essay")}</dt><dd>{a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : t("Untimed")}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? t(" · pausing allowed") : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
+        {a.essay && <><dt className="text-muted">{t("Essay")}</dt><dd>{a.kind !== "essay" ? "" : a.essay.time_limit_min ? `${a.essay.time_limit_min} min` : t("Untimed")}{a.essay.min_words ? ` · ≥${a.essay.min_words}` : ""}{a.essay.max_words ? ` · ≤${a.essay.max_words} words` : ""}{a.essay.allow_pause ? t(" · pausing allowed") : ""}{a.essay.grace_min ? ` · ${a.essay.grace_min} min grace` : ""}</dd></>}
       </dl></Section></div>
       <div className="col-lg-6"><Section title="Instructions" icon="clipboard" tone="peach">{a.instructions ? <RichText text={a.instructions} className="text-sm" /> : <p className="text-sm text-muted">{t("None.")}</p>}{a.materials?.length > 0 && <div className="mt-3"><AttachedMaterials items={a.materials} /></div>}{a.essay?.prompt && <p className="mt-2 pxc bg-primary-soft p-2 text-sm font-semibold">{a.essay.prompt}</p>}
         {a.rubric && <><h3 className="mt-3 font-semibold">{a.rubric.title}</h3><ul className="text-sm">{a.rubric.criteria.map((c: any) => <li key={c.id}>{c.label} — {c.max}</li>)}</ul></>}

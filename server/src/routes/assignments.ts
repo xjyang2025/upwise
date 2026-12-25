@@ -8,13 +8,13 @@ import { badRequest, conflict, forbidden, HttpError, notFound, nowIso, parseJson
 import { assignmentFor, isRecipient, recipientsOf, staffClassIds, studentClassIds, teachesClass, teachesCourse, canViewStudent } from "../lib/access.js";
 import { audit } from "../lib/audit.js";
 import { storeFile, fileRow } from "../services/storage.js";
-import { keyItems, queueSubmission, reviewAnswer, releaseSubmission, rawScore, rubricCoverage } from "../services/marking/service.js";
-import { emailConfigured, notifyAndEmail, notifyHandIn, sendEmail } from "../services/notify.js";
-import { grant, touchStreak, bump, checkAchievements } from "../services/rewards.js";
-import { getSettings } from "../lib/settings.js";
+import { keyItems, queueSubmission, reviewAnswer, refreshSubmissionStatus, releaseSubmission, rawScore, rubricCoverage } from "../services/marking/service.js";
+import { emailConfigured, notifyAndEmail, sendEmail } from "../services/notify.js";
 import { dueText, notHandedIn, reminderText } from "../services/reminders.js";
 import { spellingSlip } from "../services/marking/engine.js";
 import { essayCfg, startSession, getSession, saveDraft, setPaused, submitSession, extendSession, sessionState } from "../services/writing.js";
+import { hasPart, mixedMax, partMarks, partMax, partsOf, partScores } from "../services/parts.js";
+import { canSubmit, openDraft, extendWork, handIn, isTimedAttempt, liveWork, mustBeOpen, startWork, timeLimit, timeUp, workState } from "../services/work.js";
 
 export const assignments = Router();
 const staff = requireRole("teacher", "admin");
@@ -26,18 +26,25 @@ const EssayBody = z.object({
   grace_min: z.number().min(0).max(60).optional(), allow_pause: z.boolean().optional(), allow_resume: z.boolean().optional(),
   formats: z.array(z.enum(["online", "upload"])).min(1).optional(), resubmission: z.enum(["none", "until_due", "on_return"]).optional(),
 });
+const PartBody = z.object({ type: z.enum(["questions", "essay", "file", "activity"]), marks: z.number().min(0).max(1000).nullable().optional(), instructions: z.string().max(2000).nullable().optional() });
 const AsgBody = z.object({
   course_id: z.string(), topic_id: z.string().nullable().optional(), lesson_id: z.string().nullable().optional(), title: z.string().trim().min(1).max(160),
-  instructions: z.string().max(10_000).nullable().optional(), kind: z.enum(["questions", "file", "essay", "activity", "offline"]), category: z.enum(["homework", "quiz", "exam", "essay"]).default("homework"),
+  instructions: z.string().max(10_000).nullable().optional(), kind: z.enum(["questions", "file", "essay", "activity", "offline", "mixed"]), category: z.enum(["homework", "quiz", "exam", "essay"]).default("homework"),
   answer_key_id: z.string().nullable().optional(), activity_id: z.string().nullable().optional(), rubric_id: z.string().nullable().optional(), max_marks: z.number().min(0).max(1000).optional(),
   available_from: zDate.nullable().optional(), due_at: zDate, allow_late: z.boolean().optional(), late_cutoff_at: zDate.nullable().optional(), late_penalty_pct: z.number().min(0).max(100).optional(), auto_remind: z.boolean().optional(),
   max_attempts: z.number().int().min(1).max(10).optional(), show_answers: z.boolean().optional(), submission_modes: z.array(z.enum(["online", "upload"])).min(1).optional(),
   essay: EssayBody.optional(), class_ids: z.array(z.string()).min(1), student_ids: z.array(z.string()).optional(),
   material_ids: z.array(z.string()).max(20).optional(),
+  time_limit_min: z.number().min(1).max(600).nullable().optional(), parts: z.array(PartBody).max(4).nullable().optional(),
 });
 
 async function validateRefs(req: any, b: Partial<z.infer<typeof AsgBody>>, courseId: string) {
   const u = req.user;
+  if (b.kind === "mixed" || b.parts?.length) {
+    const types = (b.parts ?? []).map((p) => p.type);
+    if (types.length < 2) throw badRequest("Choose at least two types of work to mix.");
+    if (new Set(types).size !== types.length) throw badRequest("Each type of work can be in a homework once.");
+  }
   if (!await teachesCourse(u, courseId)) throw forbidden("You can only set work for courses you teach.");
   for (const k of b.class_ids ?? []) {
     const c = await one<any>("SELECT course_id FROM classes WHERE id=?", [k]);
@@ -56,8 +63,8 @@ async function validateRefs(req: any, b: Partial<z.infer<typeof AsgBody>>, cours
   if (b.available_from && b.due_at && new Date(b.available_from) > new Date(b.due_at)) throw badRequest("The start time must be before the due date.");
 }
 const rowFrom = (b: Partial<z.infer<typeof AsgBody>>) => {
-  const { class_ids, student_ids, essay, submission_modes, material_ids, ...rest } = b;
-  return { ...rest, ...(essay ? { essay_json: JSON.stringify(essay) } : {}), ...(submission_modes ? { submission_modes_json: JSON.stringify(submission_modes) } : {}) };
+  const { class_ids, student_ids, essay, submission_modes, material_ids, parts, ...rest } = b;
+  return { ...rest, ...(parts !== undefined ? { parts_json: parts?.length ? JSON.stringify(parts) : null } : {}), ...(essay ? { essay_json: JSON.stringify(essay) } : {}), ...(submission_modes ? { submission_modes_json: JSON.stringify(submission_modes) } : {}) };
 };
 /** Attach lesson materials of the assignment's course (unknown or other-course ids are ignored). */
 async function setMaterials(id: string, courseId: string, ids?: string[]) {
@@ -81,6 +88,7 @@ async function setTargets(id: string, classIds?: string[], studentIds?: string[]
   }
 }
 async function maxMarksFor(a: any) {
+  if (a.kind === "mixed") return mixedMax(a);
   if (a.answer_key_id) return (await one<{ m: number }>("SELECT COALESCE(SUM(marks),0) m FROM key_items WHERE answer_key_id=?", [a.answer_key_id]))!.m;
   if (a.rubric_id) return parseJson<any[]>((await one<any>("SELECT criteria_json FROM rubrics WHERE id=?", [a.rubric_id]))?.criteria_json, []).reduce((t, c) => t + c.max, 0);
   return a.max_marks;
@@ -93,14 +101,15 @@ assignments.get("/assignments", h(async (req) => {
   if (u.role === "student") {
     const cls = await studentClassIds(u.id);
     if (!cls.length) return [];
-    return await mapAsync(await filterAsync((await all<any>(`SELECT DISTINCT a.id, a.title, a.kind, a.category, a.due_at, a.available_from, a.allow_late, a.late_cutoff_at, a.max_attempts, a.course_id, a.topic_id, c.name course_name, c.colour, t.title topic_title
+    return await mapAsync(await filterAsync((await all<any>(`SELECT DISTINCT a.id, a.title, a.kind, a.category, a.due_at, a.available_from, a.allow_late, a.late_cutoff_at, a.max_attempts, a.time_limit_min, a.parts_json, a.course_id, a.topic_id, c.name course_name, c.colour, t.title topic_title
       FROM assignments a JOIN assignment_classes ac ON ac.assignment_id=a.id JOIN courses c ON c.id=a.course_id LEFT JOIN topics t ON t.id=a.topic_id
-      WHERE ac.class_id IN (${cls.map(() => "?").join(",")}) AND a.status IN ('published','closed') ${q.course_id ? "AND a.course_id=?" : ""} ORDER BY a.due_at`, [...cls, ...(q.course_id ? [q.course_id] : [])])), async (a) => await isRecipient(a.id, u.id)), async (a) => {
+      WHERE ac.class_id IN (${cls.map(() => "?").join(",")}) AND a.status IN ('published','closed') ${q.course_id ? "AND a.course_id=?" : ""} ORDER BY a.due_at`, [...cls, ...(q.course_id ? [q.course_id] : [])])), async (a) => await isRecipient(a.id, u.id)), async ({ parts_json, ...a }) => {
+            const live = timeLimit(a) ? await liveWork(a.id, u.id) : null;
             const subs = await all<any>("SELECT id, attempt, status, submitted_at, is_late, score, max_score, released_at FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC", [a.id, u.id]);
             const latest = subs[0];
-            const ws = a.kind === "essay" ? await one<any>("SELECT id, status, deadline_at FROM writing_sessions WHERE assignment_id=? AND student_id=? AND status!='submitted'", [a.id, u.id]) : null;
+            const ws = a.kind === "essay" ? await one<any>("SELECT id, status, deadline_at FROM writing_sessions WHERE assignment_id=? AND student_id=? AND status!='submitted'", [a.id, u.id]) : live ? { id: live.id, status: live.status, deadline_at: live.deadline_at } : null;
             const state = latest?.status === "released" ? "graded" : latest?.status === "returned" ? "returned" : latest?.submitted_at ? "submitted" : ws ? "in_progress" : new Date(a.due_at) < new Date() ? "overdue" : latest ? "draft" : "todo";
-            return { ...a, state, attempts_used: subs.filter((s) => s.submitted_at).length, latest: latest ? { ...latest, score: latest.status === "released" ? latest.score : null } : null, writing: ws };
+            return { ...a, parts: partsOf({ ...a, parts_json }).map((p) => p.type), state, attempts_used: subs.filter((s) => s.submitted_at).length, latest: latest ? { ...latest, score: latest.status === "released" ? latest.score : null } : null, writing: ws };
           });
   }
   const cls = q.class_id ? await filterAsync([q.class_id], async (k) => await teachesClass(u, k)) : await staffClassIds(u);
@@ -115,7 +124,7 @@ async function summary(a: any) {
   const latest = await all<any>(`SELECT s.status, s.student_id FROM submissions s WHERE s.assignment_id=? AND s.attempt=(SELECT MAX(attempt) FROM submissions x WHERE x.assignment_id=s.assignment_id AND x.student_id=s.student_id)`, [a.id]);
   const by = (st: string[]) => latest.filter((s) => st.includes(s.status)).length;
   return {
-    ...a, essay: parseJson(a.essay_json, null), submission_modes: parseJson(a.submission_modes_json, ["online"]), classes: await all<any>("SELECT k.id, k.name FROM assignment_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.assignment_id=?", [a.id]),
+    ...a, parts: partsOf(a), essay: parseJson(a.essay_json, null), submission_modes: parseJson(a.submission_modes_json, ["online"]), classes: await all<any>("SELECT k.id, k.name FROM assignment_classes ac JOIN classes k ON k.id=ac.class_id WHERE ac.assignment_id=?", [a.id]),
     counts: { recipients: rec.length, submitted: latest.filter((s) => s.status !== "draft").length, processing: by(["processing", "submitted"]), needs_review: by(["needs_review"]), ready: by(["ready"]), released: by(["released"]), returned: by(["returned"]) },
   };
 }
@@ -144,11 +153,14 @@ assignments.patch("/assignments/:id", staff, h(async (req) => {
   await validateRefs(req, { ...body, due_at: body.due_at ?? a.due_at }, a.course_id);
   if (a.status !== "draft") {
     const locked = (["kind", "answer_key_id", "activity_id", "course_id", "rubric_id"] as const).filter((k) => body[k] !== undefined && body[k] !== a[k]);
+    const types = (list: any) => (list ?? []).map((p: any) => p.type).join();
+    if (a.kind === "mixed" && body.parts !== undefined && types(body.parts) !== types(partsOf(a))) (locked as string[]).push("parts");
     if (locked.length && await one("SELECT 1 FROM submissions WHERE assignment_id=? AND submitted_at IS NOT NULL", [a.id])) throw badRequest(`Students have already submitted, so ${locked.join(", ")} can't change. Duplicate this assignment instead.`);
   }
   // A notice still waiting for the old "Opens" time follows the new one (or goes out now if the time was removed).
   const notifyAt = a.notify_at && body.available_from !== undefined ? { notify_at: body.available_from ?? nowIso() } : {};
   await tx(async () => { await update("assignments", a.id, { ...rowFrom(body), ...notifyAt }); await setTargets(a.id, body.class_ids, body.student_ids); await setMaterials(a.id, a.course_id, body.material_ids); });
+  if (a.kind === "mixed" && a.status !== "draft") await run("UPDATE assignments SET max_marks=? WHERE id=?", [await mixedMax((await one<any>("SELECT * FROM assignments WHERE id=?", [a.id]))!), a.id]);
   if (body.due_at && body.due_at !== a.due_at) {
     await audit(req, "assignment.deadline_change", "assignment", a.id, { old: a.due_at, new: body.due_at, reason });
     if (a.status === "published") for (const s of await recipientsOf(a.id)) await notifyAndEmail(s.id, "deadline", `New due date: ${a.title}`, `Now due ${dueText(body.due_at)}.`, `/homework/${a.id}`);
@@ -159,17 +171,18 @@ assignments.patch("/assignments/:id", staff, h(async (req) => {
 assignments.post("/assignments/:id/publish", staff, h(async (req) => {
   const a = await assignmentFor(req.user!, req.params.id);
   if (a.status === "published") return { ok: true };
-  if ((a.kind === "questions" || (a.kind === "file" && a.answer_key_id))) {
+  if ((hasPart(a, "questions") || (a.kind === "file" && a.answer_key_id))) {
     if (!a.answer_key_id) throw badRequest("Attach a confirmed answer key first.");
     const k = await one<any>("SELECT status FROM answer_keys WHERE id=?", [a.answer_key_id]);
     if (k?.status !== "confirmed") throw badRequest("The answer key must be reviewed and confirmed before students can submit.");
   }
-  if (a.kind === "activity") {
+  if (hasPart(a, "activity")) {
     const act = await one<any>("SELECT status, content_json FROM activities WHERE id=?", [a.activity_id]);
     if (!act || !["draft", "published"].includes(act.status)) throw badRequest("Choose a reviewed activity for this assignment.");
     if (!parseJson<any>(act.content_json, { items: [] }).items?.length) throw badRequest("The activity has no questions yet. Add some before publishing.");
   }
   if (a.kind === "essay" && !a.rubric_id && !a.max_marks) throw badRequest("Add a rubric or a maximum mark for this essay.");
+  if (a.kind === "mixed") for (const p of partsOf(a)) if (["essay", "file"].includes(p.type) && !await partMax(a, p)) throw badRequest(p.type === "essay" ? "Add a rubric or a maximum mark for the essay part." : "Say how many marks the file part is out of.");
   if (!(await recipientsOf(a.id)).length) throw badRequest("No students would receive this — check the classes.");
   // notify: "now" tells students straight away; "none" publishes quietly. With an "Opens" time still to come,
   // "now" waits until it opens (students can't start before then anyway).
@@ -178,7 +191,7 @@ assignments.post("/assignments/:id/publish", staff, h(async (req) => {
   const opensLater = !!a.available_from && new Date(a.available_from) > new Date();
   const max = await maxMarksFor(a);
   await run("UPDATE assignments SET status='published', published_at=?, max_marks=?, notify_at=? WHERE id=?", [nowIso(), max, notifyMode === "now" && opensLater ? a.available_from : null, a.id]);
-  if (a.kind === "activity") await run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?) WHERE id=?", [nowIso(), a.activity_id]);
+  if (hasPart(a, "activity")) await run("UPDATE activities SET status='published', published_at=COALESCE(published_at, ?) WHERE id=?", [nowIso(), a.activity_id]);
   if (notifyMode === "now" && !opensLater) for (const s of await recipientsOf(a.id)) await notifyAndEmail(s.id, "homework", `New ${a.category}: ${a.title}`, `Due ${dueText(a.due_at)}`, `/homework/${a.id}`, `asg:${a.id}`);
   await audit(req, "assignment.publish", "assignment", a.id, { notify: notifyMode, ...(notifyMode === "now" && opensLater ? { notify_at: a.available_from } : {}) });
   return { ok: true, notified: notifyMode === "now" && !opensLater, notify_at: notifyMode === "now" && opensLater ? a.available_from : null };
@@ -217,16 +230,25 @@ assignments.get("/assignments/:id", h(async (req) => {
   const course = await one<any>("SELECT id, name, colour FROM courses WHERE id=?", [a.course_id]);
   const rubric = a.rubric_id ? await one<any>("SELECT id, title, criteria_json FROM rubrics WHERE id=?", [a.rubric_id]) : null;
   const base = {
-    ...a, course, essay: a.kind === "essay" ? essayCfg(a) : null, submission_modes: parseJson(a.submission_modes_json, ["online"]),
+    ...a, course, essay: hasPart(a, "essay") ? essayCfg(a) : null, parts: partsOf(a), submission_modes: parseJson(a.submission_modes_json, ["online"]),
     rubric: rubric ? { id: rubric.id, title: rubric.title, criteria: JSON.parse(rubric.criteria_json) } : null,
     activity: a.activity_id ? await one<any>("SELECT id, title, type FROM activities WHERE id=?", [a.activity_id]) : null,
     materials: await attachedMaterials(a.id), server_now: nowIso(),
   };
   if (u.role === "student") {
     if (a.available_from && new Date(a.available_from) > new Date()) return { ...base, questions: [], not_open: true, submissions: [] };
+    const limit = timeLimit(a), live = limit ? await liveWork(a.id, u.id) : null;
     const subs = await mapAsync((await all<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC", [a.id, u.id])), async (s) => await studentSubmission(s, a));
     const ws = a.kind === "essay" ? await one<any>("SELECT * FROM writing_sessions WHERE assignment_id=? AND student_id=? AND status!='submitted' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]) : null;
-    return { ...base, essay_json: undefined, questions: a.answer_key_id && a.kind === "questions" ? await studentQuestions(a.answer_key_id) : [], submissions: subs, writing: ws ? sessionState(await getSession(ws.id)) : null, can_submit: (await canSubmit(a, u.id)).ok, submit_block: (await canSubmit(a, u.id)).reason };
+    const open = await canSubmit(a, u.id), questions = a.answer_key_id && hasPart(a, "questions") ? await studentQuestions(a.answer_key_id) : [];
+    // Timed: the questions, the writing task and attached files stay closed until the student starts the clock.
+    const sealed = !!limit && !live;
+    const unseen = sealed && !subs.some((s: any) => s.submitted_at);
+    return {
+      ...base, essay_json: undefined, parts_json: undefined, questions: sealed ? [] : questions, question_count: questions.length, submissions: subs, writing: ws ? sessionState(await getSession(ws.id)) : null,
+      ...(sealed && base.essay ? { essay: { ...base.essay, prompt: undefined } } : {}), ...(unseen ? { materials: [], hidden_materials: base.materials.length } : {}),
+      can_submit: open.ok, submit_block: open.reason, needs_start: sealed && open.ok, work: workState(live),
+    };
   }
   return { ...await summary(a), ...base, questions: a.answer_key_id ? await keyItems(a.answer_key_id) : [], key: a.answer_key_id ? await one<any>("SELECT id, title, status FROM answer_keys WHERE id=?", [a.answer_key_id]) : null, students: await studentTable(a) };
 }));
@@ -238,11 +260,11 @@ assignments.get("/assignments/:id/preview", staff, h(async (req) => {
   const rubric = a.rubric_id ? await one<any>("SELECT id, title, criteria_json FROM rubrics WHERE id=?", [a.rubric_id]) : null;
   const { essay_json, answer_key_id, ...rest } = a;
   return {
-    ...rest, course, essay: a.kind === "essay" ? essayCfg(a) : null, submission_modes: parseJson(a.submission_modes_json, ["online"]),
+    ...rest, course, essay: hasPart(a, "essay") ? essayCfg(a) : null, parts: partsOf(a), submission_modes: parseJson(a.submission_modes_json, ["online"]),
     rubric: rubric ? { id: rubric.id, title: rubric.title, criteria: JSON.parse(rubric.criteria_json) } : null,
     activity: a.activity_id ? await one<any>("SELECT id, title, type FROM activities WHERE id=?", [a.activity_id]) : null,
     materials: await attachedMaterials(a.id),
-    questions: a.answer_key_id && a.kind === "questions" ? await studentQuestions(a.answer_key_id) : [], submissions: [], writing: null, can_submit: true, preview: true, server_now: nowIso(),
+    questions: a.answer_key_id && hasPart(a, "questions") ? await studentQuestions(a.answer_key_id) : [], submissions: [], writing: null, can_submit: true, preview: true, server_now: nowIso(),
   };
 }));
 
@@ -250,27 +272,10 @@ async function studentTable(a: any) {
   return await mapAsync((await recipientsOf(a.id)), async (r) => {
       const s = await one<any>("SELECT id, attempt, status, submitted_at, is_late, auto_submitted, score, max_score, word_count, released_at FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, r.id]);
       const ws = a.kind === "essay" ? await one<any>("SELECT id, status, started_at, deadline_at, word_count, last_saved_at, extension_sec FROM writing_sessions WHERE assignment_id=? AND student_id=? AND status!='submitted'", [a.id, r.id]) : null;
+      const live = timeLimit(a) ? await liveWork(a.id, r.id) : null;
       const pending = s ? (await one<{ n: number }>("SELECT COUNT(*) n FROM answer_results WHERE submission_id=? AND final_marks IS NULL", [s.id]))!.n : 0;
-      return { student_id: r.id, name: r.name, class_id: r.class_id, submission: s ? { ...s, pending } : null, writing: ws };
+      return { student_id: r.id, name: r.name, class_id: r.class_id, submission: s ? { ...s, pending } : null, writing: ws, work: workState(live) ?? null };
     });
-}
-
-async function canSubmit(a: any, studentId: string): Promise<{ ok: boolean; reason?: string }> {
-  const now = new Date();
-  if (a.status !== "published") return { ok: false, reason: "This assignment is closed." };
-  if (a.available_from && new Date(a.available_from) > now) return { ok: false, reason: "This assignment isn't open yet." };
-  if (new Date(a.due_at) < now) {
-    if (!a.allow_late) return { ok: false, reason: "The deadline has passed and late work isn't accepted." };
-    if (a.late_cutoff_at && new Date(a.late_cutoff_at) < now) return { ok: false, reason: "The late submission window has closed." };
-  }
-  const subs = await all<any>("SELECT status, submitted_at FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC", [a.id, studentId]);
-  const used = subs.filter((s) => s.submitted_at).length;
-  const latest = subs[0];
-  if (latest?.status === "returned") return { ok: true };
-  if (used >= a.max_attempts) return { ok: false, reason: used ? "You've already handed this in." : "No attempts left." };
-  // Activities are scored automatically, so a retry needn't wait for the teacher.
-  if (latest && latest.submitted_at && !["released", "returned"].includes(latest.status) && a.max_attempts > 1 && a.kind !== "activity") return { ok: false, reason: "Wait for your last attempt to be marked." };
-  return { ok: true };
 }
 
 async function studentSubmission(s: any, a: any) {
@@ -278,6 +283,7 @@ async function studentSubmission(s: any, a: any) {
   const out: any = {
     id: s.id, attempt: s.attempt, status: s.status, submitted_at: s.submitted_at, is_late: !!s.is_late, auto_submitted: !!s.auto_submitted, submit_reason: s.submit_reason,
     word_count: s.word_count, text_html: s.text_html, answers: parseJson(s.answers_json, {}), file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name } : null,
+    activity: partScores(s).activity_auto ? { score: partScores(s).activity_auto!.score, max: partScores(s).activity_auto!.max } : null,
     take_back: s.submitted_at ? await takeBackBlock(s, a) : null,
     released_at: s.released_at, score: released ? s.score : null, max_score: released ? s.max_score : null, penalty_pct: released ? s.penalty_pct : null, feedback: released || s.status === "returned" ? s.feedback : null,
   };
@@ -289,6 +295,7 @@ async function studentSubmission(s: any, a: any) {
       return { ...r, answer: a.show_answers ? r.answer : null, alternatives_json: undefined, explanation: a.show_answers ? r.explanation : null, ...(spelling ? { spelling } : {}) };
     });
     out.rubric_scores = parseJson(s.rubric_scores_json, null);
+    if (a.kind === "mixed") out.parts = (await partMarks(a, s)).map(({ type, score, max }) => ({ type, score, max }));
   }
   if (released || s.status === "returned") out.comments = await all<any>("SELECT c.id, c.quote, c.body, c.created_at, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]);
   return out;
@@ -300,7 +307,8 @@ async function takeBackBlock(s: any, a: any): Promise<string> {
   if (!["processing", "submitted", "needs_review", "ready"].includes(s.status)) return s.status === "released" ? "Your marks are out." : "This can't be changed now.";
   if (s.auto_submitted) return "This was handed in automatically when the time ran out.";
   if (a.kind === "essay" && await one("SELECT 1 FROM writing_sessions WHERE submission_id=?", [s.id])) return "Timed writing can't be reopened.";
-  if (!["questions", "file", "essay"].includes(a.kind)) return "This can't be changed now.";
+  if (await isTimedAttempt(s.id)) return "Timed homework can't be reopened.";
+  if (!["questions", "file", "essay", "mixed"].includes(a.kind)) return "This can't be changed now.";
   if (a.status !== "published") return "This assignment is closed.";
   const now = new Date();
   if (new Date(a.due_at) < now && (!a.allow_late || (a.late_cutoff_at && new Date(a.late_cutoff_at) < now))) return "The deadline has passed.";
@@ -329,71 +337,107 @@ assignments.post("/submissions/:id/take-back", student, h(async (req) => {
   return { ok: true };
 }));
 
+const cleanEssay = (raw: string) => { const html = sanitizeHtml(raw).slice(0, 400_000), text = htmlToText(html); return { html, text, words: words(text) }; };
 assignments.put("/assignments/:id/draft", student, h(async (req) => {
-  const a = await assignmentFor(req.user!, req.params.id);
-  const b = parse(z.object({ answers: z.record(z.string(), z.union([z.string().max(5000), z.array(z.string().max(500))])) }), req.body);
-  const latest = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, req.user!.id]);
-  if (latest?.status === "draft") { await run("UPDATE submissions SET answers_json=?, updated_at=? WHERE id=?", [JSON.stringify(b.answers), nowIso(), latest.id]); return { id: latest.id, saved_at: nowIso() }; }
-  if (!(await canSubmit(a, req.user!.id)).ok) throw badRequest((await canSubmit(a, req.user!.id)).reason!);
-  const id = uid("sub_");
-  await insert("submissions", { id, assignment_id: a.id, student_id: req.user!.id, attempt: (latest?.attempt ?? 0) + 1, status: "draft", answers_json: JSON.stringify(b.answers), created_at: nowIso(), updated_at: nowIso() });
-  return { id, saved_at: nowIso() };
+  const u = req.user!, a = await assignmentFor(u, req.params.id);
+  const b = parse(z.object({ answers: z.record(z.string(), z.union([z.string().max(5000), z.array(z.string().max(500))])).optional(), html: z.string().max(600_000).optional() }), req.body);
+  await mustBeOpen(a, u.id);
+  const e = b.html !== undefined ? cleanEssay(b.html) : null;
+  return await tx(async () => {
+    const d = await openDraft(a, u.id), now = nowIso();
+    await run("UPDATE submissions SET answers_json=COALESCE(?, answers_json), text_html=COALESCE(?, text_html), text_plain=COALESCE(?, text_plain), word_count=COALESCE(?, word_count), updated_at=? WHERE id=?",
+      [b.answers ? JSON.stringify(b.answers) : null, e?.html ?? null, e?.text ?? null, e?.words ?? null, now, d.id]);
+    return { id: d.id, saved_at: now };
+  });
 }));
+
+const fileTypes = (essayOnly: boolean): Parameters<typeof storeFile>[4] => (essayOnly ? ["pdf", "docx", "doc", "txt"] : ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"]);
+const takesFile = (a: any) => hasPart(a, "file") || (a.kind === "questions" && parseJson<string[]>(a.submission_modes_json, ["online"]).includes("upload"));
+/** Keep a file with the draft, so it's handed in even if the time runs out before the student presses Hand in. */
+assignments.post("/assignments/:id/draft-file", student, upload.single("file"), h(async (req) => {
+  const u = req.user!, a = await assignmentFor(u, req.params.id);
+  if (!takesFile(a)) throw badRequest("File uploads aren't accepted for this assignment.");
+  if (!req.file) throw badRequest("Attach your file to submit.");
+  await mustBeOpen(a, u.id);
+  const f = await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", fileTypes(false));
+  await tx(async () => { const d = await openDraft(a, u.id); await run("UPDATE submissions SET file_id=?, updated_at=? WHERE id=?", [f.id, nowIso(), d.id]); });
+  return { id: f.id, name: req.file.originalname };
+}));
+assignments.delete("/assignments/:id/draft-file", student, h(async (req) => {
+  const u = req.user!, a = await assignmentFor(u, req.params.id);
+  await mustBeOpen(a, u.id);
+  await run("UPDATE submissions SET file_id=NULL, updated_at=? WHERE assignment_id=? AND student_id=? AND status='draft'", [nowIso(), a.id, u.id]);
+  return { ok: true };
+}));
+
+// ───────────────────────── timed homework
+assignments.post("/assignments/:id/start", student, h(async (req) => {
+  const u = req.user!, a = await assignmentFor(u, req.params.id);
+  await liveWork(a.id, u.id); // hands in an attempt that has run out
+  return await startWork(a, u.id);
+}));
+/** The clock as the server sees it: picks up extra time, and hands the work in when the time is over. */
+assignments.get("/assignments/:id/work", student, h(async (req) => {
+  const u = req.user!, a = await assignmentFor(u, req.params.id);
+  const w = await liveWork(a.id, u.id);
+  if (w && Date.now() >= new Date(w.deadline_at).getTime() && req.query.done === "1") { await timeUp(w.id); return { work: null }; } // the student's screen has sent its last save
+  return { work: workState(w) ?? null };
+}));
+assignments.post("/work/:id/extend", staff, h(async (req) => {
+  const w = await one<any>("SELECT assignment_id FROM work_sessions WHERE id=?", [req.params.id]);
+  if (!w) throw notFound();
+  await assignmentFor(req.user!, w.assignment_id);
+  const b = parse(z.object({ minutes: z.number().int().min(1).max(240), reason: z.string().trim().min(3).max(300) }), req.body);
+  return await extendWork(req.params.id, b.minutes, b.reason, req);
+}));
+
+/** Every question needs an answer before handing in. Returns the answers to known questions only. */
+async function fullAnswers(a: any, given: Record<string, unknown>) {
+  const items = await keyItems(a.answer_key_id);
+  const filled = (v: unknown) => (Array.isArray(v) ? v.some((x) => String(x ?? "").trim()) : String(v ?? "").trim() !== "");
+  const unanswered = items.filter((i) => !filled(given[i.label])).map((i) => i.label);
+  if (unanswered.length) throw badRequest(`Answer every question before handing in. Still blank: ${unanswered.length > 8 ? `${unanswered.slice(0, 8).join(", ")} and ${unanswered.length - 8} more` : unanswered.join(", ")}.`, { unanswered });
+  return Object.fromEntries(Object.entries(given).filter(([k]) => items.some((i) => i.label === k)));
+}
 
 assignments.post("/assignments/:id/submit", student, upload.single("file"), h(async (req) => {
   const u = req.user!;
   const a = await assignmentFor(u, req.params.id);
-  const chk = await canSubmit(a, u.id);
-  if (!chk.ok) throw badRequest(chk.reason!);
   if (a.kind === "activity") throw badRequest("Complete the activity to hand this in.");
   if (a.kind === "offline") throw badRequest("This work is handed in on paper in class.");
+  await mustBeOpen(a, u.id);
   const modes: string[] = a.kind === "essay" ? essayCfg(a).formats ?? ["online"] : parseJson(a.submission_modes_json, ["online"]);
+  const draft = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
+  const given = () => parse(z.object({ answers: z.record(z.string(), z.any()) }), typeof req.body.answers === "string" ? { answers: JSON.parse(req.body.answers) } : req.body).answers;
   let answers: Record<string, unknown> = {};
-  let fileId: string | null = null, html: string | null = null;
-  if (req.file) {
+  let fileId: string | null = null, html: ReturnType<typeof cleanEssay> | null = null;
+  if (a.kind === "mixed") {
+    // Every part has to be done. The file and the activity were saved with the draft as the student did them.
+    if (hasPart(a, "questions")) answers = await fullAnswers(a, given());
+    if (hasPart(a, "essay")) {
+      html = cleanEssay(parse(z.object({ html: z.string().max(600_000) }), req.body).html);
+      const max = essayCfg(a).max_words;
+      if (!html.words) throw badRequest("Write something before submitting.");
+      if (max && html.words > max) throw badRequest(`Your essay is ${html.words} words; the maximum is ${max}. Please trim it before submitting.`);
+    }
+    if (hasPart(a, "file") && !draft?.file_id) throw badRequest("Attach your file to submit.");
+    if (hasPart(a, "activity") && !partScores(draft).activity_auto) throw badRequest("Finish the activity before handing in.");
+    fileId = draft?.file_id ?? null;
+  } else if (req.file) {
     if (!modes.includes("upload") && a.kind !== "file") throw badRequest("File uploads aren't accepted for this assignment.");
-    fileId = (await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", a.kind === "essay" ? ["pdf", "docx", "doc", "txt"] : ["pdf", "docx", "doc", "png", "jpg", "webp", "txt"])).id;
+    fileId = (await storeFile(req.file.buffer, req.file.originalname, u.id, "submission", fileTypes(a.kind === "essay"))).id;
   } else if (req.body?.keep_file) {
-    const d = await one<any>("SELECT file_id FROM submissions WHERE assignment_id=? AND student_id=? AND status='draft' ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
-    if (!d?.file_id) throw badRequest("Attach your file to submit.");
-    fileId = d.file_id;
+    if (!draft?.file_id) throw badRequest("Attach your file to submit.");
+    fileId = draft.file_id;
   } else if (a.kind === "file") throw badRequest("Attach your file to submit.");
   else if (a.kind === "essay") {
     if (!modes.includes("online") && !req.file) throw badRequest("Upload your essay file.");
     throw badRequest("Use the writing page to submit online essays.");
-  } else {
-    answers = parse(z.object({ answers: z.record(z.string(), z.any()) }), typeof req.body.answers === "string" ? { answers: JSON.parse(req.body.answers) } : req.body).answers;
-    const items = await keyItems(a.answer_key_id);
-    // Every question needs an answer before handing in (a photo or PDF upload can't be checked this way, so it skips this).
-    const filled = (v: unknown) => (Array.isArray(v) ? v.some((x) => String(x ?? "").trim()) : String(v ?? "").trim() !== "");
-    const unanswered = items.filter((i) => !filled(answers[i.label])).map((i) => i.label);
-    if (unanswered.length) throw badRequest(`Answer every question before handing in. Still blank: ${unanswered.length > 8 ? `${unanswered.slice(0, 8).join(", ")} and ${unanswered.length - 8} more` : unanswered.join(", ")}.`, { unanswered });
-    for (const k of Object.keys(answers)) if (!items.some((i) => i.label === k)) delete answers[k];
-  }
-  const now = nowIso(), late = new Date(now) > new Date(a.due_at);
-  const sub = await tx(async () => {
-    await lock(`submit:${a.id}:${u.id}`);
-    const latest = await one<any>("SELECT * FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt DESC LIMIT 1", [a.id, u.id]);
-    const text = fileId && a.kind === "essay" ? null : null;
-    if (latest?.status === "draft") {
-      await run("UPDATE submissions SET status='submitted', answers_json=?, file_id=?, text_html=?, submitted_at=?, is_late=?, submit_reason='Submitted by student', max_score=?, updated_at=? WHERE id=? AND status='draft'",
-        [JSON.stringify(answers), fileId, html, now, late ? 1 : 0, a.max_marks, now, latest.id]);
-      return latest.id;
-    }
-    const id = uid("sub_");
-    await insert("submissions", { id, assignment_id: a.id, student_id: u.id, attempt: (latest?.attempt ?? 0) + 1, status: "submitted", answers_json: JSON.stringify(answers), file_id: fileId, text_plain: text, submitted_at: now, is_late: late, submit_reason: "Submitted by student", max_score: a.max_marks, created_at: now, updated_at: now });
-    return id;
-  });
-  await queueSubmission(sub);
-  await notifyHandIn(a, u.name, late);
-  const R = (await getSettings()).rewards;
-  await touchStreak(u.id); await bump(u.id, "homework");
-  const isEssay = a.kind === "essay";
-  await grant(u.id, `hw:${a.id}`, isEssay ? R.essaySubmit.xp : R.homeworkSubmit.xp, isEssay ? R.essaySubmit.coins : R.homeworkSubmit.coins, `Submitted: ${a.title}`, 5);
-  if (!late) await grant(u.id, `hw-ontime:${a.id}`, R.homeworkOnTime.xp, R.homeworkOnTime.coins, "On time!");
-  await checkAchievements(u.id);
-  await audit(req, "submission.create", "submission", sub, { assignment: a.id, late, file: !!fileId });
-  return { id: sub, late };
+  } else answers = await fullAnswers(a, given()); // a photo or PDF upload can't be checked for blanks, so it skips this
+  const r = await handIn(a, u.id, { answers, fileId, html });
+  if (!r) throw conflict("This work has already been submitted.");
+  await audit(req, "submission.create", "submission", r.id, { assignment: a.id, late: r.late, file: !!fileId });
+  return r;
 }));
 
 // ───────────────────────── timed writing
@@ -461,13 +505,14 @@ assignments.get("/submissions/:id", h(async (req) => {
   const ws = a.kind === "essay" ? await one<any>("SELECT id, started_at, submitted_at, time_limit_sec, extension_sec, paused_total_sec, auto_submitted FROM writing_sessions WHERE submission_id=?", [s.id]) : null;
   const rubric = a.rubric_id ? JSON.parse((await one<any>("SELECT criteria_json FROM rubrics WHERE id=?", [a.rubric_id]))!.criteria_json) : null;
   const totals = a.answer_key_id && a.kind !== "essay" ? await rawScore(s.id) : null;
+  const work = await one<any>("SELECT * FROM work_sessions WHERE submission_id=?", [s.id]);
   const siblings = await all<any>(`SELECT s.id, u.name, s.status FROM submissions s JOIN users u ON u.id=s.student_id WHERE s.assignment_id=? AND s.submitted_at IS NOT NULL
     AND s.attempt=(SELECT MAX(attempt) FROM submissions x WHERE x.assignment_id=s.assignment_id AND x.student_id=s.student_id) ORDER BY u.name`, [a.id]);
   return {
     ...s, answers: parseJson(s.answers_json, {}), rubric_scores: parseJson(s.rubric_scores_json, null), ai_suggestion: parseJson(s.ai_suggestion_json, null),
-    student: studentRow, assignment: { id: a.id, title: a.title, kind: a.kind, due_at: a.due_at, late_penalty_pct: a.late_penalty_pct, show_answers: a.show_answers, essay: a.kind === "essay" ? essayCfg(a) : null, course_id: a.course_id },
-    file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name, ext: (await fileRow(s.file_id))?.ext } : null, results, rubric, writing: ws,
-    time_taken_sec: ws?.submitted_at ? Math.round((new Date(ws.submitted_at).getTime() - new Date(ws.started_at).getTime()) / 1000) - (ws.paused_total_sec ?? 0) : null,
+    student: studentRow, assignment: { id: a.id, title: a.title, kind: a.kind, due_at: a.due_at, late_penalty_pct: a.late_penalty_pct, show_answers: a.show_answers, essay: hasPart(a, "essay") ? essayCfg(a) : null, course_id: a.course_id },
+    file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name, ext: (await fileRow(s.file_id))?.ext } : null, results, rubric, writing: ws, parts: a.kind === "mixed" ? await partMarks(a, s) : null,
+    time_taken_sec: work?.submitted_at ? Math.round((new Date(work.submitted_at).getTime() - new Date(work.started_at).getTime()) / 1000) : ws?.submitted_at ? Math.round((new Date(ws.submitted_at).getTime() - new Date(ws.started_at).getTime()) / 1000) - (ws.paused_total_sec ?? 0) : null,
     totals, history: await all<any>("SELECT h.*, u.name by_name FROM mark_history h JOIN users u ON u.id=h.changed_by WHERE h.submission_id=? ORDER BY h.created_at DESC", [s.id]),
     comments: await all<any>("SELECT c.*, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]),
     attempts: await all<any>("SELECT id, attempt, status, submitted_at, score FROM submissions WHERE assignment_id=? AND student_id=? ORDER BY attempt", [a.id, s.student_id]),
@@ -501,12 +546,28 @@ assignments.post("/submissions/:id/accept-suggested", staff, h(async (req) => {
 
 assignments.patch("/submissions/:id/grade", staff, h(async (req) => {
   const { s, a } = await subFor(req);
-  const b = parse(z.object({ score: z.number().min(0).optional(), rubric_scores: z.record(z.string(), z.number().min(0)).optional(), feedback: z.string().max(10_000).nullable().optional(), reason: z.string().max(300).optional() }), req.body);
+  const b = parse(z.object({ score: z.number().min(0).optional(), rubric_scores: z.record(z.string(), z.number().min(0)).optional(), part_scores: z.object({ essay: z.number().min(0), file: z.number().min(0), activity: z.number().min(0) }).partial().optional(), feedback: z.string().max(10_000).nullable().optional(), reason: z.string().max(300).optional() }), req.body);
   let score = b.score;
   if (b.rubric_scores) {
     const crit: any[] = a.rubric_id ? JSON.parse((await one<any>("SELECT criteria_json FROM rubrics WHERE id=?", [a.rubric_id]))!.criteria_json) : [];
     for (const c of crit) if ((b.rubric_scores[c.id] ?? 0) > c.max) throw badRequest(`${c.label} can't be more than ${c.max}.`);
     score = crit.reduce((t, c) => t + (b.rubric_scores![c.id] ?? 0), 0);
+  }
+  if (a.kind === "mixed") {
+    const old = partScores(s), given = { ...b.part_scores, ...(score !== undefined && b.rubric_scores ? { essay: score } : {}) };
+    if (!Object.keys(given).length) throw badRequest("Give each part its own mark.");
+    for (const p of partsOf(a)) if (p.type !== "questions" && given[p.type] !== undefined && given[p.type]! > await partMax(a, p, old)) throw badRequest(`The score can't be more than ${await partMax(a, p, old)}.`);
+    for (const k of Object.keys(given)) if (!hasPart(a, k as any)) throw badRequest("That part isn't in this homework.");
+    const changed = (["essay", "file", "activity"] as const).filter((k) => given[k] !== undefined && given[k] !== old[k]);
+    if (s.status === "released" && changed.length && !b.reason) throw badRequest("This grade has been released. Give a reason for changing it.");
+    await tx(async () => {
+      for (const k of changed) await insert("mark_history", { id: uid("mh_"), submission_id: s.id, item_id: null, old_value: old[k] === undefined ? null : String(old[k]), new_value: String(given[k]), changed_by: req.user!.id, reason: [`${k[0].toUpperCase()}${k.slice(1)} part`, b.reason].filter(Boolean).join(": "), created_at: nowIso() });
+      await run("UPDATE submissions SET part_scores_json=?, rubric_scores_json=COALESCE(?, rubric_scores_json), feedback=COALESCE(?, feedback), marked_by=?, status=CASE WHEN status='released' THEN 'ready' ELSE status END, updated_at=? WHERE id=?",
+        [JSON.stringify({ ...old, ...given }), b.rubric_scores ? JSON.stringify(b.rubric_scores) : null, b.feedback ?? null, req.user!.id, nowIso(), s.id]);
+      await refreshSubmissionStatus(s.id);
+    });
+    if (s.status === "released") await audit(req, "grade.change_after_release", "submission", s.id, { parts: given, reason: b.reason });
+    return { ok: true };
   }
   const max = await maxMarksFor(a) || s.max_score;
   if (score !== undefined && max && score > max) throw badRequest(`The score can't be more than ${max}.`);
@@ -624,13 +685,14 @@ assignments.get("/assignments/:id/analytics", staff, h(async (req) => {
 assignments.get("/assignments/:id/export.csv", staff, h(async (req, res) => {
   const a = await assignmentFor(req.user!, req.params.id);
   const items = a.answer_key_id ? await keyItems(a.answer_key_id) : [];
-  const rows = await studentTable(a);
+  const rows = await studentTable(a), extra = a.kind === "mixed" ? partsOf(a).filter((p) => p.type !== "questions") : [];
   const esc = (v: unknown) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
-  const head = ["Student", "Status", "Submitted", "Late", "Score", "Max", ...items.map((i) => `Q${i.label}`)];
+  const head = ["Student", "Status", "Submitted", "Late", "Score", "Max", ...items.map((i) => `Q${i.label}`), ...extra.map((p) => p.type[0].toUpperCase() + p.type.slice(1))];
   const lines = [head.map(esc).join(",")];
   for (const r of rows) {
     const per = r.submission ? Object.fromEntries((await all<any>("SELECT item_id, final_marks FROM answer_results WHERE submission_id=?", [r.submission.id])).map((x) => [x.item_id, x.final_marks])) : {};
-    lines.push([r.name, r.submission?.status ?? "not submitted", r.submission?.submitted_at ?? "", r.submission?.is_late ? "yes" : "", r.submission?.score ?? "", r.submission?.max_score ?? a.max_marks, ...items.map((i) => per[i.id] ?? "")].map(esc).join(","));
+    const ps: any = extra.length && r.submission ? partScores(await one("SELECT part_scores_json FROM submissions WHERE id=?", [r.submission.id])) : {};
+    lines.push([r.name, r.submission?.status ?? "not submitted", r.submission?.submitted_at ?? "", r.submission?.is_late ? "yes" : "", r.submission?.score ?? "", r.submission?.max_score ?? a.max_marks, ...items.map((i) => per[i.id] ?? ""), ...extra.map((p) => ps[p.type] ?? "")].map(esc).join(","));
   }
   await audit(req, "export.assignment_csv", "assignment", a.id);
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
