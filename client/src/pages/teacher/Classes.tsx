@@ -8,7 +8,8 @@ import { BookLessons } from "../../components/Booking";
 import { srv } from "../../lib/server-text";
 import { Avatar, Chip, COLOUR_SOFT, Confirm, Empty, Field, Icon, Modal, PageHeader, ProgressBar, Query, Section, StatusChip, Tabs, TILE, useToast } from "../../components/ui";
 import { useT } from "../../lib/i18n";
-
+import { SlideFields, slidesProblem } from "../../components/Slides";
+import { cleanSlides } from "../../lib/slides";
 
 export function Classes() { const t = useT();
   const q = useQuery({ queryKey: ["classes"], queryFn: () => api.get("/classes") });
@@ -108,18 +109,18 @@ function Lessons({ k }: { k: any }) { const t = useT();
           {ls.map((l) => <tr key={l.id} className={new Date(l.starts_at).toDateString() === new Date().toDateString() ? "bg-primary-soft" : ""}><td className="whitespace-nowrap">{fmtDateTime(l.starts_at)}</td><td><Link className="link font-semibold" to={`/teach/lessons/${l.id}`}>{l.title}</Link></td><td>{l.topic_title ?? "—"}</td><td><StatusChip s={l.status} /></td><td>{l.attendance_recorded_at ? <span className="text-success-ink"><Icon name="check" size={13} label="Register taken" /></span> : new Date(l.starts_at) < new Date() && l.status !== "cancelled" ? <span className="font-semibold text-warn">{t("Due")}</span> : ""}</td></tr>)}
         </tbody></table>)}</Query>
       {book && <BookLessons open onClose={() => setBook(false)} k={k} />}
-      <LessonModal open={add} onClose={() => setAdd(false)} k={k} />
+      {add && <LessonModal open onClose={() => setAdd(false)} k={k} />}
     </Section>
   );
 }
 
 export function LessonModal({ open, onClose, k, lesson }: { open: boolean; onClose: () => void; k: any; lesson?: any }) { const t = useT();
-  const [f, setF] = useState<any>(() => lesson ? { title: lesson.title, topic_id: lesson.topic_id ?? "", starts_at: isoLocalInput(new Date(lesson.starts_at)), duration_min: Math.round((+new Date(lesson.ends_at) - +new Date(lesson.starts_at)) / 60000), room: lesson.room ?? "", link_url: lesson.link_url ?? "", objectives: lesson.objectives ?? "" }
-    : { title: "", topic_id: "", starts_at: isoLocalInput(new Date(Date.now() + 864e5)), duration_min: k.duration_min, room: k.room ?? "", link_url: k.link_url ?? "", objectives: "" });
+  const [f, setF] = useState<any>(() => lesson ? { title: lesson.title, topic_id: lesson.topic_id ?? "", starts_at: isoLocalInput(new Date(lesson.starts_at)), duration_min: Math.round((+new Date(lesson.ends_at) - +new Date(lesson.starts_at)) / 60000), room: lesson.room ?? "", link_url: lesson.link_url ?? "", objectives: lesson.objectives ?? "", slides: lesson.slides ?? [] }
+    : { title: "", topic_id: "", starts_at: isoLocalInput(new Date(Date.now() + 864e5)), duration_min: k.duration_min, room: k.room ?? "", link_url: k.link_url ?? "", objectives: "", slides: [] });
   const [clash, setClash] = useState<any[] | null>(null);
   const qc = useQueryClient(); const toast = useToast();
   const save = async (force = false) => {
-    const body = { ...f, topic_id: f.topic_id || null, room: f.room.trim() || null, link_url: f.link_url.trim() || null, starts_at: new Date(f.starts_at).toISOString(), duration_min: Number(f.duration_min), force };
+    const body = { ...f, topic_id: f.topic_id || null, room: f.room.trim() || null, link_url: f.link_url.trim() || null, starts_at: new Date(f.starts_at).toISOString(), duration_min: Number(f.duration_min), slides: cleanSlides(f.slides), force };
     try {
       if (lesson) await api.patch(`/lessons/${lesson.id}`, body); else await api.post(`/classes/${k.id}/lessons`, body);
       toast.ok(lesson ? "Lesson updated. Students were notified of any time change." : "Lesson added."); setClash(null); onClose();
@@ -127,7 +128,7 @@ export function LessonModal({ open, onClose, k, lesson }: { open: boolean; onClo
     } catch (e: any) { if (e.status === 409 && e.details?.conflicts) setClash(e.details.conflicts); else toast.err(e); }
   };
   return (
-    <Modal open={open} onClose={onClose} title={lesson ? "Edit lesson" : "Add a lesson"} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button>{clash ? <button className="btn btn-danger" onClick={() => save(true)}>{t("Save anyway")}</button> : <button className="btn btn-primary" disabled={!f.title || !!linkProblem(f.link_url)} onClick={() => save()}>{t("Save")}</button>}</>}>
+    <Modal open={open} onClose={onClose} title={lesson ? "Edit lesson" : "Add a lesson"} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Cancel")}</button>{clash ? <button className="btn btn-danger" onClick={() => save(true)}>{t("Save anyway")}</button> : <button className="btn btn-primary" disabled={!f.title || !!linkProblem(f.link_url) || slidesProblem(f.slides)} onClick={() => save()}>{t("Save")}</button>}</>}>
       <div className="space-y-3">
         <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -136,6 +137,7 @@ export function LessonModal({ open, onClose, k, lesson }: { open: boolean; onClo
           <Field label="Location"><input className="input" maxLength={120} value={f.room} onChange={(e) => { setClash(null); setF({ ...f, room: e.target.value }); }} /></Field>
           <Field label="Topic"><select className="input" value={f.topic_id} onChange={(e) => setF({ ...f, topic_id: e.target.value })}><option value="">—</option>{(k.topics ?? []).map((tp: any) => <option key={tp.id} value={tp.id}>{tp.title}</option>)}</select></Field>
         </div>
+        <SlideFields slides={f.slides} objectives={f.objectives} onChange={(p) => setF({ ...f, ...p })} />
         <Field label="Link (optional)" hint="Meeting or class page, e.g. a Zoom or Teams link." error={linkProblem(f.link_url)}><input className="input" type="url" inputMode="url" placeholder={t("https://")} maxLength={500} value={f.link_url} onChange={(e) => setF({ ...f, link_url: e.target.value })} /></Field>
         <Field label="Objectives"><textarea className="input" value={f.objectives} onChange={(e) => setF({ ...f, objectives: e.target.value })} /></Field>
         {clash && <div className="pxc bg-danger-soft p-3 text-sm"><b>{t("This clashes with:")}</b><ul className="list-disc pl-5">{clash.map((c: any, i: number) => <li key={i}>{String(c)}</li>)}</ul></div>}

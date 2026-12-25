@@ -6,6 +6,7 @@ import { fmtDateTime, fmtTime } from "../../lib/format";
 import { Avatar, Chip, Field, Icon, Modal, PageHeader, Query, Section, StatusChip, useToast } from "../../components/ui";
 import { LessonModal } from "./Classes";
 import { MoveRequest } from "../../components/Booking";
+import { SlidesCard } from "../../components/Slides";
 import { useT } from "../../lib/i18n";
 
 const STATUSES = ["present", "late", "absent", "excused"] as const;
@@ -28,7 +29,7 @@ export default function LessonDetail() { const t = useT();
             <Section icon="folder" tone="sky" title="Materials" action={<Link className="link text-sm" to="/teach/materials">{t("Upload")}</Link>}>{l.materials.length ? <ul className="space-y-1 ">{l.materials.map((m: any) => <li key={m.id}><Link className="link" to={`/materials/${m.id}`}>{m.title}</Link></li>)}</ul> : <p className="text-sm text-muted">{t("None linked to this lesson.")}</p>}</Section>
             <Section icon="clipboard" tone="peach" title="Work set in this lesson" action={l.can_manage && cls.data && <Link className="btn btn-primary btn-sm" to={`/teach/assignments/new?course=${cls.data.course_id}&class=${l.class_id}&lesson=${l.id}${l.topic_id ? `&topic=${l.topic_id}` : ""}`}><Icon name="plus" size={12} /> {t("Set work")}</Link>}>{l.assignments.length ? <ul className="space-y-1 text-sm">{l.assignments.map((a: any) => <li key={a.id}><Link className="link" to={`/teach/assignments/${a.id}`}>{a.title}</Link></li>)}</ul> : <p className="text-sm text-muted">{t("None.")}</p>}</Section>
           </>;
-          return l.status === "cancelled" ? <div className="grid items-start gap-5 lg:grid-cols-3">{about}</div> : <Attendance key={l.id} l={l} about={about} />; })()}
+          return l.status === "cancelled" ? <div className="grid items-start gap-5 md:grid-cols-2"><SlidesCard l={l} />{about}</div> : <Attendance key={l.id} l={l} about={about} />; })()}
         {edit && cls.data && <LessonModal open onClose={() => setEdit(false)} k={cls.data} lesson={l} />}
         <CancelModal open={cancel} onClose={() => setCancel(false)} id={l.id} />
       </div>
@@ -93,7 +94,7 @@ function Attendance({ l, about }: { l: any; about: React.ReactNode }) { const t 
             <Field label="Private note" hint="Only you see this. It's never in reports."><input className="input" maxLength={1000} value={r.private_note} onChange={(e) => set(s.id, { private_note: e.target.value })} /></Field></div>}
         </li>); })}</ul>
     </Section>
-    <div className="space-y-5"><Section icon="pencil" tone="lilac" title="Lesson notes"><div className="grid gap-3 sm:max-lg:grid-cols-2"><Field label="What we covered" hint="Students see this, and it can go in reports."><textarea className="input" rows={3} maxLength={3000} value={recap} onChange={(e) => { setDirty(true); setRecap(e.target.value); }} /></Field><Field label="Private notes" hint="Only you see this."><textarea className="input" rows={3} maxLength={5000} value={notes} onChange={(e) => { setDirty(true); setNotes(e.target.value); }} /></Field></div></Section>{long && about}</div>
+    <div className="space-y-5"><Section icon="pencil" tone="lilac" title="Lesson notes"><div className="grid gap-3 sm:max-lg:grid-cols-2"><Field label="What we covered" hint="Students see this, and it can go in reports."><textarea className="input" rows={3} maxLength={3000} value={recap} onChange={(e) => { setDirty(true); setRecap(e.target.value); }} /></Field><Field label="Private notes" hint="Only you see this."><textarea className="input" rows={3} maxLength={5000} value={notes} onChange={(e) => { setDirty(true); setNotes(e.target.value); }} /></Field></div></Section><SlidesCard l={l} />{long && about}</div>
     </div>
     {!long && <div className="grid gap-5 md:grid-cols-3">{about}</div>}
     <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur lg:bottom-4"><span className="text-sm text-muted" aria-live="polite">{dirty ? t("Unsaved changes") : unmarked ? t(unmarked === 1 ? "1 student not marked yet" : "{n} not marked yet", { n: unmarked }) : t("Everyone marked")}</span><button className="btn btn-primary" disabled={busy || (!dirty && !!l.attendance_recorded_at)} onClick={save}>{t("Save lesson")}</button></div>

@@ -11,6 +11,7 @@ import { useT } from "../lib/i18n";
 import { COLOUR_BG, COLOUR_SOFT, Icon, Modal, useToast, Window } from "./ui";
 import { LessonModal } from "../pages/teacher/Classes";
 import { Sticker } from "./Scenery";
+import { SlideLinks } from "./Slides";
 
 export interface CalItem {
   key: string; at: Date; end?: Date; title: string; sub?: string; place?: string | null; colour: string;
@@ -277,6 +278,7 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
             {l.status === "cancelled" && <p className="mt-1 text-sm font-semibold text-danger-ink">{t("Cancelled")}{l.cancel_reason ? `: ${l.cancel_reason}` : ""}</p>}
           </div>
           {l.link_url && l.status !== "cancelled" && <a className="btn btn-soft w-full" href={l.link_url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={14} />{t("Join link")}</a>}
+          {l.slides.length > 0 && <div><p className="label !mb-1">{t("Slides")}</p><SlideLinks slides={l.slides} /></div>}
           {l.recap && <div><p className="label !mb-0.5">{t("What we covered")}</p><p className="whitespace-pre-wrap">{l.recap}</p></div>}
           {l.my_feedback && (l.my_feedback.went_well || l.my_feedback.next_step) && <div className="flex items-start gap-3 rounded-xl bg-butter-soft p-3.5">{l.my_feedback.went_well && <Sticker name="happy" size={44} />}<div className="min-w-0 space-y-1.5">{l.my_feedback.went_well && <p><b>{t("Went well:")}</b> {l.my_feedback.went_well}</p>}{l.my_feedback.next_step && <p><b>{t("Next:")}</b> {l.my_feedback.next_step}</p>}</div></div>}
           {!staffLink && l.status === "scheduled" && new Date(l.starts_at) > new Date() && (mode === "ask" ? <AskToMove l={l} onBack={() => setMode("view")} onDone={() => setMode("view")} />

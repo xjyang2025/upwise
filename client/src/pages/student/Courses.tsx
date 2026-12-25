@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime } from "../../lib/format";
 import { Chip, COLOUR_SOFT, Empty, Icon, IconTile, PageHeader, ProgressBar, Query, TILE, Window } from "../../components/ui";
 import { srv } from "../../lib/server-text";
+import { SlideLinks } from "../../components/Slides";
 import { useT } from "../../lib/i18n";
 import { Flow, Wide } from "../../components/Flow";
 
@@ -67,7 +68,7 @@ export function CourseDetail() { const t = useT();
           </Window></Wide>
           <Window title="Upcoming lessons" icon="calendar" bar="sky-soft"><Query q={lessons}>{(ls: any[]) => {
               const up = ls.filter((l) => l.course_id === c.id && l.status !== "cancelled").slice(0, 5);
-              return up.length ? <ul className="space-y-1.5 text-sm">{up.map((l) => <li key={l.id}><b>{l.title}</b><div className="text-muted">{fmtDateTime(l.starts_at)}</div></li>)}</ul> : <p className="text-sm text-muted">{t("No upcoming lessons.")}</p>;
+              return up.length ? <ul className="space-y-1.5 text-sm">{up.map((l) => <li key={l.id}><b>{l.title}</b><div className="text-muted">{fmtDateTime(l.starts_at)}</div>{l.slides.length > 0 && <div className="mt-1.5"><SlideLinks slides={l.slides} /></div>}</li>)}</ul> : <p className="text-sm text-muted">{t("No upcoming lessons.")}</p>;
             }}</Query></Window>
           <Window title="How your grade is worked out" icon="chart" bar="lilac-soft"><ul className="text-sm space-y-1">{Object.entries(c.grading ?? {}).map(([k, v]) => <li key={k} className="flex justify-between capitalize"><span>{k}</span><b>{v as number}%</b></li>)}</ul></Window>
           <Window title="Your class" icon="users" bar="pink-soft">{c.classes.map((k: any) => <div key={k.id} className="text-sm"><b>{k.name}</b><div className="text-muted">{k.teacher_name} · {t(`${DAYS[k.day_of_week]}s`)} {k.start_time} · {t("{n} min", { n: k.duration_min })}{k.room ? ` · ${k.room}` : ""}</div></div>)}</Window>
