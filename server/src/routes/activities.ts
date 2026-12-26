@@ -622,7 +622,7 @@ export async function finishAttempt(sid: string, x: any, at: any, given: Record<
   await tx(async () => {
     await lock(`attempt:${at.id}`);
     if ((await one<any>("SELECT finished_at FROM activity_attempts WHERE id=?", [at.id]))?.finished_at) throw conflict("This attempt was already finished.");
-    await run("UPDATE activity_attempts SET finished_at=?, score=?, max_score=?, time_spent_sec=?, answers_json=?, results_json=?, counts=?, answers_seen_at=? WHERE id=? AND finished_at IS NULL", [nowIso(), scored.score, scored.max, spent, JSON.stringify(b.answers), JSON.stringify(payload), practice ? 0 : 1, perfect && x.type !== "flashcards" ? nowIso() : null, at.id]);
+    await run("UPDATE activity_attempts SET finished_at=?, score=?, max_score=?, time_spent_sec=?, answers_json=?, results_json=?, counts=?, answers_seen_at=? WHERE id=? AND finished_at IS NULL", [nowIso(), scored.score, scored.max, spent, JSON.stringify(b.answers), JSON.stringify(payload), practice ? 0 : 1, (perfect || practice) && x.type !== "flashcards" ? nowIso() : null, at.id]);
     // Mistakes → notebook (flashcards: the ones marked "again" / difficult).
     const wrong = x.type === "flashcards" ? content.items.filter((i: any) => b.answers[i.id] === "again" || b.difficult?.includes(i.id)) : scored.results.filter((r) => !r.correct && !r.review && r.max > 0 && !locked.has(r.id)).map((r) => content.items.find((i: any) => i.id === r.id));
     for (const item of wrong.filter(Boolean)) {

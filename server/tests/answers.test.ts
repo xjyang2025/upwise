@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 
 process.env.DATABASE_SCHEMA = `upwise_test_answers_${process.pid}`;
-const { migrate, insert, one, all, run, exec, closeDb } = await import("../src/lib/db.js");
+const { migrate, insert, one, run, exec, closeDb } = await import("../src/lib/db.js");
 const { hashPassword } = await import("../src/lib/auth.js");
 const { createApp } = await import("../src/app.js");
 await migrate();
@@ -74,7 +74,7 @@ test("after three failed tries the answers can be opened, and today's replay is 
   assert.ok(shown.body.results.some((x: any) => !x.correct && x.expected !== undefined));
   assert.ok((await ok("ana", "GET", "/mistakes?filter=due")).some((x: any) => x.source_id === "a1" && x.correct_answer));
   const again = await play("a1", right(5));
-  assert.equal(again.score, 5); assert.equal(again.practice, true);
+  assert.equal(again.score, 5); assert.equal(again.practice, true); assert.equal(again.answers.open, true, "nothing to hide twice in one day");
   assert.equal(Number(await best("a1")), 1, "copying the answers doesn't raise the stars");
   // The next day the stars can go up again.
   await run("UPDATE activity_attempts SET answers_seen_at='2026-01-02T00:00:00.000Z' WHERE activity_id='a1' AND answers_seen_at IS NOT NULL");
@@ -112,7 +112,7 @@ test("the tutor sees which option each student chose, per question and per attem
 });
 
 test("an open question isn't scored, and the tutor reads the answer", async () => {
-  await game("o1", null, 4, [{ id: "q", kind: "mcq", ...Qs(1, "z")[0] }, { id: "why", kind: "open", prompt: "What did you learn?", answer: "Anything honest" }], "practice");
+  await game("o1", null, 4, [{ kind: "mcq", ...Qs(1, "z")[0] }, { id: "why", kind: "open", prompt: "What did you learn?", answer: "Anything honest" }], "practice");
   const s = await ok("ana", "POST", "/activities/o1/start");
   assert.ok(!JSON.stringify(s.view).includes("Anything honest"));
   const mcq = s.view.items.find((i: any) => i.kind === "mcq").id;

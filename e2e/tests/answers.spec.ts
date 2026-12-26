@@ -78,7 +78,7 @@ test("a failed game gives hints, three tries open the answers, and the tutor see
     for (const p of [page, student]) { await api(p, "PATCH", "/auth/prefs", { lang: "zh" }); await p.reload(); }
     await page.setViewportSize({ width: 1360, height: 900 });
     await page.getByRole("tab", { name: "结果" }).or(page.getByRole("button", { name: "结果", exact: true })).first().click();
-    await page.getByRole("button", { name: "查看回答" }).last().click();
+    await page.getByRole("button", { name: /的回答$/ }).last().click();
     await shot(page, "zh-tutor");
     await student.goto(`/play/${id}`); await student.getByRole("button", { name: "He is hungry 1", exact: true }).click();
     await student.getByRole("button", { name: "完成", exact: true }).click(); await student.getByRole("dialog").getByRole("button").last().click();

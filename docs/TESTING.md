@@ -7,8 +7,8 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **170 / 170 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **80 pass, 1 skipped** because it needs an AI key (about 4 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **180 / 180 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **81 pass, 1 skipped** because it needs an AI key (about 4 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -53,6 +53,14 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - All 11 activity types generate and score. Perfect answers score full marks and empty answers score zero.
 - Matching and ordering games do not reveal answers through item ids. Answers use per-attempt opaque tokens.
 - When the material is too thin, generation gives a clear error instead of inventing content.
+
+**When students see answers, and what the tutor sees (`tests/answers.test.ts`, `e2e/tests/answers.spec.ts`)**
+
+- A failed game shows hints, not answers, in the game, on its results and in the mistake notebook. Opening the answers is refused until a pass or the third try, and while homework can still be done.
+- A replay after opening the answers is practice that day and doesn't raise the stars; the next day it does.
+- An open question isn't scored, and its model answer isn't sent to the student before the answers open.
+- The tutor sees each option chosen per question and every answer of one attempt. A topic must belong to the course.
+- French: `manger` and `mange` are wrong for `manges`; `oeufs` is right for `œufs` and the other way round.
 
 **Class schedules and alerts**
 

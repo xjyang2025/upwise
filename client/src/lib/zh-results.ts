@@ -50,4 +50,6 @@ export const ZH_RESULTS: Record<string, string> = {
   "Answered:": "回答：",
   "Right answer:": "正确答案：",
   "Upwise wasn't sure about this one.": "这题 Upwise 不太确定。",
+  "Take your time — rewards are given for careful practice.": "慢慢来，认真练习才有奖励。",
+  "Perfect score bonus!": "满分奖励！",
 };
