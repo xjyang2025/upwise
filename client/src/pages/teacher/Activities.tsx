@@ -10,7 +10,7 @@ import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader
 import { ActivityLibrary } from "./ActivityLibrary";
 import { useMyCourses } from "./Materials";
 import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
-import { VideoLinkNote } from "../../components/Videos";
+import { VideoLinkNote, VideoTrouble } from "../../components/Videos";
 import { clock, readClock, VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
 import { videoOf } from "../../lib/video";
 import { useT } from "../../lib/i18n";
@@ -298,7 +298,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
         </div>
         <div><NotesEditor label={t("Instructions / notes for students (optional)")} value={meta.instructions} onChange={(v) => setMeta({ ...meta, instructions: v })}
           placeholder={t("What to do, tips, or links to read first. For example:\n- Read [the notes](https://…) before you start\n- **Level 2** needs full sentences")}
-          hint={t("Students see this before they start and can open it while they work. Use the buttons for bold, italic, bullet points and links.")} /></div></div>
+          hint={t(video ? "This stays open beside the video, so it is a good place for a list of new words." : "Students see this before they start and can open it while they work. Use the buttons for bold, italic, bullet points and links.")} /></div></div>
       </Section>
       {canLevel && <Section title="Levels" icon="target" tone="peach">
         {!sections.length ? <div className="flex flex-wrap items-center gap-3">
@@ -418,6 +418,7 @@ function VideoPanel({ video, locked, items, player, onChange }: { video: { url: 
     {edit ? <div><Field label="Link to the video"><input className="input" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} /></Field><VideoLinkNote url={url} questions />
       <div className="mt-3 flex gap-2"><button className="btn btn-primary btn-sm" disabled={!videoOf(url)} onClick={() => { onChange({ ...video, url: url.trim() }); setEdit(false); }}>{t("Use this video")}</button><button className="btn btn-ghost btn-sm" onClick={() => setEdit(false)}>{t("Cancel")}</button></div></div>
       : <VideoPlayer ref={player} url={video.url} title={video.title} marks={items.filter((i) => typeof i.at === "number").map((i) => ({ at: i.at }))} />}
+    {!edit && <VideoTrouble url={video.url} />}
   </Section></div>;
 }
 

@@ -15,16 +15,18 @@ addEventListener("message",e=>{const m=JSON.parse(e.data);if(m.event==="listenin
 if(m.func==="playVideo")play();if(m.func==="pauseVideo"&&on)stop(2);if(m.func==="seekTo"){t=m.args[0];say("infoDelivery",{currentTime:t})}})</script></body>`;
 async function videos(page: Page) {
   await page.context().route("https://videos.example.com/**", (r) => {
+    if (r.request().url().includes("missing")) return r.fulfill({ status: 404, body: "" });
     const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? "bytes=0-")!, a = Number(m[1]), z = m[2] ? Number(m[2]) : bytes.length - 1;
     return r.fulfill({ status: 206, contentType: "video/mp4", headers: { "accept-ranges": "bytes", "content-range": `bytes ${a}-${z}/${bytes.length}` }, body: bytes.subarray(a, z + 1) });
   });
   await page.context().route("https://www.youtube-nocookie.com/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_YT }));
 }
 const mcq = (id: string, prompt: string, at: number | null) => ({ id, kind: "mcq", prompt, options: [{ id: "a", text: "Right" }, { id: "b", text: "Wrong" }], correct: ["a"], multi: false, at });
-async function publish(page: Page, title: string, url: string, items: any[]) {
+const WORDS = "**生词**\n- se réveiller: 醒来\n- le petit déjeuner: 早饭";
+async function publish(page: Page, title: string, url: string, items: any[], instructions?: string) {
   const k = (await api(page, "GET", "/classes")).body.find((c: any) => c.name === "Mei Chen · French speaking");
   const { id } = (await api(page, "POST", "/activities", { course_id: k.course_id, type: "practice", title, video_url: url })).body;
-  expect((await api(page, "PATCH", `/activities/${id}`, { content: { video: { url, title }, items } })).status).toBe(200);
+  expect((await api(page, "PATCH", `/activities/${id}`, { content: { video: { url, title }, items }, ...(instructions ? { instructions } : {}) })).status).toBe(200);
   expect((await api(page, "POST", `/activities/${id}/publish`, { classes: [{ class_id: k.id }] })).status).toBe(200);
   return id;
 }
@@ -38,7 +40,15 @@ test("a tutor makes a video activity and places a question in it", async ({ page
   await box.getByLabel("Link to the video").fill("https://example.com/page");
   await expect(box.getByText("That video can't play inside Upwise.", { exact: false })).toBeVisible();
   await expect(box.getByRole("button", { name: "Start writing" })).toBeDisabled();
+  // The site refuses this one, so the tutor is told while pasting. They can still go on.
+  await page.route("**/api/video-check*", (r) => r.fulfill({ json: { plays: "no" } }));
+  await box.getByLabel("Link to the video").fill(YT);
+  await expect(box.getByText("This video probably won't play in Upwise.")).toBeVisible();
+  await expect(box.getByRole("button", { name: "Start writing" })).toBeEnabled();
+  await box.getByLabel("Link to the video").fill("https://videos.example.com/missing.mp4");
+  await expect(box.getByText("The file didn't open.", { exact: false })).toBeVisible();
   await box.getByLabel("Link to the video").fill(CLIP);
+  await expect(box.getByText("Video file: plays inside Upwise.")).toBeVisible();
   await box.getByLabel("Title (optional)").fill("Morning clip");
   await box.getByRole("button", { name: "Start writing" }).click();
   await expect(page.getByRole("heading", { name: "Morning clip" })).toBeVisible();
@@ -64,19 +74,28 @@ test("a tutor makes a video activity and places a question in it", async ({ page
 
 for (const [site, url] of [["a video file", CLIP], ["YouTube", YT]] as const) test(`a student answers as ${site} plays`, async ({ page, browser }) => {
   await login(page, USERS.tan);
-  const id = await publish(page, `Clip: ${site}`, url, [mcq("q1", "First one", 2), mcq("q2", "Second one", 5), { id: "q3", kind: "short", prompt: "Say hello in French", answer: "bonjour", alternatives: [], at: null }]);
+  const id = await publish(page, `Clip: ${site}`, url, [mcq("q1", "First one", 2), mcq("q2", "Second one", 5), { id: "q3", kind: "short", prompt: "Say hello in French", answer: "bonjour", alternatives: [], at: null }], WORDS);
   const s = await (await browser.newContext()).newPage(); const errors: string[] = []; s.on("pageerror", (e) => errors.push(e.message));
   await videos(s); await login(s, USERS.mei); await s.goto(`/play/${id}`);
   const play = s.getByRole("button", { name: "Play video" });
+  await s.getByRole("button", { name: "Start" }).click();
   await play.click();
   await expect(s.getByText("First one")).toBeVisible();
   await expect(play).toBeVisible(); // paused
+  await expect(s.getByText("se réveiller: 醒来")).toBeVisible(); // the word list is open beside the video
+  // Hearing it again goes back, plays, and stops where it was.
+  const bar = s.getByLabel("Position in the video");
+  await s.getByRole("button", { name: /Hear it again/ }).click();
+  await expect(s.getByRole("button", { name: "Pause video" })).toBeVisible();
+  expect(Number(await bar.inputValue())).toBeLessThan(1.5);
+  await expect(play).toBeVisible(); await expect(s.getByText(/^0:02 \//)).toBeVisible();
   await play.click(); await expect(play).toBeVisible(); // it stays there until the question is answered
   await s.getByRole("button", { name: "Wrong" }).click(); await s.getByRole("button", { name: "Check", exact: true }).click();
   await expect(s.getByText("Not quite.")).toBeVisible();
 
   // Reopening the page keeps the answer and carries on from there. Skipping ahead stops at the next question.
   await s.reload();
+  await s.getByRole("button", { name: "Carry on" }).click();
   await expect(s.getByText("1/3")).toBeVisible();
   await s.getByLabel("Position in the video").fill("7.5");
   await expect(s.getByText("Second one")).toBeVisible();
