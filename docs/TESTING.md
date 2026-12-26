@@ -8,7 +8,7 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
 | Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **180 / 180 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **81 pass, 1 skipped** because it needs an AI key (about 4 min) |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **80 pass, 2 failed once, 1 skipped** because it needs an AI key (about 4 min), run with the quest map and video changes merged in. Two tests failed on timing (payments, essay marking) and passed when run again |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
