@@ -106,7 +106,7 @@ quest.get("/classes/:id/quest-map", staff, h(async (req) => {
 }));
 quest.put("/classes/:id/quest-map", staff, h(async (req) => {
   const base = await mine(req);
-  const b = parse(z.object({ pass_pct: z.union([z.literal(40), z.literal(60), z.literal(80)]).optional(), boss: z.boolean().optional(), any_order: z.boolean().optional(), map: z.string().default(MAIN),
+  const b = parse(z.object({ pass_pct: z.union([z.literal(40), z.literal(60)]).optional(), boss: z.boolean().optional(), any_order: z.boolean().optional(), map: z.string().default(MAIN),
     order: z.array(z.string()).max(500).optional(), hidden: z.array(z.string()).max(500).optional() }), req.body);
   const real = new Set(base.stages.flatMap((s) => s.games.map((g) => g.id)));
   const clean = (xs: string[]) => Array.from(new Set(xs)).filter((x) => real.has(x));

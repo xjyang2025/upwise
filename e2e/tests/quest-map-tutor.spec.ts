@@ -7,6 +7,7 @@ test("quest map: add several games, drag, a named map with its own score, and th
   await login(page, USERS.koh);
   const k = (await api(page, "GET", "/classes")).body.find((x: any) => /Additional/.test(x.course_name)), names = ["Series 1", "Series 2", "Series 3"];
   const topic = (await api(page, "POST", `/courses/${k.course_id}/topics`, { title: "Video series" })).body.id;
+  const blank = (await api(page, "POST", `/courses/${k.course_id}/topics`, { title: "Nothing here yet" })).body.id;
   for (const title of names) {
     const { id } = (await api(page, "POST", "/activities", { course_id: k.course_id, topic_id: topic, type: "mcq", title })).body;
     expect((await api(page, "PATCH", `/activities/${id}`, { content: { items: [0, 1].map((n) => ({ id: `q${n}`, prompt: `${title} question ${n}?`, options: [{ id: "a", text: "yes" }, { id: "b", text: "no" }], correct: ["a"] })) } })).status).toBe(200);
@@ -33,13 +34,20 @@ test("quest map: add several games, drag, a named map with its own score, and th
   await dialog.getByRole("checkbox", { name: /Video series/ }).check();
   await dialog.getByRole("button", { name: "Create map" }).click();
   await expect(page.getByRole("tab", { name: "Cartoons" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "80%" }).click();
-  await expect.poll(async () => (await api(page, "GET", `/classes/${k.id}/quest-map`)).body.maps.map((m: any) => m.pass_pct)).toEqual([60, 80]);
+  await page.getByRole("tab", { name: "40%" }).click();
+  await expect.poll(async () => (await api(page, "GET", `/classes/${k.id}/quest-map`)).body.maps.map((m: any) => m.pass_pct)).toEqual([60, 40]);
 
   await page.getByRole("link", { name: "Preview as student" }).click();
   await expect(page.getByRole("heading", { name: "Quest map preview" })).toBeVisible();
   await page.getByRole("tab", { name: "Cartoons" }).click();
-  await expect(page.locator(".quest-card")).toContainText("Score 80% for 1 star");
+  await expect(page.locator(".quest-card")).toContainText("Score 40% for 1 star, 80% for 2");
+  // Topics without games are not stages, and the rest count from 1.
+  await expect(page.locator(".quest-stages button small > span:first-child")).toHaveText(["Stage 1"]);
+  await page.getByRole("tab", { name: "Main map" }).click();
+  const main = page.locator(".quest-stages button");
+  await expect(main.first()).toContainText("Stage 1");
+  await expect(main.filter({ hasText: "Nothing here yet" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Cartoons" }).click();
   await page.getByLabel("View as").selectOption({ label: "Mei Chen" });
   await expect(page.getByText("This is what Mei Chen sees now.")).toBeVisible();
   await page.getByRole("tab", { name: "Cartoons" }).click();
@@ -67,5 +75,5 @@ test("quest map: add several games, drag, a named map with its own score, and th
   await page.getByRole("dialog").getByRole("button", { name: "Delete map" }).click();
   await expect(page.getByText("Map deleted.")).toBeVisible();
   for (const x of (await api(page, "GET", `/activities?course_id=${k.course_id}`)).body.filter((y: any) => names.includes(y.title))) await api(page, "DELETE", `/activities/${x.id}`);
-  await api(page, "DELETE", `/topics/${topic}`);
+  await api(page, "DELETE", `/topics/${topic}`); await api(page, "DELETE", `/topics/${blank}`);
 });

@@ -7,7 +7,7 @@ process.env.DATABASE_SCHEMA = `upwise_test_quest_${process.pid}`;
 const { migrate, insert, one, all, run, exec, closeDb } = await import("../src/lib/db.js");
 const { hashPassword } = await import("../src/lib/auth.js");
 const { createApp } = await import("../src/app.js");
-const { starsFor, twoStarPct, bossItems } = await import("../src/services/quest.js");
+const { starsFor, bossItems } = await import("../src/services/quest.js");
 await migrate();
 const server = createApp().listen(0, "127.0.0.1");
 after(async () => { server.closeAllConnections(); server.close(); await exec(`DROP SCHEMA ${process.env.DATABASE_SCHEMA} CASCADE`); await closeDb(); });
@@ -53,7 +53,7 @@ const hit = async (b: any, right: boolean, who = "ana") => { const r = await ok(
 
 test("stars: the pass mark opens the next stop, and three stars need every answer right", () => {
   assert.deepEqual([59, 60, 79, 80, 99, 100].map((p) => starsFor(p, 60)), [0, 1, 1, 2, 2, 3]);
-  assert.equal(twoStarPct(80), 90);
+  assert.deepEqual([39, 40, 79, 80, 99, 100].map((p) => starsFor(p, 40)), [0, 1, 1, 2, 2, 3], "the second star is always 80%");
 });
 
 test("a stage opens with its first lesson; a topic with no lessons, and games without a topic, are open", async () => {
@@ -82,10 +82,11 @@ test("a star opens the next stop; a low score doesn't, and a worse replay takes 
 });
 
 test("played games, homework and games with a deadline never lock", async () => {
-  const s = await ok("ana", "POST", "/activities/g3/start"); // opened, then the pass mark goes up
+  const s = await ok("ana", "POST", "/activities/g3/start");
   await ok("ana", "POST", "/activities/g3/finish", { attempt_id: s.attempt_id, answers: {} });
-  await put({ pass_pct: 80 });
-  assert.equal(await line("now"), "g1 g2* g3 boss-", "g3 was played, so it stays open");
+  await put({ pass_pct: 40 }); assert.equal((await put({ pass_pct: 80 })).status, 400, "80% is the second star");
+  await run("UPDATE quest_maps SET pass_pct=80 WHERE class_id='k1'"); // as saved before that rule
+  assert.equal(await line("now"), "g1* g2** g3 boss-", "an old 80% map now counts from 60%, so nobody loses a star");
   await put({ pass_pct: 60 });
   assert.equal(await line("now", "ben"), "g1 g2- g3- boss-");
   await run("UPDATE activity_classes SET due_at=? WHERE activity_id='g3'", [later(24)]);
@@ -199,13 +200,13 @@ test("named maps: topics move to a map with its own rules, stars stay, and delet
   assert.equal((await api("t1", "POST", `${t}/maps`, { name: "Empty", topics: [] })).status, 400);
   const { id } = await ok("t1", "POST", `${t}/maps`, { name: "Mouk", topics: ["now", "other"] });
   assert.deepEqual(await names(), [[null, pass, ["soon", "free"]], ["Mouk", pass, ["now", "other"]]]);
-  await ok("t1", "PUT", t, { map: id, pass_pct: 80, boss: false });
+  await ok("t1", "PUT", t, { map: id, pass_pct: 40, boss: false });
   await ok("t1", "PUT", `${t}/maps/main`, { name: "Grammar" });
-  assert.deepEqual((await names()).map((m: any) => m.slice(0, 2)), [["Grammar", pass], ["Mouk", 80]], "each map keeps its own score");
+  assert.deepEqual((await names()).map((m: any) => m.slice(0, 2)), [["Grammar", pass], ["Mouk", 40]], "each map keeps its own score");
   assert.deepEqual((await get()).maps.map((m: any) => m.boss), [true, false]);
   assert.ok(!(await ok("ana", "GET", "/quest-maps")).maps[1].stages[0].stops.some((p: any) => p.boss), "its boss is off");
-  await ok("t1", "PUT", t, { map: "main", pass_pct: 40 });
-  assert.equal((await get()).maps[1].pass_pct, 80, "changing the first map leaves the other alone");
+  await ok("t1", "PUT", t, { map: "main", boss: true, pass_pct: 60 });
+  assert.equal((await get()).maps[1].pass_pct, 40, "changing the first map leaves the other alone");
   await ok("t1", "PUT", `${t}/maps/${id}`, { name: "Mouk videos", topics: ["now"] });
   assert.deepEqual((await names()).map((m: any) => m[2]), [["soon", "free", "other"], ["now"]]);
   assert.equal((await api("t1", "PUT", t, { map: "gone", pass_pct: 60 })).status, 404);
