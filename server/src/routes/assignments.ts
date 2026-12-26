@@ -12,6 +12,7 @@ import { keyItems, queueSubmission, reviewAnswer, refreshSubmissionStatus, relea
 import { emailConfigured, notifyAndEmail, sendEmail } from "../services/notify.js";
 import { dueText, notHandedIn, reminderText } from "../services/reminders.js";
 import { spellingSlip } from "../services/marking/engine.js";
+import { answerSheet } from "../services/activities/play.js";
 import { essayCfg, startSession, getSession, saveDraft, setPaused, submitSession, extendSession, sessionState } from "../services/writing.js";
 import { hasPart, mixedMax, partMarks, partMax, partsOf, partScores } from "../services/parts.js";
 import { canSubmit, openDraft, extendWork, handIn, isTimedAttempt, liveWork, mustBeOpen, startWork, timeLimit, timeUp, workState } from "../services/work.js";
@@ -291,7 +292,7 @@ async function studentSubmission(s: any, a: any) {
     out.results = (await all<any>(`SELECT ar.item_id, ar.student_answer, ar.final_marks, ar.final_result, ar.feedback, k.label, k.prompt, k.marks, k.answer, k.alternatives_json, k.explanation, k.unit, k.image_file_id, k.qtype, k.case_sensitive FROM answer_results ar JOIN key_items k ON k.id=ar.item_id
       WHERE ar.submission_id=? ORDER BY k.position`, [s.id])).map(({ qtype, case_sensitive, ...r }) => {
       // A word answer given marks despite a small spelling slip: show the right spelling (it's the student's own answer, so this is safe even with answers hidden).
-      const spelling = qtype === "short" && ["correct", "partial"].includes(r.final_result) ? spellingSlip(r.student_answer, [r.answer, ...parseJson<string[]>(r.alternatives_json, [])], !!Number(case_sensitive)) : null;
+      const spelling = qtype === "short" && ["correct", "partial"].includes(r.final_result) ? spellingSlip(r.student_answer, [r.answer, ...parseJson<string[]>(r.alternatives_json, [])], !!Number(case_sensitive), r.prompt) : null;
       return { ...r, answer: a.show_answers ? r.answer : null, alternatives_json: undefined, explanation: a.show_answers ? r.explanation : null, ...(spelling ? { spelling } : {}) };
     });
     out.rubric_scores = parseJson(s.rubric_scores_json, null);
@@ -506,12 +507,20 @@ assignments.get("/submissions/:id", h(async (req) => {
   const rubric = a.rubric_id ? JSON.parse((await one<any>("SELECT criteria_json FROM rubrics WHERE id=?", [a.rubric_id]))!.criteria_json) : null;
   const totals = a.answer_key_id && a.kind !== "essay" ? await rawScore(s.id) : null;
   const work = await one<any>("SELECT * FROM work_sessions WHERE submission_id=?", [s.id]);
+  // What the student answered in the activity this homework uses.
+  let activity: any = null;
+  if (a.activity_id && hasPart(a, "activity")) {
+    const x = await one<any>("SELECT id, type, content_json FROM activities WHERE id=?", [a.activity_id]), tried = partScores(s).activity_auto?.attempt_id;
+    const at = tried ? await one<any>("SELECT answers_json, results_json FROM activity_attempts WHERE id=?", [tried]) : null;
+    const given = a.kind === "activity" ? parseJson<any>(s.answers_json, null) : parseJson<any>(at?.answers_json, null);
+    if (x && given) activity = { id: x.id, rows: answerSheet(x.type, parseJson<any>(x.content_json, { items: [] }), given, at ? parseJson<any>(at.results_json, {}).results : undefined) };
+  }
   const siblings = await all<any>(`SELECT s.id, u.name, s.status FROM submissions s JOIN users u ON u.id=s.student_id WHERE s.assignment_id=? AND s.submitted_at IS NOT NULL
     AND s.attempt=(SELECT MAX(attempt) FROM submissions x WHERE x.assignment_id=s.assignment_id AND x.student_id=s.student_id) ORDER BY u.name`, [a.id]);
   return {
     ...s, answers: parseJson(s.answers_json, {}), rubric_scores: parseJson(s.rubric_scores_json, null), ai_suggestion: parseJson(s.ai_suggestion_json, null),
     student: studentRow, assignment: { id: a.id, title: a.title, kind: a.kind, due_at: a.due_at, late_penalty_pct: a.late_penalty_pct, show_answers: a.show_answers, essay: hasPart(a, "essay") ? essayCfg(a) : null, course_id: a.course_id },
-    file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name, ext: (await fileRow(s.file_id))?.ext } : null, results, rubric, writing: ws, parts: a.kind === "mixed" ? await partMarks(a, s) : null,
+    file: s.file_id ? { id: s.file_id, name: (await fileRow(s.file_id))?.original_name, ext: (await fileRow(s.file_id))?.ext } : null, results, rubric, writing: ws, activity, parts: a.kind === "mixed" ? await partMarks(a, s) : null,
     time_taken_sec: work?.submitted_at ? Math.round((new Date(work.submitted_at).getTime() - new Date(work.started_at).getTime()) / 1000) : ws?.submitted_at ? Math.round((new Date(ws.submitted_at).getTime() - new Date(ws.started_at).getTime()) / 1000) - (ws.paused_total_sec ?? 0) : null,
     totals, history: await all<any>("SELECT h.*, u.name by_name FROM mark_history h JOIN users u ON u.id=h.changed_by WHERE h.submission_id=? ORDER BY h.created_at DESC", [s.id]),
     comments: await all<any>("SELECT c.*, u.name author FROM submission_comments c JOIN users u ON u.id=c.author_id WHERE c.submission_id=? ORDER BY c.created_at", [s.id]),

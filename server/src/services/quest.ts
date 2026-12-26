@@ -104,7 +104,7 @@ export interface Stage { key: string; path: string; title: string | null; open: 
 export async function studentMaps(base: MapBase, studentIds: string[]): Promise<Map<string, Stage[]>> {
   const S = studentIds, ids = base.stages.flatMap((s) => s.games.map((g) => g.id));
   const [tries, unlocks, bosses] = S.length ? await Promise.all([
-    ids.length ? all<any>(`SELECT student_id, activity_id, COUNT(*) n, MAX(max_score) top, MAX(score * 100.0 / NULLIF(max_score,0)) best FROM activity_attempts
+    ids.length ? all<any>(`SELECT student_id, activity_id, COUNT(*) n, MAX(max_score) top, MAX(CASE WHEN counts=1 THEN score * 100.0 / NULLIF(max_score,0) END) best FROM activity_attempts
       WHERE student_id IN (${inList(S)}) AND activity_id IN (${inList(ids)}) AND finished_at IS NOT NULL GROUP BY student_id, activity_id`, [...S, ...ids]) : Promise.resolve([]),
     all<any>(`SELECT student_id, stop FROM quest_unlocks WHERE class_id=? AND student_id IN (${inList(S)})`, [base.class_id, ...S]),
     all<any>(`SELECT student_id, stage, COUNT(*) n, MIN(CASE WHEN status='won' THEN wrong END) misses FROM boss_attempts WHERE class_id=? AND status<>'active' AND student_id IN (${inList(S)}) GROUP BY student_id, stage`, [base.class_id, ...S]),

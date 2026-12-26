@@ -114,7 +114,7 @@ export async function checkAchievements(studentId: string) {
   if (s.longest_streak >= 7) await award(studentId, "streak_7");
   if (s.longest_streak >= 30) await award(studentId, "streak_30");
   if (await n("SELECT COUNT(*) n FROM pets WHERE student_id=? AND best_care_streak>=7") >= 1) await award(studentId, "carer_7");
-  const perfect = await n("SELECT COUNT(DISTINCT activity_id) n FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL AND max_score > 0 AND score >= max_score");
+  const perfect = await n("SELECT COUNT(DISTINCT activity_id) n FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL AND counts=1 AND max_score > 0 AND score >= max_score");
   if (perfect >= 1) await award(studentId, "perfect_1");
   if (perfect >= 5) await award(studentId, "perfect_5");
   if (await n("SELECT COUNT(DISTINCT activity_id) n FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL") >= 10) await award(studentId, "activities_10");

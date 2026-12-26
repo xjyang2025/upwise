@@ -1,5 +1,6 @@
 // Student-facing activity views (answers stripped) and authoritative server-side scoring.
 import { markAnswer, spellingSlip } from "../marking/engine.js";
+import { endingsMatter } from "../marking/wordForms.js";
 import { cwAnswer } from "./crossword.js";
 import { verifyFind } from "./wordsearch.js";
 import { normText } from "../marking/normalize.js";
@@ -38,7 +39,7 @@ export function studentView(type: string, content: any, seedKey: string): any {
     case "mcq": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, options: shuffle(i.options, r), multi: isMulti(i), ...(isMulti(i) ? { choose: i.correct.length } : {}) })) };
     case "truefalse": return { items: items.map((i) => ({ id: i.id, statement: i.statement })) };
     case "fill": return { items: items.map((i) => ({ id: i.id, text: i.text, blanks: (i.text.match(/___/g) ?? []).length || 1 })), wordBank: content.wordBank ? shuffle(content.wordBank, r) : null };
-    case "short": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt })) };
+    case "short": case "open": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt })) };
     case "flashcards": return { items: items.map((i) => ({ id: i.id, front: i.front, back: i.back })) };
     case "matching": return { left: shuffle(items.map((i) => ({ id: i.id, text: i.left })), r), right: shuffle(items.map((i) => ({ id: tok(seedKey, i.id), text: i.right })), r) };
     case "ordering": return { items: items.map((i) => ({ id: i.id, prompt: i.prompt, steps: shuffle(i.steps.map((s: string, k: number) => ({ id: tok(seedKey, `${i.id}_${k}`), text: s })), r) })) };
@@ -50,13 +51,16 @@ export function studentView(type: string, content: any, seedKey: string): any {
   return { items: [] };
 }
 
-export interface ItemResult { id: string; correct: boolean; score: number; max: number; review?: boolean; feedback?: string; expected?: unknown; /** Correct spelling of a word accepted with a small slip. */ spelling?: string }
+export interface ItemResult { id: string; correct: boolean; score: number; max: number; review?: boolean; feedback?: string; expected?: unknown; /** Correct spelling of a word accepted with a small slip. */ spelling?: string; /** An open question: the teacher reads it, and it isn't part of the score. */ open?: boolean }
 
 /** Score one item. `answer` shapes: mcq string[]; truefalse boolean; fill string[]; short string; matching {leftId:rightId}; ordering stepId[]; categorise {card:category}; crossword string; wordsearch [r,c][]; flashcard "known"|"again". */
-export interface ScoreOpts { /** Spelling must match exactly: a slip is wrong, not accepted. */ exactSpelling?: boolean }
+export interface ScoreOpts { /** Spelling must match exactly: a slip is wrong, not accepted. */ exactSpelling?: boolean; /** Word endings are being tested (language work). Worked out from the question when not given. */ endings?: boolean }
+/** Language work: a wrong ending is a wrong answer, not a spelling slip. */
+export const testsEndings = (items: any[]) => endingsMatter(JSON.stringify(items ?? []));
 export function scoreItem(type: string, item: any, answer: any, opts: ScoreOpts = {}): ItemResult {
   const base = { id: item.id };
   const lenient = !opts.exactSpelling;
+  const context = (opts.endings ?? testsEndings([item])) ? "é" : ""; // an accent is enough to mark it as language work
   switch (type) {
     case "mcq": {
       const got = new Set<string>(Array.isArray(answer) ? answer : answer ? [answer] : []);
@@ -74,30 +78,32 @@ export function scoreItem(type: string, item: any, answer: any, opts: ScoreOpts 
       const slips: string[] = [];
       for (let k = 0; k < blanks; k++) {
         const exp = blanks === 1 ? item.answers : [item.answers[k]];
-        const v = markAnswer({ id: "", label: "", qtype: "short", answer: exp[0], alternatives: exp.slice(1), marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false }, { text: given[k] ?? "", source: "typed" });
-        const sp = spellingSlip(given[k], exp);
+        const v = markAnswer({ id: "", label: "", qtype: "short", answer: exp[0], alternatives: exp.slice(1), marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false, context }, { text: given[k] ?? "", source: "typed" });
+        const sp = spellingSlip(given[k], exp, false, context);
         if (v.result === "correct") s++;
         if (sp && (v.result === "correct" || !lenient)) slips.push(sp);
       }
       return { ...base, correct: s === blanks, score: s / blanks, max: 1, feedback: item.explanation, expected: item.answers, ...(slips.length ? { spelling: slips.join(", ") } : {}) };
     }
     case "short": {
-      const v = markAnswer({ id: "", label: "", qtype: "short", answer: item.answer, alternatives: item.alternatives ?? [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false }, { text: String(answer ?? ""), source: "typed" });
-      const slip = spellingSlip(String(answer ?? ""), [item.answer, ...(item.alternatives ?? [])]);
+      const v = markAnswer({ id: "", label: "", qtype: "short", answer: item.answer, alternatives: item.alternatives ?? [], marks: 1, unit: null, unit_required: false, tolerance: null, tolerance_pct: null, case_sensitive: false, accept_spelling: lenient, manual_only: false, context }, { text: String(answer ?? ""), source: "typed" });
+      const slip = spellingSlip(String(answer ?? ""), [item.answer, ...(item.alternatives ?? [])], false, context);
       // With exact spelling, a slip is simply wrong (not one for the teacher to check).
       const review = v.result === "uncertain" && !(slip && !lenient);
       const sp = v.result === "correct" || (slip && !lenient) ? slip : null;
       return { ...base, correct: v.result === "correct", score: v.result === "correct" ? 1 : 0, max: 1, review, feedback: review ? "Your teacher will check this one." : item.explanation, expected: item.answer, ...(sp ? { spelling: sp } : {}) };
     }
+    case "open": { const text = String(answer ?? "").trim(); return { ...base, correct: !!text, score: 0, max: 0, open: true, review: !!text, expected: item.answer?.trim() || undefined }; }
     case "flashcards": return { ...base, correct: answer === "known", score: 0, max: 0 };
     case "crossword": { const ok = cwAnswer(String(answer ?? "")) === cwAnswer(item.answer); return { ...base, correct: ok, score: ok ? 1 : 0, max: 1, expected: item.answer }; }
   }
   return { ...base, correct: false, score: 0, max: 1 };
 }
 
-/** Score a whole attempt. Returns per-item results; the server is the only source of truth. */
-export function scoreAttempt(type: string, content: any, answers: Record<string, any>): { results: ItemResult[]; score: number; max: number } {
+/** Score a whole attempt. Returns per-item results; the server is the only source of truth. `open`: how many open questions it has, for the teacher to mark in homework. */
+export function scoreAttempt(type: string, content: any, answers: Record<string, any>, all: any[] = content.items): { results: ItemResult[]; score: number; max: number; open: number } {
   const items: any[] = content.items ?? [];
+  const opts = { exactSpelling: !!content.exactSpelling, endings: testsEndings(all) };
   let results: ItemResult[] = [];
   if (type === "matching") {
     const map = answers.pairs ?? {};
@@ -122,13 +128,13 @@ export function scoreAttempt(type: string, content: any, answers: Record<string,
   } else if (type === "practice") {
     results = items.map((i) => {
       if (["matching", "ordering", "categorise"].includes(i.kind)) return { id: i.id, correct: false, score: 0, max: 1 };
-      return scoreItem(i.kind, i, answers[i.id], { exactSpelling: !!content.exactSpelling });
+      return scoreItem(i.kind, i, answers[i.id], opts);
     });
   } else {
-    results = items.map((i) => scoreItem(type, i, answers[i.id], { exactSpelling: !!content.exactSpelling }));
+    results = items.map((i) => scoreItem(type, i, answers[i.id], opts));
   }
   const score = results.reduce((a, r) => a + r.score, 0), max = results.reduce((a, r) => a + r.max, 0);
-  return { results, score: Math.round(score * 100) / 100, max };
+  return { results, score: Math.round(score * 100) / 100, max, open: results.filter((r) => r.open).length };
 }
 
 /** Item text for analytics / mistake notebook. */
@@ -137,7 +143,7 @@ export function itemQuestion(type: string, item: any): { question: string; answe
     case "mcq": return { question: item.prompt, answer: item.correct.map((c: string) => item.options.find((o: any) => o.id === c)?.text).join(", ") };
     case "truefalse": return { question: item.statement, answer: item.answer ? "True" : "False" };
     case "fill": return { question: item.text, answer: item.answers.join(", ") };
-    case "short": return { question: item.prompt, answer: item.answer };
+    case "short": case "open": return { question: item.prompt, answer: item.answer ?? "" };
     case "flashcards": return { question: item.front, answer: item.back };
     case "matching": return { question: `Match: ${item.left}`, answer: item.right };
     case "crossword": return { question: item.clue, answer: item.answer };
@@ -147,6 +153,42 @@ export function itemQuestion(type: string, item: any): { question: string; answe
   }
   return { question: "", answer: "" };
 }
+
+/** What the student answered, in words (the text of the option they chose, not its id). Null when they left it blank. */
+export function answerText(type: string, item: any, answers: Record<string, any>, items: any[] = []): string | null {
+  const a = answers?.[item.id];
+  switch (type === "practice" ? item.kind : type) {
+    case "matching": return items.find((i) => i.id === answers?.pairs?.[item.id])?.right ?? null;
+    case "wordsearch": return answers?.found?.[item.word] ? item.word : null;
+    case "mcq": { const ids: string[] = Array.isArray(a) ? a : a ? [a] : []; return ids.map((id) => item.options.find((o: any) => o.id === id)?.text).filter(Boolean).join(", ") || null; }
+    case "truefalse": return typeof a === "boolean" ? (a ? "True" : "False") : null;
+    case "ordering": return Array.isArray(a) ? a.map((s: string) => item.steps[Number(s.slice(item.id.length + 1))]).filter(Boolean).join(" → ") || null : null;
+    case "categorise": return item.categories.map((c: any) => ({ name: c.name, got: Object.entries(a ?? {}).filter(([, g]) => g === c.name).map(([m]) => m) })).filter((c: any) => c.got.length).map((c: any) => `${c.name}: ${c.got.join(", ")}`).join("; ") || null;
+    case "flashcards": return a === "known" ? "Knew it" : a === "again" ? "Still learning" : null;
+  }
+  return (Array.isArray(a) ? a.map((x) => String(x ?? "").trim()).some(Boolean) ? a.map((x) => String(x ?? "").trim() || "…").join(", ") : "" : String(a ?? "").trim()) || null;
+}
+export interface SheetRow { id: string; question: string; given: string | null; expected: string; correct: boolean; partly: boolean; open: boolean; review: boolean }
+/** One attempt for the teacher: each question, what the student answered and what was expected. */
+export function answerSheet(type: string, content: any, answers: Record<string, any>, results: ItemResult[] = scoreAttempt(type, content, answers).results): SheetRow[] {
+  const items: any[] = content.items ?? [], got = new Map(results.map((r) => [r.id, r]));
+  return items.map((i) => { const r = got.get(i.id), qa = itemQuestion(type, i), given = answerText(type, i, answers, items);
+    return { id: i.id, question: qa.question, given, expected: qa.answer, correct: !!r?.correct, partly: !r?.correct && (r?.score ?? 0) > 0, open: !!r?.open, review: !!r?.review && !r?.open }; });
+}
+
+/**
+ * Multiple-choice questions whose right option is longer than every other one. When these alone reach the pass mark,
+ * a student can earn a star without reading anything.
+ */
+export const longestIsRight = (type: string, items: any[]): any[] => items.filter((i) => {
+  if ((type === "practice" ? i.kind : type) !== "mcq" || isMulti(i) || (i.options?.length ?? 0) < 3) return false;
+  const len = (o: any) => String(o.text ?? "").trim().length, right = i.options.find((o: any) => o.id === i.correct?.[0]);
+  return !!right && i.options.every((o: any) => o === right || len(o) < len(right));
+});
+export const isGuessable = (type: string, items: any[], pass = 60) => {
+  const n = longestIsRight(type, items).length, scored = items.filter((i) => i.kind !== "open").length;
+  return n >= 3 && n * 100 >= scored * pass;
+};
 
 const blankAns = (a: any) => a === undefined || a === null || a === "" || (Array.isArray(a) && a.every((x) => !String(x ?? "").trim()));
 /**

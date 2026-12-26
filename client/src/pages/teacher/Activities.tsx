@@ -1,7 +1,7 @@
 // Activities from materials: generated from the teacher's own content (never invented facts),
 // always land as drafts, and only reach students when the teacher publishes them.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { isMulti, itemProblems, itemSummary, optionLetter } from "../../lib/activityChecks";
+import { isMulti, itemProblems, itemSummary, longestIsRight, optionLetter } from "../../lib/activityChecks";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
@@ -9,6 +9,8 @@ import { fmtDuration, isoLocalInput, relTime } from "../../lib/format";
 import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
 import { ActivityLibrary } from "./ActivityLibrary";
 import { useMyCourses } from "./Materials";
+import { TopicField, topicId } from "../../components/TopicField";
+import { AnswerSheet } from "../../components/AnswerSheet";
 import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
 import { VideoLinkNote, VideoTrouble } from "../../components/Videos";
 import { clock, readClock, VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
@@ -32,7 +34,7 @@ export function TeacherActivities() { const t = useT();
 // Types a teacher can sensibly write by hand. "Mini practice test" mixes question kinds.
 const WRITE_TYPES = ["practice", "mcq", "fill", "truefalse", "short", "matching", "flashcards", "ordering", "categorise", "crossword", "wordsearch"];
 const KEY_TYPES = ["practice", "mcq", "fill", "truefalse", "short"];
-const PRACTICE_KINDS: [string, string][] = [["mcq", "Multiple choice"], ["fill", "Fill in the blank"], ["truefalse", "True or false"], ["short", "Short answer"]];
+const PRACTICE_KINDS: [string, string][] = [["mcq", "Multiple choice"], ["fill", "Fill in the blank"], ["truefalse", "True or false"], ["short", "Short answer"], ["open", "Open question"]];
 
 function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; onClose: () => void; materialId: string | null; preset?: { source?: string | null; course_id?: string | null } }) { const t = useT();
   const types = useQuery({ queryKey: ["activity-types"], queryFn: () => api.get("/activities/types"), enabled: open });
@@ -40,6 +42,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
   const courses = useMyCourses();
   const startSource = materialId ? "material" : preset?.source === "material" || preset?.source === "text" ? preset.source : "write";
   const [f, setF] = useState<any>({ source: startSource, material_id: materialId ?? "", text: "", course_id: preset?.course_id ?? "", type: startSource === "write" ? "practice" : "flashcards", count: 10, difficulty: "medium", purpose: "practice", engine: "auto", focus: "", title: "", video_url: "" });
+  const [topic, setTopic] = useState({ id: "", name: "" });
   useEffect(() => { if (materialId) setF((x: any) => ({ ...x, material_id: materialId, source: "material" })); }, [materialId]);
   useEffect(() => { if (open && (preset?.source || preset?.course_id)) setF((x: any) => ({ ...x, source: preset?.source === "material" || preset?.source === "text" ? preset.source : preset?.source ? "write" : x.source, course_id: preset?.course_id ?? x.course_id, type: preset?.source && !["material", "text"].includes(preset.source) ? "practice" : x.type })); }, [open, preset?.source, preset?.course_id]);
   const [busy, setBusy] = useState(false); const toast = useToast(); const nav = useNavigate(); const qc = useQueryClient();
@@ -48,17 +51,22 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
   const go = async () => {
     setBusy(true);
     try {
+      const topic_id = await topicId(course, topic); if (topic.id === "new") { setTopic({ id: topic_id!, name: "" }); qc.invalidateQueries({ queryKey: ["courses"] }); }
       if (f.source === "write") {
-        const r = await api.post("/activities", { course_id: f.course_id, ...(f.type === "video" ? { type: "practice", video_url: f.video_url.trim() } : { type: f.type }), title: f.title || undefined, difficulty: f.difficulty, purpose: f.purpose });
+        const r = await api.post("/activities", { course_id: f.course_id, topic_id, ...(f.type === "video" ? { type: "practice", video_url: f.video_url.trim() } : { type: f.type }), title: f.title || undefined, difficulty: f.difficulty, purpose: f.purpose });
         qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`); return;
       }
-      const body: any = { type: f.type, count: f.count, difficulty: f.difficulty, purpose: f.purpose, engine: f.engine, focus: f.focus || undefined, title: f.title || undefined };
+      const body: any = { topic_id, type: f.type, count: f.count, difficulty: f.difficulty, purpose: f.purpose, engine: f.engine, focus: f.focus || undefined, title: f.title || undefined };
       if (f.source === "material") body.material_id = f.material_id; else { body.text = f.text; body.course_id = f.course_id; }
       const r = await api.post("/activities/generate", body);
       qc.invalidateQueries({ queryKey: ["t-activities"] }); onClose(); nav(`/teach/activities/${r.id}`);
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const ok = f.source === "write" ? !!f.course_id && (f.type !== "video" || !!videoOf(f.video_url)) : f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
+  const material = f.source === "material" ? (mats.data ?? []).find((m: any) => m.id === f.material_id) : null;
+  const course: string = f.source === "material" ? material?.course_id ?? "" : f.course_id;
+  // Another course has other topics. A material brings its own.
+  useEffect(() => { setTopic({ id: material?.topic_id ?? "", name: "" }); }, [course, material?.id]);
+  const ok = topic.id === "new" && !topic.name.trim() ? false : f.source === "write" ? !!f.course_id && (f.type !== "video" || !!videoOf(f.video_url)) : f.source === "material" ? !!f.material_id : f.text.trim().length > 40 && !!f.course_id;
   const write = f.source === "write";
   const typeList = (types.data?.types ?? []).filter((ty: any) => !write || WRITE_TYPES.includes(ty.type)).sort((a: any, b: any) => (write ? WRITE_TYPES.indexOf(a.type) - WRITE_TYPES.indexOf(b.type) : 0));
   // A video activity is a mini test with a video on it, so it exists only among the ones a tutor writes.
@@ -68,7 +76,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
       <div className="space-y-3">
         <Tabs tabs={[["write", "Write my own"], ["material", "From a material"], ["text", "Paste text"]]} value={f.source} onChange={(v) => setF({ ...f, source: v, type: v === "write" ? "practice" : f.type === "video" ? "flashcards" : f.type })} />
         {write ? (<>
-          <p className="text-sm text-muted">{t("Start with an empty draft and type the questions yourself. Pick")} <b>{t("Mini practice test")}</b> {t("to mix multiple choice, fill in the blanks, true or false and short answers in one set.")} {t("Already have a list? On the next screen,")} <b>{t("Import questions")}</b> {t("reads pasted text or a CSV, no AI needed.")}</p>
+          <p className="text-sm text-muted">{t("Start with an empty draft and type the questions yourself. Pick")} <b>{t("Mini practice test")}</b> {t("to mix multiple choice, fill in the blanks, true or false, short answers and open questions in one set.")} {t("Already have a list? On the next screen,")} <b>{t("Import questions")}</b> {t("reads pasted text or a CSV, no AI needed.")}</p>
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         </>) : f.source === "material" ? (<>
           <Field label="Material" hint="Uploaded worksheets, notes and slides are turned into questions."><select className="input" value={f.material_id} onChange={set("material_id")}><option value="">{t("Choose…")}</option>{(mats.data ?? []).map((m: any) => <option key={m.id} value={m.id}>{m.course_name} · {m.title}</option>)}</select></Field>
@@ -77,6 +85,7 @@ function GenerateModal({ open, onClose, materialId, preset }: { open: boolean; o
           <Field label="Course"><select className="input" value={f.course_id} onChange={set("course_id")}><option value="">{t("Choose…")}</option>{(courses.data ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Text" hint="Definitions like “Term: meaning”, numbered steps and headed lists work best."><textarea className="input min-h-[8.75rem]" value={f.text} onChange={set("text")} /></Field>
         </>)}
+        <TopicField course={course} value={topic} onChange={setTopic} hint="A topic is a stage on the quest map." />
         <div role="group" aria-label={t("Activity type")}><p className="label">{t("Activity type")}</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{typeList.map((ty: any) => <button key={ty.type} type="button" onClick={() => setF({ ...f, type: ty.type })} aria-pressed={f.type === ty.type} className={`btn btn-sm justify-start ${f.type === ty.type ? "btn-primary" : "btn-soft"}`}><Icon name={TYPE_ICON[ty.type] ?? "sparkle"} size={14} /> {t(ty.label)}</button>)}</div></div>
         {write && f.type === "video" && <div><Field label="Link to the video"><input className="input" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={f.video_url} onChange={set("video_url")} /></Field><VideoLinkNote url={f.video_url} questions /></div>}
         {write ? <div className="grid gap-3 sm:grid-cols-3">
@@ -158,12 +167,13 @@ const FIELDS: Record<string, [string, string, "text" | "area" | "list" | "bool" 
   truefalse: [["statement", "Statement", "area"], ["answer", "Answer", "bool"], ["explanation", "Explanation", "area"]],
   fill: [["text", "Sentence (use ___ for the gap)", "area"], ["answers", "Accepted answers (one per line)", "list", MARKING_HINT], ["explanation", "Explanation", "area"]],
   short: [["prompt", "Question", "area"], ["answer", "Answer", "text", MARKING_HINT], ["alternatives", "Also accept (one per line)", "list"], ["explanation", "Explanation", "area"]],
+  open: [["prompt", "Question", "area"], ["answer", "A good answer (optional)", "area", "Students write in their own words and you read it under Results. It isn't scored. In homework it's worth 1 mark, which you give. Students see this with the answers."]],
   ordering: [["prompt", "Title", "text"], ["steps", "Steps in the right order (one per line)", "list"]],
   crossword: [["answer", "Answer", "text"], ["clue", "Clue", "area"]],
   wordsearch: [["word", "Word", "text"], ["clue", "Clue (optional)", "area"]],
 };
 // New multiple-choice questions start with four empty options and nothing ticked, so a forgotten tick can't mark a wrong answer right.
-const blank = (kind: string): any => ({ flashcards: { front: "", back: "" }, matching: { left: "", right: "" }, mcq: { prompt: "", options: ["a", "b", "c", "d"].map((id) => ({ id, text: "" })), correct: [], multi: false }, truefalse: { statement: "", answer: true }, fill: { text: "", answers: [] }, short: { prompt: "", answer: "", alternatives: [] }, ordering: { prompt: "", steps: ["", ""] }, crossword: { answer: "", clue: "" }, wordsearch: { word: "", clue: "" }, categorise: { prompt: "Drag each item into the right group.", categories: [{ name: "", members: [] }, { name: "", members: [] }] } } as any)[kind];
+const blank = (kind: string): any => ({ flashcards: { front: "", back: "" }, matching: { left: "", right: "" }, mcq: { prompt: "", options: ["a", "b", "c", "d"].map((id) => ({ id, text: "" })), correct: [], multi: false }, truefalse: { statement: "", answer: true }, fill: { text: "", answers: [] }, short: { prompt: "", answer: "", alternatives: [] }, open: { prompt: "", answer: "" }, ordering: { prompt: "", steps: ["", ""] }, crossword: { answer: "", clue: "" }, wordsearch: { word: "", clue: "" }, categorise: { prompt: "Drag each item into the right group.", categories: [{ name: "", members: [] }, { name: "", members: [] }] } } as any)[kind];
 const newId = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 /** Gives every item an id (keys, jump links) and an explicit multiple-answers flag. */
 const prepare = (items: any[]) => structuredClone(items).map((it: any) => ({ ...it, id: it.id ?? newId(), ...((it.kind ?? "") === "mcq" || Array.isArray(it.options) ? { multi: isMulti(it) } : {}) }));
@@ -184,12 +194,12 @@ const byLevel = (items: any[], sections: any[]) => {
 export type EditorHandle = { dirty: () => boolean; save: () => Promise<boolean> };
 
 function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: () => void; onRegenerate: (b: any) => void; handle: React.MutableRefObject<EditorHandle | null> }) { const t = useT();
-  const metaOf = (y: any) => ({ title: y.title, difficulty: y.difficulty, purpose: y.purpose, timeLimitMin: y.settings?.timeLimitMin ?? "", instructions: y.settings?.instructions ?? "" });
+  const metaOf = (y: any) => ({ title: y.title, difficulty: y.difficulty, purpose: y.purpose, timeLimitMin: y.settings?.timeLimitMin ?? "", instructions: y.settings?.instructions ?? "", topic: { id: y.topic_id ?? "", name: "" } });
   const [items, setItemsRaw] = useState<any[]>(() => prepare(x.content.items));
   const [meta, setMetaRaw] = useState(() => metaOf(x));
   const [sections, setSectionsRaw] = useState<any[]>(() => structuredClone(x.content.sections ?? []));
   const [passPct, setPassPctRaw] = useState<string>(x.content.passPct != null ? String(x.content.passPct) : "");
-  const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const toast = useToast();
+  const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const toast = useToast(); const qc = useQueryClient();
   const [tried, setTried] = useState(false);
   const [open, setOpen] = useState<Set<string>>(() => new Set(x.content.items.length <= 8 ? prepare(x.content.items).map((i: any) => i.id) : []));
   const [sel, setSel] = useState<string[]>([]); const [imp, setImp] = useState(false); const [xfer, setXfer] = useState(false); const [bulkDel, setBulkDel] = useState(false);
@@ -229,6 +239,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
   const moveLevel = (j: number, d: -1 | 1) => { const k = j + d; if (k < 0 || k >= sections.length) return; const next = [...sections]; [next[j], next[k]] = [next[k], next[j]]; setSections(next); };
   const kindOf = (it: any) => (x.type === "practice" ? it.kind : x.type);
   const problems = useMemo(() => items.map((it) => itemProblems(kindOf(it), it)), [items, t]);
+  const longest = longestIsRight(kindOf, items), guessable = longest.length >= 3 && longest.length * 100 >= items.filter((it) => kindOf(it) !== "open").length * 60;
   const bad = problems.map((p, i) => (p.length ? i : -1)).filter((i) => i >= 0);
 
   // Keep a copy of unsaved work on this device, so a closed tab or a failed save loses nothing.
@@ -264,7 +275,8 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
     setBusy(true);
     try {
       const content = { ...x.content, items, sections: sections.length ? sections : null, passPct: sections.length > 1 && passPct !== "" ? Number(passPct) : null, exactSpelling: exactSpelling || undefined, video: video ?? undefined };
-      const r = await api.patch(`/activities/${x.id}`, { title: meta.title, difficulty: meta.difficulty, purpose: meta.purpose, timeLimitMin: meta.timeLimitMin === "" ? null : Number(meta.timeLimitMin), instructions: meta.instructions.trim() || null, ...(dirty ? { content } : {}) });
+      const topic_id = await topicId(x.course_id, meta.topic); if (meta.topic.id === "new") { setMetaRaw({ ...meta, topic: { id: topic_id!, name: "" } }); qc.invalidateQueries({ queryKey: ["courses"] }); }
+      const r = await api.patch(`/activities/${x.id}`, { title: meta.title, topic_id, difficulty: meta.difficulty, purpose: meta.purpose, timeLimitMin: meta.timeLimitMin === "" ? null : Number(meta.timeLimitMin), instructions: meta.instructions.trim() || null, ...(dirty ? { content } : {}) });
       toast.ok(r.dropped?.length ? t("Saved. {n} item(s) couldn't fit the grid: {list}", { n: r.dropped.length, list: r.dropped.join(", ") }) : "Saved.");
       setDirty(false); setTried(false); localStorage.removeItem(draftKey(x.id)); setDraft(null); onSaved(); return true;
     } catch (e) { toast.err(e); setTried(true); return false; } finally { setBusy(false); }
@@ -294,6 +306,7 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           {sections.length ? <Field label="Difficulty"><p className="pt-2 text-sm text-muted">{t("Set for each level below.")}</p></Field>
             : <Field label="Difficulty"><select className="input" value={meta.difficulty} onChange={(e) => setMeta({ ...meta, difficulty: e.target.value })}>{["easy", "medium", "hard"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>}
           <Field label="Purpose"><select className="input" value={meta.purpose} onChange={(e) => setMeta({ ...meta, purpose: e.target.value })}>{["practice", "revision", "challenge", "homework"].map((d) => <option key={d} value={d}>{t(d)}</option>)}</select></Field>
+          <TopicField course={x.course_id} value={meta.topic} onChange={(topic) => setMeta({ ...meta, topic })} hint={x.status === "published" ? "Published activities move to that stage of the quest map. Scores are kept." : "A topic is a stage on the quest map."} />
           <Field label="Time limit (min, optional)"><input className="input" type="number" min={1} max={180} value={meta.timeLimitMin} onChange={(e) => setMeta({ ...meta, timeLimitMin: e.target.value })} /></Field>
         </div>
         <div><NotesEditor label={t("Instructions / notes for students (optional)")} value={meta.instructions} onChange={(v) => setMeta({ ...meta, instructions: v })}
@@ -345,6 +358,9 @@ function ContentEditor({ x, onSaved, onRegenerate, handle }: { x: any; onSaved: 
           {sel.length > 0 && dirty && <span className="text-xs text-muted">{t("Save your changes first, then copy or move.")}</span>}
         </div>
         {locked && <p className="mb-3 pxc bg-warn-soft p-2 text-sm font-semibold">{t("Students have played this activity, so the questions are locked. Duplicate it to make changes.")}</p>}
+        {guessable && <div className="mb-3 flex flex-wrap items-center gap-2 pxc bg-warn-soft p-3 text-sm" role="note"><Icon name="alert" size={16} />
+          <span className="min-w-[14rem] flex-1"><b>{t("Easy to guess.")}</b> {t("The right answer is the longest option in {n} of {total} questions, so a student can pass by always picking the longest. Make a wrong option just as long in:", { n: longest.length, total: items.length })}</span>
+          <span className="flex flex-wrap gap-1">{longest.map((n) => <button key={n} type="button" className="btn btn-soft btn-sm num px-2" aria-label={t("Go to question {n}", { n: n + 1 })} onClick={() => jump(n)}>{n + 1}</button>)}</span></div>}
         <ol className={`grid items-start gap-3 ${video ? "" : "lg:grid-cols-2"}`}>
           {items.map((it, i) => {
             const kind = kindOf(it); const isOpen = open.has(it.id); const probs = problems[i];
@@ -506,7 +522,7 @@ function PublishPanel({ x, onDone }: { x: any; onDone: () => void }) { const t =
   );
 }
 
-function ActivityAnalytics({ id }: { id: string }) { const t = useT();
+function ActivityAnalytics({ id }: { id: string }) { const t = useT(); const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["act-analytics", id], queryFn: () => api.get(`/activities/${id}/analytics`) });
   return <Query q={q}>{(a: any) => !a.attempts ? <Empty title="No results yet">{t("Once students play, you'll see completion, average scores and the hardest questions here.")}</Empty> : (
     <div className="space-y-4">
@@ -516,15 +532,24 @@ function ActivityAnalytics({ id }: { id: string }) { const t = useT();
         <Stat label="Average" value={a.average != null ? `${a.average}%` : "—"} icon="chart" tone="success" />
         <Stat label="Avg time" value={a.avg_time_sec ? fmtDuration(a.avg_time_sec) : "—"} icon="clock" tone="warn" />
       </Cols>
-      <Section title="Hardest first" icon="target" tone="pink">
-        <table className="tbl"><thead><tr><th>{t("Question")}</th><th className="w-32">{t("Right")}</th></tr></thead><tbody>
-          {a.items.map((i: any) => <tr key={i.id}><td>{i.section && <Chip>{i.section}</Chip>} {i.question}</td><td>{i.total ? <span className={i.right / i.total < 0.5 ? "font-semibold text-danger" : ""}>{i.right}/{i.total} ({Math.round((i.right / i.total) * 100)}%)</span> : "—"}</td></tr>)}
+      {a.open.map((q: any) => <Section key={q.id} title={t("Open question: {q}", { q: q.question })} icon="pencil" tone="lilac">{!q.answers.length ? <p className="text-sm text-muted">{t("Nobody has answered this yet.")}</p>
+        : <ul className="space-y-2">{q.answers.map((r: any, i: number) => <li key={i} className="card-flat p-3"><p className="text-xs text-muted"><b className="text-ink">{r.name}</b> · {relTime(r.at)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{r.text}</p></li>)}</ul>}</Section>)}
+      {a.items.length > 0 && <Section title="Hardest first" icon="target" tone="pink">
+        <table className="tbl"><thead><tr><th>{t("Question")}</th><th>{t("What students answered")}</th><th className="w-32">{t("Right")}</th></tr></thead><tbody>
+          {a.items.map((i: any) => <tr key={i.id}><td>{i.section && <Chip>{i.section}</Chip>} {i.question}</td><td><ul className="space-y-0.5 text-left text-sm">{i.picks.map((p: any) => <li key={p.text} className={`flex items-start gap-1.5 ${p.right ? "text-success-ink" : ""}`}><span className="mt-0.5 shrink-0"><Icon name={p.right ? "check" : "close"} size={12} label={t(p.right ? "Right" : "Wrong")} /></span><span className="min-w-0 break-words">{["True", "False"].includes(p.text) ? t(p.text) : p.text}</span><span className="num shrink-0 text-muted">×{p.n}</span></li>)}</ul></td><td>{i.total ? <span className={i.right / i.total < 0.5 ? "font-semibold text-danger" : ""}>{i.right}/{i.total} ({Math.round((i.right / i.total) * 100)}%)</span> : "—"}</td></tr>)}
         </tbody></table>
-      </Section>
-      <Section title="Recent attempts" icon="clock" tone="sky"><table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Score")}</th><th>{t("Time")}</th><th>{t("When")}</th></tr></thead><tbody>
-        {a.recent.map((r: any, i: number) => <tr key={i}><td>{r.name}</td><td>{r.score}/{r.max}</td><td>{fmtDuration(r.time_spent_sec ?? 0)}</td><td>{relTime(r.finished_at)}</td></tr>)}
+      </Section>}
+      <Section title="Recent attempts" icon="clock" tone="sky"><table className="tbl"><thead><tr><th>{t("Student")}</th><th>{t("Score")}</th><th>{t("Time")}</th><th>{t("When")}</th><th><span className="sr-only">{t("Answers")}</span></th></tr></thead><tbody>
+        {a.recent.map((r: any) => <React.Fragment key={r.id}><tr><td>{r.name}</td><td>{r.score}/{r.max}</td><td>{fmtDuration(r.time_spent_sec ?? 0)}</td><td>{relTime(r.finished_at)}</td>
+          <td className="text-right"><button className="btn btn-soft btn-sm" aria-expanded={openId === r.id} aria-label={t("Answers from {name}", { name: r.name })} onClick={() => setOpenId(openId === r.id ? null : r.id)}>{t(openId === r.id ? "Hide answers" : "See answers")}</button></td></tr>
+          {openId === r.id && <tr><td colSpan={5}><Attempt activity={id} id={r.id} /></td></tr>}</React.Fragment>)}
       </tbody></table></Section>
     </div>)}</Query>;
+}
+
+function Attempt({ activity, id }: { activity: string; id: string }) {
+  const q = useQuery({ queryKey: ["act-attempt", id], queryFn: () => api.get(`/activities/${activity}/attempts/${id}`) });
+  return <Query q={q}>{(a: any) => <AnswerSheet rows={a.rows} />}</Query>;
 }
 
 function ToHomework({ open, x, onClose }: { open: boolean; x: any; onClose: () => void }) { const t = useT();

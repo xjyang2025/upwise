@@ -2,6 +2,7 @@
 // Golden rule: when unsure, return "uncertain" — never guess "incorrect".
 import { levenshtein, looksMath, normText, normUnit, parseQuantity, TF } from "./normalize.js";
 import { formDifference, mathEquivalent } from "./math.js";
+import { closeness, endingsMatter, spellingAllowance } from "./wordForms.js";
 
 export interface KeyItem {
   id: string; label: string; qtype: "mcq" | "truefalse" | "short" | "numeric" | "math" | "subjective";
@@ -10,6 +11,9 @@ export interface KeyItem {
   manual_only: boolean | number; options?: { id: string; text: string }[] | null;
   /** Answers to the other questions in the same key: a spelling slip must not turn one into another. */
   siblings?: string[];
+  prompt?: string | null;
+  /** The other questions' text. With the prompt, it shows whether word endings are being tested ("Il faut que tu ___"). */
+  context?: string;
 }
 export type Suggested = "correct" | "incorrect" | "partial" | "uncertain" | "subjective" | "blank" | "manual";
 export interface Verdict { result: Suggested; marks: number | null; confidence: number; reason: string }
@@ -149,12 +153,18 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
       if (m.equal && m.confident) { const form = formDifference(a, raw); return form ? unsure(`${form} Check whether the question asked for a particular form.`, 0.55) : ok(item, `Equivalent to "${a}".`, 0.92); }
     }
   }
-  const target = normText(best.a, cs);
-  const allowed = spellingAllowance(target);
-  if (best.d <= allowed) {
+  const target = normText(best.a, cs), allowed = spellingAllowance(target);
+  // Endings count in language questions: "manger" isn't a misspelt "manges".
+  const strict = endingsMatter(item.prompt, item.context, ...accepted);
+  const near = accepted.map((a) => ({ a, c: closeness(g, normText(a, cs).replace(ARTICLES, ""), strict) }));
+  const slip = near.find((x) => x.c === "slip"), form = near.find((x) => x.c === "form");
+  if (!slip && form) return strict ? no(`"${raw}" is a different form of the word from "${form.a}".`, 0.9) : unsure(`"${raw}" is a different form of the word from "${form.a}".`, 0.5);
+  if (slip) {
+    best = { d: 1, a: slip.a };
     if (!item.accept_spelling) return unsure(`Close to "${best.a}" but spelled differently, and spelling must be exact.`, 0.5);
     // Another answer in this key is just as close (e.g. "formal" / "normal"): a slip could be a different answer.
-    const clash = (item.siblings ?? []).find((sb) => { const n = normText(sb, cs).replace(ARTICLES, ""); return n !== target && (levenshtein(n, target) <= allowed || levenshtein(n, g) <= allowed); });
+    const slipped = normText(slip.a, cs);
+    const clash = (item.siblings ?? []).find((sb) => { const n = normText(sb, cs).replace(ARTICLES, ""); return n !== slipped && (levenshtein(n, slipped) <= allowed || levenshtein(n, g) <= allowed); });
     if (clash) return unsure(`Close to "${best.a}", but also close to "${clash}" (another answer in this key), so spelling tolerance isn't used.`, 0.5);
     return ok(item, `Accepted with a minor spelling difference ("${raw}" vs "${best.a}").`, 0.84);
   }
@@ -171,22 +181,21 @@ function shortText(item: KeyItem, raw: string, accepted: string[]): Verdict {
  * The correct spelling when `raw` is a word answer accepted (or nearly accepted) with a small spelling slip,
  * e.g. "photosynthesys" → "photosynthesis". Null when it matches exactly, isn't a word answer, or is too far off.
  */
-export function spellingSlip(raw: string | null | undefined, accepted: (string | null | undefined)[], caseSensitive = false): string | null {
+export function spellingSlip(raw: string | null | undefined, accepted: (string | null | undefined)[], caseSensitive = false, prompt?: string | null): string | null {
   const g = normText(String(raw ?? ""), caseSensitive).replace(ARTICLES, "");
   if (!g || !/\p{L}{3,}/u.test(g)) return null;
   let best: string | null = null, bd = Infinity;
+  const strict = endingsMatter(prompt, ...accepted);
   for (const a0 of accepted) {
     if (!a0) continue;
     const a = normText(a0, caseSensitive).replace(ARTICLES, "");
     if (a === g) return null;
     if (!/^[\p{L}\s'’-]+$/u.test(a)) continue;
     const d = levenshtein(g, a);
-    if (d < bd) { bd = d; best = a0; }
+    if (d < bd && closeness(g, a, strict) === "slip") { bd = d; best = a0; }
   }
-  return best && bd > 0 && bd <= spellingAllowance(normText(best, caseSensitive)) ? best : null;
+  return best;
 }
-/** Letters of difference allowed by "accept small spelling mistakes". None for short answers (a/b/c, "yes", "cat"). */
-export const spellingAllowance = (normalised: string) => (normalised.length >= 9 ? 2 : normalised.length >= 5 ? 1 : 0);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A verdict can be finalised without a teacher when it's a definite result above the threshold. */

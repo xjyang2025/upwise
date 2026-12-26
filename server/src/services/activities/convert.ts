@@ -72,7 +72,7 @@ export function keyToActivityItems(keyItems: any[]): { items: any[]; skipped: Sk
 /** Activity items → answer-key questions (rows for key_items, without ids). Only question activities can become a key. */
 export function activityToKeyItems(type: string, items: any[]): { items: any[]; skipped: Skipped[] } | null {
   const kinds = kindsFor(type);
-  if (!kinds || !kinds.every((k) => ["mcq", "truefalse", "fill", "short"].includes(k))) return null;
+  if (!kinds || !kinds.every((k) => ["mcq", "truefalse", "fill", "short", "open"].includes(k))) return null;
   const out: any[] = []; const skipped: Skipped[] = [];
   items.forEach((it, n) => {
     const kind = type === "practice" ? it.kind : type;
@@ -95,6 +95,8 @@ export function activityToKeyItems(type: string, items: any[]): { items: any[]; 
       // Activities forgive a small spelling slip in longer words; homework marking does the same when this is on.
       const qtype = seen === "numeric" || seen === "math" ? seen : "short";
       out.push({ ...base, prompt: kind === "fill" ? it.text : it.prompt, qtype, answer: all[0], alternatives: all.slice(1), accept_spelling: qtype === "short" });
+    } else if (kind === "open") {
+      out.push({ ...base, prompt: it.prompt, qtype: "subjective", answer: it.answer?.trim() || null, alternatives: [] });
     } else skipped.push({ label: `question ${n + 1}`, reason: "this kind of question can't go in an answer key" });
   });
   return { items: out, skipped };

@@ -5,12 +5,12 @@ import { uid } from "../../lib/util.js";
 
 export const QUIZ_KINDS = ["mcq", "truefalse", "fill", "short"] as const;
 const PAIR_TYPES = ["flashcards", "matching", "crossword", "wordsearch"] as const;
-const KIND_LABEL: Record<string, string> = { mcq: "multiple choice", truefalse: "true or false", fill: "fill in the blank", short: "short answer" };
+const KIND_LABEL: Record<string, string> = { mcq: "multiple choice", truefalse: "true or false", fill: "fill in the blank", short: "short answer", open: "open" };
 export const MAX_IMPORT = 200;
 
 /** Which question kinds an activity of this type can hold, or null if import isn't offered for it. */
 export function kindsFor(type: string): string[] | null {
-  if (type === "practice") return [...QUIZ_KINDS];
+  if (type === "practice") return [...QUIZ_KINDS, "open"];
   if ((QUIZ_KINDS as readonly string[]).includes(type) || (PAIR_TYPES as readonly string[]).includes(type)) return [type];
   return null;
 }
@@ -186,7 +186,7 @@ function toQuestion(type: string, allowed: string[], r: Raw) {
   const question = r.question.trim();
   if (!question) throw new Error("has no question text.");
   const forced = kindOf(r.kind);
-  if (forced === "?") throw new Error(`has an unknown type “${r.kind}”. Use mcq, truefalse, fill or short.`);
+  if (forced === "?") throw new Error(`has an unknown type “${r.kind}”. Use mcq, truefalse, fill, short or open.`);
   const gap = /_{3,}/.test(question);
   let kind = forced ?? (r.options.length ? "mcq" : gap && allowed.includes("fill") ? "fill" : TF_AUTO.test(r.answer) && allowed.includes("truefalse") ? "truefalse" : gap ? "fill" : "short");
   // A single-type activity: read the question as that type where it fits (e.g. "Answer: true" in a short-answer set).
@@ -210,6 +210,8 @@ function toQuestion(type: string, allowed: string[], r: Raw) {
     if (!correct.length) throw new Error("has no correct answer. Put * next to the right option, or add “Answer: B”.");
     return { ...base, prompt: question, options, correct, ...(correct.length > 1 ? { multiple: true } : {}), ...(explanation ? { explanation } : {}) };
   }
+  // Nothing to mark against: an answer here is a model answer.
+  if (kind === "open") return { ...base, prompt: question, answer: r.answer.trim() };
   if (!r.answer) throw new Error("has no answer. Add a line like “Answer: …”.");
   if (kind === "truefalse") {
     if (!TF.test(r.answer)) throw new Error(`needs “Answer: True” or “Answer: False”, not “${r.answer}”.`);

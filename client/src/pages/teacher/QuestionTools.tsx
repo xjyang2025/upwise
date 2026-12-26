@@ -8,7 +8,7 @@ import { Chip, Field, Icon, Modal, Tabs, useToast } from "../../components/ui";
 import { tr, useT } from "../../lib/i18n";
 
 const MAX_ITEMS = 60;
-const QUIZ = ["practice", "mcq", "truefalse", "fill", "short"];
+const QUIZ = ["practice", "mcq", "truefalse", "fill", "short", "open"];
 const PAIRS = ["flashcards", "matching", "crossword", "wordsearch"];
 export const canImport = (type: string) => QUIZ.includes(type) || PAIRS.includes(type);
 
@@ -18,6 +18,7 @@ const HELP = [
   "**True or false:** no options, and `Answer: True` or `Answer: False`.",
   "**Fill in the blank:** write `___` where the gap goes, then `Answer: word`. Separate other accepted answers with `|`.",
   "**Short answer:** anything else with `Answer: …`. Add more accepted answers with `|` or an `Also accept:` line.",
+  "**Open question:** write `Type: open` under the question. Students answer in their own words and you read it. An `Answer:` is optional and shown as a good answer.",
   "`Explanation: …` is shown to students after they answer. `Type: short` forces a kind if Upwise guesses wrong.",
   "Answers are not case-sensitive, and extra spaces are ignored.",
 ];
@@ -27,7 +28,7 @@ const DONE: Record<string, string> = {
   "move-new-1": "{n} question was moved into a new draft activity. Open it to check and save.", "move-new-2": "{n} questions were moved into a new draft activity. Open it to check and save.",
   "move-end-1": "{n} question was moved to the end of that activity. Open it to check and save.", "move-end-2": "{n} questions were moved to the end of that activity. Open it to check and save.",
 };
-const KIND_LABEL: Record<string, string> = { mcq: "Multiple choice", truefalse: "True or false", fill: "Fill in the blank", short: "Short answer" };
+const KIND_LABEL: Record<string, string> = { mcq: "Multiple choice", truefalse: "True or false", fill: "Fill in the blank", short: "Short answer", open: "Open question" };
 const TEXT_EXAMPLE = `1. What is the capital of France?
 a) Berlin
 b) Paris *

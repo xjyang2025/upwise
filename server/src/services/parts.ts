@@ -6,7 +6,7 @@ import { scoreAttempt } from "./activities/play.js";
 export type PartType = "questions" | "essay" | "file" | "activity";
 export interface Part { type: PartType; marks?: number | null; instructions?: string | null }
 /** Marks given to the parts of a mixed homework. `activity_auto` is the score the activity gave itself. */
-export interface PartScores { essay?: number; file?: number; activity?: number; activity_auto?: { score: number; max: number; review?: boolean } }
+export interface PartScores { essay?: number; file?: number; activity?: number; activity_auto?: { score: number; max: number; review?: boolean; attempt_id?: string } }
 
 export const partsOf = (a: any): Part[] => (a.kind === "mixed" ? parseJson<Part[]>(a.parts_json, []) : a.kind === "offline" ? [] : [{ type: a.kind }]);
 export const hasPart = (a: any, t: PartType) => partsOf(a).some((p) => p.type === t);
@@ -19,7 +19,10 @@ export async function partMax(a: any, p: Part, scores: PartScores = {}): Promise
   if (p.type === "activity") {
     if (scores.activity_auto) return scores.activity_auto.max;
     const x = await one<any>("SELECT type, content_json FROM activities WHERE id=?", [a.activity_id]);
-    return x ? scoreAttempt(x.type, parseJson<any>(x.content_json, { items: [] }), {}).max : 0;
+    if (!x) return 0;
+    // An open question is worth one mark, given by the teacher.
+    const r = scoreAttempt(x.type, parseJson<any>(x.content_json, { items: [] }), {});
+    return r.max + r.open;
   }
   if (p.type === "essay" && a.rubric_id) return rubricMax(a.rubric_id);
   return Number(p.marks) || 0;
