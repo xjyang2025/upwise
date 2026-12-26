@@ -72,9 +72,9 @@ function file(v: HTMLVideoElement, on: Events): Driver {
 
 const AGAIN = 15; // seconds
 
-interface Props { url: string; title?: string; /** Where questions wait: gold until answered. */ marks?: { at: number; done?: boolean }[]; onTime?: (t: number) => void; onReady?: () => void; onEnd?: () => void; onFail?: (failed: boolean) => void }
+interface Props { url: string; title?: string; /** Set on a first watch: how many seconds were watched before. They can go back, but not past the furthest point. */ first?: { seconds: number } | null; /** The furthest point watched, while it moves on. */ onReached?: (s: number) => void; /** Where questions wait: gold until answered. */ marks?: { at: number; done?: boolean }[]; onTime?: (t: number) => void; onReady?: () => void; onEnd?: () => void; onFail?: (failed: boolean) => void }
 
-export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({ url, title, marks = [], ...cb }, ref) { const t = useT();
+export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({ url, title, first, marks = [], ...cb }, ref) { const t = useT();
   const v = useMemo(() => videoOf(url), [url]);
   const src = useMemo(() => (v && v.site !== "Video file" ? frameSrc(v) : ""), [v]);
   const media = useRef<any>(null), wrap = useRef<HTMLDivElement>(null), driver = useRef<Driver | null>(null);
@@ -82,6 +82,19 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
   const [now, setNow] = useState(0); const [dur, setDur] = useState(0); const [playing, setPlaying] = useState(false); const [failed, setFailed] = useState(false); const [speed, setSpeed] = useState("1");
   const live = useRef({ now: 0, dur: 0 });
   const until = useRef<number | null>(null); // "Hear it again" pressed while paused: stop where it was paused
+  const reached = useRef<number | null>(first ? first.seconds : null); // null: they may go anywhere
+  const clockAt = useRef({ at: 0, on: false, back: 0 }); const raw = useRef(0); const [held, setHeld] = useState(false);
+  /** Whether playing alone could have got to this second. Anything further was a jump, also with the site's own controls. */
+  const fair = (s: number) => {
+    if (reached.current === null) return true;
+    const gone = clockAt.current.on ? (performance.now() - clockAt.current.at) / 1000 * 2 : 0;
+    return s <= reached.current + 1.5 + Math.min(gone, document.hidden ? 180 : 6);
+  };
+  const hold = () => {
+    const to = reached.current!, c = clockAt.current; setHeld(true); setNow(to); live.current.now = to;
+    if (c.back) return; // already on the way back; asked again below if the player didn't listen
+    driver.current?.seek(to); c.back = window.setTimeout(() => { c.back = 0; if (!fair(raw.current)) hold(); }, 400);
+  };
   const fail = (f: boolean) => { setFailed(f); on.current.onFail?.(f); };
   useEffect(() => {
     until.current = null; setNow(0); setDur(0); setPlaying(false); setFailed(false); setSpeed("1"); live.current = { now: 0, dur: 0 };
@@ -90,13 +103,18 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
     const slow = window.setTimeout(() => fail(true), 15_000);
     const events: Events = {
       ready: (d) => { window.clearTimeout(slow); fail(false); live.current.dur = d; setDur(d); on.current.onReady?.(); },
-      time: (s, d) => { live.current = { now: s, dur: d || live.current.dur }; setNow(s); if (d) setDur(d);
+      time: (s, d) => { if (d) { live.current.dur = d; setDur(d); }
+        raw.current = s; if (!fair(s)) return hold();
+        clockAt.current.at = performance.now();
+        if (reached.current !== null && s > reached.current) { reached.current = s; on.current.onReached?.(s); }
+        live.current = { now: s, dur: d || live.current.dur }; setNow(s);
         if (until.current !== null && s >= until.current - 0.05) { until.current = null; driver.current?.pause(); }
         on.current.onTime?.(s); },
-      playing: setPlaying, end: () => { setPlaying(false); on.current.onEnd?.(); }, fail: () => { window.clearTimeout(slow); fail(true); },
+      playing: (p) => { clockAt.current.on = p; clockAt.current.at = performance.now(); setPlaying(p); },
+      end: () => { clockAt.current.on = false; setPlaying(false); raw.current = live.current.dur; if (!fair(raw.current)) return hold(); reached.current = null; setHeld(false); on.current.onEnd?.(); }, fail: () => { window.clearTimeout(slow); fail(true); },
     };
     driver.current = (v.site === "YouTube" ? youtube : v.site === "Vimeo" ? vimeo : file)(media.current, events);
-    return () => { window.clearTimeout(slow); driver.current?.stop(); driver.current = null; };
+    return () => { window.clearTimeout(slow); window.clearTimeout(clockAt.current.back); driver.current?.stop(); driver.current = null; };
   }, [v]);
   const play = () => { until.current = null; driver.current?.play(); }, pause = () => { until.current = null; driver.current?.pause(); }, seek = (s: number) => { until.current = null; driver.current?.seek(s); };
   const hearAgain = () => { const s = live.current.now, back = Math.max(0, s - AGAIN); seek(back); until.current = playing ? null : s; live.current.now = back; setNow(back); driver.current?.play(); };
@@ -115,7 +133,7 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
         {v.pause && <div className="vid-bar">
           <button type="button" aria-label={t(playing ? "Pause video" : "Play video")} disabled={!dur} onClick={() => (playing ? pause() : play())}><Icon name={playing ? "vpause" : "play"} size={19} /></button>
           <div className="vid-track">
-            <input type="range" min={0} max={dur || 1} step={0.5} value={Math.min(now, dur || 1)} disabled={!dur} aria-label={t("Position in the video")} aria-valuetext={clock(now)} style={{ ["--p" as any]: `${dur ? (now / dur) * 100 : 0}%` }} onChange={(e) => { const s = Number(e.target.value); setNow(s); seek(s); }} />
+            <input type="range" min={0} max={dur || 1} step={0.5} value={Math.min(now, dur || 1)} disabled={!dur} aria-label={t("Position in the video")} aria-valuetext={clock(now)} style={{ ["--p" as any]: `${dur ? (now / dur) * 100 : 0}%` }} onChange={(e) => { const to = Number(e.target.value), s = reached.current === null ? to : Math.min(to, reached.current); setHeld(s < to); setNow(s); seek(s); }} />
             {dur > 0 && marks.filter((m) => m.at <= dur).map((m, i) => <i key={i} className={m.done ? "done" : ""} style={{ left: `calc(8px + (100% - 16px) * ${m.at / dur})` }} aria-hidden="true" />)}
           </div>
           <span className="num shrink-0 px-1 text-sm">{clock(now)} / {clock(dur)}</span>
@@ -124,6 +142,7 @@ export const VideoPlayer = forwardRef<VideoHandle, Props>(function VideoPlayer({
         </div>}
       </div>
       {failed && <p role="alert" className="mt-2 rounded-xl bg-warn-soft p-3 text-sm font-semibold text-warn-ink">{t("The video isn't loading here.")}</p>}
+      {v.pause && reached.current !== null && <p role="status" className={`mt-2 text-sm ${held ? "rounded-xl bg-info-soft p-3 font-semibold text-info-ink" : "text-muted"}`}>{t("First time watching: you can go back, but you can't skip ahead.")}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {v.pause && <button type="button" className="btn btn-soft btn-sm" disabled={!dur || now < 0.5} onClick={hearAgain}><Icon name="replay" size={14} /> {t("Hear it again")} <span className="font-normal text-muted">{t("last {n} seconds", { n: AGAIN })}</span></button>}
       <a className="link inline-flex items-center gap-1 text-sm" href={url} target="_blank" rel="noopener noreferrer">{t(v.site === "Video file" ? "Open the video in a new tab" : "Open in {site}", { site: v.site })}</a></div>

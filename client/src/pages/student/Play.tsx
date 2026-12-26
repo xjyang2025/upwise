@@ -12,7 +12,7 @@ import { VideoStage } from "./VideoStage";
 import { Countdown, TypedOnly, useSaver } from "../../lib/work";
 
 type Ans = Record<string, any>;
-interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null; homework?: boolean }
+interface Session { attempt_id: string; started_at: string; view: any; type: string; title: string; settings: { timeLimitMin: number | null }; instructions?: string | null; saved?: Ans | null; homework?: boolean; watched?: { seconds: number; done: boolean } | null }
 const HOW: Record<string, string> = {
   mcq: "Choose the best answer.", truefalse: "Decide whether each statement is true or false.", fill: "Fill in each blank. Capitals and extra spaces don't matter.", short: "Type a short answer. Capitals and extra spaces don't matter.",
   flashcards: "Flip each card, then say whether you knew it.", matching: "Tap a term, then tap its match.", ordering: "Put the steps in the right order.",
@@ -125,7 +125,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
   };
   const levels = LIST_TYPES.has(s.type) && view.sections?.length > 0;
   let n = 0;
-  const watch = view.video ? <VideoStage video={view.video} notes={s.instructions} items={view.items} answers={answers} feedback={feedback} busy={busy} onFinish={finish}
+  const watch = view.video ? <VideoStage video={view.video} watched={s.watched ?? null} onWatched={(seconds, done) => { if (!preview) api.put(`/activities/${id}/watched`, { url: view.video.url, seconds, done }).catch(() => {}); }} notes={s.instructions} items={view.items} answers={answers} feedback={feedback} busy={busy} onFinish={finish}
     check={async (qid, a) => { const ok = await check(qid, a); if (ok) set(qid, a); return ok; }}
     render={(it, i, p) => { const q = { n: i + 1, v: p.v, fb: p.fb ?? (it.id in answers ? { saved: true } : undefined), set: p.set, check: () => p.check() };
       return it.kind === "mcq" ? <Mcq key={it.id} it={it} {...q} /> : it.kind === "truefalse" ? <TrueFalse key={it.id} it={it} n={q.n} v={q.v} fb={q.fb} set={(v) => { p.set(v); p.check(v); }} />

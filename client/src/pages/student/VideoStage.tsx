@@ -6,8 +6,8 @@ import { VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
 import { useT } from "../../lib/i18n";
 import { videoOf } from "../../lib/video";
 
-export function VideoStage({ video, notes, items, answers, feedback, check, render, busy, onFinish }: {
-  video: { url: string; title: string }; /** The tutor's instructions, often a list of new words: open the whole time. */ notes?: string | null; items: any[]; answers: Record<string, any>; feedback: Record<string, any>;
+export function VideoStage({ video, watched, onWatched, notes, items, answers, feedback, check, render, busy, onFinish }: {
+  video: { url: string; title: string }; /** How far the student got before; done once they reached the end. Null in a tutor's preview. */ watched: { seconds: number; done: boolean } | null; onWatched: (seconds: number, done: boolean) => void; /** The tutor's instructions, often a list of new words: open the whole time. */ notes?: string | null; items: any[]; answers: Record<string, any>; feedback: Record<string, any>;
   check: (id: string, answer: any) => Promise<boolean>; busy: boolean; onFinish: () => void;
   render: (it: any, n: number, p: { v: any; set: (v: any) => void; check: (v?: any) => void; fb: any }) => React.ReactNode;
 }) { const t = useT();
@@ -23,8 +23,19 @@ export function VideoStage({ video, notes, items, answers, feedback, check, rend
   useEffect(() => { if (open && window.innerWidth < 1024) card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [open]);
   const onTime = (s: number) => {
     if (!next || ended || s < next.at - 0.05) return;
-    player.current?.pause(); if (s > next.at + 1) player.current?.seek(next.at); // skipping ahead stops at the first unanswered question
+    save(); player.current?.pause(); if (s > next.at + 1) player.current?.seek(next.at); // skipping ahead stops at the first unanswered question
     if (open !== next.id) { if (document.fullscreenElement) void document.exitFullscreen(); setOpen(next.id); }
+  };
+  // Until the video has been watched to the end once, the student can't jump past the furthest point they reached.
+  const [first] = useState(() => (watched && !watched.done ? { seconds: Math.max(watched.seconds, timed.filter(answered).at(-1)?.at ?? 0) } : null));
+  const far = useRef({ now: first?.seconds ?? 0, sent: first?.seconds ?? 0 });
+  const save = () => { if (first && far.current.now > far.current.sent) { far.current.sent = far.current.now; onWatched(far.current.now, false); } };
+  const saveLater = useRef(save); saveLater.current = save;
+  useEffect(() => () => saveLater.current(), []);
+  const onReached = (s: number) => { far.current.now = s; if (s - far.current.sent >= 5) save(); };
+  const resume = () => {
+    const last = timed.filter(answered).at(-1)?.at ?? 0;
+    return first && !(next && next.at <= first.seconds) ? first.seconds : last;
   };
   const go = () => {
     // The next question can wait at the very same moment.
@@ -35,8 +46,9 @@ export function VideoStage({ video, notes, items, answers, feedback, check, rend
   const done = cur && answered(cur), fb = cur && feedback[cur.id];
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <div className="min-w-0 lg:sticky lg:top-[calc(4.5rem+var(--bar,0rem))]"><VideoPlayer ref={player} url={video.url} title={video.title} marks={timed.map((i) => ({ at: i.at, done: answered(i) }))} onTime={onTime} onFail={setFailed} onEnd={() => { setEnded(true); setOpen(null); }}
-        onReady={() => { const last = timed.filter(answered).at(-1); if (last) player.current?.seek(last.at); }} /></div>
+      <div className="min-w-0 lg:sticky lg:top-[calc(4.5rem+var(--bar,0rem))]"><VideoPlayer ref={player} url={video.url} title={video.title} marks={timed.map((i) => ({ at: i.at, done: answered(i) }))} first={first} onReached={onReached} onTime={onTime} onFail={setFailed} onEnd={() => { if (first) onWatched(far.current.now, true); setEnded(true); setOpen(null); }}
+        onReady={() => { const at = resume(); if (at) player.current?.seek(at); }} />
+        {!watched && pausable && <p className="mt-2 text-sm text-muted">{t("The first time, students can't skip ahead. You can, in this preview.")}</p>}</div>
       {/* While watching, the notes come first. A question takes the top place and the notes stay under it. */}
       <div className="flex min-w-0 flex-col gap-4">
       {notes && <section aria-label={t("Instructions")} className={`card-flat p-4 ${cur ? "order-2" : ""}`}><h2 className="mb-1.5 flex items-center gap-1.5 font-semibold"><Icon name="note" size={14} /> {t("Instructions")}</h2><RichText text={notes} className="text-sm leading-relaxed" /></section>}

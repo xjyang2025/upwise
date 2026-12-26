@@ -98,6 +98,7 @@ No real video site is reached: a short file stands in for a video link, and a sm
 - A tutor makes a video activity, places a question at a moment, is told about a time past the end, and a link that can't play is refused. A video its site refuses, or a file that doesn't open, brings a warning while pasting.
 - A student watches (a video file, then YouTube): the video stops at a question, stays there until it is answered, can't be skipped past it, and carries on where it was after a reload. A question with no time comes at the end.
 - The instructions stay open beside the video, and *Hear it again* goes back, plays and stops where the video was paused.
+- The first time, jumping ahead with Upwise's bar or the player's own controls goes back to the furthest point watched. After watching to the end, and in a tutor's preview, it is allowed.
 - A Bilibili video, which can't be paused, shows its questions once the student says they have watched it.
 - A tutor puts a video on a lesson; its student plays it from the course page and the calendar. A video link in Materials plays on its page.
 
