@@ -171,3 +171,21 @@ test("cards and pairs become choose-the-match questions whose ids give nothing a
   assert.equal(bossItems({ id: "f", type: "flashcards", topic_id: null }, { items: cards.slice(0, 2) }).length, 0, "too few to choose from");
   assert.equal(bossItems({ id: "w", type: "wordsearch", topic_id: null }, { items: [{ id: "1", word: "cat" }] }).length, 0);
 });
+
+test("publishing several: all or none, one alert each, and only for what is new to the student", async () => {
+  const alerts = async (who: string) => (await all<any>("SELECT title, body FROM notifications WHERE user_id=? AND type='activity' ORDER BY created_at, title", [who]));
+  await run("DELETE FROM notifications");
+  for (const id of ["p1", "p2", "p3", "p4", "p5"]) await insert("activities", { id, course_id: "c1", topic_id: "free", title: `New ${id}`, type: "mcq", content_json: JSON.stringify({ items: id === "p5" ? [] : Qs(2, id) }), status: "draft", created_by: "t1", created_at: at, updated_at: at });
+  const send = (ids: string[], extra: any = {}, who = "t1") => api(who, "POST", "/activities/publish", { ids, classes: [{ class_id: "k1" }], ...extra });
+  const bad = await send(["p1", "p5"]);
+  assert.equal(bad.status, 400); assert.match(bad.body.error, /no questions yet: New p5/);
+  assert.equal((await one<any>("SELECT status FROM activities WHERE id='p1'"))!.status, "draft", "nothing is published when one can't be");
+  assert.equal((await send(["p1"], {}, "ana")).status, 403);
+  assert.notEqual((await send(["p1"], {}, "t2")).status, 200, "another tutor's class");
+  assert.equal((await send(["p1", "nope"])).status, 404);
+  assert.deepEqual((await send(["p2", "p1", "p3", "p4"])).body, { published: 4, added: 4, told: 2 });
+  assert.deepEqual(await alerts("ana"), [{ title: "4 new activities", body: "New p2, New p1, New p3 and 1 more" }]);
+  assert.deepEqual((await stage("free")).stops.filter((p: any) => /^p/.test(p.id)).map((p: any) => p.id), ["p2", "p1", "p3", "p4"], "in the order they were sent");
+  assert.deepEqual((await send(["p1", "p2"])).body, { published: 2, added: 0, told: 0 }, "nothing new, so no alert");
+  await run("DELETE FROM activity_classes WHERE activity_id IN ('p1','p2','p3','p4')"); await run("UPDATE activities SET status='archived' WHERE id LIKE 'p_'");
+});

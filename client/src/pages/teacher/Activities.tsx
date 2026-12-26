@@ -6,7 +6,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtDuration, isoLocalInput, relTime } from "../../lib/format";
-import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast, Window } from "../../components/ui";
+import { Chip, Cols, Confirm, Empty, Field, Icon, Modal, NotesEditor, PageHeader, PxDots, Query, Section, Stat, StatusChip, Tabs, useToast } from "../../components/ui";
+import { ActivityLibrary } from "./ActivityLibrary";
 import { useMyCourses } from "./Materials";
 import { ImportQuestionsModal, TransferModal, canImport } from "./QuestionTools";
 import { VideoLinkNote } from "../../components/Videos";
@@ -14,39 +15,15 @@ import { clock, readClock, VideoPlayer, type VideoHandle } from "../../component
 import { videoOf } from "../../lib/video";
 import { useT } from "../../lib/i18n";
 
-const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle", video: "video" };
+export const TYPE_ICON: Record<string, string> = { flashcards: "cards", matching: "link", mcq: "list", truefalse: "check", fill: "pencil", short: "pencil", ordering: "list", categorise: "grid", crossword: "grid", wordsearch: "search", practice: "sparkle", video: "video" };
 
 export function TeacherActivities() { const t = useT();
   const [sp, setSp] = useSearchParams();
-  const [status, setStatus] = useState<string>("all");
-  const q = useQuery({ queryKey: ["t-activities"], queryFn: () => api.get("/activities"), refetchInterval: (qq) => ((qq.state.data as any[])?.some((x) => x.status === "generating") ? 3000 : false) });
   const [gen, setGen] = useState(!!sp.get("material") || !!sp.get("new"));
   return (
-    <div className="flex flex-col gap-4">
+    <div>
       <PageHeader icon="puzzle" tone="lilac" title="Activities" sub="Games and practice made from your materials. New ones are drafts until you review and publish them." actions={<><Link className="btn btn-soft" to="/teach/quest-map"><Icon name="map" size={14} /> {t("Quest map")}</Link><button className="btn btn-primary" onClick={() => setGen(true)}><Icon name="sparkle" size={14} /> {t("New activity")}</button></>} />
-      <Window title="Activity library" icon="puzzle" bar="lilac-soft" fill  bodyClass="p-3 sm:p-4"
-        actions={<div className="font-sans"><Tabs tabs={[["all", "All"], ["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"]]} value={status as any} onChange={setStatus} /></div>}>
-      <Query q={q}>{(list: any[]) => {
-        const rows = list.filter((x) => status === "all" || x.status === status || (status === "draft" && x.status === "generating"));
-        if (!rows.length) return <Empty title="No activities here" action={<button className="btn btn-primary" onClick={() => setGen(true)}>{t("New activity")}</button>}>{t("Write your own questions (multiple choice, fill in the blanks and more), or let Upwise build them from a material you upload.")}</Empty>;
-        return (
-          <Cols cols={{ xs: 1, sm: 2, xl: 3, xxl: 4 }}>
-            {rows.map((x) => (
-              <Link key={x.id} to={`/teach/activities/${x.id}`} className="card lift flex h-full flex-col gap-2 p-4">
-                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center pxc bg-primary-soft"><Icon name={x.video ? "video" : TYPE_ICON[x.type] ?? "sparkle"} size={18} /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{x.title}</p><p className="text-xs text-muted">{t(x.label)} · {x.course_name}{x.topic_title ? ` · ${x.topic_title}` : ""}</p></div></div>
-                <div className="mt-auto flex flex-wrap items-center gap-2 text-xs">
-                  {x.status === "generating" ? <Chip tone="info">{t("Generating…")}</Chip> : <StatusChip s={x.status} />}
-                  <Chip>{t(x.difficulty)}</Chip>
-                  {x.generated_by && <span className="text-muted">{x.generated_by === "ai" ? t("AI-assisted") : x.generated_by === "manual" ? t("Written by you") : t("Built from text")}</span>}
-                  {x.status === "published" && <span className="ml-auto font-semibold">{t("{n} played", { n: x.players })}</span>}
-                </div>
-                {x.status === "failed" && <p className="text-xs text-danger">{x.error}</p>}
-              </Link>
-            ))}
-          </Cols>
-        );
-      }}</Query>
-      </Window>
+      <ActivityLibrary onNew={() => setGen(true)} />
       <GenerateModal open={gen} materialId={sp.get("material")} preset={{ source: sp.get("new"), course_id: sp.get("course") }} onClose={() => { setGen(false); if (sp.get("material") || sp.get("new")) { ["material", "new", "course"].forEach((k) => sp.delete(k)); setSp(sp, { replace: true }); } }} />
     </div>
   );

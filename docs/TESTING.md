@@ -7,7 +7,7 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **156 / 156 pass** |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **166 / 166 pass** |
 | End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **77 pass, 1 skipped** because it needs an AI key (about 4 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
@@ -64,6 +64,12 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - A per-month class charges its fee once, if the student was enrolled at any time that month. Per-term classes are left out.
 - Past lessons with no register taken are counted, so the admin is warned that a bill may be short.
 - Discounts, extra charges and payments add up to the amount still to pay.
+
+**Finding and tidying activities and answer keys (`tests/library.test.ts`)**
+
+- Archiving keeps classes, deadlines and scores, and restoring brings an activity back exactly. An activity in open or draft homework is left alone and named.
+- Moving to another course is refused for anything students or homework already use. Other tutors and students can't change anything.
+- Copies of a key are versions: the one confirmed last is current, homework keeps the version it has, and older copies are grouped by the migration without touching anything else.
 
 **Background jobs after a restart (`tests/jobs.test.ts`)**
 

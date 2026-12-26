@@ -135,8 +135,11 @@ auth.post("/password", requireAuth, h(async (req) => {
   return { ok: true, signedOutOthers: true };
 }));
 
+const ListView = z.record(z.string().max(20), z.string().max(80)).refine((o) => Object.keys(o).length <= 12);
 auth.patch("/prefs", requireAuth, h(async (req) => {
   const b = parse(z.object({ night: z.boolean().optional(), reduceMotion: z.boolean().optional(), largeText: z.boolean().optional(), lang: z.enum(["en", "zh"]).optional(),
+    // How the tutor last filtered and sorted a long list: { status: "draft", sort: "title" }.
+    list_activities: ListView.optional(), list_keys: ListView.optional(),
     // Guided tours the user has finished or skipped, and contextual hints they dismissed: { id: true }. Ids are short slugs.
     tours: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional(),
     hints: z.record(z.string().max(60), z.boolean()).refine((o) => Object.keys(o).length <= 200).optional() }), req.body);
