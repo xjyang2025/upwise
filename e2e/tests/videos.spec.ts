@@ -93,11 +93,15 @@ for (const [site, url] of [["a video file", CLIP], ["YouTube", YT]] as const) te
   await s.getByRole("button", { name: "Wrong" }).click(); await s.getByRole("button", { name: "Check", exact: true }).click();
   await expect(s.getByText("Not quite.")).toBeVisible();
 
-  // Reopening the page keeps the answer and carries on from there. Skipping ahead stops at the next question.
+  // Reopening the page keeps the answer and carries on from there. The first time through there is no skipping ahead.
   await s.reload();
   await s.getByRole("button", { name: "Carry on" }).click();
   await expect(s.getByText("1/3")).toBeVisible();
   await s.getByLabel("Position in the video").fill("7.5");
+  await expect(s.getByText(/^0:02 \//)).toBeVisible();
+  await expect(s.getByText("you can't skip ahead", { exact: false })).toBeVisible();
+  await expect(s.getByText("Second one")).toHaveCount(0);
+  await play.click();
   await expect(s.getByText("Second one")).toBeVisible();
   await expect(s.getByText(/^0:05 \//)).toBeVisible();
   await s.getByRole("button", { name: "Right" }).click(); await s.getByRole("button", { name: "Check", exact: true }).click();
@@ -108,7 +112,41 @@ for (const [site, url] of [["a video file", CLIP], ["YouTube", YT]] as const) te
   await s.getByRole("button", { name: "Next" }).click();
   await s.getByRole("button", { name: "See my score" }).click();
   await expect(s.getByText("67%").first()).toBeVisible();
+  // Watched to the end once, so now they may go anywhere.
+  await s.goto(`/play/${id}`); await s.getByRole("button", { name: "Start" }).click();
+  await expect(play).toBeEnabled();
+  await expect(s.getByText("you can't skip ahead", { exact: false })).toHaveCount(0);
+  await bar.fill("7.5"); await expect(s.getByText("First one")).toBeVisible(); // still stops at a question not answered yet
   expect(errors).toEqual([]); await s.context().close();
+});
+
+test("the first time, a student can't jump to the end, even with the player's own controls", async ({ page, browser }) => {
+  await login(page, USERS.tan);
+  const id = await publish(page, "Clip: no skipping", CLIP, [mcq("q1", "After it", null)]);
+  const s = await (await browser.newContext()).newPage(); await videos(s); await login(s, USERS.mei); await s.goto(`/play/${id}`);
+  const play = s.getByRole("button", { name: "Play video" }), at = () => s.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect(play).toBeEnabled();
+  for (const to of [7, 8]) { // near the end, and the very end
+    await s.locator("video").evaluate((v: HTMLVideoElement, t) => { v.currentTime = t; }, to);
+    await expect.poll(at).toBeLessThan(1);
+  }
+  await expect(s.getByText("After it")).toHaveCount(0);
+  await play.click(); await expect.poll(at).toBeGreaterThan(3);
+  await s.getByLabel("Position in the video").fill("0"); await expect.poll(at).toBeLessThan(2); // going back is fine
+  await s.getByLabel("Position in the video").fill("3"); await expect.poll(at).toBeGreaterThan(2.5); // and so is returning to a part already watched
+  await expect(s.getByText("After it")).toBeVisible({ timeout: 15_000 });
+  await s.reload(); await expect(play).toBeEnabled();
+  await s.locator("video").evaluate((v: HTMLVideoElement) => { v.currentTime = 7; });
+  await expect(s.getByText("After it")).toBeHidden(); expect(await at()).toBeGreaterThan(6.5);
+  // The tutor's preview isn't held back.
+  await videos(page); await page.goto(`/teach/activities/${id}/preview`);
+  await expect(page.getByText("You can, in this preview.", { exact: false })).toBeVisible();
+  await page.getByLabel("Position in the video").fill("7"); await expect(page.getByText(/^0:07 \//)).toBeVisible();
+  // Finish it, or the next activity in this class stays locked on the quest map.
+  await s.reload(); await expect(play).toBeEnabled(); await s.getByLabel("Position in the video").fill("7"); await play.click();
+  await s.getByRole("button", { name: "Right" }).click(); await s.getByRole("button", { name: "Check", exact: true }).click();
+  await s.getByRole("button", { name: "Next" }).click(); await s.getByRole("button", { name: "See my score" }).click(); await expect(s.getByText("100%").first()).toBeVisible();
+  await s.context().close();
 });
 
 test("when the site can't be paused, questions wait until the student has watched", async ({ page, browser }) => {

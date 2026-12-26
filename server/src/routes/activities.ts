@@ -453,7 +453,26 @@ activities.post("/activities/:id/start", requireRole("student"), h(async (req) =
   const s = parseJson<any>(x.settings_json, {});
   return { attempt_id: attemptId, started_at: open?.started_at ?? nowIso(), view: playView(x.type, content, attemptId, passed), type: x.type, title: x.title,
     settings: { timeLimitMin: s.timeLimitMin ?? null }, instructions: s.instructions ?? null, saved: open ? stripMeta(saved) : null,
-    homework: !!(await homeworkWith(x.id, req.user!.id)).length };
+    homework: !!(await homeworkWith(x.id, req.user!.id)).length, watched: await watchedOf(x, req.user!.id) };
+}));
+
+/** How far this student has watched the activity's video. Null when there is no video Upwise can control. */
+async function watchedOf(x: any, sid: string): Promise<{ seconds: number; done: boolean } | null> {
+  const video = videoOn(x.type, parseJson<any>(x.content_json, {}));
+  if (!video || !videoOf(video.url)?.pause) return null;
+  const w = await one<any>("SELECT seconds, done FROM video_watched WHERE activity_id=? AND student_id=? AND url=?", [x.id, sid, video.url]);
+  return { seconds: Number(w?.seconds ?? 0), done: !!Number(w?.done ?? 0) };
+}
+// Sent while a video plays for the first time. It never goes back, unless the tutor changed the video.
+activities.put("/activities/:id/watched", requireRole("student"), h(async (req) => {
+  const x = await actFor(req), video = videoOn(x.type, parseJson<any>(x.content_json, {}));
+  const b = parse(z.object({ url: z.string().max(2000), seconds: z.number().min(0).max(24 * 3600), done: z.boolean().default(false) }), req.body);
+  if (!video || video.url !== b.url) throw badRequest("The video has changed. Open the activity again.");
+  await run(`INSERT INTO video_watched (activity_id, student_id, url, seconds, done, updated_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT (activity_id, student_id) DO UPDATE SET url=EXCLUDED.url, updated_at=EXCLUDED.updated_at,
+      seconds=CASE WHEN video_watched.url=EXCLUDED.url THEN GREATEST(video_watched.seconds, EXCLUDED.seconds) ELSE EXCLUDED.seconds END,
+      done=CASE WHEN video_watched.url=EXCLUDED.url THEN GREATEST(video_watched.done, EXCLUDED.done) ELSE EXCLUDED.done END`, [x.id, req.user!.id, video.url, Math.floor(b.seconds), b.done ? 1 : 0, nowIso()]);
+  return { ok: true };
 }));
 
 /** Published homework for this student that uses the activity. */

@@ -118,3 +118,27 @@ test("the site lets the video players in, and nothing else", async () => {
   for (const h of [YT, "https://vimeo.com/76979871", BILI, "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view"]) assert.ok(of("frame-src").includes(new URL(videoOf(h)!.embed).origin), h);
   assert.ok(!of("frame-src").includes("https: ") && !of("script-src").includes("youtube"));
 });
+
+test("how far a student has watched is kept, never goes back, and starts again with a new video", async () => {
+  // Its own class, so no other game comes before it on the quest map.
+  await insert("courses", { id: "c9", name: "French B", code: "FB", subject: "French", colour: "info", created_at: day(-100) });
+  await insert("classes", { id: "k9", course_id: "c9", name: "French B", teacher_id: "t1", join_code: "FR-9", duration_min: 60, created_at: day(-100) });
+  await insert("enrolments", { id: "e9", class_id: "k9", student_id: "s1", start_date: day(-60).slice(0, 10), status: "active" });
+  const { id } = (await api("t1", "POST", "/activities", { course_id: "c9", type: "practice", title: "Watch", video_url: YT })).body;
+  const put = (url: string) => api("t1", "PATCH", `/activities/${id}`, { content: { video: { url, title: "" }, items: [mcq("q1", 30)] } });
+  assert.equal((await put(YT)).status, 200);
+  assert.equal((await api("t1", "POST", `/activities/${id}/publish`, { classes: [{ class_id: "k9" }] })).status, 200);
+  const watched = async () => (await api("s1", "POST", `/activities/${id}/start`)).body.watched;
+  const send = (seconds: number, done = false, url = YT) => api("s1", "PUT", `/activities/${id}/watched`, { url, seconds, done });
+  assert.deepEqual(await watched(), { seconds: 0, done: false });
+  assert.equal((await send(42.7)).status, 200); await send(10);
+  assert.deepEqual(await watched(), { seconds: 42, done: false });
+  await send(60, true); await send(5);
+  assert.deepEqual(await watched(), { seconds: 60, done: true });
+  assert.equal((await send(5, false, "https://vimeo.com/76979871")).status, 400);
+  assert.equal((await api("t2", "PUT", `/activities/${id}/watched`, { url: YT, seconds: 1 })).status, 403);
+  assert.equal((await put("https://vimeo.com/76979871")).status, 200);
+  assert.deepEqual(await watched(), { seconds: 0, done: false });
+  assert.equal((await put(BILI)).status, 200);
+  assert.equal(await watched(), null); // Upwise can't see how far these are watched
+});

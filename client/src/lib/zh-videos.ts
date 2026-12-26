@@ -18,6 +18,8 @@ export const ZH_VIDEOS: Record<string, string> = {
   "Questions appear here when the video pauses.": "视频暂停时，题目会显示在这里。", "Questions appear here after the video.": "视频结束后，题目会显示在这里。",
   "Every question is answered. You can watch to the end.": "所有题目都已作答，你可以把视频看完。", "Gold dots on the bar show where.": "进度条上的金色圆点表示提问的位置。",
   "Press play to check, or change the video.": "请点播放确认，或更换视频。",
+  "First time watching: you can go back, but you can't skip ahead.": "第一次观看：可以往回看，但不能快进跳过。",
+  "The first time, students can't skip ahead. You can, in this preview.": "学生第一次观看时不能跳过。你在预览中可以跳过。",
   "Hear it again": "再听一遍", "last {n} seconds": "最近 {n} 秒",
   "This stays open beside the video, so it is a good place for a list of new words.": "这里的内容会一直显示在视频旁边，适合放生词表。",
   "{site}: checking that it plays…": "{site}：正在检查能否播放……", "{site}: Upwise couldn't check this one. Press play after saving to be sure.": "{site}：Upwise 无法检查这个视频。保存后请点播放确认。",
