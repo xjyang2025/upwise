@@ -125,6 +125,34 @@ test.describe("teacher", () => {
     await noErrors(page);
   });
 
+  test("a cancelled lesson earlier today doesn't ask for the register", async ({ page }) => {
+    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: process.env.CENTRE_TIMEZONE ?? "Asia/Singapore", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+    test.skip(clock < "00:25", "Just after midnight, a lesson that has already finished belongs to yesterday.");
+    const { list, k } = await test.step("a lesson that finished a few minutes ago", async () => {
+      const k = ((await api(page, "GET", "/classes")).body as any[])[0];
+      const made = await api(page, "POST", `/classes/${k.id}/lessons`, { title: "Register check", starts_at: new Date(Date.now() - 20 * 60_000).toISOString(), duration_min: 15, force: true });
+      expect(made.status).toBe(200);
+      return { k, list: (await api(page, "GET", `/lessons?class_id=${k.id}`)).body as any[] };
+    });
+    const l = list.find((x) => x.title === "Register check");
+    const row = page.locator(`a[href="/teach/lessons/${l.id}"]`).filter({ hasText: "Register check" }).filter({ hasText: k.name });
+    const registers = async () => ((await api(page, "GET", "/teach/dashboard")).body.totals.registers as number);
+    const before = await registers();
+    await page.goto("/teach");
+    await expect(row.getByText("Take register")).toBeVisible();
+
+    // Cancelled on its own page, then straight back Home without reloading.
+    await row.first().click();
+    await page.getByRole("button", { name: "Cancel lesson" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel lesson" }).click();
+    await expect(page.getByRole("button", { name: "Restore lesson" })).toBeVisible();
+    await page.goBack();
+    await expect(row.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(row.getByText("Take register")).toHaveCount(0);
+    expect(await registers()).toBe(before - 1);
+    await noErrors(page);
+  });
+
   test("cannot reach another teacher's class", async ({ page }) => {
     await login(page, USERS.tan);
     const mine = new Set(((await api(page, "GET", "/classes")).body as any[]).map((k) => k.id));

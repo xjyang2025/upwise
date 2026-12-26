@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime, fmtTime } from "../../lib/format";
 import { Avatar, Chip, Field, Icon, Modal, PageHeader, Query, Section, StatusChip, useToast } from "../../components/ui";
 import { LessonModal } from "./Classes";
-import { MoveRequest } from "../../components/Booking";
+import { MoveRequest, useRefreshLessons } from "../../components/Booking";
 import { SlidesCard } from "../../components/Slides";
 import { VideosCard } from "../../components/Videos";
 import { useT } from "../../lib/i18n";
@@ -39,14 +39,14 @@ export default function LessonDetail() { const t = useT();
 }
 
 function RestoreButton({ id }: { id: string }) { const t = useT();
-  const toast = useToast(); const qc = useQueryClient();
-  const go = async () => { try { await api.patch(`/lessons/${id}`, { status: "scheduled" }); toast.ok("Lesson restored. Students have been told."); qc.invalidateQueries({ queryKey: ["lesson", id] }); } catch (e) { toast.err(e); } };
+  const toast = useToast(); const refresh = useRefreshLessons();
+  const go = async () => { try { await api.patch(`/lessons/${id}`, { status: "scheduled" }); toast.ok("Lesson restored. Students have been told."); refresh(); } catch (e) { toast.err(e); } };
   return <button className="btn btn-soft btn-sm" onClick={go}><Icon name="replay" size={13} /> {t("Restore lesson")}</button>;
 }
 
 function CancelModal({ open, onClose, id }: { open: boolean; onClose: () => void; id: string }) { const t = useT();
-  const [reason, setReason] = useState(""); const toast = useToast(); const qc = useQueryClient();
-  const go = async () => { try { await api.patch(`/lessons/${id}`, { status: "cancelled", cancel_reason: reason || null }); toast.ok("Lesson cancelled. Students have been told."); qc.invalidateQueries({ queryKey: ["lesson", id] }); onClose(); } catch (e) { toast.err(e); } };
+  const [reason, setReason] = useState(""); const toast = useToast(); const refresh = useRefreshLessons();
+  const go = async () => { try { await api.patch(`/lessons/${id}`, { status: "cancelled", cancel_reason: reason || null }); toast.ok("Lesson cancelled. Students have been told."); refresh(); onClose(); } catch (e) { toast.err(e); } };
   return <Modal open={open} onClose={onClose} title="Cancel this lesson?" footer={<><button className="btn btn-ghost" onClick={onClose}>{t("Keep it")}</button><button className="btn btn-danger" onClick={go}>{t("Cancel lesson")}</button></>}><Field label="Reason (shown to students)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field></Modal>;
 }
 

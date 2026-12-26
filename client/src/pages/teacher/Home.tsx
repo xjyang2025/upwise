@@ -15,12 +15,13 @@ import { Flow, Wide } from "../../components/Flow";
 const QUEUE: Record<string, [string, string]> = { review: ["eye", "peach"], release: ["send", "sage"], missing: ["bell", "pink"], answer_key: ["answer", "butter"], activity: ["gamepad", "lilac"], attendance: ["users", "sky"], live_writing: ["edit", "lilac"], draft: ["alert", "butter"], reschedule: ["move", "butter"] };
 
 function LessonRow({ l, showDay }: { l: any; showDay?: boolean }) { const t = useT();
+  const off = l.status === "cancelled"; // still listed, so the day makes sense, but there is no register to take
   const past = l.ends_at && new Date(l.ends_at) < new Date(), now = !past && new Date(l.starts_at) <= new Date();
   return <Link to={`/teach/lessons/${l.id}`} className="row-item !px-1.5">
     <span className="w-14 shrink-0"><span className="num block text-lg leading-tight">{fmtTime(l.starts_at)}</span>{showDay && <span className="block text-[0.8125rem] text-muted">{fmtDate(l.starts_at, { weekday: "short", day: "numeric" })}</span>}</span>
     <i className={`h-10 w-1 shrink-0 rounded-full ${COLOUR_BG[l.colour] ?? "bg-primary"}`} aria-hidden="true" />
-    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{l.class_name}</span><span className="block truncate text-sm text-muted">{[l.title, l.room].filter(Boolean).join(" · ")}</span></span>
-    {now ? <Chip tone="success">{t("Now")}</Chip> : past && (l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>)}
+    <span className="min-w-0 flex-1"><span className={`block truncate font-semibold ${off ? "text-muted line-through" : ""}`}>{l.class_name}</span><span className="block truncate text-sm text-muted">{[l.title, l.room].filter(Boolean).join(" · ")}</span></span>
+    {off ? <Chip tone="danger">{t("Cancelled")}</Chip> : now ? <Chip tone="success">{t("Now")}</Chip> : past && (l.attendance_recorded_at ? <Chip tone="success">{t("Register done")}</Chip> : <Chip tone="warn">{t("Take register")}</Chip>)}
   </Link>;
 }
 
@@ -39,11 +40,12 @@ export default function TeachHome() { const t = useT();
   return (
     <Query q={q}>{(d: any) => {
       const queue = d.queue.reduce((a: number, w: any) => a + (w.count > 1 && w.kind !== "missing" ? w.count : 1), 0);
+      const onToday = d.today.filter((l: any) => l.status !== "cancelled").length;
       return (
       <div className="flex flex-col gap-4">
         <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4" data-tour="page-header">
           <div><p className="text-muted">{new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })}</p><h1 className="h1">{t(hi, { name: user?.name.split(" ")[0] ?? "" })}</h1>
-            <p className="mt-1 text-[0.9375rem] text-muted">{d.today.length ? t(d.today.length === 1 ? "1 lesson today" : "{n} lessons today", { n: d.today.length }) : t("No lessons today")} · {queue ? t(queue === 1 ? "1 thing waiting for you" : "{n} things waiting for you", { n: queue }) : t("nothing waiting for you")}</p></div>
+            <p className="mt-1 text-[0.9375rem] text-muted">{onToday ? t(onToday === 1 ? "1 lesson today" : "{n} lessons today", { n: onToday }) : t("No lessons today")} · {queue ? t(queue === 1 ? "1 thing waiting for you" : "{n} things waiting for you", { n: queue }) : t("nothing waiting for you")}</p></div>
           <div className="flex flex-wrap gap-2" data-tour="t-quick">
             <Link to="/teach/assignments/new" className="btn btn-primary"><Icon name="plus" size={14} />{t("Set work")}</Link>
             <Link to="/teach/reports?new=1" className="btn btn-soft"><Icon name="file" size={14} />{t("Progress report")}</Link>

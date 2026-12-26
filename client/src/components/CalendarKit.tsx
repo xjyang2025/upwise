@@ -253,7 +253,7 @@ export function LessonSheet({ id, onClose }: { id: string; onClose: () => void }
   const k = useQuery({ queryKey: ["class", l?.class_id], queryFn: () => api.get<any>(`/classes/${l.class_id}`), enabled: !!l?.can_manage });
   const [mode, setMode] = useState<"view" | "edit" | "cancel" | "ask">("view");
   const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false);
-  const refresh = () => { for (const key of ["lesson", "lessons", "calendar", "timetable"]) qc.invalidateQueries({ queryKey: [key] }); };
+  const refresh = () => { for (const key of ["lesson", "lessons", "calendar", "timetable", "teach-dashboard"]) qc.invalidateQueries({ queryKey: [key] }); };
   const patch = async (body: any, ok: string) => {
     setBusy(true);
     try { await api.patch(`/lessons/${id}`, body); toast.ok(ok); refresh(); setMode("view"); } catch (e) { toast.err(e); } finally { setBusy(false); }
