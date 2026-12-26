@@ -4,6 +4,8 @@ export const SUPERS: Record<string, string> = { "²": "^2", "³": "^3", "¹": "^
 export function normText(s: string, caseSensitive = false) {
   let t = String(s ?? "").normalize("NFKC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
   t = t.replace(/^[("'\s]+|[)"'.,;:!\s]+$/g, "");
+  // œ and æ aren't on most keyboards: "oeufs" is "œufs".
+  t = t.replace(/œ/g, "oe").replace(/Œ/g, "Oe").replace(/æ/g, "ae").replace(/Æ/g, "Ae");
   return caseSensitive ? t : t.toLowerCase();
 }
 

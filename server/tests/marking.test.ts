@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAnswerKey } from "../src/services/marking/keyParser.js";
 import { markAnswer, isAutoFinal, type KeyItem } from "../src/services/marking/engine.js";
+import { scoreItem } from "../src/services/activities/play.js";
 import { mathEquivalent } from "../src/services/marking/math.js";
 import { readStudentAnswers } from "../src/services/marking/studentAnswers.js";
 
@@ -125,4 +126,15 @@ test("maths answers: any equivalent form, but a different form goes to the teach
   assert.equal(r("13x − 27", "10x − 15 − 12 + 3x"), "uncertain", "not simplified");
   assert.equal(r("4n", "4n+1"), "incorrect");
   assert.equal(r("13x − 27", "-27+13x", "short"), "correct", "algebra typed as a short answer is still compared as algebra");
+});
+
+test("French: a wrong verb form is wrong, and œ may be typed as oe", () => {
+  const fill = (answer: string, given: string, prompt: string) => scoreItem("fill", { id: "f", text: prompt, answers: [answer] }, [given]);
+  assert.equal(fill("manges", "manger", "Il faut que tu ___ des légumes.").correct, false);
+  assert.equal(fill("manges", "mange", "Il faut que tu ___ des légumes.").correct, false);
+  assert.equal(fill("petite", "petit", "La maison est ___ à côté.").correct, false);
+  const short = (answer: string, given: string, prompt: string) => scoreItem("short", { id: "s", prompt, answer }, given);
+  assert.equal(short("il faut que tu manges", "il faut que tu manger", "Traduisez : you must eat").correct, false);
+  for (const [want, got] of [["œufs", "oeufs"], ["des œufs", "des oeufs"], ["oeufs", "œufs"], ["cœur", "coeur"], ["sœur", "SOEUR"]]) assert.equal(short(want, got, "Écrivez le mot.").correct, true, got);
+  assert.equal(short("photosynthesis", "photosynthesys", "How do plants make food?").correct, true, "a plain spelling slip outside language work is still accepted");
 });

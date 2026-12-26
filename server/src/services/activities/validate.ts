@@ -43,6 +43,7 @@ export function itemProblems(kind: string, i: any): string[] {
       if (!Array.isArray(i.answers) || !i.answers.length) p.push("add the accepted answer");
       break;
     case "short": if (!filled(i.prompt)) p.push("the question is empty"); if (!filled(i.answer)) p.push("the answer is empty"); break;
+    case "open": if (!filled(i.prompt)) p.push("the question is empty"); break;
     case "flashcards": if (!filled(i.front) || !filled(i.back)) p.push("it needs a front and a back"); break;
     case "matching": if (!filled(i.left) || !filled(i.right)) p.push("it needs both sides"); break;
     case "ordering": if (!filled(i.prompt)) p.push("the title is empty"); if (!Array.isArray(i.steps) || i.steps.length < 2) p.push("it needs at least two steps"); break;

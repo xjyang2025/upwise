@@ -10,10 +10,11 @@ import { PublishMany } from "../../components/PublishMany";
 import { useT } from "../../lib/i18n";
 import { TYPE_ICON } from "./Activities";
 
-interface Row extends FolderRow { type: string; label: string; video: boolean; status: string; difficulty: string; generated_by: string | null; error: string | null; players: number; questions: number; course_id: string }
+interface Row extends FolderRow { type: string; label: string; video: boolean; status: string; difficulty: string; generated_by: string | null; error: string | null; players: number; questions: number; guessable: boolean; course_id: string }
 const QUIZ = ["practice", "mcq", "truefalse", "fill", "short"];
 const groupOf = (x: Row) => (x.video ? "video" : QUIZ.includes(x.type) ? "quiz" : "game");
 const TYPES: FilterDef = { key: "type", label: "All types", options: [["video", "Video"], ["quiz", "Quiz"], ["game", "Game"]] };
+const CHECK: FilterDef = { key: "check", label: "Any questions", options: [["guess", "Easy to guess"]] };
 const STATUSES: FilterDef = { key: "status", label: "Any status", options: [["draft", "Drafts"], ["published", "Published"], ["failed", "Couldn't create"], ["archived", "Archived"]] };
 
 export function ActivityLibrary({ onNew }: { onNew: () => void }) { const t = useT();
@@ -26,12 +27,13 @@ function Library({ all }: { all: Row[] }) { const t = useT(), toast = useToast()
   const [search, setSearch] = useState(""), [open, setOpen] = useOpenFolders("activities");
   const [act, setAct] = useState<"publish" | "move" | "archive" | null>(null);
   const places = usePlaces(all);
-  const defs = [places.class, places.place, TYPES, STATUSES], on = activeFilters(defs, view), word = search.trim();
+  const guess = useMemo(() => all.filter((x) => x.guessable && x.status !== "archived").length, [all]);
+  const defs = [places.class, places.place, TYPES, STATUSES, ...(guess ? [CHECK] : [])], on = activeFilters(defs, view), word = search.trim();
   const live = useMemo(() => all.filter((x) => x.status !== "archived"), [all]);
   const rows = useMemo(() => sortRows((on.status === "archived" ? all : live).filter((x) =>
     (!on.class || x.class_ids.includes(on.class)) && inPlace(x, on.place) && (!on.type || groupOf(x) === on.type)
-    && (!on.status || x.status === on.status || (on.status === "draft" && x.status === "generating"))
-    && (!word || matches(word, x.title, x.course_name, x.topic_title, t(x.label)))), view.sort), [all, live, on.class, on.place, on.type, on.status, word, view.sort, t]);
+    && (!on.check || x.guessable) && (!on.status || x.status === on.status || (on.status === "draft" && x.status === "generating"))
+    && (!word || matches(word, x.title, x.course_name, x.topic_title, t(x.label)))), view.sort), [all, live, on.class, on.place, on.type, on.status, on.check, word, view.sort, t]);
   const listed = useMemo(() => rows.map((x) => x.id), [rows]);
   const { picked, pick, clear } = usePicked(listed);
   const folders = foldersOf(rows), isOpen = (key: string) => !!word || open.has(key), allOpen = folders.every((f) => isOpen(f.key));
@@ -43,6 +45,7 @@ function Library({ all }: { all: Row[] }) { const t = useT(), toast = useToast()
     <>
       <Window title="Activity library" icon="puzzle" bar="lilac-soft" bodyClass="p-3 sm:p-4">
         <LibraryBar searchLabel="Search activities" {...{ search, setSearch, defs, on, view, setView, allOpen }} shown={rows.length} total={on.status === "archived" ? all.length - live.length : live.length} folders={word ? 0 : folders.length} toggleAll={() => setOpen(new Set(allOpen ? [] : folders.map((f) => f.key)))} />
+        {guess > 0 && !on.check && <p className="mb-3 flex flex-wrap items-center gap-2 pxc bg-warn-soft p-3 text-sm"><Icon name="alert" size={16} /><span className="min-w-[14rem] flex-1">{t(guess === 1 ? "1 activity can be passed by always picking the longest option." : "{n} activities can be passed by always picking the longest option.", { n: guess })}</span><button className="btn btn-soft btn-sm" onClick={() => { setSearch(""); setView({ class: "", place: "", type: "", status: "", check: "guess" }); setOpen(new Set(foldersOf(all.filter((x) => x.guessable && x.status !== "archived")).map((f) => f.key))); }}>{t("Show them")}</button></p>}
         {!rows.length ? <Empty compact title={on.status === "archived" && !word ? "Nothing is archived" : "Nothing matches"}>{t("Try fewer filters or another word.")}</Empty> : folders.map((f) => { const drafts = f.rows.filter((x) => x.status === "draft").length, busy = f.rows.filter((x) => x.status === "generating").length, failed = f.rows.filter((x) => x.status === "failed").length;
           return (
             <Folder key={f.key} f={f} count={f.rows.length} open={isOpen(f.key)} onToggle={() => !word && toggle(f.key)} ids={f.rows.map((x) => x.id)} picked={picked} pick={pick}
@@ -74,7 +77,7 @@ function Line({ x, on, pick, sort }: P & { sort: string }) { const t = useT();
     <li className={`lib-row ${on ? "is-on" : ""}`}>
       <Tick checked={on} onChange={(v) => pick([x.id], v)} label={t("Select {name}", { name: x.title })} />
       <Tile x={x} />
-      <div className="min-w-0 flex-1"><Link className="lib-link" to={`/teach/activities/${x.id}`}>{x.title}</Link><p className="text-[0.8125rem] leading-snug text-muted">{t(x.label)}{x.questions > 0 && ` · ${t(x.questions === 1 ? "1 question" : "{n} questions", { n: x.questions })}`}{x.status === "failed" && x.error ? ` · ${x.error}` : ""}</p></div>
+      <div className="min-w-0 flex-1"><Link className="lib-link" to={`/teach/activities/${x.id}`}>{x.title}</Link><p className="text-[0.8125rem] leading-snug text-muted">{t(x.label)}{x.questions > 0 && ` · ${t(x.questions === 1 ? "1 question" : "{n} questions", { n: x.questions })}`}{x.status === "failed" && x.error ? ` · ${x.error}` : ""}{x.guessable && <> · <span className="font-semibold text-warn-ink">{t("Easy to guess")}</span></>}</p></div>
       <span className="hidden w-24 text-right text-sm text-muted md:block">{x.status === "published" && t("{n} played", { n: x.players })}</span>
       <span className="hidden w-32 text-right text-sm text-muted lg:block">{sort === "used" ? (x.last_used ? t("Used {when}", { when: relTime(x.last_used) }) : t("Never used")) : t("Added {when}", { when: relTime(x.created_at) })}</span>
       <span className="flex shrink-0 justify-end sm:w-28"><Status x={x} /></span>
@@ -85,7 +88,7 @@ function Card({ x, on, pick }: P) { const t = useT();
   return (
     <div className={`lib-card card flex h-full flex-col gap-2 p-3 ${on ? "is-on" : ""}`}>
       <div className="flex items-start gap-2"><Tile x={x} /><div className="min-w-0 flex-1"><Link className="lib-link" to={`/teach/activities/${x.id}`}>{x.title}</Link><p className="text-xs text-muted">{t(x.label)}{x.questions > 0 && ` · ${t(x.questions === 1 ? "1 question" : "{n} questions", { n: x.questions })}`}</p></div><Tick checked={on} onChange={(v) => pick([x.id], v)} label={t("Select {name}", { name: x.title })} /></div>
-      <div className="mt-auto flex flex-wrap items-center gap-2 text-xs"><Status x={x} /><Chip>{t(x.difficulty)}</Chip>{x.generated_by && <span className="text-muted">{t(x.generated_by === "ai" ? "AI-assisted" : x.generated_by === "manual" ? "Written by you" : "Built from text")}</span>}{x.status === "published" && <span className="ml-auto font-semibold">{t("{n} played", { n: x.players })}</span>}</div>
+      <div className="mt-auto flex flex-wrap items-center gap-2 text-xs"><Status x={x} /><Chip>{t(x.difficulty)}</Chip>{x.guessable && <Chip tone="warn">{t("Easy to guess")}</Chip>}{x.generated_by && <span className="text-muted">{t(x.generated_by === "ai" ? "AI-assisted" : x.generated_by === "manual" ? "Written by you" : "Built from text")}</span>}{x.status === "published" && <span className="ml-auto font-semibold">{t("{n} played", { n: x.players })}</span>}</div>
       {x.status === "failed" && <p className="text-xs text-danger">{x.error}</p>}
     </div>
   );

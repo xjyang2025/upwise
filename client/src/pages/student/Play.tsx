@@ -112,7 +112,14 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
       else setLevelFb((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !mine.includes(k))));
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  if (result) return <Result s={s} r={result} again={again} preview={preview} id={id} hwId={hwId} />;
+  const showAnswers = async () => {
+    setBusy(true);
+    try {
+      setResult({ ...result, ...await (preview ? api.post(`${base}finish`, { attempt_id: s.attempt_id, answers, started_at: new Date(start.current).toISOString(), passed: view.sections?.filter((x: any) => x.passed).map((x: any) => x.id) ?? [], show: true }) : api.post(`/activities/${id}/answers`, { attempt_id: s.attempt_id })), time_spent_sec: result.time_spent_sec });
+      if (!preview) ["mistakes", "dashboard"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  if (result) return <Result s={s} r={result} show={showAnswers} busy={busy} again={again} preview={preview} id={id} hwId={hwId} />;
   const fb = gated ? levelFb : s.type === "practice" ? {} : feedback;
   const instant = !gated && s.type !== "practice";
   const item = (it: any, i: number) => {
@@ -121,6 +128,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
     return kind === "mcq" ? <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />
       : kind === "truefalse" ? <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => { set(it.id, v); if (instant) check(it.id, v); }} fb={fb[it.id]} />
       : kind === "fill" ? <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />
+      : kind === "open" ? <Open key={it.id} n={i + 1} prompt={it.prompt} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} />
       : <Short key={it.id} n={i + 1} prompt={it.prompt ?? it.front} v={answers[it.id]} set={(v) => set(it.id, v)} fb={fb[it.id]} check={c} />;
   };
   const levels = LIST_TYPES.has(s.type) && view.sections?.length > 0;
@@ -129,7 +137,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
     check={async (qid, a) => { const ok = await check(qid, a); if (ok) set(qid, a); return ok; }}
     render={(it, i, p) => { const q = { n: i + 1, v: p.v, fb: p.fb ?? (it.id in answers ? { saved: true } : undefined), set: p.set, check: () => p.check() };
       return it.kind === "mcq" ? <Mcq key={it.id} it={it} {...q} /> : it.kind === "truefalse" ? <TrueFalse key={it.id} it={it} n={q.n} v={q.v} fb={q.fb} set={(v) => { p.set(v); p.check(v); }} />
-        : it.kind === "fill" ? <Fill key={it.id} it={it} {...q} /> : <Short key={it.id} prompt={it.prompt} {...q} />; }} /> : null;
+        : it.kind === "fill" ? <Fill key={it.id} it={it} {...q} /> : it.kind === "open" ? <Open key={it.id} prompt={it.prompt} {...q} /> : <Short key={it.id} prompt={it.prompt} {...q} />; }} /> : null;
   return (
     <div className={`mx-auto ${watch ? "max-w-6xl" : "max-w-4xl"}`} data-tour="play-stage">
       {preview && <PreviewBanner id={id} />}
@@ -159,6 +167,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
           it.kind === "mcq" ? <Mcq key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
           : it.kind === "truefalse" ? <TrueFalse key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
           : it.kind === "fill" ? <Fill key={it.id} n={i + 1} it={it} v={answers[it.id]} set={(v) => set(it.id, v)} />
+          : it.kind === "open" ? <Open key={it.id} n={i + 1} prompt={it.prompt} v={answers[it.id]} set={(v) => set(it.id, v)} />
           : <Short key={it.id} n={i + 1} prompt={it.prompt ?? it.front} v={answers[it.id]} set={(v) => set(it.id, v)} />))}
         {s.type === "flashcards" && <Flashcards items={s.view.items} answers={answers} set={set} onDone={() => setConfirm(true)} />}
         {s.type === "matching" && <Matching left={s.view.left} right={s.view.right} pairs={answers.pairs ?? {}} set={(p) => set("pairs", p)} />}
@@ -178,13 +187,14 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
 const Q = ({ n, children }: { n: number; children: React.ReactNode }) => <div className="mb-3 flex gap-2.5 font-medium leading-snug"><span className="grid h-7 min-w-7 shrink-0 place-items-center bg-primary-soft num text-sm text-primary-ink pxc" style={{ border: "2px solid rgb(var(--primary) / .5)" }}>{n}</span><span className="pt-0.5">{children}</span></div>;
 function Feedback({ fb }: { fb?: any }) { const t = useT();
   if (!fb || fb.saved) return null; // saved: answered before the page was reopened
+  if (fb.open) return fb.review ? <div className="mt-2 pxc p-2 text-sm anim-pop bg-info-soft" role="status">{t("Saved. Your teacher will read it.")}</div> : fb.level ? <div className="mt-2 pxc p-2 text-sm anim-pop bg-info-soft" role="status">{t("Not answered yet.")}</div> : null;
   if (fb.uncounted) return <div className="mt-2 pxc p-2 text-sm anim-pop bg-info-soft" role="status"><b>{t("This one doesn't count.")}</b> {t("Only a teacher could judge that answer, so you get another question.")}</div>;
   const tone = fb.review ? "bg-info-soft" : fb.correct ? "bg-success-soft" : "bg-danger-soft";
   return (
     <div className={`mt-2 pxc p-2 text-sm anim-pop ${tone}`} role="status">
       <b>{fb.review ? t("Your teacher will check this one.") : fb.correct ? (fb.spelling ? t("Correct, but check the spelling:") : t("Correct!")) : fb.score > 0 || fb.partly ? t("Partly right.") : t("Not quite.")}</b>
       {fb.correct && fb.spelling && <b> {fb.spelling}</b>}
-      {fb.level && !fb.correct && !fb.review && fb.hint && <span> {t("Hint:")} {t(fb.hint, fb.hint_vars)}</span>}
+      {!fb.correct && !fb.review && fb.hint && <span> {t("Hint:")} {t(fb.hint, fb.hint_vars)}</span>}
       {fb.level && fb.explanation && <div className="mt-1"><b>{t("Explanation:")}</b> {fb.explanation}</div>}
       {!fb.correct && fb.spelling && !fb.level && <div>{t("Check the spelling:")} <b>{fb.spelling}</b></div>}
       {!fb.correct && !fb.review && fb.expected !== undefined && <span> {t("Answer:")} <b>{Array.isArray(fb.expected) ? fb.expected.join(", ") : String(fb.expected === true ? "True" : fb.expected === false ? "False" : fb.expected)}</b></span>}
@@ -230,6 +240,17 @@ export function Short({ n, prompt, v, set, fb, check }: { n: number; prompt: str
   return (
     <div className="mb-6"><Q n={n}>{prompt}</Q>
       <div className="flex gap-2"><input className="input" disabled={!!fb && !fb.level} value={v ?? ""} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check && v) check(); }} />{check && !fb && v && <button className="btn btn-soft" onClick={check}>{t("Check")}</button>}</div>
+      <Feedback fb={fb} /></div>
+  );
+}
+
+/** An open question: the student writes in their own words and the teacher reads it. */
+export function Open({ n, prompt, v, set, fb, check }: { n: number; prompt: string; v?: string; set: (v: string) => void; fb?: any; check?: () => void }) { const t = useT();
+  return (
+    <div className="mb-6"><Q n={n}><span className="whitespace-pre-line">{prompt}</span></Q>
+      <textarea className="input min-h-[7rem]" maxLength={5000} aria-label={t("Your answer to question {n}", { n })} placeholder={t("Write in your own words.")} disabled={!!fb && !fb.level} value={v ?? ""} onChange={(e) => set(e.target.value)} />
+      <p className="mt-1 text-xs text-muted">{t("Your teacher reads this one. There's no automatic mark.")}</p>
+      {check && !fb && !!v?.trim() && <button className="btn btn-soft btn-sm mt-2" onClick={check}>{t("Save my answer")}</button>}
       <Feedback fb={fb} /></div>
   );
 }
@@ -350,7 +371,7 @@ function Crossword({ view, answers, set }: { view: any; answers: Ans; set: (k: s
                 onFocus={() => { if (!c.entries.some((x) => x.id === active)) setActive(c.entries[0].id); }}
                 onClick={() => { if (c.entries.length > 1 && c.entries.some((x) => x.id === active)) setActive(c.entries.find((x) => x.id !== active)!.id); }}
                 onKeyDown={(e) => { if (e.key === "Backspace" && !letter(key)) { e.preventDefault(); next(key, -1); } }}
-                onChange={(e) => { const ch = e.target.value.slice(-1).toUpperCase().replace(/[^A-Z]/, ""); write(key, ch); if (ch) next(key, 1); }}
+                onChange={(e) => { const ch = e.target.value.slice(-1).toUpperCase().normalize("NFD").replace(/[^A-Z]/g, "").slice(0, 1); write(key, ch); if (ch) next(key, 1); }}
                 className="h-full w-full bg-transparent text-center text-base font-semibold uppercase outline-none focus:bg-butter/50" />
             </div>
           );
@@ -403,30 +424,39 @@ const PreviewBanner = ({ id }: { id: string }) => { const t = useT(), from = use
     <Link className="btn btn-soft btn-sm" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link>
   </div>); };
 
-function Result({ s, r, again, preview, id, hwId }: { s: Session; r: any; again: () => void; preview?: boolean; id?: string; hwId?: string | null }) { const t = useT();
-  const p = r.max ? Math.round((r.score / r.max) * 100) : null;
+const PRACTISED = "You saw the answers today, so this one was practice. You can earn more stars from tomorrow.";
+function Result({ s, r, show, busy, again, preview, id, hwId }: { s: Session; r: any; show: () => void; busy: boolean; again: () => void; preview?: boolean; id?: string; hwId?: string | null }) { const t = useT();
+  const p = r.max ? Math.round((r.score / r.max) * 100) : null, unscored = s.type === "flashcards" || p === null;
+  const a = r.answers, shut = a && !a.open;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {preview && id && <PreviewBanner id={id} />}
       <div className="px-card relative overflow-hidden text-center">
         <Cover className="!rounded-none !border-0 h-24"><span /></Cover>
         <div className="px-6 pb-7">
-        <div className="relative -mt-14 mb-2 flex justify-center"><Sticker name={praise(s.type === "flashcards" ? null : p)} size={100} tilt={-4} className="pop-in" /></div>
-        <p className="relative num text-5xl">{s.type === "flashcards" ? t("Done!") : `${p}%`}</p>
-        <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
+        <div className="relative -mt-14 mb-2 flex justify-center"><Sticker name={praise(unscored ? null : p)} size={100} tilt={-4} className="pop-in" /></div>
+        <p className="relative num text-5xl">{unscored ? t("Done!") : `${p}%`}</p>
+        <p className="relative mt-1 font-semibold">{s.type === "flashcards" ? `${r.results.filter((x: any) => x.correct).length} of ${r.results.length} cards known` : unscored ? fmtDuration(r.time_spent_sec) : `${r.score} / ${r.max} · ${fmtDuration(r.time_spent_sec)}`}</p>
         {r.rewards?.length > 0 && <div className="relative mt-3 flex flex-wrap justify-center gap-2">{r.rewards.map((x: string) => <span key={x} className="chip bg-butter-soft text-butter-ink pop-in"><Icon name="star" size={11} />{x}</span>)}</div>}
-        {r.quest && !hwId && <div className="relative mt-3"><Stars n={r.quest.stars} size={30} className="justify-center" /><p className="mt-1 text-sm">{r.quest.next ? r.quest.next.boss ? <b>{t("The boss level is now open.")}</b> : <b>{t("{title} is now open.", { title: r.quest.next.title })}</b>
+        {r.quest && !hwId && <div className="relative mt-3"><Stars n={r.quest.stars} size={30} className="justify-center" /><p className="mt-1 text-sm">{r.practice ? t(PRACTISED) : r.quest.next ? r.quest.next.boss ? <b>{t("The boss level is now open.")}</b> : <b>{t("{title} is now open.", { title: r.quest.next.title })}</b>
           : !r.quest.stars ? t("Score {pct}% to earn a star and open the next stop.", { pct: r.quest.pass_pct }) : r.quest.stars === 3 ? t("Full stars!") : r.quest.stars === 1 ? t("Score {pct}% for 2 stars.", { pct: r.quest.two_pct }) : t("Get every question right for 3 stars.")}</p></div>}
+        {r.practice && (!r.quest || hwId) && <p className="relative mt-2 text-sm">{t(PRACTISED)}</p>}
         {r.already && <p className="relative mt-2 text-sm text-muted">{t("This attempt was already finished.")}</p>}
         {r.locked_count > 0 && <p className="relative mt-2 text-sm">{t(r.locked_count === 1 ? "{n} question in levels you haven't opened yet counted as unanswered. Play again to reach them." : "{n} questions in levels you haven't opened yet counted as unanswered. Play again to reach them.", { n: r.locked_count })}</p>}
         <div className="relative mt-5 flex flex-wrap justify-center gap-2">{hwId ? <Link className="btn btn-primary" to={`/homework/${hwId}`}><Icon name="back" size={14} /> {t("Back to the homework")}</Link> : <button className={`btn ${r.quest ? "btn-soft" : "btn-primary"}`} onClick={again}><Icon name="replay" size={14} /> {t("Play again")}</button>}{preview ? <Link className="btn btn-soft" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link> : <>{r.quest && !hwId ? <Link className="btn btn-primary" to="/activities" state={{ won: r.quest.id, walk: r.quest.first }}><Icon name="map" size={14} /> {t("Back to the map")}</Link> : <Link className="btn btn-soft" to="/activities">{t("More activities")}</Link>}{r.results.some((x: any) => !x.correct && !x.review) && <Link className="btn btn-soft" to="/mistakes">{t("Mistake notebook")}</Link>}</>}</div>
         </div>
       </div>
+      {shut && <div className="px-card flex flex-wrap items-center gap-3 p-4 sm:p-5">
+        <p className="min-w-[14rem] flex-1 text-sm">{a.can ? <><b>{t("Want another go first?")}</b> {t("Play again to earn more stars. If you open the answers now, you can earn more stars from tomorrow.")}</>
+          : a.why === "homework" ? <><b>{t("You can still do this homework again.")}</b> {t("The answers open after your last try.")}</>
+          : <><b>{t("Have another go.")}</b> {t(a.tries_left === 1 ? "The answers open when you score {pct}%, or after 1 more try." : "The answers open when you score {pct}%, or after {n} more tries.", { pct: a.pass_pct, n: a.tries_left })}</>}</p>
+        {a.can && <button className="btn btn-soft" disabled={busy} onClick={show}><Icon name="eye" size={14} /> {t("See the answers")}</button>}
+      </div>}
       {s.type !== "flashcards" && (
         <ul className="space-y-2">{r.results.map((x: any, i: number) => (
-          <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
+          <li key={x.id} className={`card border-l-4 p-3 text-sm ${x.open ? "border-info" : x.review ? "border-info" : x.correct ? "border-success" : x.score > 0 ? "border-warn" : "border-danger"}`}>
             <div className="font-semibold">{i + 1}. {x.question ?? ""}</div>
-            <div className="flex flex-wrap items-center gap-1.5">{x.review ? t("Your teacher will check this.") : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />{t("Correct")}</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />{t("Not quite.")}</span> {x.expected !== undefined && <>{t("Answer:")} <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}</>}</div>
+            <div className="flex flex-wrap items-center gap-1.5">{x.open ? <>{t(x.review ? "Your teacher will read this one." : "Not answered.")}{x.expected && <> {t("A good answer:")} <b>{x.expected}</b></>}</> : x.review ? t("Your teacher will check this.") : x.correct ? <span className="inline-flex items-center gap-1 text-success-ink"><Icon name="check" size={12} />{t("Correct")}</span> : <><span className="inline-flex items-center gap-1 text-danger-ink"><Icon name="close" size={11} />{t("Not quite.")}</span> {x.expected !== undefined && <>{t("Answer:")} <b>{Array.isArray(x.expected) ? x.expected.map((e: any) => typeof e === "object" ? `${e.name}: ${e.members.join(", ")}` : e).join(s.type === "ordering" ? " → " : ", ") : String(x.expected)}</b></>}{x.hint && <span>{t("Hint:")} {t(x.hint, x.hint_vars)}</span>}</>}</div>
             {x.spelling && <div>{x.correct ? t("Correct, but check the spelling:") : t("Check the spelling:")} <b>{x.spelling}</b></div>}
             {x.feedback && !x.review && <div className="text-muted">{x.feedback}</div>}
           </li>))}</ul>

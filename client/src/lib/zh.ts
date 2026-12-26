@@ -7,6 +7,7 @@ import { ZH_COMMON } from "./zh-common";
 import { ZH_STUDENT } from "./zh-student";
 import { ZH_TEACHER } from "./zh-teacher";
 import { ZH_ERRORS } from "./zh-errors";
+import { ZH_RESULTS } from "./zh-results";
 import { ZH_TOURS } from "./zh-tours";
 import { ZH_HOME } from "./zh-home";
 import { ZH_PAYMENTS } from "./zh-payments";
@@ -228,4 +229,4 @@ const BASE: Record<string, string> = {
   "Some lessons need a look. Review them in the timetable:": "部分课程需要查看。请在课表中检查：",
 };
 
-export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_VIDEOS, ...ZH_LANDING, ...ZH_HOME, ...ZH_PAYMENTS, ...ZH_SAMPLE, ...ZH_OFFICE, ...ZH_HOMEWORK, ...ZH_QUEST, ...ZH_LIBRARY };
+export const ZH: Record<string, string> = { ...ZH_ERRORS, ...ZH_COMMON, ...ZH_STUDENT, ...ZH_TEACHER, ...ZH_ACTIVITIES, ...ZH_ADMIN, ...ZH_TOURS, ...ZH_CATALOG, ...BASE, ...ZH_TUTORING, ...ZH_VIDEOS, ...ZH_LANDING, ...ZH_HOME, ...ZH_PAYMENTS, ...ZH_SAMPLE, ...ZH_OFFICE, ...ZH_HOMEWORK, ...ZH_QUEST, ...ZH_LIBRARY, ...ZH_RESULTS };

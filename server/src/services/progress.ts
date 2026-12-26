@@ -54,7 +54,7 @@ export async function classStudentTopics(classId: string, studentIds: string[]):
     T.length ? all<any>(`SELECT s.student_id, a.topic_id, AVG(s.score * 100.0 / NULLIF(s.max_score,0)) p FROM submissions s JOIN assignments a ON a.id = s.assignment_id
       WHERE s.student_id IN (${inList(S)}) AND a.topic_id IN (${inList(T)}) AND s.status='released' GROUP BY s.student_id, a.topic_id`, [...S, ...T]) : Promise.resolve([]),
     T.length ? all<any>(`SELECT b.student_id, b.topic_id, AVG(b.best) p FROM (SELECT t.student_id, x.topic_id, MAX(t.score * 100.0 / NULLIF(t.max_score,0)) best FROM activity_attempts t JOIN activities x ON x.id=t.activity_id
-      WHERE t.student_id IN (${inList(S)}) AND x.topic_id IN (${inList(T)}) AND t.finished_at IS NOT NULL AND t.max_score > 0 GROUP BY t.student_id, x.topic_id, t.activity_id) b GROUP BY b.student_id, b.topic_id`, [...S, ...T]) : Promise.resolve([]),
+      WHERE t.student_id IN (${inList(S)}) AND x.topic_id IN (${inList(T)}) AND t.finished_at IS NOT NULL AND t.counts=1 AND t.max_score > 0 GROUP BY t.student_id, x.topic_id, t.activity_id) b GROUP BY b.student_id, b.topic_id`, [...S, ...T]) : Promise.resolve([]),
   ]);
   // Catching up: the student opened a material from the missed lesson or the topic afterwards.
   const pastDue = asg.filter((a) => a.due_at < now);

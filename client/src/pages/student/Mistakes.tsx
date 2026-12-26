@@ -36,6 +36,7 @@ function MistakeCard({ m }: { m: any }) { const t = useT();
       <p className="font-semibold leading-snug">{m.question}</p>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
         {m.my_answer && <p className="pxc bg-danger-soft/70 px-2.5 py-1.5 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-danger-ink">{t("You wrote")}</span>{m.my_answer}</p>}
+        {m.tomorrow && <p className="pxc bg-info-soft px-2.5 py-1.5 text-sm">{t("The answer shows here tomorrow, or once you open the answers after the game.")}</p>}
         {m.correct_answer && <p className="pxc bg-success-soft px-2.5 py-1.5 text-sm"><span className="block text-xs font-semibold uppercase tracking-wide text-success-ink">{t("Answer")}</span>{m.correct_answer}</p>}
       </div>
       {m.explanation && <p className="mt-2 text-sm text-muted">{m.explanation}</p>}
@@ -68,7 +69,7 @@ function Review(
           <div className="card-flat p-5"><p className="text-lg font-medium leading-relaxed">{cur.question}</p></div>
           {!show ? <button className="btn btn-primary mt-4" onClick={() => setShow(true)}>{t("Show answer")}</button> : (
             <div className="mt-3">
-              <div className="pxc bg-success-soft p-4 anim-rise"><b>{cur.correct_answer ?? t("No answer recorded. Check with your teacher.")}</b>{cur.explanation && <p className="text-sm">{cur.explanation}</p>}{cur.note && <p className="mt-1 flex items-center gap-1.5 text-sm"><Icon name="pencil" size={12} label="My note" />{cur.note}</p>}</div>
+              <div className="pxc bg-success-soft p-4 anim-rise"><b>{cur.correct_answer ?? (cur.tomorrow ? t("The answer shows here tomorrow, or once you open the answers after the game.") : t("No answer recorded. Check with your teacher."))}</b>{cur.explanation && <p className="text-sm">{cur.explanation}</p>}{cur.note && <p className="mt-1 flex items-center gap-1.5 text-sm"><Icon name="pencil" size={12} label="My note" />{cur.note}</p>}</div>
               <p className="mt-4 text-sm font-semibold">{t("How well did you remember it?")}</p>
               <div className="mt-2 grid grid-cols-4 gap-2">{[["again", "Forgot", "btn-danger"], ["hard", "Hard", "btn-soft"], ["good", "Good", "btn-soft"], ["easy", "Easy", "btn-success"]].map(([g, l, c]) => <button key={g} className={`btn ${c}`} onClick={() => grade(g)}>{l}</button>)}</div>
             </div>

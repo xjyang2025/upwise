@@ -174,7 +174,7 @@ export async function settleActivity(activityId: string, sid: string) {
 export const workStartedFor = async (activityId: string, sid: string) => (await one<any>("SELECT MAX(w.started_at) t FROM work_sessions w JOIN assignments a ON a.id=w.assignment_id WHERE a.activity_id=? AND w.student_id=? AND w.status='active'", [activityId, sid]))?.t as string | null;
 
 /** A finished activity counts for a homework: on its own it is the hand-in; in a mixed homework it fills in its part. */
-export async function recordActivity(a: any, sid: string, r: { score: number; max: number; review: boolean; answers: unknown }, mayStart: () => Promise<boolean>) {
+export async function recordActivity(a: any, sid: string, r: { score: number; max: number; review: boolean; answers: unknown; attempt_id: string }, mayStart: () => Promise<boolean>) {
   const timed = !!timeLimit(a);
   const w = await activeRow(a.id, sid);
   if (timed && !w) return; // played for practice, without starting the clock
@@ -183,7 +183,7 @@ export async function recordActivity(a: any, sid: string, r: { score: number; ma
     await tx(async () => {
       const d = await draftFor(a.id, sid), ps = partScores(d);
       if (ps.activity_auto) return; // the first finished try counts: the answers have been shown since
-      await run("UPDATE submissions SET part_scores_json=?, updated_at=? WHERE id=?", [JSON.stringify({ ...ps, activity_auto: { score: r.score, max: r.max, ...(r.review ? { review: true } : {}) } }), nowIso(), d.id]);
+      await run("UPDATE submissions SET part_scores_json=?, updated_at=? WHERE id=?", [JSON.stringify({ ...ps, activity_auto: { score: r.score, max: r.max, attempt_id: r.attempt_id, ...(r.review ? { review: true } : {}) } }), nowIso(), d.id]);
     });
     return;
   }

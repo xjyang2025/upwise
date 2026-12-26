@@ -6,7 +6,7 @@ import { h, parse, zDate } from "../lib/http.js";
 import { config } from "../lib/config.js";
 import { all, insert, one, run, tx, lock } from "../lib/db.js";
 import { requireRole } from "../lib/auth.js";
-import { badRequest, conflict, notFound, nowIso, parseJson, uid, addDays, mapAsync, flatMapAsync } from "../lib/util.js";
+import { badRequest, conflict, notFound, nowIso, parseJson, uid, addDays, dayKey, mapAsync, flatMapAsync } from "../lib/util.js";
 import { studentClassIds, isRecipient } from "../lib/access.js";
 import { getSettings } from "../lib/settings.js";
 import { ACHIEVEMENTS, claimMission, ensureStats, grant, ledger, levelForXp, missions, spend, touchStreak, bump, xpForLevel, today, checkAchievements } from "../services/rewards.js";
@@ -157,8 +157,12 @@ student.get("/planner/suggestions", h(async (req) => {
 student.get("/mistakes", h(async (req) => {
   const q = parse(z.object({ filter: z.enum(["due", "all", "mastered"]).default("all"), course_id: z.string().optional() }), req.query);
   const where = q.filter === "due" ? "AND m.mastered=0 AND m.due_at <= ?" : q.filter === "mastered" ? "AND m.mastered=1" : "AND m.mastered=0";
-  return await all<any>(`SELECT m.*, c.name course_name, c.colour, t.title topic_title FROM mistakes m LEFT JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id
+  const list = await all<any>(`SELECT m.*, c.name course_name, c.colour, t.title topic_title FROM mistakes m LEFT JOIN courses c ON c.id=m.course_id LEFT JOIN topics t ON t.id=m.topic_id
     WHERE m.student_id=? ${where} ${q.course_id ? "AND m.course_id=?" : ""} ORDER BY m.due_at LIMIT 300`, [req.user!.id, ...(q.filter === "due" ? [nowIso()] : []), ...(q.course_id ? [q.course_id] : [])]);
+  // A game played today keeps its answers closed until the student opens them, so the notebook doesn't show them either. They're here tomorrow.
+  const day = (at: string | null) => !!at && dayKey(new Date(at), config.timezone) === today();
+  const shut = new Set((await all<any>("SELECT activity_id, MAX(finished_at) played, MAX(answers_seen_at) seen FROM activity_attempts WHERE student_id=? AND finished_at IS NOT NULL GROUP BY activity_id", [req.user!.id])).filter((r) => day(r.played) && !day(r.seen)).map((r) => r.activity_id));
+  return list.map((m) => (m.source_type === "activity" && shut.has(m.source_id) ? { ...m, correct_answer: null, explanation: null, tomorrow: true } : m));
 }));
 student.post("/mistakes", h(async (req) => {
   const b = parse(z.object({ question: z.string().trim().min(2).max(2000), correct_answer: z.string().max(2000).nullable().optional(), my_answer: z.string().max(2000).nullable().optional(), note: z.string().max(2000).nullable().optional(), course_id: z.string().nullable().optional() }), req.body);

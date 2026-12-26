@@ -4,7 +4,8 @@ export interface CwEntry extends CwInput { row: number; col: number; dir: "acros
 export interface Crossword { rows: number; cols: number; entries: CwEntry[]; dropped: CwInput[] }
 
 const N = 40;
-export const cwAnswer = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, "");
+/** Letters only, without accents: "école" fills in as ECOLE. */
+export const cwAnswer = (s: string) => s.toUpperCase().replace(/Œ/g, "OE").replace(/Æ/g, "AE").normalize("NFD").replace(/[^A-Z]/g, "");
 
 export function layoutCrossword(words: CwInput[], maxWords = 14): Crossword {
   const list = words.map((w) => ({ ...w, answer: cwAnswer(w.answer) })).filter((w) => w.answer.length >= 3 && w.answer.length <= 15)

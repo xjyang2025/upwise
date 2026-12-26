@@ -76,6 +76,8 @@ export function sectionMeta(type: string, content: any, passed: string[]) {
 /** Score one level of an attempt. */
 export function scoreSection(type: string, content: any, sectionId: string, answers: Record<string, any>) {
   const items = content.items.filter((i: any) => i.section === sectionId);
-  const r = scoreAttempt(type, { ...content, items }, answers);
+  const r = scoreAttempt(type, { ...content, items }, answers, content.items);
+  // A level of only open questions has nothing to score: answering them all passes it.
+  if (!r.max && r.open) return { score: r.score, max: r.max, pct: Math.round((r.results.filter((x) => x.correct).length / items.length) * 100) };
   return { score: r.score, max: r.max, pct: r.max ? Math.round((r.score / r.max) * 100) : 0 };
 }

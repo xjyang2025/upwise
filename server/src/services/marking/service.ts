@@ -165,6 +165,8 @@ export async function processSubmission(submissionId: string, ex: any) {
   }
   const items = a.kind !== "mixed" || hasPart(a, "questions") ? await keyItems(a.answer_key_id) : [];
   const answersOf = (it: any) => it.qtype === "short" ? [it.answer ?? "", ...(it.alternatives ?? [])].filter((x: string) => x.trim()) : [];
+  const context = items.map((i: any) => `${i.prompt ?? ""} ${answersOf(i).join(" ")}`).join(" ");
+  for (const it of items) it.context = context;
   for (const it of items) it.siblings = items.filter((o: any) => o.id !== it.id).flatMap(answersOf);
   const typed = parseJson<Record<string, any>>(s.answers_json, {});
   const fromFile = ex && !ex.failed ? readStudentAnswers(ex.pages) : null;

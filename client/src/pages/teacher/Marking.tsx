@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { fmtDateTime, fmtDuration, relTime } from "../../lib/format";
 import { Chip, Field, Icon, Modal, PageHeader, PxDots, Query, Section, StatusChip, useToast } from "../../components/ui";
 import { FilePreview } from "../common/MaterialView";
+import { AnswerSheet } from "../../components/AnswerSheet";
 import { useT } from "../../lib/i18n";
 
 const VERDICT: Record<string, [string, string]> = { correct: ["Correct", "success"], incorrect: ["Incorrect", "danger"], partial: ["Partly right", "warn"], blank: ["Blank", "muted"], uncertain: ["Unsure — check", "warn"], subjective: ["Needs your judgement", "lilac"], manual: ["Teacher marks", "lilac"], unreadable: ["Couldn't read", "warn"] };
@@ -56,6 +57,7 @@ function MarkingView({ s }: { s: any }) { const t = useT();
               <ul className="space-y-3">{s.results.map((r: any) => <AnswerRow key={r.id} r={r} released={released} withReason={withReason} onSaved={refresh} />)}</ul>
             </Section>
           )}
+          {s.activity && <Section icon="puzzle" tone="lilac" title="Answers in the activity" action={<Link className="btn btn-ghost btn-sm" to={`/teach/activities/${s.activity.id}`}>{t("Open the activity")}</Link>}><AnswerSheet rows={s.activity.rows} /></Section>}
           {s.text_html && !essayMode && <EssayPanel s={s} onQuote={setQuote} active={active} onPick={setActive} />}
           {s.parts ? <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))]">{hand.map((p: any) => <GradePanel key={`${s.id}-${p.type}`} s={s} part={p} released={released} withReason={withReason} onSaved={refresh} />)}</div> : !isQuestions && <GradePanel s={s} released={released} withReason={withReason} onSaved={refresh} />}
           {s.text_html && <CommentsPanel s={s} quote={quote} setQuote={setQuote} active={active} onPick={setActive} onSaved={refresh} />}

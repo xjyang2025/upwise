@@ -38,6 +38,7 @@ export function itemProblems(kind: string, i: any): string[] {
       if (!(i.answers ?? []).some(filled)) p.push(tr("Add the accepted answer."));
       break;
     case "short": if (!filled(i.prompt)) p.push(tr("The question is empty.")); if (!filled(i.answer)) p.push(tr("The answer is empty.")); break;
+    case "open": if (!filled(i.prompt)) p.push(tr("The question is empty.")); break;
     case "flashcards": if (!filled(i.front) || !filled(i.back)) p.push(tr("Fill in the front and the back.")); break;
     case "matching": if (!filled(i.left) || !filled(i.right)) p.push(tr("Fill in both sides.")); break;
     case "ordering": if (!filled(i.prompt)) p.push(tr("The title is empty.")); if ((i.steps ?? []).filter(filled).length < 2) p.push(tr("Add at least two steps.")); break;
@@ -47,6 +48,13 @@ export function itemProblems(kind: string, i: any): string[] {
   }
   return p;
 }
+
+/** Positions of the multiple-choice questions whose right option is the longest one (mirrors longestIsRight on the server). */
+export const longestIsRight = (kindOf: (it: any) => string, items: any[]): number[] => items.map((i, n) => {
+  if (kindOf(i) !== "mcq" || isMulti(i) || (i.options?.length ?? 0) < 3) return -1;
+  const len = (o: any) => String(o.text ?? "").trim().length, right = i.options.find((o: any) => o.id === i.correct?.[0]);
+  return right && i.options.every((o: any) => o === right || len(o) < len(right)) ? n : -1;
+}).filter((n) => n >= 0);
 
 /** One line for a collapsed question. */
 export function itemSummary(kind: string, i: any): string {
