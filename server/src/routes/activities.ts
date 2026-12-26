@@ -228,6 +228,7 @@ activities.post("/activities/:id/regenerate", staff, h(async (req) => {
 activities.post("/activities/publish", staff, h(async (req) => {
   const b = parse(z.object({ ids: z.array(z.string()).min(1).max(200), classes: z.array(z.object({ class_id: z.string(), due_at: zDate.nullable().optional() })).min(1).max(50), notify: z.boolean().optional() }), req.body);
   const ids = Array.from(new Set(b.ids)), marks = (xs: unknown[]) => xs.map(() => "?").join(",");
+  const names = (xs: any[]) => xs.slice(0, 3).map((x) => x.title).join(", ") + (xs.length > 3 ? ` and ${xs.length - 3} more` : "");
   const found = new Map((await all<any>(`SELECT * FROM activities WHERE id IN (${marks(ids)})`, ids)).map((x) => [x.id, x]));
   const list = ids.map((id) => found.get(id));
   if (list.some((x) => !x)) throw notFound("Activity not found.");
@@ -235,8 +236,8 @@ activities.post("/activities/publish", staff, h(async (req) => {
   if (list.some((x) => x.course_id !== course)) throw badRequest("Publish activities from one course at a time.");
   if (!await teachesCourse(req.user!, course)) throw notFound("Activity not found.");
   const wrong = list.filter((x) => !["draft", "published"].includes(x.status)), empty = list.filter((x) => !parseJson<any>(x.content_json, { items: [] }).items?.length);
-  if (wrong.length) throw badRequest(`These can't be published yet: ${wrong.map((x) => x.title).join(", ")}`);
-  if (empty.length) throw badRequest(`These have no questions yet: ${empty.map((x) => x.title).join(", ")}`);
+  if (wrong.length) throw badRequest(`These can't be published yet: ${names(wrong)}`);
+  if (empty.length) throw badRequest(`These have no questions yet: ${names(empty)}`);
   const classes = Array.from(new Map(b.classes.map((c) => [c.class_id, c])).values());
   for (const c of classes) { const k = await one<any>("SELECT course_id FROM classes WHERE id=?", [c.class_id]); if (!k || k.course_id !== course || !await teachesClass(req.user!, c.class_id)) throw badRequest("Choose classes from this course that you teach."); }
   // Only what a class didn't have yet is news. A deadline already set stays unless a new one was sent.
@@ -259,7 +260,7 @@ activities.post("/activities/publish", staff, h(async (req) => {
     const batch = uid("b_");
     for (const [sid, m] of news) { const xs = [...m.values()], x = xs[0];
       if (xs.length === 1 ? await notify(sid, "activity", `New activity: ${x.title}`, labelOf(x.type, videoOn(x.type, parseJson(x.content_json, {}))), `/play/${x.id}`, `act:${x.id}`)
-        : await notify(sid, "activity", `${xs.length} new activities`, xs.slice(0, 3).map((y) => y.title).join(", ") + (xs.length > 3 ? ` and ${xs.length - 3} more` : ""), "/activities", `acts:${batch}`)) told++; }
+        : await notify(sid, "activity", `${xs.length} new activities`, names(xs), "/activities", `acts:${batch}`)) told++; }
   }
   await audit(req, "activity.publish_many", "course", course, { count: ids.length, classes: classes.map((c) => c.class_id), notify: b.notify !== false });
   return { published: ids.length, added: [...fresh.values()].reduce((n, xs) => n + xs.length, 0), told };

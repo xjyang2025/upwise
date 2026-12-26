@@ -7,8 +7,8 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **166 / 166 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **77 pass, 1 skipped** because it needs an AI key (about 4 min) |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **170 / 170 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **80 pass, 1 skipped** because it needs an AI key (about 4 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -48,6 +48,8 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - Concept analysis finds definitions, step sequences and headed lists.
 - A document's title line is not treated as a definition.
 - Quest map: a stage opens with its first lesson, a star opens the next stop, and the server refuses a locked activity. Played activities, homework and deadlines never lock. A boss level deals one question at a time without its answer, pays once, and costs nothing to lose. Other tutors can't change the map.
+- Named maps keep their own rules, moving a topic changes no stars, and deleting a map returns its topics. This week's stop follows the timetable, also with no lesson, a cancelled lesson or a lesson without a topic. The tutor's preview matches what the student gets.
+- Publishing several activities is all or none, keeps the order sent, and sends each student one alert for what is new to them.
 - All 11 activity types generate and score. Perfect answers score full marks and empty answers score zero.
 - Matching and ordering games do not reveal answers through item ids. Answers use per-attempt opaque tokens.
 - When the material is too thin, generation gives a clear error instead of inventing content.

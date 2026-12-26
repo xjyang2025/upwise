@@ -396,9 +396,10 @@ function WordSearch({ view, found, set }: { view: any; found: Record<string, [nu
   );
 }
 
-const PreviewBanner = ({ id }: { id: string }) => { const t = useT(); return (
+const PreviewBanner = ({ id }: { id: string }) => { const t = useT(), from = useSearchParams()[0].get("map"); return (
   <div className="mb-4 flex flex-wrap items-center gap-2 pxc border-2 border-info bg-info-soft p-3 text-sm" role="note">
     <Icon name="eye" size={16} /><span className="flex-1"><b>{t("Student preview.")}</b> {t("This is exactly what students see. Answers are checked, but nothing is saved and no rewards are given.")}</span>
+    {from && <Link className="btn btn-soft btn-sm" to={`/teach/quest-map/preview?${from}`}><Icon name="map" size={14} />{t("Back to the map")}</Link>}
     <Link className="btn btn-soft btn-sm" to={`/teach/activities/${id}`}>{t("Back to editing")}</Link>
   </div>); };
 

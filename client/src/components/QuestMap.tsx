@@ -6,6 +6,8 @@ import { Sticker, type StickerName } from "./Scenery";
 import { useT } from "../lib/i18n";
 
 export interface Stop { id: string; boss: boolean; title: string | null; type: string | null; label: string | null; stars: number; open: boolean; played: number; best: number | null }
+/** The one stop to play now, worked out from the timetable. */
+export interface Week { class_id: string; course_name: string; class_name: string; map_id: string; stage: string; stage_title: string | null; stop: Stop; lesson: { id: string; title: string; starts_at: string }; when: "week" | "last" | "next"; linked: boolean; opens_at: string | null }
 export interface Stage { key: string; title: string | null; open: boolean; stops: Stop[]; hidden: Stop[]; next: string | null }
 export const GAME_ICON: Record<string, string> = { mcq: "target", truefalse: "check", fill: "edit", short: "note", flashcards: "cards", matching: "link", ordering: "flag", categorise: "puzzle", crossword: "puzzle", wordsearch: "search", practice: "medal", video: "video" };
 /** The boss is another pet: the tuxedo cat, or the grey one for a student whose own pet is the tuxedo. */
@@ -62,7 +64,7 @@ export function MapStage({ stage, tone, selected, onPick, pet, walkFrom }: { sta
     : [["bluebells", 66, 80 + g * 1.5, H * 0.1], ["daisies", 58, 80 + g * 0.05, H - 76], ...(n > 4 && g > 150 ? [["violet", 58, 80 + g * 3.5, H * 0.12], ["cactus", 58, 80 + g * 2.02, H - 62]] as [StickerName, number, number, number][] : [])];
   const spot = pts[Math.min(at, n - 1)], big = !!stops[at]?.boss;
   return (
-    <div ref={box} className="quest-land" style={{ height: H, ["--t" as any]: `var(--${tone})`, ["--t-soft" as any]: `var(--${tone}-soft)` }}>
+    <div ref={box} className="quest-land" data-tall={H > 420 || undefined} style={{ height: H, ["--t" as any]: `var(--${tone})`, ["--t-soft" as any]: `var(--${tone}-soft)` }}>
       {W > 0 && <>
         <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
           <path className="quest-hill a" d={hill(H * 0.3, 34)} /><path className="quest-hill b" d={hill(H * 0.56, -30)} /><path className="quest-hill c" d={hill(H * 0.83, 22)} />
