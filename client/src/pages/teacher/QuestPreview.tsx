@@ -17,7 +17,7 @@ export default function TQuestPreview() { const t = useT();
       <PageHeader back={back} title="Quest map preview" sub={tutor.data && (tutor.data.course_name === tutor.data.class_name ? tutor.data.class_name : `${tutor.data.course_name} · ${tutor.data.class_name}`)}
         actions={<label className="flex items-center gap-2 font-semibold">{t("View as")}<select className="input w-auto max-w-[16rem] truncate" value={as} onChange={(e) => put({ as: e.target.value || null, map: null, stage: null })}><option value="">{t("A new student")}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>} />
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-info-soft px-4 py-3" role="note"><Icon name="eye" size={17} /><span className="min-w-0 flex-1"><b>{t("Student preview.")}</b> {who ? t("This is what {name} sees now. Nothing you do here is saved.", { name: who.name }) : t("This is what someone who has just joined sees. Nothing you do here is saved.")}</span></div>
-      <Query q={q}>{(d) => d.maps.some((m) => m.stages.some((s) => s.stops.length || s.hidden.length)) ? <><WeekStops d={d} preview={sp.toString()} /><QuestMap key={as} d={d} sp={sp} put={put} preview={sp.toString()} /></>
+      <Query q={q}>{(d) => d.maps.some((m) => m.stages.some((s) => s.stops.length)) ? <><WeekStops d={d} preview={sp.toString()} /><QuestMap key={as} d={d} sp={sp} put={put} preview={sp.toString()} /></>
         : <Window title="Quest map" icon="map" bar="lilac-soft"><Empty title="No stops yet" icon="puzzle" action={<Link className="btn btn-primary" to={back}>{t("Back to the map")}</Link>}>{t("Publish a game to this class and it becomes the first stop.")}</Empty></Window>}</Query>
     </div>
   );

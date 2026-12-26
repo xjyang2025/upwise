@@ -21,11 +21,13 @@ interface StageBase { key: string; path: string; title: string | null; open: boo
 export interface MapBase { class_id: string; class_name: string; course_id: string; course_name: string; colour: string; settings: MapSettings; stages: StageBase[]; free: Set<string>; homework: { activity: string; students: string[] | null }[] }
 
 const inList = (xs: unknown[]) => xs.map(() => "?").join(",") || "''";
-export const twoStarPct = (pass: number) => Math.min(99, Math.max(80, pass + 10));
+/** 80%, because a 5-question game can score nothing between 80% and 100%. */
+export const TWO_STARS = 80;
 /** 1 star opens the next stop. Three stars need every question right. */
-export const starsFor = (pct: number, pass: number) => (pct >= 100 ? 3 : pct >= twoStarPct(pass) ? 2 : pct >= pass ? 1 : 0);
+export const starsFor = (pct: number, pass: number) => (pct >= 100 ? 3 : pct >= TWO_STARS ? 2 : pct >= pass ? 1 : 0);
 
-const rules = (r: any) => ({ pass_pct: Number(r?.pass_pct ?? 60), boss: r ? !!Number(r.boss) : true, any_order: !!Number(r?.any_order ?? 0) });
+const rules = (r: any) => ({ pass_pct: Math.min(60, Number(r?.pass_pct ?? 60)), // some maps were saved at 80, which is now the second star
+  boss: r ? !!Number(r.boss) : true, any_order: !!Number(r?.any_order ?? 0) });
 export async function mapSettings(classId: string): Promise<MapSettings> {
   const [r, more, at] = await Promise.all([one<any>("SELECT * FROM quest_maps WHERE class_id=?", [classId]),
     all<any>("SELECT * FROM quest_paths WHERE class_id=? ORDER BY created_at, id", [classId]), all<any>("SELECT stage, path_id FROM quest_path_stages WHERE class_id=?", [classId])]);
@@ -172,7 +174,7 @@ export interface StudentMap { class_id: string; class_name: string; course_id: s
 export async function classMaps(base: MapBase, studentId: string): Promise<{ maps: StudentMap[]; week: Week | null }> {
   const stages = (await studentMaps(base, [studentId])).get(studentId)!;
   const maps = base.settings.paths.map((p): StudentMap => ({ class_id: base.class_id, class_name: base.class_name, course_id: base.course_id, course_name: base.course_name, colour: base.colour, map_id: p.id, name: p.name,
-    settings: { pass_pct: p.pass_pct, two_pct: twoStarPct(p.pass_pct), any_order: p.any_order }, stages: stages.filter((s) => s.path === p.id) }));
+    settings: { pass_pct: p.pass_pct, two_pct: TWO_STARS, any_order: p.any_order }, stages: stages.filter((s) => s.path === p.id) }));
   return { maps: maps.filter((m, k) => !k || m.stages.length), week: await weekStop(base, stages) };
 }
 export async function mapsFor(studentId: string) {
@@ -199,7 +201,7 @@ export async function stopFor(activityId: string, studentId: string) {
     const b = await mapBase(class_id);
     for (const stage of b ? (await studentMaps(b, [studentId])).get(studentId)! : []) {
       const stop = [...stage.stops, ...stage.hidden].find((p) => p.id === activityId);
-      if (stop && (!found || (stop.open && !found.stop.open))) { const pass = pathOf(b!.settings, stage.key).pass_pct; found = { stop, stage, pass_pct: pass, two_pct: twoStarPct(pass) }; };
+      if (stop && (!found || (stop.open && !found.stop.open))) { const pass = pathOf(b!.settings, stage.key).pass_pct; found = { stop, stage, pass_pct: pass, two_pct: TWO_STARS }; };
     }
   }
   return found;

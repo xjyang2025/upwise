@@ -30,8 +30,9 @@ function Editor({ d, wanted, map, pick }: { d: any; wanted: string | null; map: 
   const key = ["quest-map", d.class_id], whole: any[] = d.stages, maps: any[] = d.maps, name = (s: any) => s.title ?? t("Other games");
   // The map asked for, or the one the stage asked for is on, or the first with games.
   const rule = maps.find((m) => m.id === map) ?? maps.find((m) => whole.some((s) => s.key === wanted && s.path === m.id)) ?? maps.find((m) => whole.some((s) => s.path === m.id && s.games.length)) ?? maps[0], mapName = (m: any) => m.name ?? t("Main map");
-  const stages = whole.filter((s) => s.path === rule.id);
-  const st = stages.find((s) => s.key === wanted) ?? [...stages].reverse().find((s) => s.open && s.games.length) ?? stages.find((s) => s.games.length) ?? stages[0];
+  // A topic is a stage once it has a game; the empty ones are only listed when choosing a map's topics.
+  const topics = whole.filter((s) => s.path === rule.id), stages = topics.filter((s) => s.games.length), shown = stages.filter((s) => s.games.some((g: any) => !g.hidden) && s.key !== "other");
+  const st = stages.find((s) => s.key === wanted) ?? [...stages].reverse().find((s) => s.open) ?? stages[0];
   // Shown at once and saved behind it; a refused change snaps back to what the server has.
   const save = async (next: any, body: any) => {
     setBusy(true); qc.setQueryData(key, next);
@@ -52,16 +53,15 @@ function Editor({ d, wanted, map, pick }: { d: any; wanted: string | null; map: 
     {maps.length > 1 && <Tabs tabs={maps.map((m) => [m.id, mapName(m)] as [string, string])} value={rule.id} onChange={(v) => pick("", v)} />}
     {(maps.length > 1 || rule.name) && <button className="btn btn-ghost btn-sm" onClick={() => setForm(rule)}><Icon name="edit" size={14} />{t("Edit this map")}</button>}
     <button className="btn btn-soft btn-sm" onClick={() => setForm({})}><Icon name="plus" size={14} />{t("New map")}</button></div>;
-  if (!st) return <>{bar}<Window title="Quest map" icon="map" bar="lilac-soft">{whole.length ? <Empty title="No topics on this map" icon="map">{t("Every topic is on another map. Edit a map to bring one back here.")}</Empty>
+  if (!st) return <>{bar}<Window title="Quest map" icon="map" bar="lilac-soft">{whole.length && !topics.length ? <Empty title="No topics on this map" icon="map">{t("Every topic is on another map. Edit a map to bring one back here.")}</Empty>
     : <Empty title="No stops yet" icon="puzzle" action={<button className="btn btn-primary" onClick={() => setAdd(true)}>{t("Add games")}</button>}>{t("Publish a game to this class and it becomes the first stop.")}</Empty>}</Window>{extras}</>;
-  const i = stages.indexOf(st); let n = 0;
+  const i = shown.includes(st) ? shown.indexOf(st) : shown.length; let n = 0;
   return (<>
     {bar}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-      <Window tour="quest-stops" title={name(st)} icon="map" bar={stageTone(i)} actions={stages.length > 1 && <select className="input h-9 w-auto max-w-full truncate !py-0" aria-label={t("Stage")} value={st.key} onChange={(e) => pick(e.target.value)}>{stages.map((s, k) => <option key={s.key} value={s.key}>{s.key === "other" ? t("Other games") : `${k + 1}. ${s.title}`} ({s.games.length})</option>)}</select>}>
+      <Window tour="quest-stops" title={name(st)} icon="map" bar={stageTone(i)} actions={stages.length > 1 && <select className="input h-9 w-auto max-w-full truncate !py-0" aria-label={t("Stage")} value={st.key} onChange={(e) => pick(e.target.value)}>{stages.map((s) => <option key={s.key} value={s.key}>{shown.includes(s) ? `${shown.indexOf(s) + 1}. ${s.title}` : name(s)} ({s.games.length})</option>)}</select>}>
         {!st.open && <p className="mb-2 flex items-center gap-2 text-sm text-muted"><Icon name="lock" size={14} />{t("Students see this stage once its first lesson has started.")}</p>}
-        {!st.games.length ? <Empty compact title="No games in this stage yet" icon="puzzle" action={<button className="btn btn-soft" onClick={() => setAdd(true)}>{t("Add games")}</button>}>{t("Publish a game for this topic to this class and it appears here.")}</Empty> : <>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{t("Students meet these games in this order. Drag to change it.")}</p><button className="btn btn-soft btn-sm" onClick={() => setAdd(true)}><Icon name="plus" size={14} />{t("Add games")}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{t("Students meet these games in this order. Drag to change it.")}</p><button className="btn btn-soft btn-sm" onClick={() => setAdd(true)}><Icon name="plus" size={14} />{t("Add games")}</button></div>
           <ol ref={list} className={`quest-list ${drag.dragging ? "is-dragging" : ""}`}>{st.games.map((g: any, k: number) => (
             <li key={g.id} data-game={g.id} data-drag {...drag.row(k)}>{st.games.length > 1 && <span className="quest-grip -mr-1 grid h-11 w-8 shrink-0 place-items-center text-muted" title={t("Drag to move")} aria-hidden="true" onPointerDown={busy ? undefined : drag.start(k)}><Icon name="grip" size={18} /></span>}<span className="quest-num">{g.hidden ? "–" : ++n}</span>
               <span className={`min-w-0 flex-1 ${g.hidden ? "opacity-70" : ""}`}><Link className="block break-words font-semibold hover:underline" to={`/teach/activities/${g.id}`}>{g.title}</Link><span className="text-sm text-muted">{g.hidden ? t("Not on the map. Still on the shelf.") : t(g.label)}</span></span>
@@ -69,18 +69,19 @@ function Editor({ d, wanted, map, pick }: { d: any; wanted: string | null; map: 
               <button className="btn btn-ghost btn-icon max-sm:sr-only" disabled={busy || k === st.games.length - 1} onClick={() => move(k, k + 1)} aria-label={t("Move {title} down", { title: g.title })}><Icon name="chevron" size={18} /></button>
               <button className="btn btn-ghost btn-icon" disabled={busy} onClick={() => games((a) => a.map((y) => (y.id === g.id ? { ...y, hidden: !y.hidden } : y)))} aria-label={t(g.hidden ? "Put {title} on the map" : "Take {title} off the map", { title: g.title })} title={t(g.hidden ? "Put {title} on the map" : "Take {title} off the map", { title: g.title })}><Icon name={g.hidden ? "eyeoff" : "eye"} size={18} /></button></li>))}
             <li><span className="quest-num !bg-danger-soft !text-danger-ink"><Icon name="swords" size={15} /></span><span className="min-w-0 flex-1"><b>{t("Boss level")}</b><span className="block text-sm text-muted">{!rule.boss ? t("Turned off for this map.") : st.boss ? t("Upwise mixes questions from the games above. Nothing extra to write.") : t("Appears once this stage has {games} games on the map with {questions} questions between them.", { games: d.needs.minGames, questions: d.needs.minQuestions })}</span></span></li>
-          </ol></>}
+          </ol>
       </Window>
       <div className="grid gap-4">
         <Window tour="quest-settings" title={maps.length > 1 ? t("Settings: {name}", { name: mapName(rule) }) : "Map settings"} icon="gear" bar="sky-soft">
           <p className="mb-2 font-semibold" id="pass-label">{t("Score needed to open the next stop")}</p>
-          <Tabs tabs={[["40", "40%"], ["60", "60%"], ["80", "80%"]]} value={String(rule.pass_pct) as any} onChange={(v) => setting({ pass_pct: Number(v) })} />
+          <Tabs tabs={[["40", "40%"], ["60", "60%"]] as [string, string][]} value={String(rule.pass_pct) as any} onChange={(v) => setting({ pass_pct: Number(v) })} />
+          <p className="mt-2 text-sm text-muted">{t("Stars: {pass}% for 1, 80% for 2 and 100% for 3.", { pass: rule.pass_pct })}</p>
           {([["boss", "Boss level at the end of each stage"], ["any_order", "Students can play stops in any order"]] as const).map(([k, l]) => <label key={k} className="mt-2 flex min-h-[2.75rem] cursor-pointer items-center gap-3 font-semibold"><input type="checkbox" className="switch" checked={rule[k]} disabled={busy} onChange={(e) => setting({ [k]: e.target.checked })} />{t(l)}</label>)}
           <p className="mt-2 text-sm text-muted">{t("Homework, games with a deadline and games already played are never locked.")}</p>
         </Window>
         <Window tour="quest-people" title="Where everyone is" icon="users" bar="sage-soft">
           {!d.students.length ? <p className="text-sm text-muted">{t("No students in this class yet.")}</p> : <ul className="quest-list !mt-0">{d.students.map((p: any) => { const x = p.stages[st.key]; return (
-            <li key={p.id} className="flex-wrap"><span className="min-w-[9rem] flex-1"><b>{p.name}</b><span className="block text-sm text-muted">{!st.games.length ? t("No stops here") : !x?.open ? t("Stage not open yet") : x.now ? t("On {title}", { title: x.now.boss ? t("Boss level") : x.now.title }) : x.done ? t("Stage complete") : t("No stops here")}</span></span>
+            <li key={p.id} className="flex-wrap"><span className="min-w-[9rem] flex-1"><b>{p.name}</b><span className="block text-sm text-muted">{!x?.open ? t("Stage not open yet") : x.now ? t("On {title}", { title: x.now.boss ? t("Boss level") : x.now.title }) : x.done ? t("Stage complete") : t("No stops here")}</span></span>
               <Chip tone="butter"><Icon name="star" size={12} />{p.stars}</Chip>
               {x?.locked && <button className="btn btn-soft btn-sm" disabled={busy} onClick={() => unlock(p)} aria-label={t("Open next stop for {name}", { name: p.name })}><Icon name="key" size={14} />{t("Open next stop")}</button>}</li>); })}</ul>}
         </Window>

@@ -23,7 +23,7 @@ export default function Activities() { const t = useT();
       <PageHeader icon="puzzle" tone="lilac" sticker="bulb" title="Practice" sub="Follow the map, or pick any open game from the shelf."
         actions={<div data-tour="act-view"><Tabs tabs={[["map", <span key="m" className="inline-flex items-center gap-1.5"><Icon name="map" size={15} />{t("Map")}</span>], ["shelf", <span key="s" className="inline-flex items-center gap-1.5"><Icon name="shelf" size={15} />{t("Game shelf")}</span>]]} value={shelf ? "shelf" : "map"} onChange={(v) => put({ view: v === "shelf" ? "shelf" : null })} /></div>} />
       <Query q={both}>{(d) => !d.list.length ? <Window tour="act-list" title="Game shelf" icon="puzzle" bar="lilac-soft"><Empty title="No activities yet" icon="puzzle">{t("When your teacher publishes practice activities they'll appear here.")}</Empty></Window>
-        : <><WeekStops d={d} />{shelf ? <Shelf d={d} /> : <QuestMap d={d} sp={sp} put={put} />}</>}</Query>
+        : <><WeekStops d={d} />{shelf || !d.maps.some((x) => x.stages.some((s) => s.stops.length)) ? <Shelf d={d} /> : <QuestMap d={d} sp={sp} put={put} />}</>}</Query>
     </div>
   );
 }
@@ -53,11 +53,12 @@ export function QuestMap({ d, sp, put, preview }: { d: Maps; sp: URLSearchParams
   const [won] = useState(state?.won ?? null), [walk] = useState(!!state?.walk);
   // The walk plays once: forget it, so a refresh or the Back button doesn't play it again.
   useEffect(() => { if (state?.won) window.history.replaceState({ ...window.history.state, usr: null }, ""); }, []);
-  const maps = d.maps.filter((x) => x.stages.some((s) => s.stops.length || s.hidden.length));
+  // Only topics with games on the map are stages, so they count from 1 with no blanks between.
+  const maps = useMemo(() => d.maps.map((x) => ({ ...x, stages: x.stages.filter((s) => s.stops.length) })).filter((x) => x.stages.length), [d.maps]);
   const want = sp.get("class"), wantStage = sp.get("stage"), here = maps.filter((x) => x.class_id === want), week = d.weeks?.find((w) => !want || w.class_id === want);
   const cls = here.find((x) => x.map_id === sp.get("map")) ?? here.find((x) => x.stages.some((s) => (wantStage ? s.key === wantStage : s.key === week?.stage))) ?? here[0] ?? maps.find((x) => x.stages.some((s) => has(s, won))) ?? maps.find((x) => x.class_id === week?.class_id && x.map_id === week.map_id) ?? maps.find((x) => x.stages.some((s) => s.next)) ?? maps[0];
   const stages = cls?.stages ?? [];
-  const stage = useMemo(() => stages.find((s) => s.key === sp.get("stage")) ?? stages.find((s) => has(s, won)) ?? stages.find((s) => s.key === week?.stage && cls?.class_id === week.class_id) ?? stages.find((s) => s.next && !s.next.startsWith("boss:")) ?? stages.find((s) => s.next) ?? [...stages].reverse().find((s) => s.stops.length && s.open) ?? stages[0], [stages, sp, won]);
+  const stage = useMemo(() => stages.find((s) => s.key === sp.get("stage")) ?? stages.find((s) => has(s, won)) ?? stages.find((s) => s.key === week?.stage && cls?.class_id === week.class_id) ?? stages.find((s) => s.next && !s.next.startsWith("boss:")) ?? stages.find((s) => s.next) ?? [...stages].reverse().find((s) => s.open) ?? stages[0], [stages, sp, won]);
   const [picked, setPicked] = useState<string | null>(null), strip = useRef<HTMLDivElement>(null), land = useRef<HTMLDivElement>(null);
   const sel = stage?.stops.find((p) => p.id === picked) ?? stage?.stops.find((p) => !won && p.id === week?.stop.id) ?? stage?.stops.find((p) => p.id === stage.next) ?? stage?.stops[stage.stops.length - 1];
   useEffect(() => { const el = strip.current, on = el?.querySelector<HTMLElement>("[aria-pressed=true]"); if (el && on) el.scrollLeft = on.offsetLeft - el.offsetLeft - 24; }, [stage?.key, cls?.class_id, cls?.map_id]);
@@ -79,13 +80,13 @@ export function QuestMap({ d, sp, put, preview }: { d: Maps; sp: URLSearchParams
       {maps.length > 1 && <div className="px-3 pt-3"><Tabs tabs={maps.map((x) => [id(x), label(x)] as [string, string])} value={id(cls)} onChange={(v) => { const [c, m] = v.split(":"); setPicked(null); put({ class: c, map: m, stage: null }); }} /></div>}
       <div ref={strip} className="quest-stages" role="group" aria-label={t("Stages")}>{stages.map((s, i) => { const tone = stageTone(i); return (
         <button key={s.key} type="button" data-stage={s.key} aria-pressed={s === stage} onClick={() => { setPicked(null); put({ class: cls.class_id, map: cls.map_id, stage: s.key }); }} className={s.open ? "" : "is-shut"} style={{ ["--t" as any]: `var(--${tone})`, ["--t-soft" as any]: `var(--${tone}-soft)`, ["--t-ink" as any]: `var(--${tone}-ink)` }}>
-          <small><span>{s.key === "other" ? t("Extra") : t("Stage {n}", { n: i + 1 })}</span>{!s.open ? <Icon name="lock" size={13} label={t("Locked")} /> : s.stops.length > 0 && <span className="inline-flex items-center gap-1">{s.stops.reduce((n, p) => n + p.stars, 0)}/{s.stops.length * 3}<Icon name="star" size={12} label={t("stars")} /></span>}</small>
+          <small><span>{s.key === "other" ? t("Extra") : t("Stage {n}", { n: i + 1 })}</span>{!s.open ? <Icon name="lock" size={13} label={t("Locked")} /> : <span className="inline-flex items-center gap-1">{s.stops.reduce((n, p) => n + p.stars, 0)}/{s.stops.length * 3}<Icon name="star" size={12} label={t("stars")} /></span>}</small>
           <b title={name(s)}>{name(s)}</b>
         </button>); })}</div>
       {/* The card below sticks to the bottom of the screen, but never climbs over the stages above. */}
-      <div><div ref={land} className="px-2.5 pt-2.5">{!stage.open || !stage.stops.length
-        ? <div className="quest-land grid place-content-center justify-items-center gap-1.5 p-5 text-center" style={{ height: 240, ["--t-soft" as any]: "var(--sunken)" }}><span className="text-muted"><Icon name={stage.open ? "map" : "lock"} size={34} /></span>
-          <h2 className="h2">{stage.open ? t("No stops on this stage yet") : t("{title} is coming up", { title: name(stage) })}</h2><p className="text-muted">{stage.open ? t("Games your tutor publishes for this topic will show up here.") : t("This stage opens when your tutor teaches the first lesson on it.")}</p></div>
+      <div><div ref={land} className="px-2.5 pt-2.5">{!stage.open
+        ? <div className="quest-land grid place-content-center justify-items-center gap-1.5 p-5 text-center" style={{ height: 240, ["--t-soft" as any]: "var(--sunken)" }}><span className="text-muted"><Icon name="lock" size={34} /></span>
+          <h2 className="h2">{t("{title} is coming up", { title: name(stage) })}</h2><p className="text-muted">{t("This stage opens when your tutor teaches the first lesson on it.")}</p></div>
         : <MapStage key={`${id(cls)}:${stage.key}`} stage={stage} tone={stageTone(at)} selected={sel?.id ?? null} onPick={setPicked} pet={d.pet} walkFrom={walk && has(stage, won) ? won : null} />}</div>
       {stage.open && sel ? <StopCard p={sel} stage={stage} cls={cls} d={d} title={name(stage)} preview={preview} /> : <div className="h-2.5" />}</div>
     </section>
