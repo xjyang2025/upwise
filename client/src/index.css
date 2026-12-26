@@ -553,3 +553,30 @@ div:has(> .quest-land[data-tall]) + .quest-card { position: sticky; bottom: calc
 .ve { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 .ve > * { grid-column: 1 / -1; } .ve > .ve-late { order: 1; } .ve > .ve-last { order: 2; }
 @media (min-width: 1024px) { .ve { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } .ve > .ve-video { grid-column: 1; position: sticky; top: calc(4.5rem + var(--bar, 0rem)); } .ve > .ve-video + .ve-late ~ .panel:not(.ve-late) { grid-column: 2; } }
+
+/* ── Long tutor lists in folders (components/Library.tsx) */
+.lib-bar { display: grid; gap: .5rem; padding-bottom: .35rem; }
+.lib-filters { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lib-filters > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 768px) { .lib-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); } .lib-filters > :last-child:nth-child(odd) { grid-column: auto; } .lib-filters .input { min-height: 2.5rem; } }
+.lib-filters .is-set { border-color: rgb(var(--primary)); background-color: rgb(var(--primary-soft)); color: rgb(var(--primary-ink)); font-weight: 600; }
+.lib-tick { display: grid; flex-shrink: 0; width: 2.75rem; min-height: 2.75rem; place-items: center; cursor: pointer; position: relative; z-index: 1; }
+.lib-folder { border-top: 1px solid rgb(var(--line)); }
+.lib-folder:last-of-type { border-bottom: 1px solid rgb(var(--line)); }
+.lib-folder h3 { text-wrap: wrap; }
+.lib-head { display: flex; width: 100%; min-height: 3rem; align-items: center; gap: .6rem; padding: .4rem .6rem .4rem .1rem; text-align: left; border-radius: .6rem; }
+.lib-head:hover { background: rgb(var(--sunken)); }
+.lib-body { padding: 0 0 .75rem; }
+.lib-rows > li + li, .lib-older > li { border-top: 1px solid rgb(var(--line)); }
+.lib-row { position: relative; display: flex; align-items: center; gap: .6rem; padding: .3rem .6rem .3rem 0; border-radius: .6rem; }
+.lib-row:hover { background: rgb(var(--sunken)); }
+.lib-row.is-on, .lib-card.is-on { background: rgb(var(--primary-soft)); }
+.lib-older { margin-left: 1.5rem; border-left: 3px solid rgb(var(--butter-soft)); }
+/* The whole row opens the item; the tick box and other links sit above it. */
+.lib-link { font-weight: 600; color: rgb(var(--ink)); overflow-wrap: anywhere; line-height: 1.35; }
+.lib-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.lib-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lib-card { position: relative; } .lib-card .lib-tick { margin: -.5rem -.5rem 0 0; }
+.lib-select { position: sticky; z-index: 20; bottom: calc(4.5rem + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .6rem; margin-top: .75rem; padding: .5rem .6rem; border: 1px solid rgb(var(--edge)); border-radius: 1rem; background: rgb(var(--surface)); box-shadow: var(--shadow-pop); }
+@media (max-width: 639px) { .lib-select .btn:not(.btn-icon) svg { display: none; } }
+@media (min-width: 1024px) { .lib-select { bottom: .75rem; } }

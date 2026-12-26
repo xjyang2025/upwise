@@ -147,6 +147,7 @@ export const TOURS: TourDef[] = [
   { id: "t-answer-keys", role: "teacher", also: ["admin"], path: "/teach/answer-keys", match: /^\/teach\/answer-keys$/, title: "Answer keys", summary: "Upload keys for AI-assisted marking.", icon: "lock", steps: [
     { target: "page-header", title: "Answer keys", body: "Upload a marking scheme once and reuse it. Students never see answer keys." },
     { title: "Upload and check", body: "Upload a file or photo; Upwise reads it into questions and answers for you to check and confirm." },
+    { title: "Where each key is used", body: "Every key shows its homework or activity. Copies are kept together as versions, with the current one marked." },
   ] },
   { id: "t-materials", role: "teacher", also: ["admin"], path: "/teach/materials", match: /^\/teach\/materials$/, title: "Materials", summary: "Share notes, slides and links.", icon: "file", steps: [
     { target: "page-header", title: "Your library", body: "Notes, slides, worksheets and links you share with classes." },
@@ -155,6 +156,7 @@ export const TOURS: TourDef[] = [
   { id: "t-activities", role: "teacher", also: ["admin"], path: "/teach/activities", match: /^\/teach\/activities$/, title: "Practice activities", summary: "Make games and quizzes for practice.", icon: "puzzle", steps: [
     { target: "page-header", title: "Practice activities", body: "Games and quizzes students can play as often as they like." },
     { title: "Create one", body: "Write questions yourself or generate them from a topic or material, then publish to a class." },
+    { title: "Find and tidy", body: "Activities sit in folders by course and topic. Search or filter them, or tick several to publish, move or archive together." },
     { title: "Quest map", body: "Published games line up as a map for each class. Open Quest map to change the order or the score needed." },
   ] },
   { id: "t-quest-map", role: "teacher", also: ["admin"], path: "/teach/quest-map", match: /^\/teach\/quest-map$/, title: "Quest map", summary: "How games line up as a path for each class.", icon: "map", steps: [

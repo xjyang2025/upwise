@@ -1,4 +1,5 @@
 // Files (authorised download/preview), materials (+ concept analysis), answer keys (upload → review → confirm), rubrics.
+import { currentOf, describeKeys, familyOf } from "../services/answerKeys.js";
 import { Router } from "express";
 import { z } from "zod";
 import mammoth from "mammoth";
@@ -194,13 +195,12 @@ registerJob("material.analyse", async ({ materialId }) => {
 content.get("/answer-keys", staff, h(async (req) => {
   const u = req.user!;
   const q = parse(z.object({ course_id: z.string().optional(), status: z.string().optional() }), req.query);
-  return (await all<any>(`SELECT k.*, c.name course_name, f.original_name, f.ext, u.name owner_name, (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id) items,
-    (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id AND i.review_status='needs_review') flagged, (SELECT COALESCE(SUM(marks),0) FROM key_items i WHERE i.answer_key_id=k.id) total_marks,
-    (SELECT COUNT(*) FROM assignments a WHERE a.answer_key_id=k.id) used_by
-    FROM answer_keys k LEFT JOIN courses c ON c.id=k.course_id LEFT JOIN files f ON f.id=k.source_file_id JOIN users u ON u.id=k.owner_id
-    WHERE (? = 'admin' OR k.owner_id = ? OR k.course_id IN (SELECT course_id FROM classes WHERE teacher_id=?)) ${q.course_id ? "AND k.course_id=?" : ""} ${q.status ? "AND k.status=?" : ""}
-    ORDER BY k.updated_at DESC`, [u.role, u.id, u.id, ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : [])]))
-    .map((k) => ({ ...k, notes: parseJson(k.error, []) }));
+  const rows = await all<any>(`SELECT k.*, f.original_name, f.ext, u.name owner_name, (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id) items,
+    (SELECT COUNT(*) FROM key_items i WHERE i.answer_key_id=k.id AND i.review_status='needs_review') flagged, (SELECT COALESCE(SUM(marks),0) FROM key_items i WHERE i.answer_key_id=k.id) total_marks
+    FROM answer_keys k LEFT JOIN files f ON f.id=k.source_file_id JOIN users u ON u.id=k.owner_id
+    WHERE (? = 'admin' OR k.owner_id = ? OR k.course_id IN (SELECT course_id FROM classes WHERE teacher_id=?)) ORDER BY k.updated_at DESC`, [u.role, u.id, u.id]);
+  // Described before filtering, so a version keeps its place among all its versions.
+  return (await describeKeys(rows)).filter((k) => (!q.course_id || k.course_id === q.course_id) && (!q.status || k.status === q.status));
 }));
 async function keyFor(req: any) {
   const k = await one<any>("SELECT * FROM answer_keys WHERE id=?", [req.params.id]);
@@ -234,8 +234,14 @@ content.get("/answer-keys/:id", staff, h(async (req) => {
   const k = await keyFor(req);
   const f = k.source_file_id ? await fileRow(k.source_file_id) : null;
   return { ...k, notes: parseJson(k.error, []), file: f ? { id: f.id, name: f.original_name, ext: f.ext, kind: KIND_LABEL[f.ext] } : null, items: await keyItems(k.id), used_by: await all("SELECT id, title, status FROM assignments WHERE answer_key_id=?", [k.id]),
-    activities: await linkedActivities(k.id) };
+    activities: await linkedActivities(k.id), versions: await versionsOf(k) };
 }));
+/** Every version of this key, oldest first. */
+async function versionsOf(k: any) {
+  const vs = await all<any>(`SELECT id, title, status, created_at, current_at, archived_at, (SELECT COUNT(*) FROM assignments a WHERE a.answer_key_id=k.id) used_by FROM answer_keys k WHERE COALESCE(family_id, id)=? ORDER BY created_at, id`, [familyOf(k)]);
+  const now = currentOf(vs).id;
+  return vs.map((v, i) => ({ id: v.id, title: v.title, status: v.status, created_at: v.created_at, archived: !!v.archived_at, used_by: v.used_by, version: i + 1, current: v.id === now }));
+}
 /** Activities made from this key, or that this key was made from. */
 const linkedActivities = async (keyId: string) => await all<any>("SELECT id, title, status FROM activities WHERE status!='archived' AND (settings_json::jsonb)->>'answer_key_id' = ? ORDER BY created_at", [keyId]);
 // Renaming is always allowed, even once the key is used by published homework: the title isn't used for marking.
@@ -263,7 +269,7 @@ content.post("/answer-keys/:id/to-activity", staff, h(async (req) => {
   const id = uid("x_");
   const notes = [...r.notes, ...(r.skipped.length ? [`Not copied: ${r.skipped.map((x) => `question ${x.label} (${x.reason})`).join("; ")}.`] : [])];
   await insert("activities", {
-    id, course_id: courseId, topic_id: null, material_id: null, title: k.title, type: "practice", purpose: "homework", difficulty: "medium", status: "draft",
+    id, course_id: courseId, topic_id: courseId === k.course_id ? k.topic_id : null, material_id: null, title: k.title, type: "practice", purpose: "homework", difficulty: "medium", status: "draft",
     content_json: JSON.stringify({ items: r.items }), settings_json: JSON.stringify({ feedback: "end", answer_key_id: k.id, ...(notes.length ? { notes } : {}) }),
     generated_by: "manual", created_by: req.user!.id, created_at: nowIso(), updated_at: nowIso(),
   });
@@ -385,7 +391,7 @@ content.post("/answer-keys/:id/confirm", staff, h(async (req) => {
   if (flagged.length) throw badRequest(`Check the flagged answers first: question ${flagged.map((i) => i.label).join(", ")}.`, { flagged: flagged.map((i) => i.id) });
   const missing = items.filter((i) => !i.manual_only && i.qtype !== "subjective" && !String(i.answer ?? "").trim());
   if (missing.length) throw badRequest(`Question ${missing.map((i) => i.label).join(", ")} has no answer. Add one or mark it "teacher marks by hand".`);
-  await run("UPDATE answer_keys SET status='confirmed', confirmed_at=?, confirmed_by=?, updated_at=? WHERE id=?", [nowIso(), req.user!.id, nowIso(), k.id]);
+  await run("UPDATE answer_keys SET status='confirmed', confirmed_at=?, current_at=?, confirmed_by=?, updated_at=? WHERE id=?", [nowIso(), nowIso(), req.user!.id, nowIso(), k.id]);
   await audit(req, "answer_key.confirm", "answer_key", k.id, { items: items.length });
   return { ok: true };
 }));
@@ -393,7 +399,7 @@ content.post("/answer-keys/:id/duplicate", staff, h(async (req) => {
   const k = await keyFor(req);
   const id = uid("ak_");
   await tx(async () => {
-    await insert("answer_keys", { id, title: `${k.title} (copy)`, course_id: k.course_id, owner_id: req.user!.id, source_file_id: k.source_file_id, status: "review", extraction_method: k.extraction_method, created_at: nowIso(), updated_at: nowIso() });
+    await insert("answer_keys", { id, title: `${k.title} (copy)`, course_id: k.course_id, topic_id: k.topic_id, family_id: familyOf(k), owner_id: req.user!.id, source_file_id: k.source_file_id, status: "review", extraction_method: k.extraction_method, created_at: nowIso(), updated_at: nowIso() });
     for (const it of await all<any>("SELECT * FROM key_items WHERE answer_key_id=?", [k.id])) await insert("key_items", { ...it, id: uid("ki_"), answer_key_id: id });
   });
   return { id };

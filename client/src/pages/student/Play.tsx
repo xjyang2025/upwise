@@ -125,7 +125,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
   };
   const levels = LIST_TYPES.has(s.type) && view.sections?.length > 0;
   let n = 0;
-  const watch = view.video ? <VideoStage video={view.video} items={view.items} answers={answers} feedback={feedback} busy={busy} onFinish={finish}
+  const watch = view.video ? <VideoStage video={view.video} notes={s.instructions} items={view.items} answers={answers} feedback={feedback} busy={busy} onFinish={finish}
     check={async (qid, a) => { const ok = await check(qid, a); if (ok) set(qid, a); return ok; }}
     render={(it, i, p) => { const q = { n: i + 1, v: p.v, fb: p.fb ?? (it.id in answers ? { saved: true } : undefined), set: p.set, check: () => p.check() };
       return it.kind === "mcq" ? <Mcq key={it.id} it={it} {...q} /> : it.kind === "truefalse" ? <TrueFalse key={it.id} it={it} n={q.n} v={q.v} fb={q.fb} set={(v) => { p.set(v); p.check(v); }} />
@@ -134,7 +134,7 @@ function Player({ id, s, again, preview, hwId, timed }: { id: string; s: Session
     <div className={`mx-auto ${watch ? "max-w-6xl" : "max-w-4xl"}`} data-tour="play-stage">
       {preview && <PreviewBanner id={id} />}
       <PageHeader back={preview ? `/teach/activities/${id}` : hwId ? `/homework/${hwId}` : "/activities"} title={s.title} sub={gated ? `${t(HOW[s.type])} ${t("Score {pct}% on a level to open the next one.", { pct: view.passPct })}` : watch ? "Watch, and answer when it pauses." : HOW[s.type]} icon="puzzle" tone="lilac" actions={!timed && <span className="hud bg-sky-soft" aria-label={`Time ${fmtDuration(elapsed)}`}><Icon name="clock" size={15} />{fmtDuration(elapsed)}</span>} />
-      <Instructions text={s.instructions} />
+      {!watch && <Instructions text={s.instructions} />}
       <div className="mb-4 flex items-center gap-3"><div className="flex-1"><ProgressBar value={done} max={Math.max(1, total)} tone="sage" label="Progress" /></div><span className="num text-lg text-muted">{done}/{total}</span></div>
       {watch ?? (levels ? <div className="space-y-4">{view.sections.map((sec: any) => {
         const its = view.items.filter((i: any) => i.section === sec.id);

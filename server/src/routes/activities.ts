@@ -12,6 +12,7 @@ import { studentView, scoreAttempt, itemQuestion, decodeAnswers, hintFor } from 
 import { contentProblems } from "../services/activities/validate.js";
 import { normaliseVideo, videoOn, VIDEO_LINK_PROBLEM } from "../services/activities/video.js";
 import { videoOf } from "../lib/video.js";
+import { videoPlays } from "../services/activities/videoCheck.js";
 import { lockedItemIds, normaliseSections, passPctOf, scoreSection, sectionMeta, sectionsOf, unlockedIds } from "../services/activities/sections.js";
 import { enqueue, registerJob, PermanentJobError } from "../services/jobs.js";
 import { materialText } from "./content.js";
@@ -22,6 +23,7 @@ import { petEvent } from "../services/pets.js";
 import { AiError, aiStatus } from "../services/ai/index.js";
 import { importQuestions, adaptItem, kindLabel } from "../services/activities/importer.js";
 import { activityToKeyItems } from "../services/activities/convert.js";
+import { familyOf } from "../services/answerKeys.js";
 import { stopFor } from "../services/quest.js";
 import { canSubmit, recordActivity, settleActivity, workStartedFor } from "../services/work.js";
 
@@ -58,6 +60,9 @@ activities.post("/activities/generate", staff, h(async (req) => {
   await audit(req, "activity.generate", "activity", id, { type: b.type, material: b.material_id, engine: b.engine });
   return { id };
 }));
+
+// While a tutor pastes a video link: does its site let it play here?
+activities.get("/video-check", staff, h(async (req) => ({ plays: await videoPlays(parse(z.object({ url: z.string().trim().min(1).max(2000) }), req.query).url) })));
 
 // Teacher writes the questions themselves: an empty draft they fill in the editor.
 activities.post("/activities", staff, h(async (req) => {
@@ -114,7 +119,7 @@ async function actFor(req: any, manage = false) {
 
 activities.get("/activities", h(async (req) => {
   const u = req.user!;
-  const q = parse(z.object({ course_id: z.string().optional(), status: z.string().optional(), material_id: z.string().optional() }), req.query);
+  const q = parse(z.object({ course_id: z.string().optional(), status: z.string().optional(), material_id: z.string().optional(), all: z.string().optional() }), req.query);
   if (u.role === "student") {
     const cls = await studentClassIds(u.id);
     if (!cls.length) return [];
@@ -129,11 +134,13 @@ activities.get("/activities", h(async (req) => {
   if (courses && !courses.length) return [];
   return (await all<any>(`SELECT x.id, x.title, x.type, x.purpose, x.difficulty, x.status, x.course_id, x.topic_id, x.material_id, x.generated_by, x.error, x.created_at, x.updated_at, x.published_at, ${HAS_VIDEO} video,
     c.name course_name, c.colour, t.title topic_title, m.title material_title, (SELECT COUNT(DISTINCT student_id) FROM activity_attempts WHERE activity_id=x.id AND finished_at IS NOT NULL) players,
-    CASE WHEN jsonb_typeof(x.content_json::jsonb->'items')='array' THEN jsonb_array_length(x.content_json::jsonb->'items') ELSE 0 END questions
+    CASE WHEN jsonb_typeof(x.content_json::jsonb->'items')='array' THEN jsonb_array_length(x.content_json::jsonb->'items') ELSE 0 END questions,
+    t.position topic_position, (SELECT string_agg(class_id, ',' ORDER BY class_id) FROM activity_classes WHERE activity_id=x.id) class_list,
+    GREATEST(x.published_at, (SELECT MAX(started_at) FROM activity_attempts WHERE activity_id=x.id), (SELECT MAX(created_at) FROM assignments WHERE activity_id=x.id)) last_used
     FROM activities x JOIN courses c ON c.id=x.course_id LEFT JOIN topics t ON t.id=x.topic_id LEFT JOIN materials m ON m.id=x.material_id
-    WHERE x.status!='archived' ${courses ? `AND x.course_id IN (${courses.map(() => "?").join(",")})` : ""} ${q.course_id ? "AND x.course_id=?" : ""} ${q.status ? "AND x.status=?" : ""} ${q.material_id ? "AND x.material_id=?" : ""}
+    WHERE ${q.all ? "TRUE" : "x.status!='archived'"} ${courses ? `AND x.course_id IN (${courses.map(() => "?").join(",")})` : ""} ${q.course_id ? "AND x.course_id=?" : ""} ${q.status ? "AND x.status=?" : ""} ${q.material_id ? "AND x.material_id=?" : ""}
     ORDER BY x.updated_at DESC`, [...(courses ?? []), ...(q.course_id ? [q.course_id] : []), ...(q.status ? [q.status] : []), ...(q.material_id ? [q.material_id] : [])]))
-    .map((x) => ({ ...x, label: labelOf(x.type, x.video) }));
+    .map(({ class_list, ...x }) => ({ ...x, class_ids: class_list ? class_list.split(",") : [], label: labelOf(x.type, x.video) }));
 }));
 
 activities.get("/activities/:id", h(async (req) => {
@@ -163,8 +170,10 @@ activities.post("/activities/:id/to-answer-key", staff, h(async (req) => {
   if (!r) throw badRequest("Only question activities (multiple choice, true or false, fill in the blank, short answer) can become an answer key.");
   if (!r.items.length) throw badRequest("Add questions to the activity first.");
   const id = uid("ak_");
+  // Made again from the same activity: a new version of the key it already has.
+  const linked = parseJson<any>(x.settings_json, {}).answer_key_id, before = linked ? await one<any>("SELECT id, family_id FROM answer_keys WHERE id=? AND course_id=?", [linked, x.course_id]) : null;
   await tx(async () => {
-    await insert("answer_keys", { id, title: x.title, course_id: x.course_id, owner_id: req.user!.id, status: "review", extraction_method: "activity", created_at: nowIso(), updated_at: nowIso() });
+    await insert("answer_keys", { id, title: x.title, course_id: x.course_id, topic_id: x.topic_id, family_id: before ? familyOf(before) : null, owner_id: req.user!.id, status: "review", extraction_method: "activity", created_at: nowIso(), updated_at: nowIso() });
     for (const [i, it] of r.items.entries()) {
       const { options, alternatives, ...rest } = it;
       await insert("key_items", { id: uid("ki_"), answer_key_id: id, position: i, ...rest, options_json: options ? JSON.stringify(options) : null, alternatives_json: JSON.stringify(alternatives ?? []) });

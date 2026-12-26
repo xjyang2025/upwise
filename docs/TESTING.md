@@ -7,8 +7,8 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 | Server type-check | `npm --prefix server run typecheck` | Clean |
 | Client type-check | `npm --prefix client run typecheck` | Clean |
 | Production build | `npm run build` | Builds (Vite, about 4 s) |
-| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **160 / 160 pass** |
-| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **78 pass, 1 skipped** because it needs an AI key (about 4 min). The payments test failed once on timing in the full run (a message still on screen held the same name) and passed when run again |
+| Unit tests (marking, answer keys, activities, schedules, lesson alerts, monthly fees, tutor payments, sample accounts, feedback, deleting accounts and courses, pet shop, job recovery) | `npm test` (with `DATABASE_URL` set) | **170 / 170 pass** |
+| End-to-end, per role | `npm run test:e2e` (with `E2E_DATABASE_URL` set) | **80 pass, 1 skipped** because it needs an AI key (about 4 min) |
 | Every SQL statement checked against PostgreSQL | each of the 568 statements in the server prepared against the real schema | **All valid** (the 1 statement with a column name chosen at run time was checked by hand) |
 | Old data survives the update | a database filled by the version now on `main`, then updated with this branch's migrations 008–013, comparing every table before and after | Unchanged, except that every pet starts fed and healthy and coins spent on retired pet items are given back once |
 | Data survives a restart | signed in, posted an announcement, stopped the server, started it again on an empty data folder | Announcement **and** sign-in session were still there |
@@ -67,6 +67,12 @@ Last full run: 26 December 2026, on Node 22.23, PostgreSQL 16 and Chromium (Play
 - Past lessons with no register taken are counted, so the admin is warned that a bill may be short.
 - Discounts, extra charges and payments add up to the amount still to pay.
 
+**Finding and tidying activities and answer keys (`tests/library.test.ts`)**
+
+- Archiving keeps classes, deadlines and scores, and restoring brings an activity back exactly. An activity in open or draft homework is left alone and named.
+- Moving to another course is refused for anything students or homework already use. Other tutors and students can't change anything.
+- Copies of a key are versions: the one confirmed last is current, homework keeps the version it has, and older copies are grouped by the migration without touching anything else.
+
 **Background jobs after a restart (`tests/jobs.test.ts`)**
 
 - A job that was cut off on its last attempt (for example, a scan too big for the server's memory) is marked failed and its uploader is told, instead of being run again and stopping the server again.
@@ -89,8 +95,9 @@ Each run seeds a fresh database in `server/.e2e-data` and starts a separate serv
 
 No real video site is reached: a short file stands in for a video link, and a small page that speaks YouTube's player messages stands in for YouTube.
 
-- A tutor makes a video activity, places a question at a moment, is told about a time past the end, and a link that can't play is refused.
+- A tutor makes a video activity, places a question at a moment, is told about a time past the end, and a link that can't play is refused. A video its site refuses, or a file that doesn't open, brings a warning while pasting.
 - A student watches (a video file, then YouTube): the video stops at a question, stays there until it is answered, can't be skipped past it, and carries on where it was after a reload. A question with no time comes at the end.
+- The instructions stay open beside the video, and *Hear it again* goes back, plays and stops where the video was paused.
 - A Bilibili video, which can't be paused, shows its questions once the student says they have watched it.
 - A tutor puts a video on a lesson; its student plays it from the course page and the calendar. A video link in Materials plays on its page.
 

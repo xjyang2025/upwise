@@ -125,7 +125,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       qc.invalidateQueries({ queryKey: ["t-assignments"] });
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
-  const confirmedKeys = (keys.data ?? []).filter((k: any) => (!f.course_id || !k.course_id || k.course_id === f.course_id));
+  const confirmedKeys = (keys.data ?? []).filter((k: any) => k.id === f.answer_key_id || (!k.archived_at && (!f.course_id || !k.own_course || k.course_id === f.course_id)));
   const courseActs = (acts.data ?? []).filter((x: any) => x.course_id === f.course_id && ["draft", "published"].includes(x.status));
   const ready = f.title && f.course_id && f.class_ids.length && f.due_at && (!uses("questions") || f.answer_key_id) && (!uses("activity") || f.activity_id) && (!mixed || f.parts.length > 1);
   if (!courses.data || !classes.data) return <Spinner label="Loading your courses and classes…" />;
@@ -180,7 +180,7 @@ function Editor({ a, preset }: { a?: any; preset: Record<string, string | null> 
       <div className="space-y-4">
       {uses("questions") && (
         <Section title={mixed ? "Questions" : "Marking"} icon="check" tone="sage">
-          <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
+          <Field label="Answer key" hint="Only confirmed keys can be published. Drafts can use a key you're still checking."><div className="flex gap-2"><select className="input" value={f.answer_key_id ?? ""} disabled={!!submitted} onChange={(e) => set("answer_key_id", e.target.value)}><option value="">{t("Choose…")}</option>{confirmedKeys.map((k: any) => <option key={k.id} value={k.id}>{k.title} — {t("{n} questions", { n: k.items })}{k.status !== "confirmed" ? ` ${t("(not confirmed yet)")}` : k.versions > 1 && !k.current ? ` ${t("(older version)")}` : ""}</option>)}</select><Link to="/teach/answer-keys" className="btn btn-soft whitespace-nowrap">{t("New key")}</Link></div></Field>
           {(() => { const k = keys.data?.find((x: any) => x.id === f.answer_key_id); return k && k.status !== "confirmed" && <p className="mt-2 pxc bg-warn-soft p-2 text-sm font-semibold" role="status">{t("“{title}” isn't confirmed yet. You can save this as a draft now, but you can only publish it after you confirm the key.", { title: k.title })} <Link className="link" to={`/teach/answer-keys/${k.id}`}>{t("Check and confirm the key")}</Link></p>; })()}
           <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
             {!mixed && <label className="flex items-center gap-2"><input type="checkbox" checked={f.submission_modes.includes("upload")} onChange={(e) => set("submission_modes", e.target.checked ? ["online", "upload"] : ["online"])} /> {t("Students may upload photos/PDFs of handwritten work")}</label>}

@@ -1,13 +1,13 @@
 // A video activity: the video pauses at each question's moment and waits for the answer. Questions without a moment
 // (and any the video never reached) come after it.
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "../../components/ui";
+import { Icon, RichText } from "../../components/ui";
 import { VideoPlayer, type VideoHandle } from "../../components/VideoPlayer";
 import { useT } from "../../lib/i18n";
 import { videoOf } from "../../lib/video";
 
-export function VideoStage({ video, items, answers, feedback, check, render, busy, onFinish }: {
-  video: { url: string; title: string }; items: any[]; answers: Record<string, any>; feedback: Record<string, any>;
+export function VideoStage({ video, notes, items, answers, feedback, check, render, busy, onFinish }: {
+  video: { url: string; title: string }; /** The tutor's instructions, often a list of new words: open the whole time. */ notes?: string | null; items: any[]; answers: Record<string, any>; feedback: Record<string, any>;
   check: (id: string, answer: any) => Promise<boolean>; busy: boolean; onFinish: () => void;
   render: (it: any, n: number, p: { v: any; set: (v: any) => void; check: (v?: any) => void; fb: any }) => React.ReactNode;
 }) { const t = useT();
@@ -35,8 +35,11 @@ export function VideoStage({ video, items, answers, feedback, check, render, bus
   const done = cur && answered(cur), fb = cur && feedback[cur.id];
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <VideoPlayer ref={player} url={video.url} title={video.title} marks={timed.map((i) => ({ at: i.at, done: answered(i) }))} onTime={onTime} onFail={setFailed} onEnd={() => { setEnded(true); setOpen(null); }}
-        onReady={() => { const last = timed.filter(answered).at(-1); if (last) player.current?.seek(last.at); }} />
+      <div className="min-w-0 lg:sticky lg:top-[calc(4.5rem+var(--bar,0rem))]"><VideoPlayer ref={player} url={video.url} title={video.title} marks={timed.map((i) => ({ at: i.at, done: answered(i) }))} onTime={onTime} onFail={setFailed} onEnd={() => { setEnded(true); setOpen(null); }}
+        onReady={() => { const last = timed.filter(answered).at(-1); if (last) player.current?.seek(last.at); }} /></div>
+      {/* While watching, the notes come first. A question takes the top place and the notes stay under it. */}
+      <div className="flex min-w-0 flex-col gap-4">
+      {notes && <section aria-label={t("Instructions")} className={`card-flat p-4 ${cur ? "order-2" : ""}`}><h2 className="mb-1.5 flex items-center gap-1.5 font-semibold"><Icon name="note" size={14} /> {t("Instructions")}</h2><RichText text={notes} className="text-sm leading-relaxed" /></section>}
       <div ref={card} className="px-card p-4 sm:p-5" style={{ scrollMarginBottom: 90 }}>
         {cur ? <>
           {render(cur, items.indexOf(cur), { v: done ? answers[cur.id] : draft[cur.id], fb, set: (v) => setDraft((d) => ({ ...d, [cur.id]: v })),
@@ -51,6 +54,7 @@ export function VideoStage({ video, items, answers, feedback, check, render, bus
             {next && <p className="text-sm text-muted">{t("Gold dots on the bar show where.")}</p>}
             {(!pausable || failed) && <button className="btn btn-soft" onClick={() => setEnded(true)}>{t(failed ? "Answer without the video" : all ? "I've watched it" : "I've watched it. Show the questions")}</button>}
           </div>}
+      </div>
       </div>
     </div>
   );

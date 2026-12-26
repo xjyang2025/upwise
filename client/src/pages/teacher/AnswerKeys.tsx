@@ -3,9 +3,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { fmtDateTime, relTime } from "../../lib/format";
+import { fmtDateTime } from "../../lib/format";
 import { Chip, Confirm, Empty, Field, FileDrop, Icon, Modal, PageHeader, PxDots, Query, Section, Spinner, StatusChip, Tabs, useToast } from "../../components/ui";
 import { FilePreview } from "../common/MaterialView";
+import { KeyLibrary, KeyVersions } from "./KeyLibrary";
 import { useMyCourses } from "./Materials";
 import { useT } from "../../lib/i18n";
 
@@ -19,17 +20,7 @@ export function AnswerKeys() { const t = useT();
       <PageHeader icon="key" tone="butter" title="Answer keys" sub="Upload a key in any format. We read it, you check it, and only confirmed keys are used for marking."
         actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="upload" size={14} /> {t("New answer key")}</button>} />
       <Query q={q}>{(ks: any[]) => ks.length === 0 ? <Empty title="No answer keys yet" icon="note" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>{t("Upload one")}</button>} /> : (
-        <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>{t("Key")}</th><th>{t("Course")}</th><th>{t("Questions")}</th><th>{t("Status")}</th><th>{t("Used by")}</th><th>{t("Updated")}</th></tr></thead><tbody>
-          {ks.map((k) => (
-            <tr key={k.id}>
-              <td><Link className="link font-semibold" to={`/teach/answer-keys/${k.id}`}>{k.title}</Link><div className="text-xs text-muted">{k.original_name ?? t("Typed by hand")}</div></td>
-              <td className="text-sm">{k.course_name ?? "—"}</td>
-              <td>{k.items} <span className="text-xs text-muted">{t("({n} marks)", { n: k.total_marks })}</span>{k.flagged > 0 && <Chip tone="warn" className="ml-1">{t("{n} to check", { n: k.flagged })}</Chip>}</td>
-              <td><StatusChip s={k.status === "processing" ? "reading" : k.status} /></td>
-              <td>{k.used_by || "—"}</td>
-              <td className="whitespace-nowrap text-sm">{relTime(k.updated_at)}</td>
-            </tr>))}
-        </tbody></table></div>)}</Query>
+        <KeyLibrary all={ks} />)}</Query>
       <NewKey open={open} onClose={() => setOpen(false)} />
     </div>
   );
@@ -80,7 +71,7 @@ export function AnswerKeyReview() { const t = useT();
   const [editText, setEditText] = useState(false);
   const [rename, setRename] = useState(false); const [toAct, setToAct] = useState(false);
   const qc = useQueryClient(); const toast = useToast(); const nav = useNavigate();
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["answer-key", id] }); qc.invalidateQueries({ queryKey: ["answer-keys"] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["answer-key"] }); qc.invalidateQueries({ queryKey: ["answer-keys"] }); };
   const act = async (path: string, ok: string) => { try { const r = await api.post(`/answer-keys/${id}/${path}`); toast.ok(ok); refresh(); if (path === "duplicate") nav(`/teach/answer-keys/${r.id}`); } catch (e) { toast.err(e); } };
   const approve = async (it: any) => { try { await api.patch(`/answer-keys/${id}/items/${it.id}`, { review_status: "ready" }); refresh(); } catch (e) { toast.err(e); } };
   return (
@@ -105,6 +96,7 @@ export function AnswerKeyReview() { const t = useT();
           {k.status === "failed" && <div className="card bg-danger-soft p-4"><b>{t("We couldn't read this file.")}</b> {k.notes?.join(" ")} {t("You can try again, paste the answers, or add them by hand below.")}</div>}
           {k.notes?.length > 0 && k.status !== "failed" && <div className="card bg-info-soft p-3 text-sm"><b>{t("Notes from reading:")}</b><ul className="list-disc pl-5">{k.notes.map((n: string) => <li key={n}>{n}</li>)}</ul></div>}
           {k.status === "review" && <div className={`card p-3 text-sm font-semibold ${flagged.length ? "bg-warn-soft" : "bg-success-soft"}`}>{flagged.length ? `${flagged.length} answer${flagged.length > 1 ? "s" : ""} flagged — check ${flagged.length > 1 ? "them" : "it"} against the original, then confirm.` : t("Everything looks readable. Check the answers, then confirm the key.")}</div>}
+          {k.archived_at && <div className="card bg-sunken p-3 text-sm">{t("This key is archived. To bring it back, choose Archived in the answer keys list, tick it and press Restore.")}</div>}
           {locked && <div className="card bg-sunken p-3 text-sm">{t("This key is used by published homework, so its answers are locked. You can still rename it. Duplicate it to change the answers.")}</div>}
           {k.status !== "confirmed" && k.used_by.some((a: any) => a.status === "draft") && <div className="card bg-warn-soft p-3 text-sm font-semibold">{t("Draft homework uses this key ({list}). Confirm the key before you publish it.", { list: k.used_by.filter((a: any) => a.status === "draft").map((a: any) => a.title).join(", ") })}</div>}
           <div className={`grid gap-4 ${showSource && k.file ? "lg:grid-cols-2" : ""}`}>
@@ -130,6 +122,7 @@ export function AnswerKeyReview() { const t = useT();
                   </li></React.Fragment>))}</ul>)}
             </Section>
           </div>
+          <KeyVersions k={k} onDone={refresh} />
           {(k.used_by.length > 0 || k.activities?.length > 0) && <Section title="Used by" icon="link" tone="lilac">
             {k.used_by.map((a: any) => <Link key={a.id} className="link mr-3" to={`/teach/assignments/${a.id}`}>{a.title}</Link>)}
             {k.activities?.map((x: any) => <Link key={x.id} className="link mr-3" to={`/teach/activities/${x.id}`}><Icon name="puzzle" size={12} /> {x.title}</Link>)}</Section>}

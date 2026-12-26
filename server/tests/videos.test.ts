@@ -32,6 +32,26 @@ for (const u of ["t1", "t2", "s1"]) assert.equal((await api(u, "POST", "/auth/lo
 const YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=12", BILI = "https://www.bilibili.com/video/BV1xx411c7mD?p=2";
 const mcq = (id: string, at?: number | null) => ({ id, kind: "mcq", prompt: `Question ${id}`, options: [{ id: "a", text: "yes" }, { id: "b", text: "no" }], correct: ["a"], multi: false, ...(at === undefined ? {} : { at }) });
 
+test("a pasted link is checked with its own site, and only a clear refusal counts as one", async () => {
+  const { videoPlays } = await import("../src/services/activities/videoCheck.js");
+  const asked: string[] = [];
+  const says = (status: number, body: unknown = {}, headers: Record<string, string> = {}) => async (u: string) => { asked.push(u); return new Response(status === 302 ? null : JSON.stringify(body), { status, headers }); };
+  for (const [status, want] of [[200, "yes"], [401, "no"], [403, "no"], [404, "no"], [429, "unknown"], [503, "unknown"]] as const) assert.equal(await videoPlays(YT, says(status)), want, `YouTube ${status}`);
+  assert.equal(await videoPlays("https://vimeo.com/76979871", says(200, { title: "Clip" })), "yes");
+  assert.equal(await videoPlays("https://vimeo.com/76979871", says(200, {})), "unknown");
+  assert.equal(await videoPlays("https://vimeo.com/76979871/abcdef12", says(404)), "no");
+  for (const [code, want] of [[0, "yes"], [-404, "no"], [62002, "no"], [-412, "unknown"]] as const) assert.equal(await videoPlays(BILI, says(200, { code })), want, `Bilibili ${code}`);
+  const drive = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view";
+  assert.equal(await videoPlays(drive, says(200)), "yes");
+  assert.equal(await videoPlays(drive, says(302, null, { location: "https://accounts.google.com/v3/signin" })), "no");
+  assert.equal(await videoPlays(drive, says(302, null, { location: "https://www.google.com/sorry" })), "unknown");
+  assert.equal(await videoPlays(YT, async () => { throw new Error("offline"); }), "unknown");
+  assert.deepEqual([...new Set(asked.map((u) => new URL(u).host))].sort(), ["api.bilibili.com", "drive.google.com", "vimeo.com", "www.youtube.com"]);
+  // Nothing is asked about any other address, so the check can't be pointed at one.
+  const n = asked.length; assert.equal(await videoPlays("https://files.example.com/a.mp4", says(200)), "unknown"); assert.equal(await videoPlays("http://10.0.0.1/x", says(200)), "no"); assert.equal(asked.length, n);
+  assert.equal((await api("s1", "GET", `/video-check?url=${encodeURIComponent(YT)}`)).status, 403);
+});
+
 test("both copies of the link reader are the same", () => {
   const body = (f: string) => fs.readFileSync(new URL(f, import.meta.url), "utf8").split("\n").slice(2).join("\n");
   assert.equal(body("../src/lib/video.ts"), body("../../client/src/lib/video.ts"));
